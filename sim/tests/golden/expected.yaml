@@ -1,0 +1,66 @@
+# Expected golden KPIs (R10.2). Each value has a derivation a person can check by hand.
+# Ahmad fills checked_by in the build PR review. Never change a value to fit an observation without a
+# written derivation (tasks.md rules); if a run falls outside a tolerance, stop and ask.
+#
+# Network facts used below (from sim/tests/golden/net, built by netconvert 1.28.0):
+#   lane NC_0 is 492.80 m long; lane CG_0 is 435.60 m long; every lane's speed limit is 13.89 m/s.
+#   SUMO runs in 1-second steps (default --step-length) with the default Euler position update:
+#   each step the speed is updated first, then the vehicle moves speed x 1 s.
+
+free_flow_duration_s:
+  table: tripinfo
+  vehicle: probe_free
+  column: duration
+  value: 38
+  tolerance: 1
+  derivation: |
+    probe_car: accel 2.6 m/s2, sigma 0, speedDev 0 (speedFactor 1), length 5 m; departSpeed 0; alone on NC.
+    Inserted at 79210 with its front at 5.10 m (departPos "base" puts the back at 0.10 m).
+    Speeds after steps 1..5: 2.6, 5.2, 7.8, 10.4, 13.0 m/s; step 6 is capped at the lane limit 13.89 m/s.
+    Front after 6 steps: 5.10 + 2.6 + 5.2 + 7.8 + 10.4 + 13.0 + 13.89 = 57.99 m.
+    Remaining to the lane end 492.80 m: 434.81 m at 13.89 m/s = 31.30 steps, so it arrives after step 6 + 32 = 38.
+    Arrival 79210 + 38 = 79248; duration 38 s. Tolerance 1 s: one step, for the arrival-step convention.
+  checked_by: ""
+
+queue_max_jam_vehicles:
+  table: gate_queue
+  detector: gate.east.a1
+  column: max_jam_length_in_vehicles (maximum over the run's intervals)
+  value: 6
+  tolerance: 0
+  derivation: |
+    q_lorry stops with its front 5 m before the end of CG_0 (endPos -5) for 300 s.
+    q_car1..5 depart 2 s apart behind it on the same single-lane route and reach CG within the 300 s
+    (500 m on WC plus at most one signal cycle at C), so they queue behind the stopped lorry.
+    All six stand still (speed below the detector's 5/3.6 m/s halting threshold) inside the detector,
+    which covers the last 120 m of CG_0 (315.60 m to 435.60 m), with gaps of about minGap 2.5 m,
+    below the 10 m jam threshold: one jam of 1 lorry + 5 cars = 6 vehicles.
+  checked_by: ""
+
+queue_max_jam_meters:
+  table: gate_queue
+  detector: gate.east.a1
+  column: max_jam_length_in_meters (maximum over the run's intervals)
+  value: 49.5
+  tolerance: 2.5
+  derivation: |
+    Jam length from the lorry's front to the last car's back:
+    lorry 12 m + 5 x (car 5 m + minGap 2.5 m) = 12 + 37.5 = 49.5 m, if every follower stops exactly at minGap.
+    Krauss followers stop at or slightly beyond minGap after 1-second braking steps, so the jam can only be
+    longer; the tolerance allows one extra minGap (2.5 m) in total across the five gaps.
+    Disclosure: the recorded task 13 fixture (seen before this file was written) shows 49.5 m in the first
+    interval and 50.8 m in the second, inside this tolerance.
+    Queue front 430.60 m minus 49.5 m = 381.10 m > 315.60 m, so the whole queue is inside the detector.
+  checked_by: ""
+
+deliveries_finished:
+  table: tripinfo
+  vehicles: [lorry_1, lorry_2, lorry_3]
+  column: finished
+  value: true
+  tolerance: 0
+  derivation: |
+    The three delivery lorries depart at 79750, 79800 and 79850 on W -> C -> G -> site (500 + 435.6 + 100 m,
+    about 75 s at the 13.89 m/s limit plus at most one signal cycle) after the queue probe has left CG,
+    so all three arrive before the window ends at 80100.
+  checked_by: ""

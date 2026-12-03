@@ -24,7 +24,8 @@
     <flow id="bg_wn" route="r_wn" begin="79200" end="80100" period="45"/>
     <flow id="bg_ws" route="r_ws" begin="79200" end="80100" period="30"/>
 
-    <vehicle id="probe_free" type="probe_car" route="r_nc" depart="79210"/>
+    <!-- departSpeed 0: SUMO 1.28.0 otherwise inserts at full speed, and the probe would not test acceleration. -->
+    <vehicle id="probe_free" type="probe_car" route="r_nc" depart="79210" departSpeed="0"/>
 
     <vehicle id="q_lorry" type="probe_lorry" route="r_site" depart="79230">
         <stop lane="CG_0" endPos="-5" duration="300"/>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-12-03T07:07:12.787063+00:00 by Eclipse SUMO sumo 1.28.0
+<!-- generated on 2026-12-03T07:20:22.925784+00:00 by Eclipse SUMO sumo 1.28.0
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -38,7 +38,7 @@
 -->
 
 <tripinfos xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/tripinfo_file.xsd">
-    <tripinfo id="probe_free" depart="79210.00" departLane="NC_0" departPos="5.10" departSpeed="13.89" departDelay="0.00" arrival="79246.00" arrivalLane="NC_0" arrivalPos="492.80" arrivalSpeed="13.89" duration="36.00" routeLength="487.70" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="0.00" rerouteNo="0" devices="tripinfo_probe_free ssm_probe_free" vType="probe_car" speedFactor="1.00" vaporized=""/>
+    <tripinfo id="probe_free" depart="79210.00" departLane="NC_0" departPos="5.10" departSpeed="0.00" departDelay="0.00" arrival="79248.00" arrivalLane="NC_0" arrivalPos="492.80" arrivalSpeed="13.89" duration="38.00" routeLength="487.70" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="2.19" rerouteNo="0" devices="tripinfo_probe_free ssm_probe_free" vType="probe_car" speedFactor="1.00" vaporized=""/>
     <tripinfo id="bg_sn.0" depart="79200.00" departLane="SC_0" departPos="5.10" departSpeed="13.89" departDelay="0.00" arrival="79274.00" arrivalLane="CN_0" arrivalPos="492.80" arrivalSpeed="13.56" duration="74.00" routeLength="994.90" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="3.01" rerouteNo="0" devices="tripinfo_bg_sn.0 ssm_bg_sn.0" vType="DEFAULT_VEHTYPE" speedFactor="1.02" vaporized=""/>
     <tripinfo id="bg_sw.0" depart="79202.00" departLane="SC_0" departPos="5.10" departSpeed="13.10" departDelay="2.00" arrival="79285.00" arrivalLane="CW_0" arrivalPos="492.80" arrivalSpeed="12.44" duration="83.00" routeLength="989.53" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="5.97" rerouteNo="0" devices="tripinfo_bg_sw.0 ssm_bg_sw.0" vType="DEFAULT_VEHTYPE" speedFactor="0.94" vaporized=""/>
     <tripinfo id="bg_wn.0" depart="79200.00" departLane="WC_0" departPos="5.10" departSpeed="12.77" departDelay="0.00" arrival="79289.00" arrivalLane="CN_0" arrivalPos="492.80" arrivalSpeed="12.23" duration="89.00" routeLength="989.53" waitingTime="1.00" waitingCount="1" stopTime="0.00" timeLoss="10.52" rerouteNo="0" devices="tripinfo_bg_wn.0 ssm_bg_wn.0" vType="DEFAULT_VEHTYPE" speedFactor="0.92" vaporized=""/>

@@ -8,7 +8,8 @@ ENV TZ=UTC \
     PYTHONHASHSEED=0 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTEST_ADDOPTS="-p no:cacheprovider"
 
 # Shared libraries the SUMO wheel links from the system (found with ldd in task 1).
 RUN apt-get update \

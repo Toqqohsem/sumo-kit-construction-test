@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-12-03T07:07:14.766966+00:00 by Eclipse SUMO sumo 1.28.0
+<!-- generated on 2026-12-03T07:20:24.889209+00:00 by Eclipse SUMO sumo 1.28.0
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -38,7 +38,7 @@
 -->
 
 <routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
-    <vehicle id="probe_free" type="probe_car" depart="79210.00" arrival="79246.00">
+    <vehicle id="probe_free" type="probe_car" depart="79210.00" departSpeed="13.89" speedFactor="1.0000" arrival="79246.00">
         <route edges="NC" exitTimes="79246.00"/>
     </vehicle>
 
