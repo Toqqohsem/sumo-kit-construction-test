@@ -1,0 +1,36 @@
+{
+  "sumo": "1.28.0",
+  "store": "sim/tools/golden_store.sh",
+  "cases": {
+    "w1-xml": {
+      "variant_id": "fe241ffbd111",
+      "run_config": "packaged",
+      "config_file": "run.sumocfg",
+      "config_sha256": "92634c6c3acaf7ea9ba5f891fa64621d4a1e0cf88f89c6e949f8843428d18480"
+    },
+    "w1-parquet": {
+      "variant_id": "fe241ffbd111",
+      "run_config": "parquet.yaml",
+      "config_file": "run.sumocfg",
+      "config_sha256": "9c472e401cd2a03b646ab2a7261f3277dd394482c8d8bef7525069cfb2700aec"
+    },
+    "w1-ssm-xml": {
+      "variant_id": "fe241ffbd111",
+      "run_config": "ssm.yaml",
+      "config_file": "run.sumocfg",
+      "config_sha256": "d0a8bccd41fd253ddae4fb481ad39331897cdff4542a2e7ab926c2f51464e717"
+    },
+    "w1-overload-xml": {
+      "variant_id": "3b91b6f5487d",
+      "run_config": "packaged",
+      "config_file": "run.sumocfg",
+      "config_sha256": "92634c6c3acaf7ea9ba5f891fa64621d4a1e0cf88f89c6e949f8843428d18480"
+    },
+    "meso-w1": {
+      "variant_id": null,
+      "run_config": "packaged",
+      "config_file": "world.sumocfg",
+      "config_sha256": "a8ecf89fadb5977da24483f9844cfc2d05d05176ba43e684354321ce3b3b45b3"
+    }
+  }
+}

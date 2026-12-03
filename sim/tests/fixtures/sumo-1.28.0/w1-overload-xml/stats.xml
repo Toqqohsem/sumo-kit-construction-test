@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-12-03T07:07:13.773937+00:00 by Eclipse SUMO sumo 1.28.0
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+
+    <input>
+        <net-file value="inputs/net/net.net.xml.gz"/>
+        <route-files value="inputs/world/routes.rou.xml.gz"/>
+        <additional-files value="edgedata.add.xml,gates.add.xml"/>
+    </input>
+
+    <output>
+        <tripinfo-output value="tripinfo.xml"/>
+        <tripinfo-output.write-unfinished value="true"/>
+        <statistic-output value="stats.xml"/>
+    </output>
+
+    <time>
+        <begin value="79200"/>
+        <end value="80100"/>
+    </time>
+
+    <report>
+        <no-step-log value="true"/>
+    </report>
+
+    <random_number>
+        <seed value="1"/>
+    </random_number>
+
+</sumoConfiguration>
+-->
+
+<statistics xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/statistic_file.xsd">
+    <performance clockBegin="1796281633.77" clockEnd="1796281633.98" clockDuration="0.21" traciDuration="0.00" realTimeFactor="4285.71" vehicleUpdatesPerSecond="486738.10" personUpdatesPerSecond="0.00" begin="79200.00" end="80100.00" duration="900.00"/>
+    <vehicles loaded="722" inserted="128" running="124" waiting="594"/>
+    <teleports total="4" jam="2" yield="2" wrongLane="0"/>
+    <safety collisions="0" emergencyStops="0" emergencyBraking="0"/>
+    <persons loaded="0" running="0" jammed="0"/>
+    <personTeleports total="0" abortWait="0" wrongDest="0"/>
+    <vehicleTripStatistics count="128" routeLength="255.31" speed="0.52" duration="798.55" waitingTime="732.73" timeLoss="765.46" departDelay="14.93" departDelayWaiting="373.75" totalTravelTime="102215.00" totalDepartDelay="223921.00"/>
+    <pedestrianStatistics number="0" routeLength="0.00" duration="0.00" timeLoss="0.00"/>
+    <rideStatistics number="0"/>
+    <transportStatistics number="0"/>
+</statistics>

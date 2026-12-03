@@ -76,6 +76,38 @@ Why B, applying design §2's decision rule:
 - **(i)** SSM writes `conflict(begin, end, ego, foe)` with child elements `minTTC`, `maxDRAC` and `PET`, each carrying `position`, `speed`, `time`, `type` and `value`. A measure SUMO did not compute is written `NA` (PET was `NA` in every golden conflict), and becomes null. With every vehicle equipped, `w1` gives 176 conflicts.
 - **(j)** With MESO, all 106 arrived vehicles have one exit time per route edge. SUMO's output header carries a generation timestamp, which is why MESO rows are hashed rather than files.
 
+## Tasks 7–10
+
+- `timewin.py` uses a fixed `+08:00` timezone object, so no conversion reads `TZ`. The tests repeat every case under Asia/Tokyo, America/New_York and UTC.
+- `rng.for_purpose` gives the same sequence in subprocesses run with `PYTHONHASHSEED` 0, 1 and 12345. A source scan finds no module-level `random.*` call.
+- `bundles.py` also refuses these before SUMO starts:
+  - a world whose condition, region or population differs from the variant's;
+  - a network whose `<location>` projection contradicts `geo_referenced` (read by streaming, without loading the network);
+  - a site missing from the network manifest;
+  - a variant line belonging to another study.
+- `assemble.py` writes options in SUMO's own section order, taken from `sumo --save-configuration`. Every file declares its schema (deviation 7). The expected files under `sim/tests/unit/expected/` were generated once and reviewed by hand (task 10 evidence), and the test compares bytes.
+- `simkit run --model meso` exits 2 (R4.4). `simkit assemble --model meso` writes the world configuration.
+
+## Task 11: fixtures
+
+- `sim/tests/golden/variants.jsonl` holds three golden variants: `fe241ffbd111` (w1, seed 1), `160aadbd65e9` (w1, seed 2) and `3b91b6f5487d` (w1-overload, seed 1).
+- `sim/tests/golden/configs/` holds two run-config overrides: `parquet.yaml` (golden test 3) and `ssm.yaml` (golden test 7).
+- `sim/tools/record_fixtures.sh` recorded five cases into `sim/tests/fixtures/sumo-1.28.0/`. Every simkit-assembled XML config runs with **zero** SUMO warnings. The Parquet case gives only the three "experimental" notices, and the overload case gives its four teleports as 4 + 4 warning lines.
+
+## Task 12: provenance
+
+- The digest comes from the container metadata endpoint itself, `${ECS_CONTAINER_METADATA_URI_V4}`, not from `/task`: the container's own response carries its `ImageID`. The test serves the documented response shape on localhost.
+- The `fake_sumo` fixture replays the recorded outputs. It can also exit non-zero, drop or truncate a file, print a warning or N lines, or sleep (used to test SIGTERM).
+
+## Task 13: the D9 outcome (XML vs Parquet)
+
+On the golden run, the two paths give equal row counts in every table and **identical** `tripinfo` and `stats` tables. **Four values differ by 0.01** after normalisation:
+- one `edgedata.distance` (XML 2436.09, Parquet 2436.08);
+- two `gate_queue.max_jam_length_in_meters` (49.5 vs 49.51; 50.8 vs 50.81);
+- one `gate_queue.jam_length_in_meters_sum`.
+
+SUMO writes 32-bit floats to Parquet, so a value that sits on a 2-decimal rounding boundary rounds the other way. Under D9 the direct-Parquet path is therefore **not** used, and `sumo_output_format` stays `xml`. The unit test and golden test 3 encode that rule: equal tables, or the packaged config must be XML. Neither test is loosened.
+
 ## Deviations
 
 | # | Task | Plan | What was done | Why |

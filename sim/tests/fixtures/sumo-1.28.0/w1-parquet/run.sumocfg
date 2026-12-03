@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+    <input>
+        <net-file value="inputs/net/net.net.xml.gz"/>
+        <route-files value="inputs/world/routes.rou.xml.gz"/>
+        <additional-files value="edgedata.add.xml,gates.add.xml"/>
+    </input>
+    <output>
+        <output.column-header value="full"/>
+        <tripinfo-output value="tripinfo.parquet"/>
+        <tripinfo-output.write-unfinished value="true"/>
+        <statistic-output value="stats.xml"/>
+    </output>
+    <time>
+        <begin value="79200"/>
+        <end value="80100"/>
+    </time>
+    <report>
+        <no-step-log value="true"/>
+    </report>
+    <random_number>
+        <seed value="1"/>
+    </random_number>
+</sumoConfiguration>

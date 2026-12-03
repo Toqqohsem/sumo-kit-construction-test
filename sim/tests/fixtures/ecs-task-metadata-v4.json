@@ -1,0 +1,25 @@
+{
+  "_source": "Shape of the Fargate container metadata response at ${ECS_CONTAINER_METADATA_URI_V4}, as in https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-metadata-endpoint-v4-fargate-response.html (read 3 Dec 2026). Every value is a placeholder; the account id is fake.",
+  "DockerId": "cd189a933e5849daa93386466019ab50-2495160603",
+  "Name": "sim",
+  "DockerName": "sim",
+  "Image": "111111111111.dkr.ecr.ap-southeast-5.amazonaws.com/cdk-hnb659fds-container-assets-111111111111-ap-southeast-5:0123456789abcdef",
+  "ImageID": "sha256:8b8f1b3f0d5c4e9f7a6b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f",
+  "Labels": {
+    "com.amazonaws.ecs.cluster": "arn:aws:ecs:ap-southeast-5:111111111111:cluster/sumo-sim-dev-cluster",
+    "com.amazonaws.ecs.container-name": "sim",
+    "com.amazonaws.ecs.task-arn": "arn:aws:ecs:ap-southeast-5:111111111111:task/sumo-sim-dev-cluster/cd189a933e5849daa93386466019ab50",
+    "com.amazonaws.ecs.task-definition-family": "sumo-sim-dev-session",
+    "com.amazonaws.ecs.task-definition-version": "1"
+  },
+  "DesiredStatus": "RUNNING",
+  "KnownStatus": "RUNNING",
+  "Limits": {"CPU": 1024, "Memory": 4096},
+  "CreatedAt": "2026-12-03T00:00:00.000000000Z",
+  "StartedAt": "2026-12-03T00:00:01.000000000Z",
+  "Type": "NORMAL",
+  "ContainerARN": "arn:aws:ecs:ap-southeast-5:111111111111:container/sumo-sim-dev-cluster/cd189a933e5849daa93386466019ab50/00000000-0000-0000-0000-000000000000",
+  "LogDriver": "awslogs",
+  "LogOptions": {"awslogs-group": "/sumo-sim/dev/tasks", "awslogs-region": "ap-southeast-5", "awslogs-stream": "session/sim/cd189a933e5849daa93386466019ab50"},
+  "Networks": [{"NetworkMode": "awsvpc", "IPv4Addresses": ["10.0.0.10"]}]
+}

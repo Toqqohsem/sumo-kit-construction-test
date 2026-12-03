@@ -1,0 +1,3 @@
+{"study_id": "golden", "seed": 1, "scenario": {"region": "golden", "network_version": "v1", "population": "golden-synthetic", "site": "golden", "window": {"start": "22:00", "end": "22:15"}, "world_id": "golden-w1"}, "variant_id": "fe241ffbd111"}
+{"study_id": "golden", "seed": 2, "scenario": {"region": "golden", "network_version": "v1", "population": "golden-synthetic", "site": "golden", "window": {"start": "22:00", "end": "22:15"}, "world_id": "golden-w1"}, "variant_id": "160aadbd65e9"}
+{"study_id": "golden", "seed": 1, "scenario": {"region": "golden", "network_version": "v1", "population": "golden-synthetic", "site": "golden", "window": {"start": "22:00", "end": "22:15"}, "world_id": "golden-w1-overload"}, "variant_id": "3b91b6f5487d"}

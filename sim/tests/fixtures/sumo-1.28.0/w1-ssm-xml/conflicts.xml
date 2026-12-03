@@ -1,0 +1,921 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-12-03T07:07:12.880957+00:00 by Eclipse SUMO sumo 1.28.0
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+
+    <input>
+        <net-file value="inputs/net/net.net.xml.gz"/>
+        <route-files value="inputs/world/routes.rou.xml.gz"/>
+        <additional-files value="edgedata.add.xml,gates.add.xml"/>
+    </input>
+
+    <output>
+        <tripinfo-output value="tripinfo.xml"/>
+        <tripinfo-output.write-unfinished value="true"/>
+        <statistic-output value="stats.xml"/>
+    </output>
+
+    <time>
+        <begin value="79200"/>
+        <end value="80100"/>
+    </time>
+
+    <report>
+        <no-step-log value="true"/>
+    </report>
+
+    <ssm_device>
+        <device.ssm.probability value="1"/>
+        <device.ssm.measures value="TTC DRAC PET"/>
+        <device.ssm.file value="conflicts.xml"/>
+    </ssm_device>
+
+    <random_number>
+        <seed value="1"/>
+    </random_number>
+
+</sumoConfiguration>
+-->
+
+<SSMLog>
+    <conflict begin="79202.00" end="79249.00" ego="bg_ws.0" foe="bg_wn.0">
+        <minTTC time="79244.00" position="486.79,501.60" type="2" value="0.88" speed="6.98"/>
+        <maxDRAC time="79243.00" position="486.70,501.60" type="2" value="4.93" speed="11.48"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79202.00" end="79254.00" ego="bg_wn.0" foe="bg_ws.0">
+        <minTTC time="79244.00" position="486.79,501.60" type="3" value="0.88" speed="0.09"/>
+        <maxDRAC time="79243.00" position="486.70,501.60" type="3" value="4.93" speed="0.17"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79234.00" end="79274.00" ego="q_car1" foe="bg_ws.1">
+        <minTTC time="79269.00" position="487.32,501.60" type="2" value="2.55" speed="11.40"/>
+        <maxDRAC time="79269.00" position="487.32,501.60" type="2" value="0.77" speed="11.40"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79234.00" end="79276.00" ego="bg_ws.1" foe="q_car1">
+        <minTTC time="79269.00" position="487.32,501.60" type="3" value="2.55" speed="7.49"/>
+        <maxDRAC time="79269.00" position="487.32,501.60" type="3" value="0.77" speed="7.49"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79245.00" end="79284.00" ego="bg_wn.1" foe="q_car5">
+        <minTTC time="79275.00" position="450.34,501.60" type="2" value="2.91" speed="11.93"/>
+        <maxDRAC time="79275.00" position="450.34,501.60" type="2" value="0.71" speed="11.93"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79275.00" end="79294.00" ego="bg_sn.1" foe="bg_sw.1">
+        <minTTC time="79280.00" position="498.40,486.80" type="2" value="0.64" speed="4.27"/>
+        <maxDRAC time="79278.00" position="498.40,486.80" type="2" value="4.20" speed="10.94"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79275.00" end="79299.00" ego="bg_sw.1" foe="bg_sn.1">
+        <minTTC time="79280.00" position="498.40,486.80" type="3" value="0.64" speed="0.00"/>
+        <maxDRAC time="79278.00" position="498.40,486.80" type="3" value="4.20" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79293.00" end="79344.00" ego="bg_ws.3" foe="bg_wn.2">
+        <minTTC time="79339.00" position="487.30,501.60" type="2" value="2.46" speed="9.58"/>
+        <maxDRAC time="79339.00" position="487.30,501.60" type="2" value="0.89" speed="9.58"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79293.00" end="79349.00" ego="bg_wn.2" foe="bg_ws.3">
+        <minTTC time="79339.00" position="487.30,501.60" type="3" value="2.46" speed="5.20"/>
+        <maxDRAC time="79339.00" position="487.30,501.60" type="3" value="0.89" speed="5.20"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79356.00" end="79371.00" ego="bg_ws.4" foe="bg_sn.3">
+        <minTTC time="79359.00" position="498.40,499.53" type="10" value="1.70" speed="8.22"/>
+        <maxDRAC time="79359.00" position="498.40,499.53" type="10" value="3.20" speed="8.22"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79322.00" end="79384.00" ego="bg_sw.4" foe="bg_sn.3">
+        <minTTC time="79362.00" position="498.40,486.74" type="2" value="1.29" speed="3.55"/>
+        <maxDRAC time="79361.00" position="498.40,486.51" type="2" value="1.34" speed="7.49"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79322.00" end="79388.00" ego="bg_sn.3" foe="bg_sw.4">
+        <minTTC time="79362.00" position="498.40,486.74" type="3" value="1.29" speed="0.23"/>
+        <maxDRAC time="79361.00" position="498.40,486.51" type="3" value="1.34" speed="2.97"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79356.00" end="79366.00" ego="bg_sn.3" foe="bg_ws.4">
+        <minTTC time="79359.00" position="498.40,499.53" type="11" value="1.70" speed="10.87"/>
+        <maxDRAC time="79359.00" position="498.40,499.53" type="11" value="3.20" speed="10.87"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79380.00" end="79420.00" ego="bg_sw.4" foe="bg_sw.5">
+        <minTTC time="79382.00" position="498.40,483.44" type="3" value="2.06" speed="3.01"/>
+        <maxDRAC time="79381.00" position="498.40,480.44" type="3" value="2.59" speed="1.14"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79380.00" end="79420.00" ego="bg_sw.5" foe="bg_sw.4">
+        <minTTC time="79382.00" position="498.40,483.44" type="2" value="2.06" speed="13.60"/>
+        <maxDRAC time="79381.00" position="498.40,480.44" type="2" value="2.59" speed="14.09"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79412.00" end="79432.00" ego="bg_ws.5" foe="bg_wn.4">
+        <minTTC time="79416.00" position="486.80,501.60" type="3" value="0.90" speed="0.00"/>
+        <maxDRAC time="79415.00" position="486.80,501.60" type="3" value="4.22" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79382.00" end="79432.00" ego="bg_ws.6" foe="bg_wn.4">
+        <minTTC time="79418.00" position="478.89,501.60" type="2" value="1.45" speed="3.32"/>
+        <maxDRAC time="79418.00" position="478.89,501.60" type="2" value="1.00" speed="3.32"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79382.00" end="79436.00" ego="bg_wn.4" foe="bg_ws.6">
+        <minTTC time="79418.00" position="478.89,501.60" type="3" value="1.45" speed="0.42"/>
+        <maxDRAC time="79418.00" position="478.89,501.60" type="3" value="1.00" speed="0.42"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79412.00" end="79429.00" ego="bg_wn.4" foe="bg_ws.5">
+        <minTTC time="79416.00" position="486.80,501.60" type="2" value="0.90" speed="6.54"/>
+        <maxDRAC time="79415.00" position="486.80,501.60" type="2" value="4.22" speed="10.23"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79414.00" end="79468.00" ego="bg_ws.5" foe="bg_ws.6">
+        <minTTC time="79416.00" position="486.80,501.60" type="3" value="2.03" speed="0.00"/>
+        <maxDRAC time="79415.00" position="486.80,501.60" type="3" value="2.71" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79414.00" end="79468.00" ego="bg_ws.6" foe="bg_ws.5">
+        <minTTC time="79416.00" position="486.80,501.60" type="2" value="2.03" speed="10.70"/>
+        <maxDRAC time="79415.00" position="486.80,501.60" type="2" value="2.71" speed="13.26"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79441.00" end="79474.00" ego="bg_sw.7" foe="bg_sn.5">
+        <minTTC time="79445.00" position="498.40,486.80" type="2" value="0.68" speed="3.95"/>
+        <maxDRAC time="79444.00" position="498.40,486.80" type="2" value="5.37" speed="8.45"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79441.00" end="79477.00" ego="bg_sn.5" foe="bg_sw.7">
+        <minTTC time="79445.00" position="498.40,486.80" type="3" value="0.68" speed="0.00"/>
+        <maxDRAC time="79444.00" position="498.40,486.80" type="3" value="5.37" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79470.00" end="79477.00" ego="bg_sn.6" foe="bg_sw.7">
+        <minTTC time="79471.00" position="498.40,480.38" type="2" value="1.70" speed="14.81"/>
+        <maxDRAC time="79471.00" position="498.40,480.38" type="2" value="4.03" speed="14.81"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79470.00" end="79481.00" ego="bg_sw.7" foe="bg_sn.6">
+        <minTTC time="79471.00" position="498.40,480.38" type="3" value="1.70" speed="1.08"/>
+        <maxDRAC time="79471.00" position="498.40,480.38" type="3" value="4.03" speed="1.08"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79471.00" end="79481.00" ego="bg_ws.8" foe="bg_sn.6">
+        <minTTC time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+        <maxDRAC time="79474.00" position="497.40,500.60" type="11" value="3.61" speed="9.42"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79471.00" end="79484.00" ego="bg_sn.6" foe="bg_ws.8">
+        <minTTC time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+        <maxDRAC time="79474.00" position="497.40,500.60" type="10" value="3.61" speed="6.83"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79504.00" end="79522.00" ego="bg_ws.8" foe="bg_wn.6">
+        <minTTC time="79508.00" position="486.80,501.60" type="3" value="0.82" speed="0.00"/>
+        <maxDRAC time="79507.00" position="486.80,501.60" type="3" value="4.86" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79472.00" end="79522.00" ego="bg_ws.9" foe="bg_wn.6">
+        <minTTC time="79510.00" position="479.22,501.60" type="2" value="1.11" speed="3.38"/>
+        <maxDRAC time="79509.00" position="479.11,501.60" type="2" value="1.64" speed="5.71"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79506.00" end="79526.00" ego="bg_ws.8" foe="bg_ws.9">
+        <minTTC time="79508.00" position="486.80,501.60" type="3" value="2.04" speed="0.00"/>
+        <maxDRAC time="79507.00" position="486.80,501.60" type="3" value="2.62" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79506.00" end="79526.00" ego="bg_ws.9" foe="bg_ws.8">
+        <minTTC time="79508.00" position="486.80,501.60" type="2" value="2.04" speed="9.98"/>
+        <maxDRAC time="79507.00" position="486.80,501.60" type="2" value="2.62" speed="12.59"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79472.00" end="79527.00" ego="bg_wn.6" foe="bg_ws.9">
+        <minTTC time="79510.00" position="479.22,501.60" type="3" value="1.11" speed="0.11"/>
+        <maxDRAC time="79509.00" position="479.11,501.60" type="3" value="1.64" speed="0.93"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79504.00" end="79519.00" ego="bg_wn.6" foe="bg_ws.8">
+        <minTTC time="79508.00" position="486.80,501.60" type="2" value="0.82" speed="4.39"/>
+        <maxDRAC time="79507.00" position="486.80,501.60" type="2" value="4.86" speed="8.83"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79519.00" end="79531.00" ego="bg_ws.9" foe="bg_sn.7">
+        <minTTC time="79521.00" position="498.40,499.53" type="10" value="2.37" speed="3.74"/>
+        <maxDRAC time="79521.00" position="498.40,499.53" type="10" value="2.04" speed="3.74"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79495.00" end="79564.00" ego="bg_sn.7" foe="bg_sw.9">
+        <minTTC time="79523.00" position="498.40,486.78" type="2" value="0.93" speed="3.63"/>
+        <maxDRAC time="79523.00" position="498.40,486.78" type="2" value="1.90" speed="3.63"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79519.00" end="79527.00" ego="bg_sn.7" foe="bg_ws.9">
+        <minTTC time="79521.00" position="498.40,499.53" type="11" value="2.37" speed="11.12"/>
+        <maxDRAC time="79521.00" position="498.40,499.53" type="11" value="2.04" speed="11.12"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79532.00" end="79567.00" ego="bg_sw.10" foe="bg_sn.7">
+        <minTTC time="79536.00" position="498.40,479.30" type="2" value="0.71" speed="3.89"/>
+        <maxDRAC time="79535.00" position="498.40,479.30" type="2" value="5.29" speed="8.39"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79495.00" end="79569.00" ego="bg_sw.9" foe="bg_sn.7">
+        <minTTC time="79523.00" position="498.40,486.78" type="3" value="0.93" speed="0.08"/>
+        <maxDRAC time="79523.00" position="498.40,486.78" type="3" value="1.90" speed="0.08"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79562.00" end="79569.00" ego="bg_ws.11" foe="bg_sn.7">
+        <minTTC time="79563.00" position="497.40,500.60" type="11" value="2.20" speed="13.91"/>
+        <maxDRAC time="79563.00" position="497.40,500.60" type="11" value="1.75" speed="13.91"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79532.00" end="79570.00" ego="bg_sn.7" foe="bg_sw.10">
+        <minTTC time="79536.00" position="498.40,479.30" type="3" value="0.71" speed="0.00"/>
+        <maxDRAC time="79535.00" position="498.40,479.30" type="3" value="5.29" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79554.00" end="79570.00" ego="bg_sn.8" foe="bg_sw.10">
+        <minTTC time="79558.00" position="498.40,471.80" type="2" value="0.63" speed="5.37"/>
+        <maxDRAC time="79557.00" position="498.40,471.80" type="2" value="5.52" speed="9.83"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79555.00" end="79564.00" ego="bg_sn.8" foe="bg_sw.9">
+        <minTTC time="79557.00" position="498.40,486.80" type="2" value="2.42" speed="9.83"/>
+        <maxDRAC time="79556.00" position="498.40,486.80" type="2" value="2.26" speed="12.31"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79559.00" end="79572.00" ego="bg_sw.11" foe="bg_sn.8">
+        <minTTC time="79562.00" position="498.40,464.30" type="2" value="0.78" speed="8.55"/>
+        <maxDRAC time="79562.00" position="498.40,464.30" type="2" value="5.48" speed="8.55"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79560.00" end="79567.00" ego="bg_sw.11" foe="bg_sn.7">
+        <minTTC time="79560.00" position="498.40,479.30" type="2" value="2.74" speed="15.55"/>
+        <maxDRAC time="79560.00" position="498.40,479.30" type="2" value="2.84" speed="15.55"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79555.00" end="79607.00" ego="bg_sn.7" foe="bg_sn.8">
+        <minTTC time="79557.00" position="498.40,479.30" type="3" value="1.65" speed="0.00"/>
+        <maxDRAC time="79557.00" position="498.40,479.30" type="3" value="2.97" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79560.00" end="79571.00" ego="bg_sn.7" foe="bg_sw.11">
+        <minTTC time="79560.00" position="498.40,479.30" type="3" value="2.74" speed="0.00"/>
+        <maxDRAC time="79560.00" position="498.40,479.30" type="3" value="2.84" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79562.00" end="79573.00" ego="bg_sn.7" foe="bg_ws.11">
+        <minTTC time="79563.00" position="497.40,500.60" type="10" value="2.20" speed="4.59"/>
+        <maxDRAC time="79563.00" position="497.40,500.60" type="10" value="1.75" speed="4.59"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79555.00" end="79607.00" ego="bg_sn.8" foe="bg_sn.7">
+        <minTTC time="79557.00" position="498.40,479.30" type="2" value="1.65" speed="9.83"/>
+        <maxDRAC time="79557.00" position="498.40,479.30" type="2" value="2.97" speed="9.83"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79559.00" end="79575.00" ego="bg_sn.8" foe="bg_sw.11">
+        <minTTC time="79562.00" position="498.40,464.30" type="3" value="0.78" speed="0.00"/>
+        <maxDRAC time="79562.00" position="498.40,464.30" type="3" value="5.48" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79236.00" end="79608.00" ego="q_car1" foe="q_car2">
+        <minTTC time="79306.00" position="918.30,501.60" type="3" value="0.64" speed="0.00"/>
+        <maxDRAC time="79306.00" position="918.30,501.60" type="3" value="3.03" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79247.00" end="79608.00" ego="q_car1" foe="q_car3">
+        <minTTC time="79306.00" position="918.30,501.60" type="3" value="1.66" speed="0.00"/>
+        <maxDRAC time="79306.00" position="918.30,501.60" type="3" value="2.53" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79301.00" end="79605.00" ego="q_car1" foe="q_lorry">
+        <minTTC time="79305.00" position="925.80,501.60" type="2" value="0.64" speed="3.89"/>
+        <maxDRAC time="79303.00" position="925.80,501.60" type="2" value="5.62" speed="12.89"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79305.00" end="79608.00" ego="q_car1" foe="q_car4">
+        <minTTC time="79306.00" position="918.30,501.60" type="3" value="2.31" speed="0.00"/>
+        <maxDRAC time="79306.00" position="918.30,501.60" type="3" value="2.80" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79307.00" end="79608.00" ego="q_car1" foe="q_car5">
+        <minTTC time="79307.00" position="918.30,501.60" type="3" value="2.88" speed="0.00"/>
+        <maxDRAC time="79307.00" position="918.30,501.60" type="3" value="2.26" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79301.00" end="79608.00" ego="q_lorry" foe="q_car1">
+        <minTTC time="79305.00" position="925.80,501.60" type="3" value="0.64" speed="0.00"/>
+        <maxDRAC time="79303.00" position="925.80,501.60" type="3" value="5.62" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79236.00" end="79608.00" ego="q_car2" foe="q_car1">
+        <minTTC time="79306.00" position="918.30,501.60" type="2" value="0.64" speed="3.89"/>
+        <maxDRAC time="79306.00" position="918.30,501.60" type="2" value="3.03" speed="3.89"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79302.00" end="79610.00" ego="q_lorry" foe="q_car2">
+        <minTTC time="79305.00" position="925.80,501.60" type="3" value="1.66" speed="0.00"/>
+        <maxDRAC time="79304.00" position="925.80,501.60" type="3" value="3.73" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79304.00" end="79610.00" ego="q_lorry" foe="q_car3">
+        <minTTC time="79305.00" position="925.80,501.60" type="3" value="2.31" speed="0.00"/>
+        <maxDRAC time="79305.00" position="925.80,501.60" type="3" value="2.79" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79306.00" end="79609.00" ego="q_lorry" foe="q_car4">
+        <minTTC time="79306.00" position="925.80,501.60" type="3" value="2.89" speed="0.00"/>
+        <maxDRAC time="79306.00" position="925.80,501.60" type="3" value="2.24" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79238.00" end="79610.00" ego="q_car2" foe="q_car3">
+        <minTTC time="79307.00" position="910.80,501.60" type="3" value="0.64" speed="0.00"/>
+        <maxDRAC time="79307.00" position="910.80,501.60" type="3" value="3.03" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79261.00" end="79610.00" ego="q_car2" foe="q_car4">
+        <minTTC time="79307.00" position="910.80,501.60" type="3" value="1.65" speed="0.00"/>
+        <maxDRAC time="79307.00" position="910.80,501.60" type="3" value="2.55" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79302.00" end="79605.00" ego="q_car2" foe="q_lorry">
+        <minTTC time="79305.00" position="925.80,501.60" type="2" value="1.66" speed="8.39"/>
+        <maxDRAC time="79304.00" position="925.80,501.60" type="2" value="3.73" speed="12.89"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79306.00" end="79610.00" ego="q_car2" foe="q_car5">
+        <minTTC time="79307.00" position="910.80,501.60" type="3" value="2.31" speed="0.00"/>
+        <maxDRAC time="79307.00" position="910.80,501.60" type="3" value="2.82" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79238.00" end="79610.00" ego="q_car3" foe="q_car2">
+        <minTTC time="79307.00" position="910.80,501.60" type="2" value="0.64" speed="3.89"/>
+        <maxDRAC time="79307.00" position="910.80,501.60" type="2" value="3.03" speed="3.89"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79240.00" end="79611.00" ego="q_car3" foe="q_car4">
+        <minTTC time="79308.00" position="903.30,501.60" type="3" value="0.64" speed="0.00"/>
+        <maxDRAC time="79308.00" position="903.30,501.60" type="3" value="3.10" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79247.00" end="79608.00" ego="q_car3" foe="q_car1">
+        <minTTC time="79306.00" position="918.30,501.60" type="2" value="1.66" speed="8.39"/>
+        <maxDRAC time="79306.00" position="918.30,501.60" type="2" value="2.53" speed="8.39"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79271.00" end="79611.00" ego="q_car3" foe="q_car5">
+        <minTTC time="79308.00" position="903.30,501.60" type="3" value="1.65" speed="0.00"/>
+        <maxDRAC time="79308.00" position="903.30,501.60" type="3" value="2.59" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79304.00" end="79605.00" ego="q_car3" foe="q_lorry">
+        <minTTC time="79305.00" position="925.80,501.60" type="2" value="2.31" speed="12.89"/>
+        <maxDRAC time="79305.00" position="925.80,501.60" type="2" value="2.79" speed="12.89"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79240.00" end="79611.00" ego="q_car4" foe="q_car3">
+        <minTTC time="79308.00" position="903.30,501.60" type="2" value="0.64" speed="3.94"/>
+        <maxDRAC time="79308.00" position="903.30,501.60" type="2" value="3.10" speed="3.94"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79593.00" end="79612.00" ego="bg_ws.11" foe="bg_wn.8">
+        <minTTC time="79598.00" position="486.80,501.60" type="3" value="0.81" speed="0.00"/>
+        <maxDRAC time="79596.00" position="486.80,501.60" type="3" value="4.43" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79562.00" end="79612.00" ego="bg_ws.12" foe="bg_wn.8">
+        <minTTC time="79599.00" position="479.19,501.60" type="2" value="0.76" speed="4.55"/>
+        <maxDRAC time="79599.00" position="479.19,501.60" type="2" value="2.88" speed="4.55"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79242.00" end="79613.00" ego="q_car4" foe="q_car5">
+        <minTTC time="79309.00" position="895.80,501.60" type="3" value="0.62" speed="0.00"/>
+        <maxDRAC time="79309.00" position="895.80,501.60" type="3" value="3.22" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79261.00" end="79610.00" ego="q_car4" foe="q_car2">
+        <minTTC time="79307.00" position="910.80,501.60" type="2" value="1.65" speed="8.44"/>
+        <maxDRAC time="79307.00" position="910.80,501.60" type="2" value="2.55" speed="8.44"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79305.00" end="79608.00" ego="q_car4" foe="q_car1">
+        <minTTC time="79306.00" position="918.30,501.60" type="2" value="2.31" speed="12.94"/>
+        <maxDRAC time="79306.00" position="918.30,501.60" type="2" value="2.80" speed="12.94"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79306.00" end="79605.00" ego="q_car4" foe="q_lorry">
+        <minTTC time="79306.00" position="925.80,501.60" type="2" value="2.89" speed="12.94"/>
+        <maxDRAC time="79306.00" position="925.80,501.60" type="2" value="2.24" speed="12.94"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79532.00" end="79613.00" ego="bg_sw.9" foe="bg_sw.10">
+        <minTTC time="79535.00" position="498.40,486.80" type="3" value="1.69" speed="0.00"/>
+        <maxDRAC time="79534.00" position="498.40,486.80" type="3" value="3.39" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79555.00" end="79573.00" ego="bg_sw.9" foe="bg_sn.8">
+        <minTTC time="79557.00" position="498.40,486.80" type="3" value="2.42" speed="0.00"/>
+        <maxDRAC time="79556.00" position="498.40,486.80" type="3" value="2.26" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79242.00" end="79613.00" ego="q_car5" foe="q_car4">
+        <minTTC time="79309.00" position="895.80,501.60" type="2" value="0.62" speed="4.01"/>
+        <maxDRAC time="79309.00" position="895.80,501.60" type="2" value="3.22" speed="4.01"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79245.00" end="79286.00" ego="q_car5" foe="bg_wn.1">
+        <minTTC time="79275.00" position="450.34,501.60" type="3" value="2.91" speed="7.78"/>
+        <maxDRAC time="79275.00" position="450.34,501.60" type="3" value="0.71" speed="7.78"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79271.00" end="79611.00" ego="q_car5" foe="q_car3">
+        <minTTC time="79308.00" position="903.30,501.60" type="2" value="1.65" speed="8.51"/>
+        <maxDRAC time="79308.00" position="903.30,501.60" type="2" value="2.59" speed="8.51"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79306.00" end="79610.00" ego="q_car5" foe="q_car2">
+        <minTTC time="79307.00" position="910.80,501.60" type="2" value="2.31" speed="13.01"/>
+        <maxDRAC time="79307.00" position="910.80,501.60" type="2" value="2.82" speed="13.01"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79307.00" end="79608.00" ego="q_car5" foe="q_car1">
+        <minTTC time="79307.00" position="918.30,501.60" type="2" value="2.88" speed="13.01"/>
+        <maxDRAC time="79307.00" position="918.30,501.60" type="2" value="2.26" speed="13.01"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79532.00" end="79613.00" ego="bg_sw.10" foe="bg_sw.9">
+        <minTTC time="79535.00" position="498.40,486.80" type="2" value="1.69" speed="8.39"/>
+        <maxDRAC time="79534.00" position="498.40,486.80" type="2" value="3.39" speed="12.37"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79554.00" end="79574.00" ego="bg_sw.10" foe="bg_sn.8">
+        <minTTC time="79558.00" position="498.40,471.80" type="3" value="0.63" speed="0.00"/>
+        <maxDRAC time="79557.00" position="498.40,471.80" type="3" value="5.52" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79560.00" end="79615.00" ego="bg_sw.10" foe="bg_sw.11">
+        <minTTC time="79561.00" position="498.40,471.80" type="3" value="1.83" speed="0.00"/>
+        <maxDRAC time="79560.00" position="498.40,471.80" type="3" value="3.44" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79560.00" end="79615.00" ego="bg_sw.11" foe="bg_sw.10">
+        <minTTC time="79561.00" position="498.40,471.80" type="2" value="1.83" speed="12.43"/>
+        <maxDRAC time="79560.00" position="498.40,471.80" type="2" value="3.44" speed="15.55"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79562.00" end="79616.00" ego="bg_wn.8" foe="bg_ws.12">
+        <minTTC time="79599.00" position="479.19,501.60" type="3" value="0.76" speed="0.19"/>
+        <maxDRAC time="79599.00" position="479.19,501.60" type="3" value="2.88" speed="0.19"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79593.00" end="79609.00" ego="bg_wn.8" foe="bg_ws.11">
+        <minTTC time="79598.00" position="486.80,501.60" type="2" value="0.81" speed="3.45"/>
+        <maxDRAC time="79596.00" position="486.80,501.60" type="2" value="4.43" speed="10.44"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79595.00" end="79643.00" ego="bg_ws.11" foe="bg_ws.12">
+        <minTTC time="79597.00" position="486.80,501.60" type="3" value="2.16" speed="0.00"/>
+        <maxDRAC time="79596.00" position="486.80,501.60" type="3" value="2.90" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79595.00" end="79643.00" ego="bg_ws.12" foe="bg_ws.11">
+        <minTTC time="79597.00" position="486.80,501.60" type="2" value="2.16" speed="10.37"/>
+        <maxDRAC time="79596.00" position="486.80,501.60" type="2" value="2.90" speed="13.77"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79613.00" end="79658.00" ego="bg_sn.10" foe="bg_sw.13">
+        <minTTC time="79639.00" position="498.40,478.10" type="2" value="1.41" speed="6.46"/>
+        <maxDRAC time="79639.00" position="498.40,478.10" type="2" value="1.51" speed="6.46"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79636.00" end="79654.00" ego="bg_sn.10" foe="bg_sw.12">
+        <minTTC time="79638.00" position="498.40,486.80" type="2" value="2.08" speed="10.17"/>
+        <maxDRAC time="79638.00" position="498.40,486.80" type="2" value="2.44" speed="10.17"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79652.00" end="79661.00" ego="bg_sw.14" foe="bg_sn.10">
+        <minTTC time="79656.00" position="498.40,487.40" type="2" value="2.40" speed="8.74"/>
+        <maxDRAC time="79653.00" position="498.40,474.63" type="2" value="1.96" speed="13.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79613.00" end="79663.00" ego="bg_sw.13" foe="bg_sn.10">
+        <minTTC time="79639.00" position="498.40,478.10" type="3" value="1.41" speed="2.20"/>
+        <maxDRAC time="79639.00" position="498.40,478.10" type="3" value="1.51" speed="2.20"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79652.00" end="79663.00" ego="bg_sn.10" foe="bg_sw.14">
+        <minTTC time="79656.00" position="498.40,487.40" type="3" value="2.40" speed="3.75"/>
+        <maxDRAC time="79653.00" position="498.40,474.63" type="3" value="1.96" speed="2.01"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79634.00" end="79673.00" ego="bg_sw.12" foe="bg_sw.13">
+        <minTTC time="79638.00" position="498.40,486.80" type="3" value="1.03" speed="0.00"/>
+        <maxDRAC time="79637.00" position="498.40,486.80" type="3" value="4.48" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79636.00" end="79663.00" ego="bg_sw.12" foe="bg_sn.10">
+        <minTTC time="79638.00" position="498.40,486.80" type="3" value="2.08" speed="0.00"/>
+        <maxDRAC time="79638.00" position="498.40,486.80" type="3" value="2.44" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79634.00" end="79673.00" ego="bg_sw.13" foe="bg_sw.12">
+        <minTTC time="79638.00" position="498.40,486.80" type="2" value="1.03" speed="5.70"/>
+        <maxDRAC time="79637.00" position="498.40,486.80" type="2" value="4.48" speed="10.19"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79711.00" end="79720.00" ego="bg_sn.12" foe="bg_ws.16">
+        <minTTC time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+        <maxDRAC time="79714.00" position="498.40,499.53" type="11" value="3.24" speed="10.78"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79711.00" end="79724.00" ego="bg_ws.16" foe="bg_sn.12">
+        <minTTC time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+        <maxDRAC time="79714.00" position="498.40,499.53" type="10" value="3.24" speed="7.58"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79722.00" end="79744.00" ego="bg_sw.16" foe="bg_sn.12">
+        <minTTC time="79726.00" position="498.40,486.80" type="2" value="0.87" speed="5.59"/>
+        <maxDRAC time="79725.00" position="498.40,486.80" type="2" value="4.02" speed="9.17"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79722.00" end="79747.00" ego="bg_sn.12" foe="bg_sw.16">
+        <minTTC time="79726.00" position="498.40,486.80" type="3" value="0.87" speed="0.00"/>
+        <maxDRAC time="79725.00" position="498.40,486.80" type="3" value="4.02" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79740.00" end="79747.00" ego="bg_ws.17" foe="bg_sn.12">
+        <minTTC time="79741.00" position="497.40,500.60" type="11" value="2.06" speed="15.33"/>
+        <maxDRAC time="79741.00" position="497.40,500.60" type="11" value="0.85" speed="15.33"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79740.00" end="79751.00" ego="bg_sn.12" foe="bg_ws.17">
+        <minTTC time="79741.00" position="497.40,500.60" type="10" value="2.06" speed="3.89"/>
+        <maxDRAC time="79741.00" position="497.40,500.60" type="10" value="0.85" speed="3.89"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79740.00" end="79791.00" ego="bg_sw.16" foe="bg_sw.17">
+        <minTTC time="79742.00" position="498.40,484.28" type="3" value="2.17" speed="3.76"/>
+        <maxDRAC time="79742.00" position="498.40,484.28" type="3" value="2.52" speed="3.76"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79740.00" end="79791.00" ego="bg_sw.17" foe="bg_sw.16">
+        <minTTC time="79742.00" position="498.40,484.28" type="2" value="2.17" speed="14.67"/>
+        <maxDRAC time="79742.00" position="498.40,484.28" type="2" value="2.52" speed="14.67"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79778.00" end="79793.00" ego="bg_ws.17" foe="bg_wn.12">
+        <minTTC time="79783.00" position="486.80,501.60" type="3" value="0.80" speed="0.00"/>
+        <maxDRAC time="79781.00" position="486.80,501.60" type="3" value="4.39" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79742.00" end="79793.00" ego="bg_ws.18" foe="bg_wn.12">
+        <minTTC time="79784.00" position="479.28,501.60" type="2" value="1.10" speed="4.21"/>
+        <maxDRAC time="79784.00" position="479.28,501.60" type="2" value="1.67" speed="4.21"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79782.00" end="79796.00" ego="lorry_1" foe="bg_ws.18">
+        <minTTC time="79787.00" position="472.44,501.60" type="2" value="1.06" speed="7.40"/>
+        <maxDRAC time="79786.00" position="471.62,501.60" type="2" value="4.15" speed="10.78"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79784.00" end="79793.00" ego="lorry_1" foe="bg_wn.12">
+        <minTTC time="79786.00" position="480.36,501.60" type="2" value="2.30" speed="10.78"/>
+        <maxDRAC time="79785.00" position="479.29,501.60" type="2" value="2.48" speed="12.61"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79780.00" end="79797.00" ego="bg_ws.17" foe="bg_ws.18">
+        <minTTC time="79783.00" position="486.80,501.60" type="3" value="1.94" speed="0.00"/>
+        <maxDRAC time="79782.00" position="486.80,501.60" type="3" value="2.77" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79742.00" end="79797.00" ego="bg_wn.12" foe="bg_ws.18">
+        <minTTC time="79784.00" position="479.28,501.60" type="3" value="1.10" speed="0.55"/>
+        <maxDRAC time="79784.00" position="479.28,501.60" type="3" value="1.67" speed="0.55"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79778.00" end="79789.00" ego="bg_wn.12" foe="bg_ws.17">
+        <minTTC time="79783.00" position="486.80,501.60" type="2" value="0.80" speed="3.84"/>
+        <maxDRAC time="79781.00" position="486.80,501.60" type="2" value="4.39" speed="11.09"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79780.00" end="79797.00" ego="bg_ws.18" foe="bg_ws.17">
+        <minTTC time="79783.00" position="486.80,501.60" type="2" value="1.94" speed="8.11"/>
+        <maxDRAC time="79782.00" position="486.80,501.60" type="2" value="2.77" speed="11.50"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79782.00" end="79798.00" ego="bg_ws.18" foe="lorry_1">
+        <minTTC time="79787.00" position="472.44,501.60" type="3" value="1.06" speed="0.83"/>
+        <maxDRAC time="79786.00" position="471.62,501.60" type="3" value="4.15" speed="0.18"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79784.00" end="79800.00" ego="bg_wn.12" foe="lorry_1">
+        <minTTC time="79786.00" position="480.36,501.60" type="3" value="2.30" speed="1.07"/>
+        <maxDRAC time="79785.00" position="479.29,501.60" type="3" value="2.48" speed="0.01"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79805.00" end="79834.00" ego="bg_sw.19" foe="bg_sn.14">
+        <minTTC time="79809.00" position="498.40,486.80" type="2" value="0.79" speed="3.64"/>
+        <maxDRAC time="79808.00" position="498.40,486.80" type="2" value="4.80" speed="7.90"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79805.00" end="79837.00" ego="bg_sn.14" foe="bg_sw.19">
+        <minTTC time="79809.00" position="498.40,486.80" type="3" value="0.79" speed="0.00"/>
+        <maxDRAC time="79808.00" position="498.40,486.80" type="3" value="4.80" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79802.00" end="79880.00" ego="bg_ws.20" foe="lorry_2">
+        <minTTC time="79838.00" position="479.63,501.60" type="2" value="0.83" speed="4.31"/>
+        <maxDRAC time="79838.00" position="479.63,501.60" type="2" value="2.43" speed="4.31"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79873.00" end="79884.00" ego="bg_sn.16" foe="lorry_2">
+        <minTTC time="79876.00" position="498.40,500.40" type="11" value="1.75" speed="10.94"/>
+        <maxDRAC time="79877.00" position="498.40,500.40" type="11" value="1.67" speed="7.07"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79861.00" end="79885.00" ego="bg_wn.14" foe="bg_ws.20">
+        <minTTC time="79865.00" position="472.30,501.60" type="2" value="0.65" speed="4.47"/>
+        <maxDRAC time="79863.00" position="472.30,501.60" type="2" value="5.55" speed="13.47"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79862.00" end="79880.00" ego="bg_wn.14" foe="lorry_2">
+        <minTTC time="79864.00" position="479.80,501.60" type="2" value="1.66" speed="8.97"/>
+        <maxDRAC time="79863.00" position="479.80,501.60" type="2" value="3.80" speed="13.47"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79802.00" end="79888.00" ego="lorry_2" foe="bg_ws.20">
+        <minTTC time="79838.00" position="479.63,501.60" type="3" value="0.83" speed="0.26"/>
+        <maxDRAC time="79838.00" position="479.63,501.60" type="3" value="2.43" speed="0.26"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79862.00" end="79888.00" ego="lorry_2" foe="bg_wn.14">
+        <minTTC time="79864.00" position="479.80,501.60" type="3" value="1.66" speed="0.00"/>
+        <maxDRAC time="79863.00" position="479.80,501.60" type="3" value="3.80" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79861.00" end="79888.00" ego="bg_ws.20" foe="bg_wn.14">
+        <minTTC time="79865.00" position="472.30,501.60" type="3" value="0.65" speed="0.00"/>
+        <maxDRAC time="79863.00" position="472.30,501.60" type="3" value="5.55" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79870.00" end="79888.00" ego="bg_ws.21" foe="bg_wn.14">
+        <minTTC time="79874.00" position="464.80,501.60" type="2" value="0.90" speed="6.46"/>
+        <maxDRAC time="79873.00" position="464.80,501.60" type="2" value="3.91" speed="9.79"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79871.00" end="79880.00" ego="bg_ws.21" foe="lorry_2">
+        <minTTC time="79873.00" position="479.80,501.60" type="2" value="2.78" speed="9.79"/>
+        <maxDRAC time="79873.00" position="479.80,501.60" type="2" value="1.76" speed="9.79"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79879.00" end="79890.00" ego="lorry_3" foe="bg_ws.21">
+        <minTTC time="79880.00" position="459.64,501.60" type="2" value="2.12" speed="15.17"/>
+        <maxDRAC time="79880.00" position="459.64,501.60" type="2" value="3.28" speed="15.17"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79871.00" end="79891.00" ego="lorry_2" foe="bg_ws.21">
+        <minTTC time="79873.00" position="479.80,501.60" type="3" value="2.78" speed="0.00"/>
+        <maxDRAC time="79873.00" position="479.80,501.60" type="3" value="1.76" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79873.00" end="79890.00" ego="lorry_2" foe="bg_sn.16">
+        <minTTC time="79876.00" position="498.40,500.40" type="10" value="1.75" speed="1.56"/>
+        <maxDRAC time="79877.00" position="498.40,500.40" type="10" value="1.67" speed="2.41"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79871.00" end="79893.00" ego="bg_ws.20" foe="bg_ws.21">
+        <minTTC time="79873.00" position="472.30,501.60" type="3" value="2.02" speed="0.00"/>
+        <maxDRAC time="79873.00" position="472.30,501.60" type="3" value="2.43" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79870.00" end="79893.00" ego="bg_wn.14" foe="bg_ws.21">
+        <minTTC time="79874.00" position="464.80,501.60" type="3" value="0.90" speed="0.00"/>
+        <maxDRAC time="79873.00" position="464.80,501.60" type="3" value="3.91" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79871.00" end="79893.00" ego="bg_ws.21" foe="bg_ws.20">
+        <minTTC time="79873.00" position="472.30,501.60" type="2" value="2.02" speed="9.79"/>
+        <maxDRAC time="79873.00" position="472.30,501.60" type="2" value="2.43" speed="9.79"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79879.00" end="79893.00" ego="bg_ws.21" foe="lorry_3">
+        <minTTC time="79880.00" position="459.64,501.60" type="3" value="2.12" speed="1.28"/>
+        <maxDRAC time="79880.00" position="459.64,501.60" type="3" value="3.28" speed="1.28"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79891.00" end="79924.00" ego="bg_sw.22" foe="bg_sn.16">
+        <minTTC time="79895.00" position="498.40,486.80" type="2" value="0.60" speed="4.68"/>
+        <maxDRAC time="79893.00" position="498.40,486.80" type="2" value="5.35" speed="13.13"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79891.00" end="79927.00" ego="bg_sn.16" foe="bg_sw.22">
+        <minTTC time="79895.00" position="498.40,486.80" type="3" value="0.60" speed="0.00"/>
+        <maxDRAC time="79893.00" position="498.40,486.80" type="3" value="5.35" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79907.00" end="79927.00" ego="bg_sn.17" foe="bg_sw.22">
+        <minTTC time="79911.00" position="498.40,479.30" type="2" value="0.68" speed="5.73"/>
+        <maxDRAC time="79909.00" position="498.40,479.30" type="2" value="4.86" speed="13.66"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79917.00" end="79930.00" ego="bg_sw.23" foe="bg_sn.17">
+        <minTTC time="79921.00" position="498.40,471.80" type="2" value="0.93" speed="4.56"/>
+        <maxDRAC time="79920.00" position="498.40,471.80" type="2" value="4.55" speed="8.95"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79918.00" end="79924.00" ego="bg_sw.23" foe="bg_sn.16">
+        <minTTC time="79919.00" position="498.40,486.80" type="2" value="2.63" speed="12.43"/>
+        <maxDRAC time="79918.00" position="498.40,486.80" type="2" value="2.78" speed="15.86"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79907.00" end="79931.00" ego="bg_sw.22" foe="bg_sn.17">
+        <minTTC time="79911.00" position="498.40,479.30" type="3" value="0.68" speed="0.00"/>
+        <maxDRAC time="79909.00" position="498.40,479.30" type="3" value="4.86" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79918.00" end="79934.00" ego="bg_sw.22" foe="bg_sw.23">
+        <minTTC time="79920.00" position="498.40,479.30" type="3" value="1.82" speed="0.00"/>
+        <maxDRAC time="79918.00" position="498.40,479.30" type="3" value="3.34" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79918.00" end="79934.00" ego="bg_sw.23" foe="bg_sw.22">
+        <minTTC time="79920.00" position="498.40,479.30" type="2" value="1.82" speed="8.95"/>
+        <maxDRAC time="79918.00" position="498.40,479.30" type="2" value="3.34" speed="15.86"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79908.00" end="79960.00" ego="bg_sn.16" foe="bg_sn.17">
+        <minTTC time="79910.00" position="498.40,486.80" type="3" value="1.79" speed="0.00"/>
+        <maxDRAC time="79909.00" position="498.40,486.80" type="3" value="3.49" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79918.00" end="79929.00" ego="bg_sn.16" foe="bg_sw.23">
+        <minTTC time="79919.00" position="498.40,486.80" type="3" value="2.63" speed="0.00"/>
+        <maxDRAC time="79918.00" position="498.40,486.80" type="3" value="2.78" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79908.00" end="79960.00" ego="bg_sn.17" foe="bg_sn.16">
+        <minTTC time="79910.00" position="498.40,486.80" type="2" value="1.79" speed="9.56"/>
+        <maxDRAC time="79909.00" position="498.40,486.80" type="2" value="3.49" speed="13.66"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79917.00" end="79932.00" ego="bg_sn.17" foe="bg_sw.23">
+        <minTTC time="79921.00" position="498.40,471.80" type="3" value="0.93" speed="0.00"/>
+        <maxDRAC time="79920.00" position="498.40,471.80" type="3" value="4.55" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79949.00" end="79969.00" ego="bg_wn.16" foe="bg_ws.23">
+        <minTTC time="79952.00" position="486.80,501.60" type="2" value="0.75" speed="6.35"/>
+        <maxDRAC time="79951.00" position="486.80,501.60" type="2" value="5.29" speed="10.85"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79949.00" end="79972.00" ego="bg_ws.23" foe="bg_wn.16">
+        <minTTC time="79952.00" position="486.80,501.60" type="3" value="0.75" speed="0.00"/>
+        <maxDRAC time="79951.00" position="486.80,501.60" type="3" value="5.29" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79952.00" end="79972.00" ego="bg_ws.24" foe="bg_wn.16">
+        <minTTC time="79956.00" position="479.30,501.60" type="2" value="0.71" speed="5.15"/>
+        <maxDRAC time="79955.00" position="479.30,501.60" type="2" value="5.27" speed="9.65"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79952.00" end="79976.00" ego="bg_wn.16" foe="bg_ws.24">
+        <minTTC time="79956.00" position="479.30,501.60" type="3" value="0.71" speed="0.00"/>
+        <maxDRAC time="79955.00" position="479.30,501.60" type="3" value="5.27" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79953.00" end="80010.00" ego="bg_ws.23" foe="bg_ws.24">
+        <minTTC time="79955.00" position="486.80,501.60" type="3" value="1.69" speed="0.00"/>
+        <maxDRAC time="79954.00" position="486.80,501.60" type="3" value="3.14" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79953.00" end="80010.00" ego="bg_ws.24" foe="bg_ws.23">
+        <minTTC time="79955.00" position="486.80,501.60" type="2" value="1.69" speed="9.65"/>
+        <maxDRAC time="79954.00" position="486.80,501.60" type="2" value="3.14" speed="12.77"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79923.00" end="80014.00" ego="bg_sw.24" foe="bg_sn.18">
+        <minTTC time="79964.00" position="498.40,486.19" type="2" value="1.39" speed="5.78"/>
+        <maxDRAC time="79964.00" position="498.40,486.19" type="2" value="1.40" speed="5.78"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79923.00" end="80017.00" ego="bg_sn.18" foe="bg_sw.24">
+        <minTTC time="79964.00" position="498.40,486.19" type="3" value="1.39" speed="1.87"/>
+        <maxDRAC time="79964.00" position="498.40,486.19" type="3" value="1.40" speed="1.87"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79978.00" end="80020.00" ego="bg_sn.18" foe="bg_sw.25">
+        <minTTC time="79980.00" position="498.40,486.80" type="3" value="1.78" speed="0.00"/>
+        <maxDRAC time="79979.00" position="498.40,486.80" type="3" value="3.66" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79994.00" end="80020.00" ego="bg_sn.18" foe="bg_sn.19">
+        <minTTC time="79996.00" position="498.40,486.80" type="3" value="2.51" speed="0.00"/>
+        <maxDRAC time="79995.00" position="498.40,486.80" type="3" value="2.34" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79993.00" end="80020.00" ego="bg_sn.19" foe="bg_sw.25">
+        <minTTC time="79997.00" position="498.40,471.80" type="2" value="0.65" speed="5.37"/>
+        <maxDRAC time="79996.00" position="498.40,471.80" type="2" value="5.10" speed="9.50"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79994.00" end="80020.00" ego="bg_sn.19" foe="bg_sn.18">
+        <minTTC time="79996.00" position="498.40,486.80" type="2" value="2.51" speed="9.50"/>
+        <maxDRAC time="79995.00" position="498.40,486.80" type="2" value="2.34" speed="12.49"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79994.00" end="80017.00" ego="bg_sn.19" foe="bg_sw.24">
+        <minTTC time="79996.00" position="498.40,479.30" type="2" value="1.72" speed="9.50"/>
+        <maxDRAC time="79995.00" position="498.40,479.30" type="2" value="3.02" speed="12.49"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80013.00" end="80023.00" ego="bg_sw.26" foe="bg_sn.19">
+        <minTTC time="80015.00" position="498.40,469.86" type="2" value="2.38" speed="13.06"/>
+        <maxDRAC time="80015.00" position="498.40,469.86" type="2" value="2.04" speed="13.06"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80013.00" end="80025.00" ego="bg_sn.19" foe="bg_sw.26">
+        <minTTC time="80015.00" position="498.40,469.86" type="3" value="2.38" speed="3.34"/>
+        <maxDRAC time="80015.00" position="498.40,469.86" type="3" value="2.04" speed="3.34"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79977.00" end="80046.00" ego="bg_sw.24" foe="bg_sw.25">
+        <minTTC time="79981.00" position="498.40,479.30" type="3" value="0.66" speed="0.00"/>
+        <maxDRAC time="79979.00" position="498.40,479.30" type="3" value="5.08" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79994.00" end="80024.00" ego="bg_sw.24" foe="bg_sn.19">
+        <minTTC time="79996.00" position="498.40,479.30" type="3" value="1.72" speed="0.00"/>
+        <maxDRAC time="79995.00" position="498.40,479.30" type="3" value="3.02" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79977.00" end="80046.00" ego="bg_sw.25" foe="bg_sw.24">
+        <minTTC time="79981.00" position="498.40,479.30" type="2" value="0.66" speed="5.80"/>
+        <maxDRAC time="79979.00" position="498.40,479.30" type="2" value="5.08" speed="13.99"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79978.00" end="80014.00" ego="bg_sw.25" foe="bg_sn.18">
+        <minTTC time="79980.00" position="498.40,486.80" type="2" value="1.78" speed="9.63"/>
+        <maxDRAC time="79979.00" position="498.40,486.80" type="2" value="3.66" speed="13.99"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="79993.00" end="80024.00" ego="bg_sw.25" foe="bg_sn.19">
+        <minTTC time="79997.00" position="498.40,471.80" type="3" value="0.65" speed="0.00"/>
+        <maxDRAC time="79996.00" position="498.40,471.80" type="3" value="5.10" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80041.00" end="80059.00" ego="bg_wn.18" foe="bg_ws.26">
+        <minTTC time="80044.00" position="486.80,501.60" type="2" value="0.85" speed="6.99"/>
+        <maxDRAC time="80043.00" position="486.80,501.60" type="2" value="4.58" speed="10.88"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80041.00" end="80062.00" ego="bg_ws.26" foe="bg_wn.18">
+        <minTTC time="80044.00" position="486.80,501.60" type="3" value="0.85" speed="0.00"/>
+        <maxDRAC time="80043.00" position="486.80,501.60" type="3" value="4.58" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80046.00" end="80062.00" ego="bg_ws.27" foe="bg_wn.18">
+        <minTTC time="80051.00" position="479.30,501.60" type="2" value="0.99" speed="3.21"/>
+        <maxDRAC time="80049.00" position="479.30,501.60" type="2" value="4.04" speed="10.09"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80047.00" end="80066.00" ego="bg_ws.26" foe="bg_ws.27">
+        <minTTC time="80049.00" position="486.80,501.60" type="3" value="1.99" speed="0.00"/>
+        <maxDRAC time="80049.00" position="486.80,501.60" type="3" value="2.53" speed="0.00"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80047.00" end="80066.00" ego="bg_ws.27" foe="bg_ws.26">
+        <minTTC time="80049.00" position="486.80,501.60" type="2" value="1.99" speed="10.09"/>
+        <maxDRAC time="80049.00" position="486.80,501.60" type="2" value="2.53" speed="10.09"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80046.00" end="80067.00" ego="bg_wn.18" foe="bg_ws.27">
+        <minTTC time="80051.00" position="479.30,501.60" type="3" value="0.99" speed="0.00"/>
+        <maxDRAC time="80049.00" position="479.30,501.60" type="3" value="4.04" speed="0.01"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80075.00" end="80087.00" ego="bg_ws.28" foe="bg_sn.21">
+        <minTTC time="80077.00" position="498.40,499.53" type="10" value="1.54" speed="4.36"/>
+        <maxDRAC time="80077.00" position="498.40,499.53" type="10" value="3.62" speed="4.36"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80042.00" end="80099.00" ego="bg_sn.21" foe="bg_sw.28">
+        <minTTC time="80080.00" position="498.40,486.79" type="3" value="0.69" speed="0.12"/>
+        <maxDRAC time="80080.00" position="498.40,486.79" type="3" value="2.89" speed="0.12"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80075.00" end="80083.00" ego="bg_sn.21" foe="bg_ws.28">
+        <minTTC time="80077.00" position="498.40,499.53" type="11" value="1.54" speed="12.28"/>
+        <maxDRAC time="80077.00" position="498.40,499.53" type="11" value="3.62" speed="12.28"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+    <conflict begin="80042.00" end="80099.00" ego="bg_sw.28" foe="bg_sn.21">
+        <minTTC time="80080.00" position="498.40,486.79" type="2" value="0.69" speed="4.10"/>
+        <maxDRAC time="80080.00" position="498.40,486.79" type="2" value="2.89" speed="4.10"/>
+        <PET time="NA" position="NA" type="NA" value="NA" speed="NA"/>
+    </conflict>
+</SSMLog>
