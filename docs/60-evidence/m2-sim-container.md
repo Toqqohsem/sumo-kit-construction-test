@@ -232,3 +232,332 @@ missing: 0, defaults differing: 0
 FAIL count 0; design-contradicting (a, b, c, g, j): []
 ```
 
+## Task 7: time convention
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_timewin.py -v`
+
+```
+
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /w/sim
+configfile: pyproject.toml
+collected 18 items
+
+sim/tests/unit/test_timewin.py ..................                        [100%]
+
+============================== 18 passed in 0.25s ==============================
+```
+
+## Task 8: seeded RNG helper
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_rng.py -v`
+
+```
+
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /w/sim
+configfile: pyproject.toml
+collected 8 items
+
+sim/tests/unit/test_rng.py ........                                      [100%]
+
+============================== 8 passed in 0.36s ===============================
+```
+
+## Task 9: run config, store and bundles
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_config.py sim/tests/unit/test_store.py sim/tests/unit/test_bundles.py`
+
+```
+
+All checks passed!
+..........................................                               [100%]
+42 passed in 2.50s
+```
+
+## Task 10: hooks, assembly and simkit assemble
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_assemble.py sim/tests/unit/test_hooks.py -v`
+
+```
+
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /w/sim
+configfile: pyproject.toml
+collected 18 items
+
+sim/tests/unit/test_assemble.py .............                            [ 72%]
+sim/tests/unit/test_hooks.py .....                                       [100%]
+
+============================== 18 passed in 2.00s ==============================
+```
+
+### Task 10: reviewed expected files
+
+The expected files were generated once (`SIMKIT_REGEN_EXPECTED=1`) and reviewed by hand. `sim/tests/unit/expected/session-xml/run.sumocfg`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+    <input>
+        <net-file value="inputs/net/net.net.xml.gz"/>
+        <route-files value="inputs/world/routes.rou.xml.gz"/>
+        <additional-files value="edgedata.add.xml,gates.add.xml"/>
+    </input>
+    <output>
+        <tripinfo-output value="tripinfo.xml"/>
+        <tripinfo-output.write-unfinished value="true"/>
+        <statistic-output value="stats.xml"/>
+    </output>
+    <time>
+        <begin value="79200"/>
+        <end value="80100"/>
+    </time>
+    <report>
+        <no-step-log value="true"/>
+    </report>
+    <random_number>
+        <seed value="1"/>
+    </random_number>
+</sumoConfiguration>
+```
+
+`sim/tests/unit/expected/session-xml/gates.add.xml`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<additional xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/additional_file.xsd">
+    <laneAreaDetector id="gate.east.a1" lanes="CG_0" pos="315.60" endPos="435.60" period="300" file="gate_queue.xml"/>
+</additional>
+```
+
+`sim/tests/unit/expected/world/world.sumocfg`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+    <input>
+        <net-file value="inputs/net.net.xml.gz"/>
+        <route-files value="inputs/routes.rou.xml.gz"/>
+        <additional-files value="edgedata.add.xml"/>
+    </input>
+    <output>
+        <tripinfo-output value="tripinfo.xml"/>
+        <vehroute-output value="vehroutes.xml"/>
+        <vehroute-output.exit-times value="true"/>
+        <statistic-output value="stats.xml"/>
+    </output>
+    <time>
+        <begin value="79200"/>
+        <end value="80100"/>
+    </time>
+    <report>
+        <no-step-log value="true"/>
+    </report>
+    <mesoscopic>
+        <mesosim value="true"/>
+        <meso-junction-control value="true"/>
+    </mesoscopic>
+    <random_number>
+        <seed value="1"/>
+    </random_number>
+</sumoConfiguration>
+```
+
+## Task 11: fixtures from simkit-assembled configs
+
+Command: `docker build -q -t simkit:dev sim && bash sim/tools/golden_store.sh <store> && docker run --rm --network none -v <store>:/data -v "$PWD/sim/tools:/t:ro" -v "$PWD/sim/tests/fixtures/sumo-1.28.0:/f:ro" simkit:dev python /t/check_fixtures.py /data /f` (final run, after the free-flow probe got `departSpeed="0"` and the fixtures were re-recorded; see docs/50 task 17).
+
+```
+OK  meso-w1: recorded a8ecf89fadb5977d, fresh a8ecf89fadb5977d, committed a8ecf89fadb5977d (packaged)
+OK  w1-overload-xml: recorded 92634c6c3acaf7ea, fresh 92634c6c3acaf7ea, committed 92634c6c3acaf7ea (packaged)
+OK  w1-parquet: recorded 9c472e401cd2a03b, fresh 9c472e401cd2a03b, committed 9c472e401cd2a03b (parquet.yaml)
+OK  w1-ssm-xml: recorded d0a8bccd41fd253d, fresh d0a8bccd41fd253d, committed d0a8bccd41fd253d (ssm.yaml)
+OK  w1-xml: recorded 92634c6c3acaf7ea, fresh 92634c6c3acaf7ea, committed 92634c6c3acaf7ea (packaged)
+```
+
+## Task 12: runner and provenance
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_runner.py sim/tests/unit/test_provenance.py -v`
+
+```
+
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /w/sim
+configfile: pyproject.toml
+collected 11 items
+
+sim/tests/unit/test_runner.py ....                                       [ 36%]
+sim/tests/unit/test_provenance.py .......                                [100%]
+
+============================== 11 passed in 3.25s ==============================
+```
+
+## Task 13: output readers, normalisation, writer and row hash
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_outputs.py -v -s`
+
+```
+
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /w/sim
+configfile: pyproject.toml
+collected 11 items
+
+sim/tests/unit/test_outputs.py ...xml vs parquet: 4 values differ by 0.01
+........
+
+============================== 11 passed in 1.08s ==============================
+```
+
+## Task 14: integrity checks and quality gate
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_integrity.py sim/tests/unit/test_gate.py -v`
+
+```
+
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /w/sim
+configfile: pyproject.toml
+collected 24 items
+
+sim/tests/unit/test_integrity.py ...............                         [ 62%]
+sim/tests/unit/test_gate.py .........                                    [100%]
+
+============================== 24 passed in 1.59s ==============================
+```
+
+## Task 15: run record and logs
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_record.py sim/tests/unit/test_logs.py -v`
+
+```
+
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /w/sim
+configfile: pyproject.toml
+collected 6 items
+
+sim/tests/unit/test_record.py ...                                        [ 50%]
+sim/tests/unit/test_logs.py ...                                          [100%]
+
+============================== 6 passed in 2.30s ===============================
+```
+
+## Task 16: simkit run end to end on the host
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_cli_run.py -v`
+
+```
+
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /w/sim
+configfile: pyproject.toml
+collected 16 items
+
+sim/tests/unit/test_cli_run.py ................                          [100%]
+
+============================== 16 passed in 6.94s ==============================
+```
+
+## Task 17: golden tests in the image
+
+Command (CI's exact step): `docker build -t simkit:ci sim && docker run --rm simkit:ci pytest -m golden`. Build progress lines are omitted.
+
+```
+testpaths: tests
+collected 192 items / 185 deselected / 7 selected
+
+tests/golden/test_golden.py ..
+[golden 3] XML vs Parquet: 4 differing values [('edgedata', 'distance', 2436.09, 2436.08), ('gate_queue', 'max_jam_length_in_meters', 49.5, 49.51), ('gate_queue', 'jam_length_in_meters_sum', 9563.45, 9563.46), ('gate_queue', 'max_jam_length_in_meters', 50.8, 50.81)]
+.....                                      [100%]
+
+=============================== warnings summary ===============================
+../../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:487
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:487: PytestCacheWarning: could not create cache path /opt/simkit/.pytest_cache/v/cache/nodeids: [Errno 13] Permission denied: '/opt/simkit/pytest-cache-files-etfuo50q'
+    config.cache.set("cache/nodeids", sorted(str(n) for n in self.cached_nodeids))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 7 passed, 185 deselected, 1 warning in 7.54s =================
+```
+
+The pytest cache warning above came from the run before `PYTEST_ADDOPTS="-p no:cacheprovider"` was added to the image. The task 20 run shows the step without it.
+
+## Task 18: local run with no network
+
+Command: `docker build -q -t simkit:dev sim && bash sim/tools/golden_store.sh <store> && docker run --rm --network none --user "$(id -u):$(id -g)" -v <store>:/data -e SIMKIT_IMAGE_DIGEST=local simkit:dev simkit run --store file:///data --study-id golden --variant-id "$(cat <store>/golden-variant-id)"`
+
+```
+sha256:5d595c64f6d057d7071ac713ef01a2fbdaeba16ed4b2cc9deac97db6d9a6b459
+golden store at C:/Users/hpvic/AppData/Local/Temp/claude/s/819874446526/scratchpad/simstore (main variant fe241ffbd111)
+{"ts":"2026-12-03T07:24:19.291Z","level":"info","event":"run_started","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","simkit_version":"0.1.0","sumo_version":"1.28.0","begin_s":79200,"end_s":80100,"run_config_source":"packaged","output_path":"xml"}
+{"ts":"2026-12-03T07:24:20.226Z","level":"info","event":"run_completed","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","valid":true,"failed_checks":[],"counts":{"loaded":113,"inserted":113,"running":8,"waiting":0,"teleports":0,"collisions":0,"sumo_warnings":0,"teleport_warnings":0},"rows":{"tripinfo":113,"edgedata":36,"gate_queue":3,"stats":1},"sumo_wall_s":0.741,"total_wall_s":1.643}
+exit=0
+```
+
+Store contents afterwards: `results/{edgedata,gate_queue,stats,tripinfo}/study_id=golden/fe241ffbd111.parquet` and `runs/study_id=golden/fe241ffbd111.json` (valid: true, image digest "local", rows tripinfo 113, edgedata 36, gate_queue 3, stats 1).
+
+## Task 19: measurements
+
+Command: `docker build -q -t simkit:dev sim && docker run --rm --network none -v "$PWD/sim/bench:/bench:ro" simkit:dev sh -c 'sh /bench/build_bench.sh /tmp/bench && python /bench/run_bench.py /tmp/bench'`. Hardware: AMD Ryzen 5 8645HS (6 cores, 12 threads), 15.3 GB RAM; Docker Desktop VM with 12 CPUs and 7.4 GiB. Total wall time 23 min.
+
+```
+attempt 1: period 0.2 s, 18001 trips, peak running 2017
+{"period_s": 0.2, "peak_running": 2017, "trips": 18001, "grid": "12x12, 250 m, 2 lanes, 13.89 m/s", "seed": 42}
+benchmark: {'period_s': 0.2, 'peak_running': 2017, 'trips': 18001, 'grid': '12x12, 250 m, 2 lanes, 13.89 m/s', 'seed': 42}
+  base run: inserted 17993, waiting 3, teleports 0
+sublane off            wall/sim-hour    46.1 s  RTF   78.0  peak RSS   105.0 MB  runs [69.9, 44.0, 46.1]
+sublane 0.9 m          wall/sim-hour    80.0 s  RTF   45.0  peak RSS   108.0 MB  runs [82.9, 80.0, 75.9]
+sublane 0.45 m         wall/sim-hour    87.9 s  RTF   40.9  peak RSS   109.6 MB  runs [87.9, 87.9, 91.8]
+SSM on every vehicle   wall/sim-hour   208.1 s  RTF   17.3  peak RSS   405.1 MB  runs [199.9, 214.3, 208.1]
+overhead vs sublane off, sublane 0.9 m: 1.74x
+overhead vs sublane off, sublane 0.45 m: 1.91x
+overhead vs sublane off, SSM on every vehicle: 4.51x
+XML-to-Parquet conversion (tripinfo, edgedata, stats), median of 3: 0.83 s
+{"xml_to_parquet_s": 0.83, "sublane off": {"wall_s_per_sim_hour": 46.1, "real_time_factor": 78.0, "peak_rss_mb": 105.0, "runs_wall_s": [69.9, 44.0, 46.1]}, "sublane 0.9 m": {"wall_s_per_sim_hour": 80.0, "real_time_factor": 45.0, "peak_rss_mb": 108.0, "runs_wall_s": [82.9, 80.0, 75.9]}, "sublane 0.45 m": {"wall_s_per_sim_hour": 87.9, "real_time_factor": 40.9, "peak_rss_mb": 109.6, "runs_wall_s": [87.9, 87.9, 91.8]}, "SSM on every vehicle": {"wall_s_per_sim_hour": 208.1, "real_time_factor": 17.3, "peak_rss_mb": 405.1, "runs_wall_s": [199.9, 214.3, 208.1]}}
+```
+
+## Task 20: CI-equivalent run
+
+CI's host steps (`pip install -e "sim[dev]" && ruff check sim && pytest sim/tests -m "not golden"`) through `bash sim/tools/host_checks.sh`, in python:3.12-slim:
+
+```
+
+All checks passed!
+........................................................................ [ 38%]
+........................................................................ [ 77%]
+.........................................                                [100%]
+185 passed, 7 deselected in 16.85s
+```
+
+CI's golden step (`docker build -t simkit:ci sim && docker run --rm simkit:ci pytest -m golden`), then the final compressed image size (`docker save simkit:ci | gzip -c | wc -c`):
+
+```
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/dqtwpnc2cz75nnodi0sm136ns
+testpaths: tests
+collected 192 items / 185 deselected / 7 selected
+
+tests/golden/test_golden.py ..
+[golden 3] XML vs Parquet: 4 differing values [('edgedata', 'distance', 2436.09, 2436.08), ('gate_queue', 'max_jam_length_in_meters', 49.5, 49.51), ('gate_queue', 'jam_length_in_meters_sum', 9563.45, 9563.46), ('gate_queue', 'max_jam_length_in_meters', 50.8, 50.81)]
+.....                                      [100%]
+
+====================== 7 passed, 185 deselected in 10.66s ======================
+compressed size: 351597079
+```
+

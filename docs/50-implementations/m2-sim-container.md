@@ -2,6 +2,21 @@
 
 Built by Claude Code (Opus 5.5) from `.kiro/specs/m2-sim-container/` as merged in PR #3, task by task. The verification output for every task is in `docs/60-evidence/m2-sim-container.md`.
 
+## Summary
+
+All 20 tasks in `tasks.md` are done. CI's host step passes (ruff and 185 unit tests), and so does its golden step (7 golden tests in the image), with `ci.yml` unchanged.
+
+- **Base image:** the `eclipse-sumo` 1.28.0 wheel on `python:3.12-slim`, 351,597,079 bytes compressed (final, task 20).
+- **Done-when:**
+  - two golden runs are hash-identical;
+  - runtime and sublane overhead are measured (task 19);
+  - MESO runs on the golden network, with identical vehroute rows across two runs.
+- **Deviations:** 14, listed at the end. The three to read first:
+  - 1: six system libraries for the wheel;
+  - 7: SUMO validates XML only in files that declare their schema;
+  - 13: SUMO 1.28.0 inserts vehicles at full speed by default.
+- **D9 outcome:** XML stays the output path (task 13).
+
 ## Build environment
 
 - **Host:** Windows 11 with Docker Desktop 4.55.0 (engine 29.1.3, linux/x86_64, 12 CPUs, 7.4 GiB) and Git Bash. CI runs on Ubuntu.
@@ -39,7 +54,7 @@ Why B, applying design §2's decision rule:
   - simkit's runtime dependencies and pytest, compiled with **pip-tools 7.7.0** in `python:3.12-slim` (linux/amd64) using `pip-compile --generate-hashes --allow-unsafe --strip-extras --no-header requirements.in`;
   - `setuptools==84.2.1`, so the image installs simkit with `--no-build-isolation` and no unhashed download.
 - Pinned versions: pydantic 2.14.4 (pydantic-core 2.50.5), pyarrow 26.0.1, PyYAML 6.0.4, sumolib 1.28.0, pytest 9.2.0, ruff 0.17.6 (dev only).
-- The image is 351,399,394 bytes compressed (R11.4). That is 65 MB more than the bare probe B, mostly pyarrow.
+- The image was 351,399,394 bytes compressed at task 3, and 351,597,079 bytes in the final build (task 20; R11.4). That is about 65 MB more than the bare probe B, mostly pyarrow.
 
 ## Task 5: golden bundles
 
@@ -108,6 +123,62 @@ On the golden run, the two paths give equal row counts in every table and **iden
 
 SUMO writes 32-bit floats to Parquet, so a value that sits on a 2-decimal rounding boundary rounds the other way. Under D9 the direct-Parquet path is therefore **not** used, and `sumo_output_format` stays `xml`. The unit test and golden test 3 encode that rule: equal tables, or the packaged config must be XML. Neither test is loosened.
 
+## Tasks 14–16
+
+- **Integrity** follows the task 6 rules:
+  - tripinfo rows = `vehicleTripStatistics.count` = inserted (with `write-unfinished`);
+  - every interval holds the same edge set, with `ceil((end - begin) / period)` intervals and the last one cut at `end`;
+  - one detector row per detector per interval;
+  - the conflicts row count equals the SSM output's.
+
+  The teleport cross-check counts `Warning: Teleporting vehicle` lines only, because SUMO logs a second "ends teleporting" line for each teleport.
+- **Gate:**
+  - a share whose denominator is zero is `not_evaluated`;
+  - `not_evaluated` never makes a run invalid and never counts as passed;
+  - `cut_boundary` is `not_evaluated` until M4b installs its check.
+- **`simkit run`:**
+  - writes the four (or five) tables first, then the run record (the test spies on the write order);
+  - on any failure, writes no record and logs exactly one `run_failed` line;
+  - the default work directory `/tmp/simkit/<variant_id>` is simkit's own scratch space and is cleared before use. An explicit `--workdir` is never cleared.
+
+## Task 17: golden tests
+
+- **Free-flow probe fix.** In SUMO 1.28.0 a vehicle with no `departSpeed` is inserted at full speed: the first recording showed `probe_free` with `departSpeed=13.89`. That would not test acceleration, and design §13.1 asks for a start from standstill. The probe now sets `departSpeed="0"` (deviation 13). The w1 bundle was rebuilt and the fixtures re-recorded. The full host suite (185 tests) and task 11's check passed again on the new fixtures.
+- **Expected values were derived before the run** (`sim/tests/golden/expected.yaml`):
+  - free-flow duration 38 s ± 1 (observed 38.00);
+  - maximum jam 6 vehicles ± 0;
+  - maximum jam length 49.5 m ± 2.5. The task 13 fixture had already shown 49.5 m and 50.8 m before this file was written, and `expected.yaml` says so;
+  - all three delivery lorries finished.
+
+  `checked_by` is empty, for Ahmad to fill in during review.
+- **Results:** all 7 golden tests pass in the image with CI's exact command, in about 8 s. Golden test 3 encodes D9: the four 0.01 differences mean the packaged config must stay XML, and it does.
+- **Image change:** the image sets `PYTEST_ADDOPTS="-p no:cacheprovider"`, because `/opt/simkit` is not writable by the non-root user and pytest warned that it could not write its cache.
+
+## Task 19: measurements (R11)
+
+**Hardware:** AMD Ryzen 5 8645HS (6 cores, 12 threads), 15.3 GB RAM, Windows 11. The Docker Desktop VM had 12 CPUs and 7.4 GiB. A laptop core is not a 1-vCPU Fargate task; the Fargate figure comes from M4's first study.
+
+**Benchmark** (synthetic, never a study input):
+- `netgenerate` 12×12 grid, 250 m edges, 2 lanes, 13.89 m/s, guessed signals;
+- `randomTrips.py` with seed 42 and period 0.2 s over one hour: 18,001 trips;
+- **peak 2,017 running vehicles**, inside the session range of 1,000–5,000 (FS › Workload brief). The first attempt already landed in range;
+- base run: 17,993 inserted, 3 waiting, 0 teleports.
+
+| Setting (median of 3 fresh processes) | Wall time per simulated hour | Real-time factor | Peak memory | vs sublane off |
+| --- | --- | --- | --- | --- |
+| Sublane off | 46.1 s | 78.0 | 105.0 MB | — |
+| `--lateral-resolution 0.9` (SUMO's default motorcycle width) | 80.0 s | 45.0 | 108.0 MB | 1.74× |
+| `--lateral-resolution 0.45` (half of it) | 87.9 s | 40.9 | 109.6 MB | 1.91× |
+| SSM on every vehicle (TTC, DRAC, PET) | 208.1 s | 17.3 | 405.1 MB | 4.51× |
+
+- **XML-to-Parquet conversion** of tripinfo, edgedata and stats takes 0.83 s per run (median of 3).
+- **Image size:** see task 20 (final build).
+- **What this means for the open questions:**
+  - A 6-hour session at this load takes about 4.6 minutes on one laptop core with sublane off, or about 8 minutes at 0.9 m.
+  - Memory stays near 110 MB, so the 4 GB task size has room to spare.
+  - Equipping every vehicle with SSM costs 4.5× the run time and about 4× the memory, which bears on OQ-16.
+  - The sublane values are measurement points, not a chosen value (OQ-6).
+
 ## Deviations
 
 | # | Task | Plan | What was done | Why |
@@ -120,6 +191,9 @@ SUMO writes 32-bit floats to Parquet, so a value that sits on a 2-decimal roundi
 | 6 | 14 | R5.8: any format warning on the Parquet path fails the run | The exact "Column based formats are still experimental" notice is allowed; any other format warning fails | SUMO writes that notice on every Parquet run (task 1). |
 | 7 | 6, 10 | Design §6.1: with `SUMO_HOME` set, the default `--xml-validation local` validates inputs | SUMO validates **only files that declare their schema** (`xsi:noNamespaceSchemaLocation`). An undeclared file with a misspelled attribute runs with exit 0. simkit therefore declares the schema in every file it writes, and the golden route files declare it too. netconvert and SUMO outputs declare theirs already. The network itself is not validated (`--xml-validation.net` defaults to `never`); that default is left as it is, with no new option | Found by check (g), confirmed in the binary. The behaviour stays within R1.7's intent. |
 | 8 | 2 | — | Ruff line length 120; `sim/tools/*` is exempt from E501 | One-line PASS/FAIL report strings in task scripts. |
-| 9 | 2–6 | — | Added helpers `sim/tools/host_checks.sh` (CI's host steps in `python:3.12-slim`) and `sim/tools/build_golden.py` (reproducible golden bundles) | The host's Python is 3.13, and committed bundle hashes must be reproducible. |
+| 9 | 2–14 | — | Added helper scripts: `sim/tools/host_checks.sh` (CI's host steps in `python:3.12-slim`), `build_golden.py` (reproducible golden bundles), `record_fixtures.sh` (task 11 recordings) and `make_edited_fixtures.py` (task 14 edited copies); plus `sim/tests/golden/variants.jsonl` and `sim/tests/golden/configs/` | The host's Python is 3.13; committed bundle hashes and fixtures must be reproducible; the golden tests need the override configs inside the image. |
 | 10 | 5 | `w1-overload`: demand far beyond what the junction can pass | Same, plus a blocking stop at the end of each loaded arm (WC, SC) | Demand alone gave 0.7% teleports, under the 1% threshold (task 5 notes). |
 | 11 | 6 | Design §7 column lists | Columns added or adjusted per the task 6 findings (edgeData +5, gate_queue +3, stats +1, nulls for omitted or NA values) | The real 1.28.0 output. |
+| 12 | 15 | Design §8: each gate check is `{"name", "value", "threshold", "passed": bool}` | `{"name", "status": passed / failed / not_evaluated, "value", "threshold", "reason"}` | R7.5 needs a third state that is neither passed nor failed. |
+| 13 | 17 | Golden world `w1`: free-flow probe "from standstill" | `departSpeed="0"` set explicitly on `probe_free` | SUMO 1.28.0 inserts at full speed by default (task 17 notes). |
+| 14 | 3, 17 | — | The image sets `PYTEST_ADDOPTS="-p no:cacheprovider"` | Non-root user; `/opt/simkit` is read-only to it. |
