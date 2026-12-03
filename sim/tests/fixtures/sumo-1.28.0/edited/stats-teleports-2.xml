@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-12-03T07:07:10.917005+00:00 by Eclipse SUMO sumo 1.28.0
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+
+    <input>
+        <net-file value="inputs/net/net.net.xml.gz"/>
+        <route-files value="inputs/world/routes.rou.xml.gz"/>
+        <additional-files value="edgedata.add.xml,gates.add.xml"/>
+    </input>
+
+    <output>
+        <tripinfo-output value="tripinfo.xml"/>
+        <tripinfo-output.write-unfinished value="true"/>
+        <statistic-output value="stats.xml"/>
+    </output>
+
+    <time>
+        <begin value="79200"/>
+        <end value="80100"/>
+    </time>
+
+    <report>
+        <no-step-log value="true"/>
+    </report>
+
+    <random_number>
+        <seed value="1"/>
+    </random_number>
+
+</sumoConfiguration>
+-->
+
+<statistics xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/statistic_file.xsd">
+    <performance clockBegin="1796281630.92" clockEnd="1796281631.02" clockDuration="0.10" traciDuration="0.00" realTimeFactor="8653.85" vehicleUpdatesPerSecond="113067.31" personUpdatesPerSecond="0.00" begin="79200.00" end="80100.00" duration="900.00"/>
+    <vehicles loaded="113" inserted="113" running="8" waiting="0"/>
+    <teleports total="2" jam="2" yield="0" wrongLane="0"/>
+    <safety collisions="0" emergencyStops="0" emergencyBraking="0"/>
+    <persons loaded="0" running="0" jammed="0"/>
+    <personTeleports total="0" abortWait="0" wrongDest="0"/>
+    <vehicleTripStatistics count="113" routeLength="957.38" speed="10.76" duration="104.06" waitingTime="21.97" timeLoss="30.94" departDelay="0.50" departDelayWaiting="0.00" totalTravelTime="11759.00" totalDepartDelay="57.00"/>
+    <pedestrianStatistics number="0" routeLength="0.00" duration="0.00" timeLoss="0.00"/>
+    <rideStatistics number="0"/>
+    <transportStatistics number="0"/>
+</statistics>

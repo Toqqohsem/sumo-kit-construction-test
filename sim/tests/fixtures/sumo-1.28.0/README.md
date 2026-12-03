@@ -26,4 +26,17 @@ docker run --rm --network none -v <store>:/data -v "$PWD/sim/tests/fixtures/sumo
 
 ## Edited copies (`edited/`)
 
-Copies of the files above with values edited to cross a threshold or break a shape rule, for the integrity and gate tests (task 14). Each file is named for its edit. These are not SUMO output.
+Copies of the files above with values edited to cross a threshold or break a shape rule, for the integrity and gate tests (task 14). Each file is named for its edit. These are not SUMO output. `sim/tools/make_edited_fixtures.py` regenerates them.
+
+| File | Made from | Edit |
+| --- | --- | --- |
+| `stats-teleports-2.xml` | `w1-xml/stats.xml` | teleports total and jam = 2 (2/113 = 1.8%, over 1%) |
+| `stats-teleports-1.xml` | `w1-xml/stats.xml` | teleports total and jam = 1 (0.9%, under 1%) |
+| `stats-waiting-10.xml` | `w1-xml/stats.xml` | vehicles waiting = 10 (10/123 = 8.1%, over 2%) |
+| `stats-collisions-1.xml` | `w1-xml/stats.xml` | collisions = 1 |
+| `stats-inserted-0.xml` | `w1-xml/stats.xml` | inserted = 0 and running = 0 |
+| `tripinfo-one-row-removed.xml` | `w1-xml/tripinfo.xml` | first `<tripinfo>` removed |
+| `edgedata-one-edge-removed.xml` | `w1-xml/edgedata.xml` | first `<edge>` removed |
+| `gate_queue-one-interval-removed.xml` | `w1-xml/gate_queue.xml` | first `<interval>` removed |
+| `sumo-parquet-format-warning.log` | `w1-parquet/sumo.log` | one extra Parquet format warning appended |
+| `sumo-teleport-warning-missing.log` | `w1-overload-xml/sumo.log` | one "Teleporting vehicle" line reworded |
