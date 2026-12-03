@@ -167,6 +167,32 @@ def test_meso_routes_load_as_session_routes(tmp_path):
     assert loaded == len(vehroute.rows(work / "vehroutes.xml"))
 
 
+# 6c. A hook-added route file out of departure order: real SUMO skips the vehicle with only a warning, and the
+#     run fails with exit 5 instead of completing without it (deviation 20)
+def test_vehicle_skipped_by_real_sumo_is_exit_5(tmp_path, monkeypatch, capsys):
+    import gzip
+
+    from simkit import hooks, integrity
+
+    def unsorted_cut(run_input, ctx, net):
+        text = gzip.decompress(ctx.inputs.routes_path.read_bytes()).decode()
+        assert 'depart="79850"' in text
+        path = ctx.workdir / "unsorted.rou.xml"  # lorry_3 at 79600, after lorry_2 at 79800
+        path.write_text(text.replace('depart="79850"', 'depart="79600"'), encoding="utf-8")
+        return [path]
+
+    monkeypatch.setattr(hooks, "cut", unsorted_cut)
+    v = golden_variant()
+    code, _, rec, work = run(tmp_path, "unsorted", v)
+    skipped = [ln for ln in (work / "sumo.log").read_text().splitlines() if integrity.SKIPPED_VEHICLE.match(ln)]
+    events = [json.loads(ln) for ln in capsys.readouterr().out.splitlines() if ln.startswith("{")]
+    print("\n".join(skipped))  # SUMO 1.28.0's own line, shown by pytest -rP
+    assert skipped and "'lorry_3'" in skipped[0]
+    assert code == 5 and rec is None
+    failed = next(e for e in events if e["event"] == "run_failed")
+    assert failed["exit_code"] == 5 and "out of departure order" in failed["reason"]
+
+
 # 7. SSM on: the conflicts table matches its schema and the SSM output's conflict count (R10.7)
 def test_ssm_conflicts_table(tmp_path):
     v = golden_variant()

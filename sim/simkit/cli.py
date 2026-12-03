@@ -150,7 +150,10 @@ def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | 
         log.event("run_failed", level="error", **fields)
         return exc.exit_code
     except Exception as exc:  # a bug: report it in the same shape, exit 1
-        log.event("run_failed", level="error", exit_code=1, **{"class": "bug"}, reason=f"{type(exc).__name__}: {exc}")
+        fields = {"exit_code": 1, "class": "bug", "reason": f"{type(exc).__name__}: {exc}"}
+        if work is not None:
+            fields["workdir"] = str(work)  # kept, like any failed run's folder
+        log.event("run_failed", level="error", **fields)
         return 1
 
 

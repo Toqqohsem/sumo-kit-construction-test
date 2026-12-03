@@ -4,7 +4,7 @@ Built by Claude Code (Opus 5.5) from `.kiro/specs/m2-sim-container/` as merged i
 
 ## Summary
 
-All 20 tasks in `tasks.md` are done. CI's host step passes (ruff and the unit tests), and so does its golden step (8 golden tests in the image), with `ci.yml` unchanged. The final counts are in docs/60 › Review follow-up › Final runs.
+All 20 tasks in `tasks.md` are done. CI's host step passes (ruff and the unit tests), and so does its golden step (9 golden tests in the image), with `ci.yml` unchanged. These are local runs of the same commands; the final output is in docs/60 › "Final runs after the PR #8 review fixes".
 
 - **Base image:** the `eclipse-sumo` 1.28.0 wheel on `python:3.12-slim`, 351,597,079 bytes compressed (final, task 20).
 - **Done-when:**
@@ -186,8 +186,8 @@ The second Kiro review read the code more closely. These defects were fixed; eac
 - **World routes could not load back into a session** (deviation 15). SUMO writes vehroute output in arrival order, so loading it as session routes skipped 24 of 106 vehicles with only "should be sorted" warnings (docs/60). The world config now sets `--vehroute-output.sorted true` (a new SUMO option, default false). Golden test 6b proves the MESO output loads as session routes with nothing skipped.
 - **Unsorted route files are refused** (exit 2). SUMO skips out-of-order vehicles with only a warning.
 - **Departures before the session's begin are counted.** SUMO drops them with no warning at all: 42 of 113 for a window starting at 22:05 on `w1` (docs/60). The number goes into `inputs.world.departures_before_begin` in the run record, and into a `warning` log line. This is OQ-1 (no warm-up) made visible, not solved.
-- **Default work folder** (deviation 16). It is now a fresh temporary folder per run, instead of `/tmp/simkit/<variant_id>`, which was cleared at start; variant ids repeat across studies, so two runs on one host could have deleted each other's scratch files. The folder is removed after a completed run, and kept after a failure, with its path in the `run_failed` log line. Its name comes from `tempfile.mkdtemp`, which uses an unseeded random suffix. That name never reaches an output (all config paths are relative), so AGENTS §4 holds in effect, though not to the letter.
-- **Skipped vehicles fail the run.** If SUMO logs "Route file should be sorted by departure time" for any input, including files that hooks add later (M4b's cut, M5b's deliveries), the run exits 5: SUMO skipped vehicles. Before, the warning was only counted.
+- **Default work folder** (deviation 16). It is now a fresh temporary folder per run, instead of `/tmp/simkit/<variant_id>`, which was cleared at start; variant ids repeat across studies, so two runs on one host could have deleted each other's scratch files. The folder is removed after a completed run, and kept after a failure, with its path in the `run_failed` log line. Its name comes from `tempfile.mkdtemp`, which uses an unseeded random suffix. A unit test runs one variant twice with the default folder: the two folders differ, and the run records are identical apart from timing, so the name reaches no record field. It does reach the `run_failed` log line; whether that is acceptable under AGENTS §4 is question 2 under "Review of PR #8".
+- **Skipped vehicles fail the run.** If SUMO logs "Route file should be sorted by departure time" for any input, including files that hooks add later (M4b's cut, M5b's deliveries), the run exits 5: SUMO skipped vehicles. Before, the warning was only counted. Golden test 6c proves it with real SUMO 1.28.0 and a hook-added file (docs/60).
 - **Halting-speed threshold.** The record now holds SUMO's exact 5/3.6 m/s, not 1.39.
 - **SSM results are marked uncalibrated** (deviation 17): `sumo.ssm_results` is `off` or `uncalibrated`, as sumo.md › Outputs requires until OQ-16 is answered.
 - **ECS metadata** (deviation 18): up to 3 attempts, with a short backoff, before exit 3.
@@ -207,6 +207,22 @@ The second Kiro review read the code more closely. These defects were fixed; eac
 - The benchmark has passenger cars only (`randomTrips.py` defaults), so the sublane overhead was measured with no motorcycles to filter.
 - The ~110 MB peak comes from a synthetic grid with traffic ramping up from empty.
 - Neither figure sizes a real Klang Valley session or a Fargate task; that is M4's first study.
+
+## Review of PR #8 (Kiro, Claude Opus 5.5)
+
+Fixed. None of these changes the plan, so none is a new deviation:
+
+- **A crash (exit 1) now names its work folder** in the `run_failed` line, like every other failure. Before, the folder was kept but nothing said where.
+- **The work-folder test checks the real risk.** The old test put a sentinel at the old fixed path, which the new code never uses, so it would have passed with a fixed folder name. The new test runs the same variant twice with the default folder and asserts two different folders, both removed, and identical records. With the code deliberately changed to a fixed name, it fails (docs/60).
+- **The skipped-vehicle guard is tested against real SUMO** (golden test 6c). A hook returns the world's routes with `lorry_3` moved out of order. SUMO 1.28.0 skips it with the warning the guard matches, and the run exits 5 with no record. The unit test fed a hand-written line; this one uses SUMO's own (docs/60).
+- **Test names in the evidence.** The final unit run in docs/60 is now verbose, so each task's tests appear by name.
+
+Needs attention (AGENTS §6.3). These are Ahmad's calls; nothing below was changed:
+
+1. **Deviations 15–20 were made, then recorded.** §6.3 says to stop and ask first. Each is listed with its reason in the table below; approve or reverse each.
+2. **The work folder's name is random.** `tempfile.mkdtemp` picks an unseeded suffix. It keeps two runs of the same variant on one host apart, and it reaches no output or record field, but it does appear in the `run_failed` log line. Is that acceptable under AGENTS §4, or should the folder take a fixed name from study id and variant id and refuse to start when that folder already exists?
+3. **Two run-record fields are optional under `schema_version: 1`** (deviation 17). A missing `sumo.ssm_results` validates, and `null` in `inputs.world.departures_before_begin` cannot say whether the count was not computed or could not be counted (a probability flow). The alternative is to make both required and bump to `schema_version: 2`.
+4. **Exit 5 on a skipped vehicle stops a whole sweep** (deviation 20) if a hook writes an unsorted file for every variant: retries repeat the same failure, and the map's tolerated failure percentage is exceeded. Keep exit 5, which makes M4b and M5b sort their files, or mark such a run invalid through the gate instead?
 
 ## Deviations
 
