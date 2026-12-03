@@ -24,6 +24,8 @@ ALLOWED_FORMAT_NOTICE = (
 )
 FORMAT_WARNING = re.compile(r"Warning:.*\b(column|format|parquet|csv)\b", re.IGNORECASE)
 TELEPORT_WARNING = re.compile(r"^Warning: Teleporting vehicle ")
+# SUMO skips a vehicle that is out of departure order and only warns: that is lost input, so it fails the run.
+SKIPPED_VEHICLE = re.compile(r"^Warning: Route file should be sorted by departure time")
 
 
 @dataclass
@@ -97,6 +99,9 @@ def check(
     lines = sumo_log.read_text(encoding="utf-8", errors="replace").splitlines() if sumo_log.is_file() else []
     report.sumo_warnings = sum(1 for ln in lines if ln.startswith("Warning:"))
     report.teleport_warnings = sum(1 for ln in lines if TELEPORT_WARNING.match(ln))
+    skipped = [ln for ln in lines if SKIPPED_VEHICLE.match(ln)]
+    if skipped:
+        raise InconsistentOutput(f"SUMO skipped {len(skipped)} vehicle(s) out of departure order: {skipped[0][:160]}")
     if output_path == "parquet":
         bad = [ln for ln in lines if FORMAT_WARNING.search(ln) and ln.strip() != ALLOWED_FORMAT_NOTICE]
         if bad:

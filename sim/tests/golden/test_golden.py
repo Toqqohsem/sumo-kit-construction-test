@@ -150,6 +150,9 @@ def test_meso_routes_load_as_session_routes(tmp_path):
     path = assemble.assemble_world(HERE / "net" / "net.net.xml.gz", HERE / "worlds" / "w1" / "routes.rou.xml.gz",
                                    79200, 80100, 1, cfg, work)
     assert subprocess.run(["sumo", "-c", path.name], cwd=work, capture_output=True).returncode == 0
+    world = xml_readers.statistics(work / "stats.xml")
+    arrived = int(world["vehicles.inserted"]) - int(world["vehicles.running"])
+    assert len(vehroute.rows(work / "vehroutes.xml")) == arrived  # sorted output holds back nothing at the end
     # vehroute output names vehicle types but defines none; in production they come from M5b's persona files.
     src = gzip.decompress((HERE / "worlds" / "w1" / "routes.rou.xml.gz").read_bytes()).decode()
     types = re.findall(r"<vType [^>]*/>", src)

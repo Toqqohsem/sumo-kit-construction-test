@@ -4,14 +4,14 @@ Built by Claude Code (Opus 5.5) from `.kiro/specs/m2-sim-container/` as merged i
 
 ## Summary
 
-All 20 tasks in `tasks.md` are done. CI's host step passes (ruff and 191 unit tests), and so does its golden step (8 golden tests in the image), with `ci.yml` unchanged. Both counts are after the review follow-up.
+All 20 tasks in `tasks.md` are done. CI's host step passes (ruff and the unit tests), and so does its golden step (8 golden tests in the image), with `ci.yml` unchanged. The final counts are in docs/60 › Review follow-up › Final runs.
 
 - **Base image:** the `eclipse-sumo` 1.28.0 wheel on `python:3.12-slim`, 351,597,079 bytes compressed (final, task 20).
 - **Done-when:**
   - two golden runs are hash-identical;
   - runtime and sublane overhead are measured (task 19);
   - MESO runs on the golden network, with identical vehroute rows across two runs.
-- **Deviations:** 19, listed at the end. The three to read first:
+- **Deviations:** 20, listed at the end. The three to read first:
   - 1: six system libraries for the wheel;
   - 7: SUMO validates XML only in files that declare their schema;
   - 13: SUMO 1.28.0 inserts vehicles at full speed by default.
@@ -139,7 +139,7 @@ SUMO writes 32-bit floats to Parquet, so a value that sits on a 2-decimal roundi
 - **`simkit run`:**
   - writes the four (or five) tables first, then the run record (the test spies on the write order);
   - on any failure, writes no record and logs exactly one `run_failed` line;
-  - the default work directory `/tmp/simkit/<variant_id>` is simkit's own scratch space and is cleared before use. An explicit `--workdir` is never cleared.
+  - the default work directory was `/tmp/simkit/<variant_id>`, cleared before use. The review follow-up replaced it (deviation 16): see there. An explicit `--workdir` is never cleared.
 
 ## Task 17: golden tests
 
@@ -147,7 +147,7 @@ SUMO writes 32-bit floats to Parquet, so a value that sits on a 2-decimal roundi
 - **Expected values were derived before the run** (`sim/tests/golden/expected.yaml`):
   - free-flow duration 38 s ± 1 (observed 38.00);
   - maximum jam 6 vehicles ± 0;
-  - maximum jam length 49.5 m ± 2.5. The task 13 fixture had already shown 49.5 m and 50.8 m before this file was written, and `expected.yaml` says so;
+  - maximum jam length 49.5 m, first written as ± 2.5 and made one-sided (49.5–52.0 m) by deviation 19. The task 13 fixture had already shown 49.5 m and 50.8 m before this file was written, and `expected.yaml` says so;
   - all three delivery lorries finished.
 
   `checked_by` is empty, for Ahmad to fill in during review.
@@ -186,7 +186,8 @@ The second Kiro review read the code more closely. These defects were fixed; eac
 - **World routes could not load back into a session** (deviation 15). SUMO writes vehroute output in arrival order, so loading it as session routes skipped 24 of 106 vehicles with only "should be sorted" warnings (docs/60). The world config now sets `--vehroute-output.sorted true` (a new SUMO option, default false). Golden test 6b proves the MESO output loads as session routes with nothing skipped.
 - **Unsorted route files are refused** (exit 2). SUMO skips out-of-order vehicles with only a warning.
 - **Departures before the session's begin are counted.** SUMO drops them with no warning at all: 42 of 113 for a window starting at 22:05 on `w1` (docs/60). The number goes into `inputs.world.departures_before_begin` in the run record, and into a `warning` log line. This is OQ-1 (no warm-up) made visible, not solved.
-- **Default work folder** (deviation 16). It is now a fresh temporary folder per run, instead of `/tmp/simkit/<variant_id>`, which was cleared at start. Variant ids repeat across studies, so two runs on one host could have deleted each other's scratch files.
+- **Default work folder** (deviation 16). It is now a fresh temporary folder per run, instead of `/tmp/simkit/<variant_id>`, which was cleared at start; variant ids repeat across studies, so two runs on one host could have deleted each other's scratch files. The folder is removed after a completed run, and kept after a failure, with its path in the `run_failed` log line. Its name comes from `tempfile.mkdtemp`, which uses an unseeded random suffix. That name never reaches an output (all config paths are relative), so AGENTS §4 holds in effect, though not to the letter.
+- **Skipped vehicles fail the run.** If SUMO logs "Route file should be sorted by departure time" for any input, including files that hooks add later (M4b's cut, M5b's deliveries), the run exits 5: SUMO skipped vehicles. Before, the warning was only counted.
 - **Halting-speed threshold.** The record now holds SUMO's exact 5/3.6 m/s, not 1.39.
 - **SSM results are marked uncalibrated** (deviation 17): `sumo.ssm_results` is `off` or `uncalibrated`, as sumo.md › Outputs requires until OQ-16 is answered.
 - **ECS metadata** (deviation 18): up to 3 attempts, with a short backoff, before exit 3.
@@ -196,7 +197,10 @@ The second Kiro review read the code more closely. These defects were fixed; eac
 
 - **SUMO's vehroute output names vehicle types but defines none.** A session that loads world routes needs the type definitions from M5b's persona files, through the personas hook, or from the world bundle. Golden test 6b supplies them by hand.
 - **World vehicles still running at the world's end are not written** unless `--vehroute-output.write-unfinished` is set. Whether a world needs them is M4b's call.
-- **Departures before begin.** With no warm-up, a session starts on an empty network. The run record now shows how many vehicles that drops.
+- **Departures before begin.** With no warm-up, a session starts on an empty network. The run record now shows how many vehicles that drops. The run stays valid, so KPIs from a late-starting session flatter the plan until OQ-1 is answered.
+- **Memory of sorted output.** `--vehroute-output.sorted` makes SUMO hold each route until every earlier-departing vehicle has finished. On the golden world it wrote all 106 arrived vehicles (golden test 6b checks this). In a region world, one early vehicle that stays on the road holds back everything after it, so the world task's memory must allow for that. Sorting the file after the run is the alternative.
+- **The order and pre-begin checks read the world file.** When M4b's `cut()` returns `cutRoutes.py` output, the count describes the world, not the cut. The skipped-vehicle guard still catches an unsorted cut file.
+- **Flows.** `bundles` counts a flow without `begin` from 0 s. It refuses, with exit 2, flows without `end` and random periods such as `exp(...)`. It does not check whether SUMO applies the same defaults. World vehroute output contains no flows.
 
 ### Limits of the measurements (task 19)
 
@@ -224,6 +228,7 @@ The second Kiro review read the code more closely. These defects were fixed; eac
 | 14 | 3, 17 | — | The image sets `PYTEST_ADDOPTS="-p no:cacheprovider"` | Non-root user; `/opt/simkit` is read-only to it. |
 | 15 | review | Design §6.3 world options | Added `--vehroute-output.sorted true` | Without it a session skips out-of-order world vehicles with only a warning. |
 | 16 | review | Design §4.1: `--workdir` defaults to `/tmp/simkit/<variant_id>` | A fresh temporary folder per run; nothing is ever cleared | Variant ids repeat across studies. |
-| 17 | review | Design §8 run record | Added `sumo.ssm_results` and `inputs.world.departures_before_begin` | sumo.md › Outputs (uncalibrated SSM), and a silent SUMO drop made visible. |
+| 17 | review | Design §8 run record | Added `sumo.ssm_results` and `inputs.world.departures_before_begin`, both optional, so a `schema_version: 1` record without them stays valid | sumo.md › Outputs (uncalibrated SSM), and a silent SUMO drop made visible. |
 | 18 | review | Design §8: an unreadable endpoint exits 3 | Exits 3 after 3 attempts | One slow response should not fail a run. |
 | 19 | review | `expected.yaml`: 49.5 ± 2.5 m | One-sided, 49.5–52.0 m | Matches the derivation. |
+| 20 | review | Design §10.1 integrity checks | "Route file should be sorted" in SUMO's log is a hard failure (exit 5) | SUMO skips those vehicles: input lost. |

@@ -164,14 +164,38 @@ def test_sigterm_exit_143(tmp_path, fake_sumo):
     assert record(root, v["variant_id"]) is None
 
 
-def test_default_workdir_is_fresh_and_touches_nothing_else(tmp_path, fake_sumo):
+def test_default_workdir_is_fresh_removed_after_success_and_touches_nothing_else(tmp_path, fake_sumo, monkeypatch):
+    import tempfile
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
     v = golden_variant()
     root = make_golden_store(tmp_path / "s", [v])
-    other = Path("/tmp/simkit") / v["variant_id"]
-    other.mkdir(parents=True, exist_ok=True)
+    other = tmp_path / "tmp" / "simkit" / v["variant_id"]  # what the old fixed default path would have been
+    other.mkdir(parents=True)
     (other / "sentinel").write_text("another study's scratch")
     assert cli.run_session(root.as_uri(), "golden", v["variant_id"]) == 0
     assert (other / "sentinel").read_text() == "another study's scratch"
+    assert not list((tmp_path / "tmp").glob("simkit-golden-*")), "the run's own temporary folder is removed"
+
+
+def test_failed_run_keeps_and_names_its_workdir(tmp_path, fake_sumo, monkeypatch, capsys):
+    import tempfile
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+    fake_sumo(exit=1)
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    assert cli.run_session(root.as_uri(), "golden", v["variant_id"]) == 4
+    failed = failure(capsys)
+    assert Path(failed["workdir"]).is_dir() and (Path(failed["workdir"]) / "sumo.log").is_file()
+
+
+def test_vehicle_skipped_out_of_order_is_exit_5(tmp_path, fake_sumo):
+    fake_sumo(warn="Warning: Route file should be sorted by departure time, ignoring 'v.7'!")
+    code, root, vid = run(tmp_path)
+    assert code == 5 and record(root, vid) is None
 
 
 def test_pre_begin_departures_are_logged_and_recorded(tmp_path, fake_sumo, capsys):
