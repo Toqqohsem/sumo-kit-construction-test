@@ -1,0 +1,8 @@
+# With "Require review from Code Owners" on, nothing below merges without you.
+
+*                    @Toqqohsem
+/AGENTS.md           @Toqqohsem
+/.kiro/steering/     @Toqqohsem
+/.github/            @Toqqohsem
+/docs/20-specs/      @Toqqohsem
+/infra/config/       @Toqqohsem

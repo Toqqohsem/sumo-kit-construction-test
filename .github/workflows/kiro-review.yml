@@ -1,0 +1,61 @@
+name: kiro-review
+
+# Advisory adversarial review of every PR by Kiro CLI in headless mode.
+# Read-only tools only; it posts one comment and changes nothing.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: kiro-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Secrets are not available to fork PRs; skip them.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect the diff
+        run: |
+          mkdir -p .kiro-review
+          git diff --unified=3 "origin/${{ github.base_ref }}...HEAD" > .kiro-review/pr.diff
+          wc -l .kiro-review/pr.diff
+
+      - name: Install Kiro CLI
+        # If a later step cannot find kiro-cli, add its install directory to $GITHUB_PATH here.
+        run: curl -fsSL https://cli.kiro.dev/install | bash
+
+      - name: Review
+        env:
+          KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
+          # Repository variable: a model id different from the one autonomous mode picks. Empty = Kiro's default.
+          KIRO_REVIEW_MODEL: ${{ vars.KIRO_REVIEW_MODEL }}
+        run: |
+          kiro-cli chat --v3 --no-interactive \
+            ${KIRO_REVIEW_MODEL:+--model "$KIRO_REVIEW_MODEL"} \
+            --trust-tools=read_file,grep_search \
+            "$(cat .github/kiro/review-prompt.md)" > .kiro-review/review.md
+
+      - name: Post the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIRO_REVIEW_MODEL: ${{ vars.KIRO_REVIEW_MODEL }}
+        run: |
+          {
+            echo "### Kiro adversarial review (advisory)"
+            # Kiro continues on its default model (warning on stderr) if it cannot set the requested one.
+            echo "Requested model: ${KIRO_REVIEW_MODEL:-Kiro default}"
+            echo
+            cat .kiro-review/review.md
+          } > .kiro-review/comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file .kiro-review/comment.md

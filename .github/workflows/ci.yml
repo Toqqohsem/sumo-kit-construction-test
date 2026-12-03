@@ -1,0 +1,80 @@
+name: ci
+
+# Skeleton from M0. Each step runs only once its module's files exist, so modules never need to edit it.
+# Agents do not change this file (AGENTS.md): they propose changes in the PR description, and Ahmad makes them.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Evidence rule (code changes must carry docs/50 and docs/60)
+        if: github.event_name == 'pull_request'
+        run: |
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          echo "$changed"
+          if echo "$changed" | grep -qE '^(sim|infra|lambdas|workflows|viewer|cli)/'; then
+            echo "$changed" | grep -qE '^docs/50-implementations/.+\.md$' \
+              || { echo "::error::Code changed without docs/50-implementations/<module>.md"; exit 1; }
+            echo "$changed" | grep -qE '^docs/60-evidence/.+\.md$' \
+              || { echo "::error::Code changed without docs/60-evidence/<module>.md"; exit 1; }
+          fi
+
+      - name: Set up Python
+        if: hashFiles('sim/pyproject.toml', 'lambdas/**/pyproject.toml', 'cli/pyproject.toml') != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: simkit lint and unit tests
+        if: hashFiles('sim/pyproject.toml') != ''
+        run: |
+          pip install -e "sim[dev]"
+          ruff check sim
+          pytest sim/tests -m "not golden"
+
+      - name: Golden scenario inside the simulation image
+        if: hashFiles('sim/Dockerfile') != ''
+        run: |
+          docker build -t simkit:ci sim
+          docker run --rm simkit:ci pytest -m golden
+
+      - name: Lambda and CLI tests
+        if: hashFiles('lambdas/**/pyproject.toml', 'cli/pyproject.toml') != ''
+        run: |
+          for d in lambdas/*/ cli/; do
+            if [ -f "$d/pyproject.toml" ]; then pip install -e "$d[dev]" && pytest "$d"; fi
+          done
+
+      - name: Set up Node
+        if: hashFiles('infra/package.json', 'viewer/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: CDK assertion tests and synth
+        if: hashFiles('infra/package.json') != ''
+        working-directory: infra
+        run: |
+          npm ci
+          npm test
+          npx cdk synth --quiet -c stage=dev
+
+      - name: Viewer tests and build
+        if: hashFiles('viewer/package.json') != ''
+        working-directory: viewer
+        run: |
+          npm ci
+          npm test -- --run
+          npm run build
