@@ -66,7 +66,7 @@ def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | 
                 run_config: Path | None = None) -> int:
     """One session run, design §1 steps 1-9. Returns the exit code; logs one summary or failure line."""
     import hashlib
-    import shutil
+    import tempfile
     import time
     from datetime import UTC, datetime
 
@@ -90,13 +90,16 @@ def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | 
         log.image_digest = digest.digest
         for w in digest.warnings:
             log.event("warning", level="warning", reason=w)
-        work = workdir or Path("/tmp/simkit") / variant_id
-        if workdir is None and work.exists():
-            shutil.rmtree(work)  # simkit's own scratch folder for this variant
+        # A fresh folder per run: variant ids repeat across studies, so a fixed path could be shared.
+        work = workdir or Path(tempfile.mkdtemp(prefix=f"simkit-{study_id}-{variant_id}-"))
         work.mkdir(parents=True, exist_ok=True)
         # 2-4. fetch, cut (hooks), assemble
         inputs = bundles.fetch(s, run, work)
         assembled = assemble.assemble_session(inputs, loaded, work)
+        if inputs.departures_before_begin:
+            log.event("warning", level="warning", departures_before_begin=inputs.departures_before_begin,
+                      reason="world departures before the session begin are dropped by SUMO without a warning "
+                             "(no warm-up; OQ-1)")
         log.event("run_started", simkit_version=__version__, sumo_version=sumo_version, begin_s=inputs.begin_s,
                   end_s=inputs.end_s, run_config_source=loaded.source, output_path=assembled.output_path)
         # 5. simulate
@@ -167,7 +170,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--store", required=True, help="store root, file:///path")
     p.add_argument("--study-id", required=True)
     p.add_argument("--variant-id", required=True)
-    p.add_argument("--workdir", help="run directory (default /tmp/simkit/<variant_id>)")
+    p.add_argument("--workdir", help="run directory (default: a fresh temporary folder)")
     p.add_argument("--run-config", help="override the packaged run config (tests only; D4)")
     p.add_argument("--model", choices=["micro", "meso"], default="micro")
     p.set_defaults(func=_cmd_run)

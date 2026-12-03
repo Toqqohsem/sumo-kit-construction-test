@@ -41,13 +41,15 @@ queue_max_jam_meters:
   table: gate_queue
   detector: gate.east.a1
   column: max_jam_length_in_meters (maximum over the run's intervals)
-  value: 49.5
-  tolerance: 2.5
+  min: 49.5
+  max: 52.0
   derivation: |
     Jam length from the lorry's front to the last car's back:
     lorry 12 m + 5 x (car 5 m + minGap 2.5 m) = 12 + 37.5 = 49.5 m, if every follower stops exactly at minGap.
     Krauss followers stop at or slightly beyond minGap after 1-second braking steps, so the jam can only be
-    longer; the tolerance allows one extra minGap (2.5 m) in total across the five gaps.
+    longer: the range is one-sided, from 49.5 m up to one extra minGap (2.5 m) in total across the five gaps.
+    (Changed from 49.5 +/- 2.5 after the Kiro review on PR #6 pointed out that a symmetric tolerance would
+    accept a jam shorter than the derivation allows.)
     Disclosure: the recorded task 13 fixture (seen before this file was written) shows 49.5 m in the first
     interval and 50.8 m in the second, inside this tolerance.
     Queue front 430.60 m minus 49.5 m = 381.10 m > 315.60 m, so the whole queue is inside the detector.

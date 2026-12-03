@@ -162,3 +162,22 @@ def test_sigterm_exit_143(tmp_path, fake_sumo):
     assert proc.returncode == 143
     assert json.loads(out.strip().splitlines()[-1])["event"] == "run_failed"
     assert record(root, v["variant_id"]) is None
+
+
+def test_default_workdir_is_fresh_and_touches_nothing_else(tmp_path, fake_sumo):
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    other = Path("/tmp/simkit") / v["variant_id"]
+    other.mkdir(parents=True, exist_ok=True)
+    (other / "sentinel").write_text("another study's scratch")
+    assert cli.run_session(root.as_uri(), "golden", v["variant_id"]) == 0
+    assert (other / "sentinel").read_text() == "another study's scratch"
+
+
+def test_pre_begin_departures_are_logged_and_recorded(tmp_path, fake_sumo, capsys):
+    v = golden_variant(window={"start": "22:05", "end": "22:15"})
+    fake_sumo("w1-xml")
+    root = make_golden_store(tmp_path / "s", [v])
+    cli.run_session(root.as_uri(), "golden", v["variant_id"], tmp_path / "w")
+    out = [json.loads(ln) for ln in capsys.readouterr().out.splitlines() if ln.strip()]
+    assert any(e.get("departures_before_begin") == 42 for e in out if e["event"] == "warning")

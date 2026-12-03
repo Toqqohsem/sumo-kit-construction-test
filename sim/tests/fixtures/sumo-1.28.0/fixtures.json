@@ -30,7 +30,7 @@
       "variant_id": null,
       "run_config": "packaged",
       "config_file": "world.sumocfg",
-      "config_sha256": "a8ecf89fadb5977da24483f9844cfc2d05d05176ba43e684354321ce3b3b45b3"
+      "config_sha256": "8721b10421112db6b65a1885f581b0319984340ec8e19d694fb9f219df56a0c3"
     }
   }
 }
