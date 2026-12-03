@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-12-03T07:20:24.889209+00:00 by Eclipse SUMO sumo 1.28.0
+<!-- generated on 2026-12-03T08:37:57.161903+00:00 by Eclipse SUMO sumo 1.28.0
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -13,6 +13,7 @@
         <tripinfo-output value="tripinfo.xml"/>
         <vehroute-output value="vehroutes.xml"/>
         <vehroute-output.exit-times value="true"/>
+        <vehroute-output.sorted value="true"/>
         <statistic-output value="stats.xml"/>
     </output>
 
@@ -38,10 +39,6 @@
 -->
 
 <routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
-    <vehicle id="probe_free" type="probe_car" depart="79210.00" departSpeed="13.89" speedFactor="1.0000" arrival="79246.00">
-        <route edges="NC" exitTimes="79246.00"/>
-    </vehicle>
-
     <vehicle id="bg_sn.0" depart="79200.00" arrival="79271.00">
         <route edges="SC CN" exitTimes="79235.00 79271.00"/>
     </vehicle>
@@ -58,141 +55,21 @@
         <route edges="WC CS" exitTimes="79247.00 79287.00"/>
     </vehicle>
 
-    <vehicle id="bg_ws.1" depart="79230.00" arrival="79303.00">
-        <route edges="WC CS" exitTimes="79268.00 79303.00"/>
+    <vehicle id="probe_free" type="probe_car" depart="79210.00" departSpeed="13.89" speedFactor="1.0000" arrival="79246.00">
+        <route edges="NC" exitTimes="79246.00"/>
     </vehicle>
 
-    <vehicle id="bg_wn.1" depart="79245.00" arrival="79309.00">
-        <route edges="WC CN" exitTimes="79279.00 79309.00"/>
+    <vehicle id="q_lorry" type="probe_lorry" depart="79230.00" arrival="79605.00">
+        <route edges="WC CG GS" exitTimes="79266.00 79598.00 79605.00"/>
+        <stop lane="CG_0" endPos="430.60" duration="300.00" started="79290.04" ended="79598.00"/>
     </vehicle>
 
     <vehicle id="bg_sw.1" depart="79230.00" arrival="79326.00">
         <route edges="SC CW" exitTimes="79290.00 79326.00"/>
     </vehicle>
 
-    <vehicle id="bg_sn.1" depart="79240.00" arrival="79331.00">
-        <route edges="SC CN" exitTimes="79291.00 79331.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.2" depart="79260.00" arrival="79344.00">
-        <route edges="SC CW" exitTimes="79302.00 79344.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.2" depart="79280.00" arrival="79356.00">
-        <route edges="SC CN" exitTimes="79318.00 79356.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.3" depart="79290.00" arrival="79360.00">
-        <route edges="SC CW" exitTimes="79325.00 79360.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.2" depart="79260.00" arrival="79370.00">
-        <route edges="WC CS" exitTimes="79335.00 79370.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.3" depart="79290.00" arrival="79371.00">
-        <route edges="WC CS" exitTimes="79339.00 79371.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.2" depart="79290.00" arrival="79384.00">
-        <route edges="WC CN" exitTimes="79337.00 79384.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.4" depart="79320.00" arrival="79394.00">
-        <route edges="WC CS" exitTimes="79357.00 79394.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.3" depart="79335.00" arrival="79395.00">
-        <route edges="WC CN" exitTimes="79365.00 79395.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.4" depart="79320.00" arrival="79415.00">
-        <route edges="SC CW" exitTimes="79382.00 79415.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.5" depart="79350.00" arrival="79418.00">
-        <route edges="SC CW" exitTimes="79384.00 79418.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.3" depart="79320.00" arrival="79420.00">
-        <route edges="SC CN" exitTimes="79380.00 79420.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.4" depart="79360.00" arrival="79439.00">
-        <route edges="SC CN" exitTimes="79399.00 79439.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.6" depart="79380.00" arrival="79449.00">
-        <route edges="SC CW" exitTimes="79414.00 79449.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.4" depart="79380.00" arrival="79463.00">
-        <route edges="WC CN" exitTimes="79427.00 79463.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.5" depart="79350.00" arrival="79464.00">
-        <route edges="WC CS" exitTimes="79425.00 79464.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.6" depart="79380.00" arrival="79466.00">
-        <route edges="WC CS" exitTimes="79429.00 79466.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.7" depart="79410.00" arrival="79474.00">
-        <route edges="WC CS" exitTimes="79442.00 79474.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.5" depart="79425.00" arrival="79488.00">
-        <route edges="WC CN" exitTimes="79457.00 79488.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.7" depart="79410.00" arrival="79505.00">
-        <route edges="SC CW" exitTimes="79471.00 79505.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.5" depart="79400.00" arrival="79508.00">
-        <route edges="SC CN" exitTimes="79470.00 79508.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.6" depart="79440.00" arrival="79509.00">
-        <route edges="SC CN" exitTimes="79473.00 79509.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.8" depart="79440.00" arrival="79527.00">
-        <route edges="SC CW" exitTimes="79483.00 79527.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.8" depart="79440.00" arrival="79548.00">
-        <route edges="WC CS" exitTimes="79515.00 79548.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.6" depart="79470.00" arrival="79554.00">
-        <route edges="WC CN" exitTimes="79516.00 79554.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.9" depart="79470.00" arrival="79555.00">
-        <route edges="WC CS" exitTimes="79518.00 79555.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.10" depart="79500.00" arrival="79580.00">
-        <route edges="WC CS" exitTimes="79540.00 79580.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.7" depart="79515.00" arrival="79589.00">
-        <route edges="WC CN" exitTimes="79552.00 79589.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.7" depart="79480.00" arrival="79602.00">
-        <route edges="SC CN" exitTimes="79561.00 79602.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.8" depart="79520.00" arrival="79604.00">
-        <route edges="SC CN" exitTimes="79565.00 79604.00"/>
-    </vehicle>
-
-    <vehicle id="q_lorry" type="probe_lorry" depart="79230.00" arrival="79605.00">
-        <route edges="WC CG GS" exitTimes="79266.00 79598.00 79605.00"/>
-        <stop lane="CG_0" endPos="430.60" duration="300.00" started="79290.04" ended="79598.00"/>
+    <vehicle id="bg_ws.1" depart="79230.00" arrival="79303.00">
+        <route edges="WC CS" exitTimes="79268.00 79303.00"/>
     </vehicle>
 
     <vehicle id="q_car1" type="probe_car" depart="79232.00" arrival="79605.00">
@@ -207,104 +84,224 @@
         <route edges="WC CG GE" exitTimes="79274.00 79604.00 79608.00"/>
     </vehicle>
 
-    <vehicle id="bg_sw.9" depart="79470.00" arrival="79608.00">
-        <route edges="SC CW" exitTimes="79560.00 79608.00"/>
-    </vehicle>
-
     <vehicle id="q_car4" type="probe_car" depart="79238.00" arrival="79610.00">
         <route edges="WC CG GE" exitTimes="79276.00 79606.00 79610.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.10" depart="79500.00" arrival="79610.00">
-        <route edges="SC CW" exitTimes="79563.00 79610.00"/>
     </vehicle>
 
     <vehicle id="q_car5" type="probe_car" depart="79240.00" arrival="79611.00">
         <route edges="WC CG GE" exitTimes="79277.00 79607.00 79611.00"/>
     </vehicle>
 
-    <vehicle id="bg_sw.11" depart="79530.00" arrival="79611.00">
-        <route edges="SC CW" exitTimes="79567.00 79611.00"/>
+    <vehicle id="bg_sn.1" depart="79240.00" arrival="79331.00">
+        <route edges="SC CN" exitTimes="79291.00 79331.00"/>
     </vehicle>
 
-    <vehicle id="bg_sn.9" depart="79560.00" arrival="79627.00">
-        <route edges="SC CN" exitTimes="79593.00 79627.00"/>
+    <vehicle id="bg_wn.1" depart="79245.00" arrival="79309.00">
+        <route edges="WC CN" exitTimes="79279.00 79309.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.2" depart="79260.00" arrival="79344.00">
+        <route edges="SC CW" exitTimes="79302.00 79344.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.2" depart="79260.00" arrival="79370.00">
+        <route edges="WC CS" exitTimes="79335.00 79370.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sn.2" depart="79280.00" arrival="79356.00">
+        <route edges="SC CN" exitTimes="79318.00 79356.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.3" depart="79290.00" arrival="79360.00">
+        <route edges="SC CW" exitTimes="79325.00 79360.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.2" depart="79290.00" arrival="79384.00">
+        <route edges="WC CN" exitTimes="79337.00 79384.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.3" depart="79290.00" arrival="79371.00">
+        <route edges="WC CS" exitTimes="79339.00 79371.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sn.3" depart="79320.00" arrival="79420.00">
+        <route edges="SC CN" exitTimes="79380.00 79420.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.4" depart="79320.00" arrival="79415.00">
+        <route edges="SC CW" exitTimes="79382.00 79415.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.4" depart="79320.00" arrival="79394.00">
+        <route edges="WC CS" exitTimes="79357.00 79394.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.3" depart="79335.00" arrival="79395.00">
+        <route edges="WC CN" exitTimes="79365.00 79395.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.5" depart="79350.00" arrival="79418.00">
+        <route edges="SC CW" exitTimes="79384.00 79418.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.5" depart="79350.00" arrival="79464.00">
+        <route edges="WC CS" exitTimes="79425.00 79464.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sn.4" depart="79360.00" arrival="79439.00">
+        <route edges="SC CN" exitTimes="79399.00 79439.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.6" depart="79380.00" arrival="79449.00">
+        <route edges="SC CW" exitTimes="79414.00 79449.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.4" depart="79380.00" arrival="79463.00">
+        <route edges="WC CN" exitTimes="79427.00 79463.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.6" depart="79380.00" arrival="79466.00">
+        <route edges="WC CS" exitTimes="79429.00 79466.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sn.5" depart="79400.00" arrival="79508.00">
+        <route edges="SC CN" exitTimes="79470.00 79508.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.7" depart="79410.00" arrival="79505.00">
+        <route edges="SC CW" exitTimes="79471.00 79505.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.7" depart="79410.00" arrival="79474.00">
+        <route edges="WC CS" exitTimes="79442.00 79474.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.5" depart="79425.00" arrival="79488.00">
+        <route edges="WC CN" exitTimes="79457.00 79488.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sn.6" depart="79440.00" arrival="79509.00">
+        <route edges="SC CN" exitTimes="79473.00 79509.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.8" depart="79440.00" arrival="79527.00">
+        <route edges="SC CW" exitTimes="79483.00 79527.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.8" depart="79440.00" arrival="79548.00">
+        <route edges="WC CS" exitTimes="79515.00 79548.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.9" depart="79470.00" arrival="79608.00">
+        <route edges="SC CW" exitTimes="79560.00 79608.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.6" depart="79470.00" arrival="79554.00">
+        <route edges="WC CN" exitTimes="79516.00 79554.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.9" depart="79470.00" arrival="79555.00">
+        <route edges="WC CS" exitTimes="79518.00 79555.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sn.7" depart="79480.00" arrival="79602.00">
+        <route edges="SC CN" exitTimes="79561.00 79602.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.10" depart="79500.00" arrival="79610.00">
+        <route edges="SC CW" exitTimes="79563.00 79610.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.10" depart="79500.00" arrival="79580.00">
+        <route edges="WC CS" exitTimes="79540.00 79580.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.7" depart="79515.00" arrival="79589.00">
+        <route edges="WC CN" exitTimes="79552.00 79589.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sn.8" depart="79520.00" arrival="79604.00">
+        <route edges="SC CN" exitTimes="79565.00 79604.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.11" depart="79530.00" arrival="79611.00">
+        <route edges="SC CW" exitTimes="79567.00 79611.00"/>
     </vehicle>
 
     <vehicle id="bg_ws.11" depart="79530.00" arrival="79639.00">
         <route edges="WC CS" exitTimes="79605.00 79639.00"/>
     </vehicle>
 
-    <vehicle id="bg_sw.12" depart="79560.00" arrival="79640.00">
-        <route edges="SC CW" exitTimes="79600.00 79640.00"/>
+    <vehicle id="bg_sn.9" depart="79560.00" arrival="79627.00">
+        <route edges="SC CN" exitTimes="79593.00 79627.00"/>
     </vehicle>
 
-    <vehicle id="bg_ws.12" depart="79560.00" arrival="79641.00">
-        <route edges="WC CS" exitTimes="79608.00 79641.00"/>
+    <vehicle id="bg_sw.12" depart="79560.00" arrival="79640.00">
+        <route edges="SC CW" exitTimes="79600.00 79640.00"/>
     </vehicle>
 
     <vehicle id="bg_wn.8" depart="79560.00" arrival="79643.00">
         <route edges="WC CN" exitTimes="79607.00 79643.00"/>
     </vehicle>
 
-    <vehicle id="bg_ws.13" depart="79590.00" arrival="79661.00">
-        <route edges="WC CS" exitTimes="79626.00 79661.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.9" depart="79605.00" arrival="79677.00">
-        <route edges="WC CN" exitTimes="79641.00 79677.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.10" depart="79600.00" arrival="79687.00">
-        <route edges="SC CN" exitTimes="79651.00 79687.00"/>
+    <vehicle id="bg_ws.12" depart="79560.00" arrival="79641.00">
+        <route edges="WC CS" exitTimes="79608.00 79641.00"/>
     </vehicle>
 
     <vehicle id="bg_sw.13" depart="79590.00" arrival="79697.00">
         <route edges="SC CW" exitTimes="79650.00 79697.00"/>
     </vehicle>
 
+    <vehicle id="bg_ws.13" depart="79590.00" arrival="79661.00">
+        <route edges="WC CS" exitTimes="79626.00 79661.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sn.10" depart="79600.00" arrival="79687.00">
+        <route edges="SC CN" exitTimes="79651.00 79687.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.9" depart="79605.00" arrival="79677.00">
+        <route edges="WC CN" exitTimes="79641.00 79677.00"/>
+    </vehicle>
+
     <vehicle id="bg_sw.14" depart="79620.00" arrival="79699.00">
         <route edges="SC CW" exitTimes="79655.00 79699.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.15" depart="79650.00" arrival="79714.00">
-        <route edges="SC CW" exitTimes="79682.00 79714.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.11" depart="79640.00" arrival="79721.00">
-        <route edges="SC CN" exitTimes="79680.00 79721.00"/>
     </vehicle>
 
     <vehicle id="bg_ws.14" depart="79620.00" arrival="79728.00">
         <route edges="WC CS" exitTimes="79695.00 79728.00"/>
     </vehicle>
 
-    <vehicle id="bg_ws.15" depart="79650.00" arrival="79738.00">
-        <route edges="WC CS" exitTimes="79698.00 79738.00"/>
+    <vehicle id="bg_sn.11" depart="79640.00" arrival="79721.00">
+        <route edges="SC CN" exitTimes="79680.00 79721.00"/>
     </vehicle>
 
-    <vehicle id="bg_ws.16" depart="79680.00" arrival="79743.00">
-        <route edges="WC CS" exitTimes="79712.00 79743.00"/>
+    <vehicle id="bg_sw.15" depart="79650.00" arrival="79714.00">
+        <route edges="SC CW" exitTimes="79682.00 79714.00"/>
     </vehicle>
 
     <vehicle id="bg_wn.10" depart="79650.00" arrival="79744.00">
         <route edges="WC CN" exitTimes="79697.00 79744.00"/>
     </vehicle>
 
-    <vehicle id="bg_wn.11" depart="79695.00" arrival="79764.00">
-        <route edges="WC CN" exitTimes="79730.00 79764.00"/>
+    <vehicle id="bg_ws.15" depart="79650.00" arrival="79738.00">
+        <route edges="WC CS" exitTimes="79698.00 79738.00"/>
     </vehicle>
 
     <vehicle id="bg_sn.12" depart="79680.00" arrival="79774.00">
         <route edges="SC CN" exitTimes="79740.00 79774.00"/>
     </vehicle>
 
-    <vehicle id="bg_sn.13" depart="79720.00" arrival="79784.00">
-        <route edges="SC CN" exitTimes="79752.00 79784.00"/>
-    </vehicle>
-
     <vehicle id="bg_sw.16" depart="79680.00" arrival="79786.00">
         <route edges="SC CW" exitTimes="79742.00 79786.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.16" depart="79680.00" arrival="79743.00">
+        <route edges="WC CS" exitTimes="79712.00 79743.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.11" depart="79695.00" arrival="79764.00">
+        <route edges="WC CN" exitTimes="79730.00 79764.00"/>
     </vehicle>
 
     <vehicle id="bg_sw.17" depart="79710.00" arrival="79788.00">
@@ -315,28 +312,24 @@
         <route edges="WC CS" exitTimes="79785.00 79817.00"/>
     </vehicle>
 
-    <vehicle id="bg_sw.18" depart="79740.00" arrival="79818.00">
-        <route edges="SC CW" exitTimes="79779.00 79818.00"/>
+    <vehicle id="bg_sn.13" depart="79720.00" arrival="79784.00">
+        <route edges="SC CN" exitTimes="79752.00 79784.00"/>
     </vehicle>
 
-    <vehicle id="bg_ws.18" depart="79740.00" arrival="79823.00">
-        <route edges="WC CS" exitTimes="79788.00 79823.00"/>
+    <vehicle id="bg_sw.18" depart="79740.00" arrival="79818.00">
+        <route edges="SC CW" exitTimes="79779.00 79818.00"/>
     </vehicle>
 
     <vehicle id="bg_wn.12" depart="79740.00" arrival="79828.00">
         <route edges="WC CN" exitTimes="79787.00 79828.00"/>
     </vehicle>
 
+    <vehicle id="bg_ws.18" depart="79740.00" arrival="79823.00">
+        <route edges="WC CS" exitTimes="79788.00 79823.00"/>
+    </vehicle>
+
     <vehicle id="lorry_1" type="lorry" depart="79750.00" arrival="79832.00">
         <route edges="WC CG GS" exitTimes="79790.00 79824.00 79832.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.19" depart="79770.00" arrival="79847.00">
-        <route edges="WC CS" exitTimes="79809.00 79847.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.13" depart="79785.00" arrival="79856.00">
-        <route edges="WC CN" exitTimes="79821.00 79856.00"/>
     </vehicle>
 
     <vehicle id="bg_sn.14" depart="79760.00" arrival="79866.00">
@@ -347,100 +340,112 @@
         <route edges="SC CW" exitTimes="79832.00 79869.00"/>
     </vehicle>
 
-    <vehicle id="bg_sw.20" depart="79800.00" arrival="79882.00">
-        <route edges="SC CW" exitTimes="79843.00 79882.00"/>
+    <vehicle id="bg_ws.19" depart="79770.00" arrival="79847.00">
+        <route edges="WC CS" exitTimes="79809.00 79847.00"/>
     </vehicle>
 
-    <vehicle id="bg_sn.15" depart="79800.00" arrival="79884.00">
-        <route edges="SC CN" exitTimes="79841.00 79884.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sw.21" depart="79830.00" arrival="79898.00">
-        <route edges="SC CW" exitTimes="79864.00 79898.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.20" depart="79800.00" arrival="79912.00">
-        <route edges="WC CS" exitTimes="79877.00 79912.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.14" depart="79830.00" arrival="79914.00">
-        <route edges="WC CN" exitTimes="79879.00 79914.00"/>
+    <vehicle id="bg_wn.13" depart="79785.00" arrival="79856.00">
+        <route edges="WC CN" exitTimes="79821.00 79856.00"/>
     </vehicle>
 
     <vehicle id="lorry_2" type="lorry" depart="79800.00" arrival="79915.00">
         <route edges="WC CG GS" exitTimes="79875.00 79908.00 79915.00"/>
     </vehicle>
 
-    <vehicle id="lorry_3" type="lorry" depart="79850.00" arrival="79918.00">
-        <route edges="WC CG GS" exitTimes="79883.00 79912.00 79918.00"/>
+    <vehicle id="bg_sn.15" depart="79800.00" arrival="79884.00">
+        <route edges="SC CN" exitTimes="79841.00 79884.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.20" depart="79800.00" arrival="79882.00">
+        <route edges="SC CW" exitTimes="79843.00 79882.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.20" depart="79800.00" arrival="79912.00">
+        <route edges="WC CS" exitTimes="79877.00 79912.00"/>
+    </vehicle>
+
+    <vehicle id="bg_sw.21" depart="79830.00" arrival="79898.00">
+        <route edges="SC CW" exitTimes="79864.00 79898.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.14" depart="79830.00" arrival="79914.00">
+        <route edges="WC CN" exitTimes="79879.00 79914.00"/>
     </vehicle>
 
     <vehicle id="bg_ws.21" depart="79830.00" arrival="79924.00">
         <route edges="WC CS" exitTimes="79881.00 79924.00"/>
     </vehicle>
 
-    <vehicle id="bg_wn.15" depart="79875.00" arrival="79945.00">
-        <route edges="WC CN" exitTimes="79910.00 79945.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.22" depart="79860.00" arrival="79952.00">
-        <route edges="WC CS" exitTimes="79906.00 79952.00"/>
-    </vehicle>
-
     <vehicle id="bg_sn.16" depart="79840.00" arrival="79956.00">
         <route edges="SC CN" exitTimes="79920.00 79956.00"/>
+    </vehicle>
+
+    <vehicle id="lorry_3" type="lorry" depart="79850.00" arrival="79918.00">
+        <route edges="WC CG GS" exitTimes="79883.00 79912.00 79918.00"/>
     </vehicle>
 
     <vehicle id="bg_sw.22" depart="79860.00" arrival="79956.00">
         <route edges="SC CW" exitTimes="79922.00 79956.00"/>
     </vehicle>
 
-    <vehicle id="bg_sw.23" depart="79890.00" arrival="79957.00">
-        <route edges="SC CW" exitTimes="79925.00 79957.00"/>
+    <vehicle id="bg_ws.22" depart="79860.00" arrival="79952.00">
+        <route edges="WC CS" exitTimes="79906.00 79952.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.15" depart="79875.00" arrival="79945.00">
+        <route edges="WC CN" exitTimes="79910.00 79945.00"/>
     </vehicle>
 
     <vehicle id="bg_sn.17" depart="79880.00" arrival="79958.00">
         <route edges="SC CN" exitTimes="79923.00 79958.00"/>
     </vehicle>
 
-    <vehicle id="bg_sw.24" depart="79920.00" arrival="79990.00">
-        <route edges="SC CW" exitTimes="79960.00 79990.00"/>
-    </vehicle>
-
-    <vehicle id="bg_sn.18" depart="79920.00" arrival="79997.00">
-        <route edges="SC CN" exitTimes="79958.00 79997.00"/>
-    </vehicle>
-
-    <vehicle id="bg_wn.16" depart="79920.00" arrival="79999.00">
-        <route edges="WC CN" exitTimes="79967.00 79999.00"/>
+    <vehicle id="bg_sw.23" depart="79890.00" arrival="79957.00">
+        <route edges="SC CW" exitTimes="79925.00 79957.00"/>
     </vehicle>
 
     <vehicle id="bg_ws.23" depart="79890.00" arrival="80006.00">
         <route edges="WC CS" exitTimes="79965.00 80006.00"/>
     </vehicle>
 
-    <vehicle id="bg_ws.24" depart="79920.00" arrival="80008.00">
-        <route edges="WC CS" exitTimes="79969.00 80008.00"/>
+    <vehicle id="bg_sn.18" depart="79920.00" arrival="79997.00">
+        <route edges="SC CN" exitTimes="79958.00 79997.00"/>
     </vehicle>
 
-    <vehicle id="bg_ws.25" depart="79950.00" arrival="80022.00">
-        <route edges="WC CS" exitTimes="79986.00 80022.00"/>
+    <vehicle id="bg_sw.24" depart="79920.00" arrival="79990.00">
+        <route edges="SC CW" exitTimes="79960.00 79990.00"/>
+    </vehicle>
+
+    <vehicle id="bg_wn.16" depart="79920.00" arrival="79999.00">
+        <route edges="WC CN" exitTimes="79967.00 79999.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.24" depart="79920.00" arrival="80008.00">
+        <route edges="WC CS" exitTimes="79969.00 80008.00"/>
     </vehicle>
 
     <vehicle id="bg_sw.25" depart="79950.00" arrival="80041.00">
         <route edges="SC CW" exitTimes="80010.00 80041.00"/>
     </vehicle>
 
-    <vehicle id="bg_wn.17" depart="79965.00" arrival="80041.00">
-        <route edges="WC CN" exitTimes="80003.00 80041.00"/>
+    <vehicle id="bg_ws.25" depart="79950.00" arrival="80022.00">
+        <route edges="WC CS" exitTimes="79986.00 80022.00"/>
     </vehicle>
 
     <vehicle id="bg_sn.19" depart="79960.00" arrival="80050.00">
         <route edges="SC CN" exitTimes="80012.00 80050.00"/>
     </vehicle>
 
+    <vehicle id="bg_wn.17" depart="79965.00" arrival="80041.00">
+        <route edges="WC CN" exitTimes="80003.00 80041.00"/>
+    </vehicle>
+
     <vehicle id="bg_sw.26" depart="79980.00" arrival="80054.00">
         <route edges="SC CW" exitTimes="80017.00 80054.00"/>
+    </vehicle>
+
+    <vehicle id="bg_ws.26" depart="79980.00" arrival="80088.00">
+        <route edges="WC CS" exitTimes="80055.00 80088.00"/>
     </vehicle>
 
     <vehicle id="bg_sn.20" depart="80000.00" arrival="80071.00">
@@ -449,10 +454,6 @@
 
     <vehicle id="bg_sw.27" depart="80010.00" arrival="80082.00">
         <route edges="SC CW" exitTimes="80046.00 80082.00"/>
-    </vehicle>
-
-    <vehicle id="bg_ws.26" depart="79980.00" arrival="80088.00">
-        <route edges="WC CS" exitTimes="80055.00 80088.00"/>
     </vehicle>
 
     <vehicle id="bg_wn.18" depart="80010.00" arrival="80090.00">

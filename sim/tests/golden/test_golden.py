@@ -103,7 +103,7 @@ def test_probe_kpis(tmp_path, expected):
     assert abs(max(r["max_jam_length_in_vehicles"] for r in gate) - e["value"]) <= e["tolerance"]
 
     e = expected["queue_max_jam_meters"]
-    assert abs(max(r["max_jam_length_in_meters"] for r in gate) - e["value"]) <= e["tolerance"]
+    assert e["min"] <= max(r["max_jam_length_in_meters"] for r in gate) <= e["max"]
 
     e = expected["deliveries_finished"]
     assert all(trips[vid]["finished"] is e["value"] for vid in e["vehicles"])
@@ -138,6 +138,30 @@ def test_meso_runs_and_is_deterministic(tmp_path):
         assert arrived > 0 and complete == arrived
         hashes.append(vehroute.rows_hash(work / "vehroutes.xml"))
     assert hashes[0] == hashes[1]
+
+
+# 6b. The world's routes load back as session routes (the identity cut): sorted, nothing skipped
+def test_meso_routes_load_as_session_routes(tmp_path):
+    import gzip
+    import re
+
+    cfg = config.load().config
+    work = tmp_path / "world"
+    path = assemble.assemble_world(HERE / "net" / "net.net.xml.gz", HERE / "worlds" / "w1" / "routes.rou.xml.gz",
+                                   79200, 80100, 1, cfg, work)
+    assert subprocess.run(["sumo", "-c", path.name], cwd=work, capture_output=True).returncode == 0
+    # vehroute output names vehicle types but defines none; in production they come from M5b's persona files.
+    src = gzip.decompress((HERE / "worlds" / "w1" / "routes.rou.xml.gz").read_bytes()).decode()
+    types = re.findall(r"<vType [^>]*/>", src)
+    (work / "types.add.xml").write_text("<additional>" + "".join(types) + "</additional>")
+    res = subprocess.run(["sumo", "-n", str(HERE / "net" / "net.net.xml.gz"), "-a", "types.add.xml",
+                          "-r", "vehroutes.xml", "--begin", "79200", "--end", "80100", "--no-step-log", "true",
+                          "--statistic-output", "session-stats.xml"], cwd=work, capture_output=True, text=True)
+    log = res.stdout + res.stderr
+    assert res.returncode == 0, log[-1500:]
+    assert "should be sorted" not in log
+    loaded = int(xml_readers.statistics(work / "session-stats.xml")["vehicles.loaded"])
+    assert loaded == len(vehroute.rows(work / "vehroutes.xml"))
 
 
 # 7. SSM on: the conflicts table matches its schema and the SSM output's conflict count (R10.7)

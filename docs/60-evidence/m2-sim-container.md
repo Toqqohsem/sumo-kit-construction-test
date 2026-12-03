@@ -561,3 +561,273 @@ tests/golden/test_golden.py ..
 compressed size: 351597079
 ```
 
+## Review follow-up (Kiro review of PR #6)
+
+Output for the claims the Kiro review marked UNSUPPORTED, and for the fixes made in response. All commands ran on the build host described in docs/50.
+
+### SUMO's default departure speed (deviation 13)
+
+`--default.departspeed` in the pinned binary, from `sh /t/check_options.sh` (full task 6 output below):
+
+```
+ok       --default.departspeed (default: 'avg')
+default  --default.departspeed = 'avg' as designed
+```
+
+The same vehicle type on the golden network, once with no `departSpeed` and once with `departSpeed="0"` (tripinfo, departure attributes only):
+
+```
+<tripinfo id="no_attr" depart="0.00" departSpeed="13.89"
+<tripinfo id="explicit0" depart="100.00" departSpeed="0.00"
+```
+
+### Free-flow probe: first recording and now
+
+```
+== probe_free now (fixture w1-xml):
+<tripinfo id="probe_free" depart="79210.00" departPos="5.10" departSpeed="0.00" arrival="79248.00" duration="38.00"
+== probe_free in the first recording (commit b2be731, before departSpeed="0"):
+<tripinfo id="probe_free" depart="79210.00" departPos="5.10" departSpeed="13.89" arrival="79246.00" duration="36.00"
+```
+
+The derivation in `expected.yaml` (38 s) was written for the start from standstill; the observed value is 38.00.
+
+### Overload world: demand alone, then the tuned world over five seeds (task 5)
+
+The first `w1-overload` (four flows every 2 s and one blocking stop on WC, never committed), checked with `check_bundles.py`:
+
+```
+w1-overload: begin 79200.0 end 80100.0; loaded 1801 inserted 275 running 115 waiting 1526; teleports 2; collisions 0; warnings 4
+```
+
+2 / 275 = 0.7%, under the 1% threshold. The committed world (blocking stops on WC and SC, flows every 5 s), run with five seeds:
+
+```
+seed 1: inserted 128 waiting 594 teleports 4 share 3.12% backlog 82.3%
+seed 2: inserted 128 waiting 594 teleports 4 share 3.12% backlog 82.3%
+seed 3: inserted 128 waiting 594 teleports 4 share 3.12% backlog 82.3%
+seed 7: inserted 128 waiting 594 teleports 4 share 3.12% backlog 82.3%
+seed 42: inserted 128 waiting 594 teleports 4 share 3.12% backlog 82.3%
+```
+
+### Golden bundles rebuild byte-identically (task 5)
+
+`build_golden.py` run twice, comparing the network's SHA-256 between the runs:
+
+```
+rebuild byte-identical
+  "version": "v1",
+  "netconvert_version": "1.28.0",
+  "network_version": "v1",
+  "population_version": "golden-synthetic",
+  "sumo_version": "1.28.0",
+```
+
+### SUMO warnings in every recorded fixture (task 11)
+
+Count of `Warning` lines in each fixture's `sumo.log`, with the distinct messages (ids and times masked):
+
+```
+w1-xml            warnings: 0 
+w1-parquet        warnings: 3       3 Warning: Column based formats are still experimental. Autodetection only works for homogeneous output.;
+w1-ssm-xml        warnings: 0 
+w1-overload-xml   warnings: 8       4 Warning: Teleporting vehicle 'X'; waited too long (blocked), lane='X', time=N.;      4 Warning: Vehicle 'X' ends teleporting on edge 'X', time=N.;
+meso-w1           warnings: 0 
+```
+
+The XML session configs and the MESO config run with no warnings. The Parquet case has only the three "experimental" notices, and the overload case only its four teleports (each logged twice).
+
+### World routes loaded back as session routes, before the fix
+
+SUMO's MESO vehroute output (fixture `meso-w1`, recorded before `--vehroute-output.sorted`) loaded as routes with `--begin 79300`:
+
+```
+exit 1
+24
+Error: The vehicle type 'lorry' for vehicle 'lorry_1' is not known.
+Quitting (on error).
+```
+
+24 vehicles skipped with "Route file should be sorted by departure time", and an unknown vehicle type. Golden test 6b now proves the sorted output loads with nothing skipped.
+
+### SUMO drops departures before `--begin` without a warning
+
+Golden world `w1` run with `--begin 79500` (22:05):
+
+```
+exit 0; warnings: 0
+stats: {'loaded': '71', 'inserted': '71', 'waiting': '0'}
+departures at/after 79500: 71 | before 79500 (dropped?): 42
+```
+
+`bundles.departure_stats` now counts these: the unit test asserts 42 for the same window, and the run record and log carry the number.
+
+### Named test results: time convention and RNG (tasks 7 and 8)
+
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_timewin.py sim/tests/unit/test_rng.py -vv`
+
+```
+All checks passed!
+test_timewin.py::test_window_to_sumo[22:00-04:00-expected0] PASSED [  3%]
+test_timewin.py::test_window_to_sumo[00:00-06:00-expected1] PASSED [  7%]
+test_timewin.py::test_window_to_sumo[06:30-09:30-expected2] PASSED [ 11%]
+test_timewin.py::test_window_to_sumo[23:59-00:01-expected3] PASSED [ 15%]
+test_timewin.py::test_window_to_sumo[12:00-11:59-expected4] PASSED [ 19%]
+test_timewin.py::test_equal_start_and_end_is_invalid PASSED [ 23%]
+test_timewin.py::test_bad_times_rejected[24:00] PASSED    [ 26%]
+test_timewin.py::test_bad_times_rejected[7:00] PASSED     [ 30%]
+test_timewin.py::test_bad_times_rejected[07:60] PASSED    [ 34%]
+test_timewin.py::test_bad_times_rejected[0700] PASSED     [ 38%]
+test_timewin.py::test_bad_times_rejected[] PASSED         [ 42%]
+test_timewin.py::test_bad_times_rejected[07:00:00] PASSED [ 46%]
+test_timewin.py::test_post_midnight_seconds_map_to_next_local_day PASSED [ 50%]
+test_timewin.py::test_round_trip PASSED                   [ 53%]
+test_timewin.py::test_naive_datetime_rejected PASSED      [ 57%]
+test_timewin.py::test_results_do_not_depend_on_tz[Asia/Tokyo] PASSED [ 61%]
+test_timewin.py::test_results_do_not_depend_on_tz[America/New_York] PASSED [ 65%]
+test_timewin.py::test_results_do_not_depend_on_tz[UTC] PASSED [ 69%]
+test_rng.py::test_same_inputs_same_sequence PASSED        [ 73%]
+test_rng.py::test_different_purposes_differ PASSED        [ 76%]
+test_rng.py::test_different_seeds_differ PASSED           [ 80%]
+test_rng.py::test_purpose_required[] PASSED               [ 84%]
+test_rng.py::test_purpose_required[None] PASSED           [ 88%]
+test_rng.py::test_seed_must_be_int PASSED                 [ 92%]
+test_rng.py::test_stable_across_processes_and_hash_seeds PASSED [ 96%]
+test_rng.py::test_no_module_level_random_calls PASSED     [100%]
+============================== 26 passed in 0.67s ==============================
+```
+
+### Golden tests under `--network none`, with names
+
+Command: `docker build -t simkit:ci sim && docker run --rm --network none simkit:ci pytest -m golden -v`
+
+```
+configfile: pyproject.toml
+testpaths: tests
+collecting ... collected 199 items / 191 deselected / 8 selected
+
+tests/golden/test_golden.py::test_same_seed_twice_is_identical PASSED    [ 12%]
+tests/golden/test_golden.py::test_different_seed_changes_tripinfo PASSED [ 25%]
+tests/golden/test_golden.py::test_xml_and_parquet_paths 
+[golden 3] XML vs Parquet: 4 differing values [('edgedata', 'distance', 2436.09, 2436.08), ('gate_queue', 'max_jam_length_in_meters', 49.5, 49.51), ('gate_queue', 'jam_length_in_meters_sum', 9563.45, 9563.46), ('gate_queue', 'max_jam_length_in_meters', 50.8, 50.81)]
+PASSED           [ 37%]
+tests/golden/test_golden.py::test_probe_kpis PASSED                      [ 50%]
+tests/golden/test_golden.py::test_overload_is_invalid_but_completes PASSED [ 62%]
+tests/golden/test_golden.py::test_meso_runs_and_is_deterministic PASSED  [ 75%]
+tests/golden/test_golden.py::test_meso_routes_load_as_session_routes PASSED [ 87%]
+tests/golden/test_golden.py::test_ssm_conflicts_table PASSED             [100%]
+
+====================== 8 passed, 191 deselected in 8.01s =======================
+```
+
+### Fixtures re-recorded after the world-config change (task 11 check)
+
+```
+OK  meso-w1: recorded 8721b10421112db6, fresh 8721b10421112db6, committed 8721b10421112db6 (packaged)
+OK  w1-overload-xml: recorded 92634c6c3acaf7ea, fresh 92634c6c3acaf7ea, committed 92634c6c3acaf7ea (packaged)
+OK  w1-parquet: recorded 9c472e401cd2a03b, fresh 9c472e401cd2a03b, committed 9c472e401cd2a03b (parquet.yaml)
+OK  w1-ssm-xml: recorded d0a8bccd41fd253d, fresh d0a8bccd41fd253d, committed d0a8bccd41fd253d (ssm.yaml)
+OK  w1-xml: recorded 92634c6c3acaf7ea, fresh 92634c6c3acaf7ea, committed 92634c6c3acaf7ea (packaged)
+```
+
+### Options and semantics re-checked (task 6, with the two new options)
+
+```
+sumo: Eclipse SUMO sumo 1.28.0
+ok       --net-file (default: '')
+ok       --route-files (default: '')
+ok       --additional-files (default: '')
+ok       --begin (default: '0')
+ok       --end (default: '-1')
+ok       --seed (default: '23423')
+ok       --tripinfo-output (default: '')
+ok       --tripinfo-output.write-unfinished (default: 'false')
+ok       --statistic-output (default: '')
+ok       --no-step-log (default: 'false')
+ok       --lateral-resolution (default: '-1')
+ok       --output.column-header (default: 'auto')
+ok       --device.ssm.probability (default: '-1')
+ok       --device.ssm.measures (default: '')
+ok       --device.ssm.thresholds (default: '')
+ok       --device.ssm.file (default: '')
+ok       --mesosim (default: 'false')
+ok       --meso-junction-control (default: 'false')
+ok       --vehroute-output (default: '')
+ok       --vehroute-output.exit-times (default: 'false')
+ok       --vehroute-output.sorted (default: 'false')
+ok       --default.departspeed (default: 'avg')
+ok       --time-to-teleport (default: '300')
+ok       --precision (default: '2')
+ok       --xml-validation (default: 'local')
+ok       --collision.check-junctions (default: 'false')
+ok       --threads (default: '1')
+ok       --step-length (default: '1')
+default  --seed = '23423' as designed
+default  --time-to-teleport = '300' as designed
+default  --precision = '2' as designed
+default  --xml-validation = 'local' as designed
+default  --output.column-header = 'auto' as designed
+default  --tripinfo-output.write-unfinished = 'false' as designed
+default  --no-step-log = 'false' as designed
+default  --mesosim = 'false' as designed
+default  --meso-junction-control = 'false' as designed
+default  --vehroute-output.exit-times = 'false' as designed
+default  --vehroute-output.sorted = 'false' as designed
+default  --default.departspeed = 'avg' as designed
+default  --collision.check-junctions = 'false' as designed
+default  --device.ssm.probability = '-1' as designed
+default  --step-length = '1' as designed
+default  --threads = '1' as designed
+missing: 0, defaults differing: 0
+    w1 write-unfinished=false: tripinfo rows 105; inserted 113, running 8, waiting 0, arrived 105, vehicleTripStatistics.count 105
+[INFO] (a) w1: without write-unfinished, rows 105 == arrived 105: True; vehicleTripStatistics.count 105
+    w1 write-unfinished=true: tripinfo rows 113; inserted 113, running 8, waiting 0, arrived 105, vehicleTripStatistics.count 113
+[PASS] (a) w1: with write-unfinished, rows == vehicleTripStatistics.count == inserted (113, 113, 113); never-inserted vehicles do not appear
+[INFO] (d) unfinished trips: 8 rows; marked by arrival='-1.00', arrivalLane='', arrivalPos='-1.00', arrivalSpeed='-1.00'; vaporized among them: {'': 3, 'end': 5}; among finished: {'': 105}
+[PASS] (d) unfinished rows 8 == running at end 8
+[INFO] (e) tripinfo attributes holding -1: {'arrival': 8, 'arrivalPos': 8, 'arrivalSpeed': 8}
+[INFO] (f) tripinfo attributes: ['arrival', 'arrivalLane', 'arrivalPos', 'arrivalSpeed', 'depart', 'departDelay', 'departLane', 'departPos', 'departSpeed', 'devices', 'duration', 'id', 'rerouteNo', 'routeLength', 'speedFactor', 'stopTime', 'timeLoss', 'vType', 'vaporized', 'waitingCount', 'waitingTime']
+[INFO] (f) vType attribute name: vType
+    w1-overload write-unfinished=false: tripinfo rows 4; inserted 128, running 124, waiting 594, arrived 4, vehicleTripStatistics.count 4
+[INFO] (a) w1-overload: without write-unfinished, rows 4 == arrived 4: True; vehicleTripStatistics.count 4
+    w1-overload write-unfinished=true: tripinfo rows 128; inserted 128, running 124, waiting 594, arrived 4, vehicleTripStatistics.count 128
+[PASS] (a) w1-overload: with write-unfinished, rows == vehicleTripStatistics.count == inserted (128, 128, 128); never-inserted vehicles do not appear
+[INFO] (f) edgeData edge attributes: ['arrived', 'density', 'departed', 'distance', 'entered', 'flow', 'id', 'laneChangedFrom', 'laneChangedTo', 'laneDensity', 'left', 'occupancy', 'overlapDensity', 'overlapTraveltime', 'sampledSeconds', 'speed', 'speedRelative', 'timeLoss', 'traveltime', 'waitingTime']
+[INFO] (e) edgeData attributes holding -1: {}
+[INFO] (f) vehicleTripStatistics attributes: ['count', 'departDelay', 'departDelayWaiting', 'duration', 'routeLength', 'speed', 'timeLoss', 'totalDepartDelay', 'totalTravelTime', 'waitingTime']
+[INFO] (f) edgeData attributes added in a run with teleports: ['teleported']; teleported values ['1']
+[INFO] (e) edgeData attributes holding -1 (teleport run): {}
+[INFO] (e) E2 with no traffic (w1-overload): 3 intervals; attributes holding -1: ['meanSpeed', 'meanTimeLoss']; sample {'begin': '79200.00', 'end': '79500.00', 'id': 'gate.east.a1', 'sampledSeconds': '0.00', 'nVehEntered': '0', 'nVehLeft': '0', 'nVehSeen': '0', 'meanSpeed': '-1.00', 'meanTimeLoss': '-1.00', 'meanOccupancy': '0.00', 'maxOccupancy': '0.00', 'meanMaxJamLengthInVehicles': '0.00', 'meanMaxJamLengthInMeters': '0.00', 'maxJamLengthInVehicles': '0', 'maxJamLengthInMeters': '0.00', 'jamLengthInVehiclesSum': '0', 'jamLengthInMetersSum': '0.00', 'meanHaltingDuration': '0.00', 'maxHaltingDuration': '0.00', 'haltingDurationSum': '0.00', 'meanIntervalHaltingDuration': '0.00', 'maxIntervalHaltingDuration': '0.00', 'intervalHaltingDurationSum': '0.00', 'startedHalts': '0', 'meanVehicleNumber': '0.00', 'maxVehicleNumber': '0'}
+[INFO] (f) E2 interval attributes: ['begin', 'end', 'haltingDurationSum', 'id', 'intervalHaltingDurationSum', 'jamLengthInMetersSum', 'jamLengthInVehiclesSum', 'maxHaltingDuration', 'maxIntervalHaltingDuration', 'maxJamLengthInMeters', 'maxJamLengthInVehicles', 'maxOccupancy', 'maxVehicleNumber', 'meanHaltingDuration', 'meanIntervalHaltingDuration', 'meanMaxJamLengthInMeters', 'meanMaxJamLengthInVehicles', 'meanOccupancy', 'meanSpeed', 'meanTimeLoss', 'meanVehicleNumber', 'nVehEntered', 'nVehLeft', 'nVehSeen', 'sampledSeconds', 'startedHalts']
+[INFO] (e) E2 intervals with no vehicles: 0 of 3; attributes holding -1 there: []
+[INFO] (e) E2 attributes holding -1 anywhere: {}
+[INFO] (f) statistic-output: performance(clockBegin, clockEnd, clockDuration, traciDuration, realTimeFactor, vehicleUpdatesPerSecond, personUpdatesPerSecond, begin, end, duration); vehicles(loaded, inserted, running, waiting); teleports(total, jam, yield, wrongLane); safety(collisions, emergencyStops, emergencyBraking); persons(loaded, running, jammed); personTeleports(total, abortWait, wrongDest)
+[INFO] (f) sumo --version first line: 'Eclipse SUMO sumo 1.28.0'
+[PASS] (b) w1: loaded 113, inserted 113, waiting 0; departures due before end 113; inserted + waiting == due: True; loaded - due = 0 (read ahead)
+[PASS] (b) w1 end 79800: loaded 79, inserted 77, waiting 0; departures due before end 77; inserted + waiting == due: True; loaded - due = 2 (read ahead)
+[PASS] (b) w1-overload: loaded 722, inserted 128, waiting 594; departures due before end 722; inserted + waiting == due: True; loaded - due = 0 (read ahead)
+[PASS] (c) end 80100: 3 intervals [(79200.0, 79500.0), (79500.0, 79800.0), (79800.0, 80100.0)]; every interval holds the same 12 edges: True
+[INFO] (c) end 80100: E2 intervals [(79200.0, 79500.0), (79500.0, 79800.0), (79800.0, 80100.0)]
+[PASS] (c) end 80050: 3 intervals [(79200.0, 79500.0), (79500.0, 79800.0), (79800.0, 80050.0)]; every interval holds the same 12 edges: True
+[INFO] (c) end 80050: E2 intervals [(79200.0, 79500.0), (79500.0, 79800.0), (79800.0, 80050.0)]
+[PASS] (g) misspelled attribute in a file with a schema declaration: exit 1; "Error: attribute 'excludeEmptyy' is not declared for element 'edgeData'"; SUMO_HOME=/usr/local/lib/python3.12/site-packages/sumo
+[INFO] (g) misspelled attribute in a file without a schema declaration: exit 0; ''; SUMO_HOME=/usr/local/lib/python3.12/site-packages/sumo
+[INFO] (h) default motorcycle vType: width 0.9 m, length 2.2 m, minGapLat 0.6 m; benchmark sublane points: 0.9 and 0.45
+[INFO] (i) w1: 176 conflicts; elements {'minTTC': ['position', 'speed', 'time', 'type', 'value'], 'maxDRAC': ['position', 'speed', 'time', 'type', 'value'], 'PET': ['position', 'speed', 'time', 'type', 'value'], 'conflict': ['begin', 'ego', 'end', 'foe'], 'SSMLog': []}
+[INFO] (i) w1: value forms per measure {'minTTC': {'number': 172, 'NA': 4}, 'maxDRAC': {'number': 176}, 'PET': {'NA': 176}}
+[INFO] (i) w1-overload: 568 conflicts; elements {'minTTC': ['position', 'speed', 'time', 'type', 'value'], 'maxDRAC': ['position', 'speed', 'time', 'type', 'value'], 'PET': ['position', 'speed', 'time', 'type', 'value'], 'conflict': ['begin', 'ego', 'end', 'foe'], 'SSMLog': []}
+[INFO] (i) w1-overload: value forms per measure {'minTTC': {'number': 568}, 'maxDRAC': {'number': 568}, 'PET': {'NA': 568}}
+[PASS] (j) meso: 106 vehicles written, 106 arrived, routes with one exit time per edge 106; warnings 0
+[PASS] (j) output header carries a generation timestamp: True
+FAIL count 0; design-contradicting (a, b, c, g, j): []
+```
+
+### Build environment
+
+```
+== environment
+docker client 29.1.3, engine 29.1.3 (linux/amd64)
+Docker VM: 12 CPUs, 7959953408 bytes memory
+host Python 3.13.14
+```
+
