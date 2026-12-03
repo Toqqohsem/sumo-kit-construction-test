@@ -62,7 +62,8 @@ def build(
                                   geo_referenced=inputs.network.geo_referenced, sha256=inputs.network.sha256),
             world=WorldInputs(world_id=inputs.world.world_id, population_version=inputs.world.population_version,
                               condition=inputs.world.condition, depart_range_s=inputs.world.depart_range_s,
-                              sha256=inputs.world.sha256),
+                              sha256=inputs.world.sha256,
+                              departures_before_begin=inputs.departures_before_begin),
             cut=CutInfo(**cut),
         ),
         build=BuildInfo(sumo_version=sumo_version, image_digest=digest.digest, image_digest_source=digest.source,
@@ -80,6 +81,7 @@ def build(
             output_path=assembled.output_path,
             e2_thresholds=E2Thresholds(**E2_DEFAULT_THRESHOLDS),
             ssm=cfg.ssm,
+            ssm_results="off" if cfg.ssm.device_probability is None else "uncalibrated",
         ),
         counts=Counts(
             loaded=stats["vehicles_loaded"], inserted=stats["vehicles_inserted"], running=stats["vehicles_running"],

@@ -4,14 +4,14 @@ Built by Claude Code (Opus 5.5) from `.kiro/specs/m2-sim-container/` as merged i
 
 ## Summary
 
-All 20 tasks in `tasks.md` are done. CI's host step passes (ruff and 185 unit tests), and so does its golden step (7 golden tests in the image), with `ci.yml` unchanged.
+All 20 tasks in `tasks.md` are done. CI's host step passes (ruff and 191 unit tests), and so does its golden step (8 golden tests in the image), with `ci.yml` unchanged. Both counts are after the review follow-up.
 
 - **Base image:** the `eclipse-sumo` 1.28.0 wheel on `python:3.12-slim`, 351,597,079 bytes compressed (final, task 20).
 - **Done-when:**
   - two golden runs are hash-identical;
   - runtime and sublane overhead are measured (task 19);
   - MESO runs on the golden network, with identical vehroute rows across two runs.
-- **Deviations:** 14, listed at the end. The three to read first:
+- **Deviations:** 19, listed at the end. The three to read first:
   - 1: six system libraries for the wheel;
   - 7: SUMO validates XML only in files that declare their schema;
   - 13: SUMO 1.28.0 inserts vehicles at full speed by default.
@@ -107,7 +107,7 @@ Why B, applying design §2's decision rule:
 
 - `sim/tests/golden/variants.jsonl` holds three golden variants: `fe241ffbd111` (w1, seed 1), `160aadbd65e9` (w1, seed 2) and `3b91b6f5487d` (w1-overload, seed 1).
 - `sim/tests/golden/configs/` holds two run-config overrides: `parquet.yaml` (golden test 3) and `ssm.yaml` (golden test 7).
-- `sim/tools/record_fixtures.sh` recorded five cases into `sim/tests/fixtures/sumo-1.28.0/`. Every simkit-assembled XML config runs with **zero** SUMO warnings. The Parquet case gives only the three "experimental" notices, and the overload case gives its four teleports as 4 + 4 warning lines.
+- `sim/tools/record_fixtures.sh` recorded five cases into `sim/tests/fixtures/sumo-1.28.0/`. The `w1` XML, `w1` SSM and MESO configs run with **zero** SUMO warnings. The Parquet case gives only the three "experimental" notices, and the overload case only its four teleports, each logged twice (counts per fixture in docs/60, review follow-up).
 
 ## Task 12: provenance
 
@@ -179,11 +179,36 @@ SUMO writes 32-bit floats to Parquet, so a value that sits on a 2-decimal roundi
   - Equipping every vehicle with SSM costs 4.5× the run time and about 4× the memory, which bears on OQ-16.
   - The sublane values are measurement points, not a chosen value (OQ-6).
 
+## Review follow-up (Kiro review of PR #6, Claude Opus 5.5)
+
+The second Kiro review read the code more closely. These defects were fixed; each change is also a deviation below.
+
+- **World routes could not load back into a session** (deviation 15). SUMO writes vehroute output in arrival order, so loading it as session routes skipped 24 of 106 vehicles with only "should be sorted" warnings (docs/60). The world config now sets `--vehroute-output.sorted true` (a new SUMO option, default false). Golden test 6b proves the MESO output loads as session routes with nothing skipped.
+- **Unsorted route files are refused** (exit 2). SUMO skips out-of-order vehicles with only a warning.
+- **Departures before the session's begin are counted.** SUMO drops them with no warning at all: 42 of 113 for a window starting at 22:05 on `w1` (docs/60). The number goes into `inputs.world.departures_before_begin` in the run record, and into a `warning` log line. This is OQ-1 (no warm-up) made visible, not solved.
+- **Default work folder** (deviation 16). It is now a fresh temporary folder per run, instead of `/tmp/simkit/<variant_id>`, which was cleared at start. Variant ids repeat across studies, so two runs on one host could have deleted each other's scratch files.
+- **Halting-speed threshold.** The record now holds SUMO's exact 5/3.6 m/s, not 1.39.
+- **SSM results are marked uncalibrated** (deviation 17): `sumo.ssm_results` is `off` or `uncalibrated`, as sumo.md › Outputs requires until OQ-16 is answered.
+- **ECS metadata** (deviation 18): up to 3 attempts, with a short backoff, before exit 3.
+- **Golden jam length** (deviation 19): the tolerance is now one-sided, 49.5 to 52.0 m, as its own derivation says (the jam can only be longer than 49.5 m). It was ±2.5.
+
+### Findings for M4b and M5b (no M2 change)
+
+- **SUMO's vehroute output names vehicle types but defines none.** A session that loads world routes needs the type definitions from M5b's persona files, through the personas hook, or from the world bundle. Golden test 6b supplies them by hand.
+- **World vehicles still running at the world's end are not written** unless `--vehroute-output.write-unfinished` is set. Whether a world needs them is M4b's call.
+- **Departures before begin.** With no warm-up, a session starts on an empty network. The run record now shows how many vehicles that drops.
+
+### Limits of the measurements (task 19)
+
+- The benchmark has passenger cars only (`randomTrips.py` defaults), so the sublane overhead was measured with no motorcycles to filter.
+- The ~110 MB peak comes from a synthetic grid with traffic ramping up from empty.
+- Neither figure sizes a real Klang Valley session or a Fargate task; that is M4's first study.
+
 ## Deviations
 
 | # | Task | Plan | What was done | Why |
 | --- | --- | --- | --- | --- |
-| 1 | 1, 3 | Candidate B is the wheel on `python:3.12-slim`, with no GUI libraries (design §2) | Added six Debian runtime libraries with apt: `libx11-6` 2:1.8.12-1, `libxext6` 2:1.3.4-1+b3, `libxrender1` 1:0.9.12-1, `libgl1` 1.7.0-1+b2, `libatomic1` 14.2.0-19, `libexpat1` 2.9.0-1~deb13u1 | The wheel's `sumo`, `duarouter`, `netconvert` and `netgenerate` link these from the system (`ldd`: "not found"), so `sumo` would not start without them. They are X11 and GL client libraries, not a GUI stack. Their versions come from the pinned base's Debian release rather than individual pins; every run records the image digest it used. |
+| 1 | 1, 3 | Candidate B is the wheel on `python:3.12-slim`, with no GUI libraries (design §2) | Added six Debian runtime libraries with apt: `libx11-6` 2:1.8.12-1, `libxext6` 2:1.3.4-1+b3, `libxrender1` 1:0.9.12-1, `libgl1` 1.7.0-1+b2, `libatomic1` 14.2.0-19, `libexpat1` 2.9.0-1~deb13u1 | The wheel's `sumo`, `duarouter`, `netconvert` and `netgenerate` link these from the system (`ldd`: "not found"), so `sumo` would not start without them. They are X11 and GL client libraries, not a GUI stack. They are **not pinned to versions**: `apt-get` installs whatever Debian 13 carries on build day (versions on this build: see docs/60, task 1), so a rebuild can pick up a security update. Pinning exact Debian versions would break the CI image build whenever Debian replaces a package. Every run records the image digest it used. |
 | 2 | 1 | `probe_image.sh` | Also wrote `probe_inside.sh` (steps inside the candidate) and `probe_compare.py` (row counts with pyarrow) | Neither candidate has pyarrow, so the comparison runs in a separate `python:3.12-slim` container. |
 | 3 | all | Commands written for POSIX/Ubuntu | Scripts that bind-mount set `MSYS_NO_PATHCONV=1` and convert host paths with `cygpath` when it exists | The build host is Windows with Git Bash. On Ubuntu both are no-ops. |
 | 4 | all | — | Added `sim/.gitattributes` (LF for everything under `sim/`; gzip and Parquet binary) and `sim/.gitignore` | This checkout uses `core.autocrlf=true`. Shell scripts run in Linux containers, and committed fixtures carry SHA-256 hashes, so both must stay byte-exact. |
@@ -197,3 +222,8 @@ SUMO writes 32-bit floats to Parquet, so a value that sits on a 2-decimal roundi
 | 12 | 15 | Design §8: each gate check is `{"name", "value", "threshold", "passed": bool}` | `{"name", "status": passed / failed / not_evaluated, "value", "threshold", "reason"}` | R7.5 needs a third state that is neither passed nor failed. |
 | 13 | 17 | Golden world `w1`: free-flow probe "from standstill" | `departSpeed="0"` set explicitly on `probe_free` | SUMO 1.28.0 inserts at full speed by default (task 17 notes). |
 | 14 | 3, 17 | — | The image sets `PYTEST_ADDOPTS="-p no:cacheprovider"` | Non-root user; `/opt/simkit` is read-only to it. |
+| 15 | review | Design §6.3 world options | Added `--vehroute-output.sorted true` | Without it a session skips out-of-order world vehicles with only a warning. |
+| 16 | review | Design §4.1: `--workdir` defaults to `/tmp/simkit/<variant_id>` | A fresh temporary folder per run; nothing is ever cleared | Variant ids repeat across studies. |
+| 17 | review | Design §8 run record | Added `sumo.ssm_results` and `inputs.world.departures_before_begin` | sumo.md › Outputs (uncalibrated SSM), and a silent SUMO drop made visible. |
+| 18 | review | Design §8: an unreadable endpoint exits 3 | Exits 3 after 3 attempts | One slow response should not fail a run. |
+| 19 | review | `expected.yaml`: 49.5 ± 2.5 m | One-sided, 49.5–52.0 m | Matches the derivation. |

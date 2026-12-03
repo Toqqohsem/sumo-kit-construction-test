@@ -31,6 +31,7 @@ OPTION_ORDER: tuple[tuple[str, str], ...] = (
     ("tripinfo-output.write-unfinished", "output"),
     ("vehroute-output", "output"),
     ("vehroute-output.exit-times", "output"),
+    ("vehroute-output.sorted", "output"),
     ("statistic-output", "output"),
     ("begin", "time"),
     ("end", "time"),
@@ -45,7 +46,7 @@ OPTION_ORDER: tuple[tuple[str, str], ...] = (
     ("seed", "random_number"),
 )
 SECTION = dict(OPTION_ORDER)
-E2_DEFAULT_THRESHOLDS = {"time_s": 1.0, "speed_mps": round(5 / 3.6, 2), "jam_m": 10.0}  # SUMO defaults
+E2_DEFAULT_THRESHOLDS = {"time_s": 1.0, "speed_mps": 5 / 3.6, "jam_m": 10.0}  # SUMO defaults, exact
 
 
 @dataclass(frozen=True)
@@ -211,6 +212,8 @@ def assemble_world(net: Path, routes: Path, begin: int, end: int, seed: int, cfg
         "tripinfo-output": "tripinfo.xml",
         "vehroute-output": "vehroutes.xml",
         "vehroute-output.exit-times": "true",
+        # SUMO writes vehroute output in arrival order; a session can load it only sorted by departure.
+        "vehroute-output.sorted": "true",
         "statistic-output": "stats.xml",
         "begin": str(begin),
         "end": str(end),

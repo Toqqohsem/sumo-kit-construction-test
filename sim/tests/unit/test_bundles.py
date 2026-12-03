@@ -167,5 +167,59 @@ def test_post_midnight_departures_written_from_zero_refused(tmp_path):
         routes.write_bytes(gzip.compress(text.encode(), mtime=0))
 
     edit_world(root, "w1", wrap_midnight)
+    # Refused before SUMO either way: written in file order the wrapped time is also out of order.
+    with pytest.raises(InvalidInput, match="outside its declared depart_range_s|not sorted by departure"):
+        fetch(root, v, tmp_path)
+
+
+def test_post_midnight_departures_sorted_by_wrapped_time_refused(tmp_path):
+    """The same mistake in a sorted file: the 01:00 departure comes first as 3,600 s."""
+    v = golden_variant(window={"start": "22:00", "end": "04:00"})
+    root = make_golden_store(tmp_path / "s", [v])
+
+    def wrap_first(bundle, manifest):
+        manifest["depart_range_s"] = [79200, 100800]
+        routes = bundle / "routes.rou.xml.gz"
+        text = gzip.decompress(routes.read_bytes()).decode()
+        text = text.replace('<vehicle id="lorry_3" type="lorry" route="r_site" depart="79850"/>', "")
+        early = '    <vehicle id="lorry_3" type="lorry" route="r_site" depart="3600"/>\n'
+        text = text.replace("    <flow id=", early + "    <flow id=", 1)
+        routes.write_bytes(gzip.compress(text.encode(), mtime=0))
+
+    edit_world(root, "w1", wrap_first)
     with pytest.raises(InvalidInput, match="outside its declared depart_range_s"):
         fetch(root, v, tmp_path)
+
+
+# ---------------------------------------------------------------- review follow-up (PR #6)
+
+
+def test_departures_before_begin_are_counted(tmp_path):
+    """SUMO drops these without a warning; 42 is the number SUMO 1.28.0 dropped for this window."""
+    v = golden_variant(window={"start": "22:05", "end": "22:15"})
+    root = make_golden_store(tmp_path / "s", [v])
+    assert fetch(root, v, tmp_path).departures_before_begin == 42
+    v0 = golden_variant()
+    root0 = make_golden_store(tmp_path / "s0", [v0])
+    assert fetch(root0, v0, tmp_path / "w0").departures_before_begin == 0
+
+
+def test_unsorted_routes_refused(tmp_path):
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+
+    def swap(bundle, manifest):
+        routes = bundle / "routes.rou.xml.gz"
+        text = gzip.decompress(routes.read_bytes()).decode()
+        text = text.replace('depart="79850"', 'depart="79600"')  # lorry_3 now departs before lorry_2
+        routes.write_bytes(gzip.compress(text.encode(), mtime=0))
+
+    edit_world(root, "w1", swap)
+    with pytest.raises(InvalidInput, match="not sorted by departure"):
+        fetch(root, v, tmp_path)
+
+
+def test_probability_flows_make_the_count_unknown(tmp_path):
+    routes = tmp_path / "r.rou.xml"
+    routes.write_text('<routes><flow id="f" route="x" begin="0" end="100" probability="0.1"/></routes>')
+    assert bundles.departure_stats(routes, 50).before_begin is None

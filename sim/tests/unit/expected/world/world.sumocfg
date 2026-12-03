@@ -9,6 +9,7 @@
         <tripinfo-output value="tripinfo.xml"/>
         <vehroute-output value="vehroutes.xml"/>
         <vehroute-output.exit-times value="true"/>
+        <vehroute-output.sorted value="true"/>
         <statistic-output value="stats.xml"/>
     </output>
     <time>

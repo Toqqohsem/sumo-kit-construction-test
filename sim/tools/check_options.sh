@@ -12,6 +12,7 @@ for opt in net-file route-files additional-files begin end seed tripinfo-output 
            tripinfo-output.write-unfinished statistic-output no-step-log lateral-resolution \
            output.column-header device.ssm.probability device.ssm.measures device.ssm.thresholds \
            device.ssm.file mesosim meso-junction-control vehroute-output vehroute-output.exit-times \
+           vehroute-output.sorted default.departspeed \
            time-to-teleport precision xml-validation collision.check-junctions threads step-length; do
   line=$(grep -E "<$opt( |/)" "$tpl" | head -1 || true)
   if [ -z "$line" ]; then
@@ -38,6 +39,8 @@ expect no-step-log false
 expect mesosim false
 expect meso-junction-control false
 expect vehroute-output.exit-times false
+expect vehroute-output.sorted false
+expect default.departspeed avg
 expect collision.check-junctions false
 expect device.ssm.probability -1
 expect step-length 1

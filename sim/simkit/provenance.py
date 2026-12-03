@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import time
 import urllib.request
 from dataclasses import dataclass, field
 
@@ -39,18 +40,27 @@ def sumo_version(binary: str = "sumo") -> str:
     return m.group(1)
 
 
-def image_digest(env: dict[str, str] | None = None, timeout_s: float = 2.0) -> ImageDigest:
+def _read_metadata(uri: str, timeout_s: float, attempts: int) -> dict:
+    last: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(uri, timeout=timeout_s) as resp:  # noqa: S310 - link-local endpoint
+                return json.load(resp)
+        except (OSError, ValueError) as exc:
+            last = exc
+            if attempt + 1 < attempts:
+                time.sleep(0.5 * (attempt + 1))
+    raise MissingInput(f"cannot read ECS task metadata at {uri} after {attempts} attempts: {last}") from last
+
+
+def image_digest(env: dict[str, str] | None = None, timeout_s: float = 2.0, attempts: int = 3) -> ImageDigest:
     env = dict(os.environ if env is None else env)
     uri = env.get(ECS_ENV)
     if uri:
         warnings = []
         if env.get(DIGEST_ENV):
             warnings.append(f"{DIGEST_ENV} is ignored on ECS; the digest comes from task metadata (D8)")
-        try:
-            with urllib.request.urlopen(uri, timeout=timeout_s) as resp:  # noqa: S310 - link-local endpoint
-                meta = json.load(resp)
-        except (OSError, ValueError) as exc:
-            raise MissingInput(f"cannot read ECS task metadata at {uri}: {exc}") from exc
+        meta = _read_metadata(uri, timeout_s, attempts)
         digest = meta.get("ImageID", "")
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             raise MissingInput(f"ECS task metadata has no usable ImageID: {digest!r}")

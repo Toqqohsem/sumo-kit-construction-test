@@ -47,6 +47,9 @@ def test_record_contents(tmp_path, fake_sumo):
     assert rec["sumo"]["options"]["--seed"] == "1" and rec["sumo"]["begin_s"] == 79200
     assert rec["inputs"]["cut"] == {"session_network": "identity", "cut": "identity"}
     assert rec["inputs"]["world"]["world_id"] == "golden-w1"
+    assert rec["inputs"]["world"]["departures_before_begin"] == 0
+    assert rec["sumo"]["ssm_results"] == "off"
+    assert rec["sumo"]["e2_thresholds"]["speed_mps"] == 5 / 3.6
     assert rec["counts"]["inserted"] == 113 and rec["counts"]["running"] == 8
     assert set(rec["tables"]) == {"tripinfo", "edgedata", "gate_queue", "stats"}
     assert rec["tables"]["tripinfo"]["rows"] == 113
@@ -58,4 +61,5 @@ def test_override_config_is_marked(tmp_path, fake_sumo):
     _, _, rec = run_once(tmp_path, "o", fake_sumo, case="w1-ssm-xml", run_config=CONFIGS / "ssm.yaml")
     assert rec["sumo"]["run_config_source"] == "override"
     assert rec["sumo"]["ssm"]["device_probability"] == 1.0
+    assert rec["sumo"]["ssm_results"] == "uncalibrated"  # sumo.md › Outputs, OQ-16
     assert "conflicts" in rec["tables"] and rec["tables"]["conflicts"]["rows"] > 0

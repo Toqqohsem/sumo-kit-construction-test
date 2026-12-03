@@ -31,6 +31,7 @@ class Inputs:
     gates: list[GateApproach]
     world: WorldManifest
     routes_path: Path
+    departures_before_begin: int | None = None  # dropped by SUMO without a warning (no warm-up; OQ-1)
 
 
 def variants_key(study_id: str) -> str:
@@ -120,27 +121,72 @@ def net_projection(net_path: Path) -> str:
     raise InvalidInput(f"{net_path.name} has no <location> element")
 
 
-def departure_range(routes_path: Path) -> tuple[float, float, int]:
-    """(earliest, latest, count) of vehicle/trip departures and flow begin/end, streamed."""
-    lo, hi, n = float("inf"), float("-inf"), 0
+@dataclass(frozen=True)
+class Departures:
+    first: float
+    last: float
+    count: int  # vehicle, trip and flow elements
+    before_begin: int | None  # departures SUMO drops without a warning; None if a flow cannot be expanded
+
+
+def _flow_times(el: ET.Element, routes_name: str) -> list[float] | None:
+    """Departure times of a flow, or None for a probability flow (random, not countable)."""
+    try:
+        b = float(el.get("begin", "0"))
+        e = float(el.get("end", "nan"))
+        if el.get("period"):
+            p = float(el.get("period"))
+        elif el.get("vehsPerHour"):
+            p = 3600 / float(el.get("vehsPerHour"))
+        elif el.get("number"):
+            p = (e - b) / float(el.get("number"))
+        else:
+            return None
+    except ValueError as exc:
+        raise InvalidInput(f"{routes_name}: flow {el.get('id')!r} has a non-numeric time attribute") from exc
+    if not (p > 0 and e == e):
+        raise InvalidInput(f"{routes_name}: flow {el.get('id')!r} needs an end and a positive period")
+    times, k = [], 0
+    while b + k * p < e:
+        times.append(b + k * p)
+        k += 1
+    return times
+
+
+def departure_stats(routes_path: Path, begin: float) -> Departures:
+    """Departures in a routes file, streamed. Refuses a file not sorted by departure time: SUMO skips
+    out-of-order vehicles with only a warning. Counts departures before `begin`, which SUMO drops with
+    no warning at all (task 6 follow-up; OQ-1)."""
+    lo, hi, n, before, countable, previous = float("inf"), float("-inf"), 0, 0, True, float("-inf")
     with _open(routes_path) as f:
         for _, el in ET.iterparse(f):
-            times = []
-            if el.tag in ("vehicle", "trip"):
-                times = [el.get("depart")]
-            elif el.tag == "flow":
-                times = [el.get("begin", "0"), el.get("end")]
-            for t in times:
-                if t is None:
-                    continue
-                try:
-                    v = float(t)
-                except ValueError as exc:
-                    raise InvalidInput(f"{routes_path.name}: non-numeric departure {t!r} in <{el.tag}>") from exc
-                lo, hi, n = min(lo, v), max(hi, v), n + 1
-            if el.tag in ("vehicle", "trip", "flow"):
-                el.clear()
-    return lo, hi, n
+            if el.tag not in ("vehicle", "trip", "flow"):
+                continue
+            key = "depart" if el.tag != "flow" else "begin"
+            raw = el.get(key, "0" if el.tag == "flow" else None)
+            try:
+                start = float(raw)
+            except (TypeError, ValueError) as exc:
+                raise InvalidInput(f"{routes_path.name}: non-numeric {key} {raw!r} in <{el.tag}>") from exc
+            if start < previous:
+                raise InvalidInput(f"{routes_path.name} is not sorted by departure time at <{el.tag} "
+                                   f"id={el.get('id')!r}> ({start} after {previous}); SUMO would skip such "
+                                   "vehicles with only a warning")
+            previous = start
+            if el.tag == "flow":
+                times = _flow_times(el, routes_path.name)
+                stop = float(el.get("end")) if el.get("end") else start
+                lo, hi = min(lo, start), max(hi, stop)
+                if times is None:
+                    countable = False
+                else:
+                    before += sum(1 for t in times if t < begin)
+            else:
+                lo, hi = min(lo, start), max(hi, start)
+                before += start < begin
+            n += 1
+            el.clear()
+    return Departures(lo, hi, n, before if countable else None)
 
 
 # ---------------------------------------------------------------- bundles (R2.4, R2.7-R2.9)
@@ -190,10 +236,10 @@ def fetch(store: Store, run: RunInput, workdir: Path) -> Inputs:
     lo, hi = world.depart_range_s
     if not (lo <= begin and end <= hi):
         raise InvalidInput(f"run interval [{begin}, {end}) is not inside the world's depart_range_s [{lo}, {hi}]")
-    first, last, count = departure_range(routes_path)
-    if count == 0:
+    deps = departure_stats(routes_path, begin)
+    if deps.count == 0:
         raise InvalidInput(f"world {world.world_id} has no departures")
-    if first < lo or last > hi:
-        raise InvalidInput(f"world {world.world_id} departures span [{first}, {last}], outside its "
+    if deps.first < lo or deps.last > hi:
+        raise InvalidInput(f"world {world.world_id} departures span [{deps.first}, {deps.last}], outside its "
                            f"declared depart_range_s [{lo}, {hi}]")
-    return Inputs(run, begin, end, net, net_path, gates, world, routes_path)
+    return Inputs(run, begin, end, net, net_path, gates, world, routes_path, deps.before_begin)
