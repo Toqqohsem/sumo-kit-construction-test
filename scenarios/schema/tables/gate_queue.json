@@ -1,0 +1,269 @@
+{
+  "table": "gate_queue",
+  "schema_version": 1,
+  "doc": "One row per gate-approach lane-area detector per interval.",
+  "partition_keys": [
+    {
+      "name": "study_id",
+      "type": "string"
+    }
+  ],
+  "sort_key": [
+    "detector_id",
+    "interval_begin"
+  ],
+  "columns": [
+    {
+      "name": "variant_id",
+      "type": "string",
+      "unit": null,
+      "sumo": null,
+      "nullable": false,
+      "sentinel": null,
+      "doc": "12-hex variant id (design §4.4)"
+    },
+    {
+      "name": "detector_id",
+      "type": "string",
+      "unit": null,
+      "sumo": "interval.id",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "gate",
+      "type": "string",
+      "unit": null,
+      "sumo": null,
+      "nullable": true,
+      "sentinel": null,
+      "doc": "From gates.json"
+    },
+    {
+      "name": "interval_begin",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "interval.begin",
+      "nullable": false,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "interval_end",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "interval.end",
+      "nullable": false,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "sampled_seconds",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "sampledSeconds",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "mean_time_loss",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "meanTimeLoss",
+      "nullable": true,
+      "sentinel": -1,
+      "doc": "Null in an interval with no vehicle (SUMO 1.28.0 writes -1; task 6)"
+    },
+    {
+      "name": "mean_halting_duration",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "meanHaltingDuration",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "max_halting_duration",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "maxHaltingDuration",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "halting_duration_sum",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "haltingDurationSum",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "mean_interval_halting_duration",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "meanIntervalHaltingDuration",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "max_interval_halting_duration",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "maxIntervalHaltingDuration",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "interval_halting_duration_sum",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "intervalHaltingDurationSum",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "mean_speed",
+      "type": "float64",
+      "unit": "m/s",
+      "sumo": "meanSpeed",
+      "nullable": true,
+      "sentinel": -1,
+      "doc": "Null in an interval with no vehicle (SUMO 1.28.0 writes -1; task 6)"
+    },
+    {
+      "name": "mean_occupancy",
+      "type": "float64",
+      "unit": "%",
+      "sumo": "meanOccupancy",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "max_occupancy",
+      "type": "float64",
+      "unit": "%",
+      "sumo": "maxOccupancy",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "max_jam_length_in_meters",
+      "type": "float64",
+      "unit": "m",
+      "sumo": "maxJamLengthInMeters",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "mean_max_jam_length_in_meters",
+      "type": "float64",
+      "unit": "m",
+      "sumo": "meanMaxJamLengthInMeters",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "jam_length_in_meters_sum",
+      "type": "float64",
+      "unit": "m",
+      "sumo": "jamLengthInMetersSum",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "max_jam_length_in_vehicles",
+      "type": "int64",
+      "unit": "vehicles",
+      "sumo": "maxJamLengthInVehicles",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "jam_length_in_vehicles_sum",
+      "type": "int64",
+      "unit": "vehicles",
+      "sumo": "jamLengthInVehiclesSum",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "mean_max_jam_length_in_vehicles",
+      "type": "float64",
+      "unit": "vehicles",
+      "sumo": "meanMaxJamLengthInVehicles",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "mean_vehicle_number",
+      "type": "float64",
+      "unit": "vehicles",
+      "sumo": "meanVehicleNumber",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "n_veh_entered",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "nVehEntered",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "n_veh_left",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "nVehLeft",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "n_veh_seen",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "nVehSeen",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "started_halts",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "startedHalts",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "max_vehicle_number",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "maxVehicleNumber",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+import gzip
+import json
+
+import pytest
+from conftest import golden_variant, make_golden_store, rehash
+
+from simkit import bundles
+from simkit.errors import InvalidInput, MissingInput
+from simkit.store import LocalStore
+
+
+def fetch(root, variant, tmp_path):
+    s = LocalStore(root)
+    run = bundles.load_variant(s, variant["study_id"], variant["variant_id"])
+    return bundles.fetch(s, run, tmp_path / "work")
+
+
+def test_golden_inputs_fetch(tmp_path):
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    inputs = fetch(root, v, tmp_path)
+    assert (inputs.begin_s, inputs.end_s) == (79200, 80100)
+    assert inputs.net_path.is_file() and inputs.routes_path.is_file()
+    assert [g.id for g in inputs.gates] == ["east.a1"]
+    assert inputs.world.world_id == "golden-w1"
+
+
+# ---------------------------------------------------------------- variant line
+
+
+def test_variant_missing(tmp_path):
+    root = make_golden_store(tmp_path / "s")
+    with pytest.raises(MissingInput):
+        bundles.load_variant(LocalStore(root), "golden", "ffffffffffff")
+
+
+def test_variants_file_missing(tmp_path):
+    root = make_golden_store(tmp_path / "s")
+    with pytest.raises(MissingInput):
+        bundles.load_variant(LocalStore(root), "other-study", "ffffffffffff")
+
+
+def test_variant_duplicated(tmp_path):
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v, v])
+    with pytest.raises(InvalidInput, match="appears 2 times"):
+        bundles.load_variant(LocalStore(root), "golden", v["variant_id"])
+
+
+def test_variant_id_mismatch(tmp_path):
+    v = golden_variant()
+    tampered = {**v, "seed": 2}  # parameters changed, id kept
+    root = make_golden_store(tmp_path / "s", [tampered])
+    with pytest.raises(InvalidInput, match="does not match"):
+        bundles.load_variant(LocalStore(root), "golden", v["variant_id"])
+
+
+def test_variant_schema_failure(tmp_path):
+    v = golden_variant()
+    bad = {**v, "unexpected": True}
+    root = make_golden_store(tmp_path / "s", [bad])
+    with pytest.raises(InvalidInput, match="schema"):
+        bundles.load_variant(LocalStore(root), "golden", v["variant_id"])
+
+
+# ---------------------------------------------------------------- network bundle
+
+
+def test_network_hash_mismatch(tmp_path):
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    gates = root / "inputs/net/golden/v1/sites/golden/gates.json"
+    gates.write_text(gates.read_text().replace("315.6", "300.0"))
+    with pytest.raises(InvalidInput, match="sha256"):
+        fetch(root, v, tmp_path)
+
+
+def test_network_manifest_missing(tmp_path):
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    (root / "inputs/net/golden/v1/manifest.json").unlink()
+    with pytest.raises(MissingInput):
+        fetch(root, v, tmp_path)
+
+
+def test_unknown_site(tmp_path):
+    v = golden_variant(site="elsewhere")
+    root = make_golden_store(tmp_path / "s", [v])
+    with pytest.raises(InvalidInput, match="site"):
+        fetch(root, v, tmp_path)
+
+
+def test_geo_flag_disagrees_with_network(tmp_path):
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    m = root / "inputs/net/golden/v1/manifest.json"
+    m.write_text(m.read_text().replace('"geo_referenced": false', '"geo_referenced": true'))
+    with pytest.raises(InvalidInput, match="geo_referenced"):
+        fetch(root, v, tmp_path)
+
+
+# ---------------------------------------------------------------- world bundle
+
+
+def edit_world(root, world, fn):
+    bundle = root / "worlds" / f"golden-{world}"
+    manifest = json.loads((bundle / "manifest.json").read_text())
+    fn(bundle, manifest)
+    (bundle / "manifest.json").write_text(json.dumps(manifest))
+    rehash(bundle)
+
+
+def test_world_network_version_mismatch(tmp_path):
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    edit_world(root, "w1", lambda b, m: m.update(network_version="v2"))
+    with pytest.raises(InvalidInput, match="network_version"):
+        fetch(root, v, tmp_path)
+
+
+def test_world_population_mismatch(tmp_path):
+    v = golden_variant(population="another-pop")
+    root = make_golden_store(tmp_path / "s", [v])
+    with pytest.raises(InvalidInput, match="population_version"):
+        fetch(root, v, tmp_path)
+
+
+def test_world_condition_mismatch(tmp_path):
+    v = golden_variant(condition="flash-flood-closure")
+    root = make_golden_store(tmp_path / "s", [v])
+    with pytest.raises(InvalidInput, match="condition"):
+        fetch(root, v, tmp_path)
+
+
+def test_world_missing(tmp_path):
+    v = golden_variant(world_id="golden-nope")
+    root = make_golden_store(tmp_path / "s", [v])
+    with pytest.raises(MissingInput):
+        fetch(root, v, tmp_path)
+
+
+def test_other_time_base_refused(tmp_path):
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    edit_world(root, "w1", lambda b, m: m.update(time_base="seconds-since-0000-UTC"))
+    with pytest.raises(InvalidInput, match="schema"):
+        fetch(root, v, tmp_path)
+
+
+def test_window_outside_depart_range(tmp_path):
+    v = golden_variant(window={"start": "21:45", "end": "22:15"})
+    root = make_golden_store(tmp_path / "s", [v])
+    with pytest.raises(InvalidInput, match="not inside"):
+        fetch(root, v, tmp_path)
+
+
+def test_post_midnight_departures_written_from_zero_refused(tmp_path):
+    """A world that declares 22:00-04:00 but writes post-midnight departures as 0-14,400 s."""
+    v = golden_variant(window={"start": "22:00", "end": "04:00"})
+    root = make_golden_store(tmp_path / "s", [v])
+
+    def wrap_midnight(bundle, manifest):
+        manifest["depart_range_s"] = [79200, 100800]
+        routes = bundle / "routes.rou.xml.gz"
+        text = gzip.decompress(routes.read_bytes()).decode()
+        text = text.replace('depart="79850"', 'depart="3600"')  # 01:00 written as 3,600 s
+        routes.write_bytes(gzip.compress(text.encode(), mtime=0))
+
+    edit_world(root, "w1", wrap_midnight)
+    with pytest.raises(InvalidInput, match="outside its declared depart_range_s"):
+        fetch(root, v, tmp_path)

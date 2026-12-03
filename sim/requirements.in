@@ -1,0 +1,12 @@
+# Input for requirements.lock (image only). eclipse-sumo and sumo-data are pinned by hand at the
+# top of the lock (one wheel hash each, design §2); everything here is compiled with pip-tools:
+#   pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements.compiled requirements.in
+# simkit's runtime dependencies (must match pyproject.toml exactly)
+pydantic==2.14.4
+pyarrow==26.0.1
+pyyaml==6.0.4
+sumolib==1.28.0
+# image-only: the golden test runs inside the image (R1.5)
+pytest==9.2.0
+# build backend, installed from the lock so the image build uses no unhashed download
+setuptools==84.2.1

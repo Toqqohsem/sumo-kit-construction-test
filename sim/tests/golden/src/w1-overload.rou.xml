@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden world w1-overload: synthetic test data for the invalid-run test (R10.5).
+     Demand far beyond what can pass: a blocking stop sits at the end of each of the two arms that
+     carry traffic (WC and SC) for the whole window, and four flows keep arriving behind them. The
+     vehicle at the head of each queue stands still past SUMO's time-to-teleport (default 300 s) and
+     teleports; queued vehicles shuffle forward after each teleport, which restarts their waiting time,
+     so each blocked arm gives about one teleport per 300 s. Inserted vehicles are capped by the queue
+     space on the two 500 m arms, so teleports exceed 1% of inserted vehicles; the backlog also
+     exceeds 2% of planned vehicles. No SUMO option changes. -->
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
+    <vType id="probe_lorry" vClass="truck" accel="1.3" decel="4.0" sigma="0" speedDev="0" length="12" minGap="2.5"/>
+
+    <route id="r_ws" edges="WC CS"/>
+    <route id="r_sw" edges="SC CW"/>
+    <route id="r_sn" edges="SC CN"/>
+    <route id="r_wn" edges="WC CN"/>
+
+    <vehicle id="blocker_s" type="probe_lorry" route="r_sw" depart="79200">
+        <stop lane="SC_0" endPos="-20" duration="1000"/>
+    </vehicle>
+    <vehicle id="blocker_w" type="probe_lorry" route="r_ws" depart="79200">
+        <stop lane="WC_0" endPos="-20" duration="1000"/>
+    </vehicle>
+
+    <flow id="ov_sn" route="r_sn" begin="79200" end="80100" period="5"/>
+    <flow id="ov_sw" route="r_sw" begin="79200" end="80100" period="5"/>
+    <flow id="ov_wn" route="r_wn" begin="79200" end="80100" period="5"/>
+    <flow id="ov_ws" route="r_ws" begin="79200" end="80100" period="5"/>
+</routes>

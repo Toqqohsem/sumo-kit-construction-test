@@ -1,0 +1,232 @@
+{
+  "table": "stats",
+  "schema_version": 1,
+  "doc": "One row per run, from the statistic output. With write-unfinished on (OQ-5), trip_* averages include truncated trips. Wall-clock values go to the run record's timing block, never here.",
+  "partition_keys": [
+    {
+      "name": "study_id",
+      "type": "string"
+    }
+  ],
+  "sort_key": [
+    "variant_id"
+  ],
+  "columns": [
+    {
+      "name": "variant_id",
+      "type": "string",
+      "unit": null,
+      "sumo": null,
+      "nullable": false,
+      "sentinel": null,
+      "doc": "12-hex variant id (design §4.4)"
+    },
+    {
+      "name": "vehicles_loaded",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "vehicles.loaded",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "vehicles_inserted",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "vehicles.inserted",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "vehicles_running",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "vehicles.running",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "vehicles_waiting",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "vehicles.waiting",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "teleports_total",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "teleports.total",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "teleports_jam",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "teleports.jam",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "teleports_yield",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "teleports.yield",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "teleports_wrong_lane",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "teleports.wrongLane",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "collisions",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "safety.collisions",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "emergency_stops",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "safety.emergencyStops",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "emergency_braking",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "safety.emergencyBraking",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_count",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "vehicleTripStatistics.count",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_route_length",
+      "type": "float64",
+      "unit": "m",
+      "sumo": "vehicleTripStatistics.routeLength",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_speed",
+      "type": "float64",
+      "unit": "m/s",
+      "sumo": "vehicleTripStatistics.speed",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_duration",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "vehicleTripStatistics.duration",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_waiting_time",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "vehicleTripStatistics.waitingTime",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_time_loss",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "vehicleTripStatistics.timeLoss",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_depart_delay",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "vehicleTripStatistics.departDelay",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_depart_delay_waiting",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "vehicleTripStatistics.departDelayWaiting",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_total_travel_time",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "vehicleTripStatistics.totalTravelTime",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "trip_total_depart_delay",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "vehicleTripStatistics.totalDepartDelay",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "sim_begin",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "performance.begin",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "sim_end",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "performance.end",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    }
+  ]
+}

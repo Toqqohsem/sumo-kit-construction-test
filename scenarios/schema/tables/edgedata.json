@@ -1,0 +1,251 @@
+{
+  "table": "edgedata",
+  "schema_version": 1,
+  "doc": "One row per edge per interval (edgeData). SUMO 1.28.0 bug #18524: entered/left_veh over-count vehicles that teleport across an edge; do not build KPIs on them until the pin moves.",
+  "partition_keys": [
+    {
+      "name": "study_id",
+      "type": "string"
+    }
+  ],
+  "sort_key": [
+    "interval_begin",
+    "edge_id"
+  ],
+  "columns": [
+    {
+      "name": "variant_id",
+      "type": "string",
+      "unit": null,
+      "sumo": null,
+      "nullable": false,
+      "sentinel": null,
+      "doc": "12-hex variant id (design §4.4)"
+    },
+    {
+      "name": "interval_id",
+      "type": "string",
+      "unit": null,
+      "sumo": "interval.id",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "interval_begin",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "interval.begin",
+      "nullable": false,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "interval_end",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "interval.end",
+      "nullable": false,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "edge_id",
+      "type": "string",
+      "unit": null,
+      "sumo": "edge.id",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "sampled_seconds",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "sampledSeconds",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "traveltime",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "traveltime",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "overlap_traveltime",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "overlapTraveltime",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "density",
+      "type": "float64",
+      "unit": "veh/km",
+      "sumo": "density",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "lane_density",
+      "type": "float64",
+      "unit": "veh/km",
+      "sumo": "laneDensity",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "overlap_density",
+      "type": "float64",
+      "unit": "veh/km",
+      "sumo": "overlapDensity",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "occupancy",
+      "type": "float64",
+      "unit": "%",
+      "sumo": "occupancy",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "waiting_time",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "waitingTime",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "time_loss",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "timeLoss",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "speed",
+      "type": "float64",
+      "unit": "m/s",
+      "sumo": "speed",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "speed_relative",
+      "type": "float64",
+      "unit": "ratio",
+      "sumo": "speedRelative",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "flow",
+      "type": "float64",
+      "unit": "veh/h",
+      "sumo": "flow",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null in an interval with no traffic on the edge (SUMO 1.28.0 omits the attribute; task 6)"
+    },
+    {
+      "name": "distance",
+      "type": "float64",
+      "unit": "m",
+      "sumo": "distance",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "departed",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "departed",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "arrived",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "arrived",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "entered",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "entered",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "left_veh",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "left",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "lane_changed_from",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "laneChangedFrom",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "lane_changed_to",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "laneChangedTo",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "teleported",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "teleported",
+      "nullable": false,
+      "sentinel": null,
+      "doc": "0 when SUMO omits it"
+    },
+    {
+      "name": "vaporized",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "vaporized",
+      "nullable": false,
+      "sentinel": null,
+      "doc": "0 when SUMO omits it"
+    }
+  ]
+}

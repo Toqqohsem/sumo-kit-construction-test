@@ -1,0 +1,17 @@
+# Golden test override (D4): the packaged run config with every vehicle carrying the SSM device (test 7; OQ-16).
+edgedata_period_s: 300
+gate_detector_period_s: 300
+lateral_resolution_m: null
+sumo_output_format: xml
+output_round_decimals: 2
+tripinfo_write_unfinished: true
+ssm:
+  device_probability: 1.0
+  measures: [TTC, DRAC, PET]
+  thresholds: null
+quality_gate:
+  mode: report-only
+  max_teleport_share: 0.01
+  max_backlog_share: 0.02
+  max_collisions: 0
+log_tail_lines: 20

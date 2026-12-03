@@ -1,0 +1,7 @@
+# Candidate B: SUMO 1.28.0 from PyPI, pinned by file hash (design §2).
+# Only the manylinux_2_28_x86_64 wheel's hash is listed, so pip cannot pick the manylinux2014 wheel.
+eclipse-sumo==1.28.0 \
+    --hash=sha256:ec7042794e5ab1d806b90a5983aeda4a978dc4224141b94c0ff3affeeb4ec977
+# eclipse-sumo 1.28.0 requires sumo-data>=1.28.0 (no upper bound); pin it exactly.
+sumo-data==1.28.0 \
+    --hash=sha256:1f934259d328ed42d12ae0852bae654c79457debbf68b51406aa817c2088b037

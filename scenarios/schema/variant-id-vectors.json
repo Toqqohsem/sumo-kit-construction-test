@@ -1,0 +1,419 @@
+{
+  "doc": "variant_id = sha1(canonical JSON of the variant without study_id, variant_id, render and default-valued fields)[:12]; canonical JSON = sort_keys, separators (',', ':'), ensure_ascii False, UTF-8 (design §4.4, D5). M4's expand step must reproduce these.",
+  "vectors": [
+    {
+      "case": "base",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ]
+      },
+      "variant_id": "12e6583733b5"
+    },
+    {
+      "case": "seed 2",
+      "input": {
+        "seed": 2,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ]
+      },
+      "variant_id": "d0791821a6fc"
+    },
+    {
+      "case": "headway as float 6.0 (same id as 6)",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6.0
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ]
+      },
+      "variant_id": "12e6583733b5"
+    },
+    {
+      "case": "headway 10",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 10
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ]
+      },
+      "variant_id": "1ad6cf0ad5df"
+    },
+    {
+      "case": "condition set explicitly to its default 'dry' (same id as base)",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab",
+          "condition": "dry"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ]
+      },
+      "variant_id": "12e6583733b5"
+    },
+    {
+      "case": "condition flash-flood-closure",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab",
+          "condition": "flash-flood-closure"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ]
+      },
+      "variant_id": "c380d4d1a9a3"
+    },
+    {
+      "case": "render true (same id as base)",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ],
+        "render": true
+      },
+      "variant_id": "12e6583733b5"
+    },
+    {
+      "case": "baseline: no deliveries",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ],
+        "baseline": true
+      },
+      "variant_id": "f976c587e41f"
+    },
+    {
+      "case": "closure enabled",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": true
+          }
+        ]
+      },
+      "variant_id": "c2cc39108dc2"
+    },
+    {
+      "case": "non-ASCII origin",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "loji-simen-Ā-é",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ]
+      },
+      "variant_id": "75b9d46865d1"
+    },
+    {
+      "case": "no personas (field at default)",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "22:00",
+            "end": "04:00"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ]
+      },
+      "variant_id": "76aba6100dfa"
+    },
+    {
+      "case": "window crossing no midnight",
+      "input": {
+        "seed": 1,
+        "scenario": {
+          "region": "klang-valley",
+          "network_version": "v1",
+          "population": "klv-2024-v1",
+          "site": "site01",
+          "window": {
+            "start": "09:30",
+            "end": "16:30"
+          },
+          "world_id": "w-0123456789ab"
+        },
+        "personas": "kl-mix-v0",
+        "deliveries": [
+          {
+            "fleet": "concrete-mixer",
+            "count": 24,
+            "origin": "batching-plant-a",
+            "gate": "north",
+            "first_departure": "22:00",
+            "headway_min": 6
+          }
+        ],
+        "closures": [
+          {
+            "id": "kerb-lane-gate-north",
+            "enabled": false
+          }
+        ]
+      },
+      "variant_id": "1c04e7e95517"
+    }
+  ]
+}

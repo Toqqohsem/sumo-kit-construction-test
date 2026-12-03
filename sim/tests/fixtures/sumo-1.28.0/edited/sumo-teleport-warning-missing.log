@@ -1,0 +1,8 @@
+Warning: (edited out); waited too long (blocked), lane='SC_0', time=79540.00.
+Warning: Vehicle 'ov_sn.0' ends teleporting on edge 'CN', time=79540.00.
+Warning: Teleporting vehicle 'ov_wn.0'; waited too long (blocked), lane='WC_0', time=79543.00.
+Warning: Vehicle 'ov_wn.0' ends teleporting on edge 'CN', time=79543.00.
+Warning: Teleporting vehicle 'ov_sw.0'; waited too long (blocked), lane='SC_0', time=79845.00.
+Warning: Vehicle 'ov_sw.0' ends teleporting on edge 'CW', time=79845.00.
+Warning: Teleporting vehicle 'ov_ws.0'; waited too long (blocked), lane='WC_0', time=79848.00.
+Warning: Vehicle 'ov_ws.0' ends teleporting on edge 'CS', time=79848.00.

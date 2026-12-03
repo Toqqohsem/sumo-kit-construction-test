@@ -1,0 +1,6 @@
+# Keep LF line endings for everything under sim/, whatever the checkout's core.autocrlf.
+# Shell scripts run in Linux containers, and committed fixtures carry SHA-256 hashes in manifests.
+* text=auto eol=lf
+*.gz binary
+*.parquet binary
+*.pbf binary

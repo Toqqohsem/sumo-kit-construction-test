@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden network (synthetic test fixture, not a real place): one signalised four-arm junction C.
+     The east arm carries the site gate G, 450 m from C; the site access road leaves G to SITE. -->
+<nodes>
+    <node id="C" x="0.00" y="0.00" type="traffic_light"/>
+    <node id="N" x="0.00" y="500.00" type="dead_end"/>
+    <node id="S" x="0.00" y="-500.00" type="dead_end"/>
+    <node id="W" x="-500.00" y="0.00" type="dead_end"/>
+    <node id="G" x="450.00" y="0.00" type="priority"/>
+    <node id="E" x="500.00" y="0.00" type="dead_end"/>
+    <node id="SITE" x="450.00" y="-100.00" type="dead_end"/>
+</nodes>

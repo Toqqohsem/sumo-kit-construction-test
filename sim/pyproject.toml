@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simkit"
+version = "0.1.0"
+description = "SUMO site-access simulator: one session run per invocation (module M2)"
+requires-python = "==3.12.*"
+# Runtime dependencies, pinned exactly (AGENTS §3). SUMO itself and pytest are image-only
+# (requirements.lock), so the CI host can install and test simkit without SUMO.
+dependencies = [
+    "pydantic==2.14.4",
+    "pyarrow==26.0.1",
+    "pyyaml==6.0.4",
+    "sumolib==1.28.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[project.scripts]
+simkit = "simkit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["simkit*"]
+
+[tool.setuptools.package-data]
+simkit = ["run-config.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["golden: needs the SUMO binary; runs inside the simulation image"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Task scripts print long one-line PASS/FAIL reports.
+"tools/*" = ["E501"]

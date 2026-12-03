@@ -1,0 +1,854 @@
+{
+  "$defs": {
+    "BuildInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "sumo_version": {
+          "title": "Sumo Version",
+          "type": "string"
+        },
+        "image_digest": {
+          "title": "Image Digest",
+          "type": "string"
+        },
+        "image_digest_source": {
+          "enum": [
+            "ecs-metadata",
+            "env",
+            "unknown"
+          ],
+          "title": "Image Digest Source",
+          "type": "string"
+        },
+        "simkit_version": {
+          "title": "Simkit Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sumo_version",
+        "image_digest",
+        "image_digest_source",
+        "simkit_version"
+      ],
+      "title": "BuildInfo",
+      "type": "object"
+    },
+    "ClosureRun": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "enabled"
+      ],
+      "title": "ClosureRun",
+      "type": "object"
+    },
+    "Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "loaded": {
+          "title": "Loaded",
+          "type": "integer"
+        },
+        "inserted": {
+          "title": "Inserted",
+          "type": "integer"
+        },
+        "running": {
+          "title": "Running",
+          "type": "integer"
+        },
+        "waiting": {
+          "title": "Waiting",
+          "type": "integer"
+        },
+        "teleports": {
+          "title": "Teleports",
+          "type": "integer"
+        },
+        "collisions": {
+          "title": "Collisions",
+          "type": "integer"
+        },
+        "sumo_warnings": {
+          "title": "Sumo Warnings",
+          "type": "integer"
+        },
+        "teleport_warnings": {
+          "title": "Teleport Warnings",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "loaded",
+        "inserted",
+        "running",
+        "waiting",
+        "teleports",
+        "collisions",
+        "sumo_warnings",
+        "teleport_warnings"
+      ],
+      "title": "Counts",
+      "type": "object"
+    },
+    "CutInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "session_network": {
+          "title": "Session Network",
+          "type": "string"
+        },
+        "cut": {
+          "title": "Cut",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_network",
+        "cut"
+      ],
+      "title": "CutInfo",
+      "type": "object"
+    },
+    "DeliveryRun": {
+      "additionalProperties": false,
+      "properties": {
+        "fleet": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Fleet",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "origin": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Origin",
+          "type": "string"
+        },
+        "gate": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Gate",
+          "type": "string"
+        },
+        "first_departure": {
+          "title": "First Departure",
+          "type": "string"
+        },
+        "headway_min": {
+          "exclusiveMinimum": 0,
+          "title": "Headway Min",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fleet",
+        "count",
+        "origin",
+        "gate",
+        "first_departure",
+        "headway_min"
+      ],
+      "title": "DeliveryRun",
+      "type": "object"
+    },
+    "E2Thresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "time_s": {
+          "title": "Time S",
+          "type": "number"
+        },
+        "speed_mps": {
+          "title": "Speed Mps",
+          "type": "number"
+        },
+        "jam_m": {
+          "title": "Jam M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time_s",
+        "speed_mps",
+        "jam_m"
+      ],
+      "title": "E2Thresholds",
+      "type": "object"
+    },
+    "GateCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_evaluated"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "name",
+        "status"
+      ],
+      "title": "GateCheck",
+      "type": "object"
+    },
+    "GateResult": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "const": "report-only",
+          "title": "Mode",
+          "type": "string"
+        },
+        "valid": {
+          "title": "Valid",
+          "type": "boolean"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/GateCheck"
+          },
+          "title": "Checks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "mode",
+        "valid",
+        "checks"
+      ],
+      "title": "GateResult",
+      "type": "object"
+    },
+    "NetworkInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "region": {
+          "title": "Region",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "site": {
+          "title": "Site",
+          "type": "string"
+        },
+        "geo_referenced": {
+          "title": "Geo Referenced",
+          "type": "boolean"
+        },
+        "sha256": {
+          "additionalProperties": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "title": "Sha256",
+          "type": "object"
+        }
+      },
+      "required": [
+        "region",
+        "version",
+        "site",
+        "geo_referenced",
+        "sha256"
+      ],
+      "title": "NetworkInputs",
+      "type": "object"
+    },
+    "RecordInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "network": {
+          "$ref": "#/$defs/NetworkInputs"
+        },
+        "world": {
+          "$ref": "#/$defs/WorldInputs"
+        },
+        "cut": {
+          "$ref": "#/$defs/CutInfo"
+        }
+      },
+      "required": [
+        "network",
+        "world",
+        "cut"
+      ],
+      "title": "RecordInputs",
+      "type": "object"
+    },
+    "RunInput": {
+      "additionalProperties": false,
+      "properties": {
+        "study_id": {
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Study Id",
+          "type": "string"
+        },
+        "variant_id": {
+          "pattern": "^[0-9a-f]{12}$",
+          "title": "Variant Id",
+          "type": "string"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "baseline": {
+          "default": false,
+          "title": "Baseline",
+          "type": "boolean"
+        },
+        "scenario": {
+          "$ref": "#/$defs/Scenario"
+        },
+        "personas": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Personas"
+        },
+        "deliveries": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DeliveryRun"
+          },
+          "title": "Deliveries",
+          "type": "array"
+        },
+        "closures": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ClosureRun"
+          },
+          "title": "Closures",
+          "type": "array"
+        },
+        "render": {
+          "default": false,
+          "title": "Render",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "study_id",
+        "variant_id",
+        "seed",
+        "scenario"
+      ],
+      "title": "RunInput",
+      "type": "object"
+    },
+    "Scenario": {
+      "additionalProperties": false,
+      "properties": {
+        "region": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "network_version": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Network Version",
+          "type": "string"
+        },
+        "population": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Population",
+          "type": "string"
+        },
+        "site": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Site",
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/Window"
+        },
+        "world_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "World Id",
+          "type": "string"
+        },
+        "condition": {
+          "default": "dry",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Condition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "network_version",
+        "population",
+        "site",
+        "window",
+        "world_id"
+      ],
+      "title": "Scenario",
+      "type": "object"
+    },
+    "SsmConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "device_probability": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Probability"
+        },
+        "measures": {
+          "default": [
+            "TTC",
+            "DRAC",
+            "PET"
+          ],
+          "items": {
+            "enum": [
+              "TTC",
+              "DRAC",
+              "PET"
+            ],
+            "type": "string"
+          },
+          "title": "Measures",
+          "type": "array"
+        },
+        "thresholds": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "propertyNames": {
+                "enum": [
+                  "TTC",
+                  "DRAC",
+                  "PET"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thresholds"
+        }
+      },
+      "title": "SsmConfig",
+      "type": "object"
+    },
+    "SumoInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "const": "micro",
+          "title": "Model",
+          "type": "string"
+        },
+        "sumocfg_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sumocfg Sha256",
+          "type": "string"
+        },
+        "run_config_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Run Config Sha256",
+          "type": "string"
+        },
+        "run_config_source": {
+          "enum": [
+            "packaged",
+            "override"
+          ],
+          "title": "Run Config Source",
+          "type": "string"
+        },
+        "options": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "object"
+        },
+        "lateral_resolution_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lateral Resolution M"
+        },
+        "warmup_s": {
+          "title": "Warmup S",
+          "type": "integer"
+        },
+        "begin_s": {
+          "title": "Begin S",
+          "type": "integer"
+        },
+        "end_s": {
+          "title": "End S",
+          "type": "integer"
+        },
+        "output_path": {
+          "enum": [
+            "xml",
+            "parquet"
+          ],
+          "title": "Output Path",
+          "type": "string"
+        },
+        "e2_thresholds": {
+          "$ref": "#/$defs/E2Thresholds"
+        },
+        "ssm": {
+          "$ref": "#/$defs/SsmConfig"
+        }
+      },
+      "required": [
+        "model",
+        "sumocfg_sha256",
+        "run_config_sha256",
+        "run_config_source",
+        "options",
+        "lateral_resolution_m",
+        "warmup_s",
+        "begin_s",
+        "end_s",
+        "output_path",
+        "e2_thresholds",
+        "ssm"
+      ],
+      "title": "SumoInfo",
+      "type": "object"
+    },
+    "TableInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "row_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Row Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "rows",
+        "sha256",
+        "row_hash"
+      ],
+      "title": "TableInfo",
+      "type": "object"
+    },
+    "Timing": {
+      "additionalProperties": false,
+      "properties": {
+        "started_at_utc": {
+          "title": "Started At Utc",
+          "type": "string"
+        },
+        "finished_at_utc": {
+          "title": "Finished At Utc",
+          "type": "string"
+        },
+        "sumo_wall_s": {
+          "title": "Sumo Wall S",
+          "type": "number"
+        },
+        "total_wall_s": {
+          "title": "Total Wall S",
+          "type": "number"
+        },
+        "real_time_factor": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Real Time Factor"
+        },
+        "peak_rss_mb": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Peak Rss Mb"
+        }
+      },
+      "required": [
+        "started_at_utc",
+        "finished_at_utc",
+        "sumo_wall_s",
+        "total_wall_s",
+        "real_time_factor",
+        "peak_rss_mb"
+      ],
+      "title": "Timing",
+      "type": "object"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "description": "Study window in Malaysia local time, \"HH:MM\" (design §5).",
+      "properties": {
+        "start": {
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Window",
+      "type": "object"
+    },
+    "WorldInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "world_id": {
+          "title": "World Id",
+          "type": "string"
+        },
+        "population_version": {
+          "title": "Population Version",
+          "type": "string"
+        },
+        "condition": {
+          "title": "Condition",
+          "type": "string"
+        },
+        "depart_range_s": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Depart Range S",
+          "type": "array"
+        },
+        "sha256": {
+          "additionalProperties": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "title": "Sha256",
+          "type": "object"
+        }
+      },
+      "required": [
+        "world_id",
+        "population_version",
+        "condition",
+        "depart_range_s",
+        "sha256"
+      ],
+      "title": "WorldInputs",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "status": {
+      "const": "completed",
+      "default": "completed",
+      "title": "Status",
+      "type": "string"
+    },
+    "study_id": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Study Id",
+      "type": "string"
+    },
+    "variant_id": {
+      "pattern": "^[0-9a-f]{12}$",
+      "title": "Variant Id",
+      "type": "string"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "variant": {
+      "$ref": "#/$defs/RunInput"
+    },
+    "inputs": {
+      "$ref": "#/$defs/RecordInputs"
+    },
+    "build": {
+      "$ref": "#/$defs/BuildInfo"
+    },
+    "sumo": {
+      "$ref": "#/$defs/SumoInfo"
+    },
+    "counts": {
+      "$ref": "#/$defs/Counts"
+    },
+    "tables": {
+      "additionalProperties": {
+        "$ref": "#/$defs/TableInfo"
+      },
+      "title": "Tables",
+      "type": "object"
+    },
+    "quality_gate": {
+      "$ref": "#/$defs/GateResult"
+    },
+    "integrity_warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Integrity Warnings",
+      "type": "array"
+    },
+    "timing": {
+      "$ref": "#/$defs/Timing"
+    }
+  },
+  "required": [
+    "study_id",
+    "variant_id",
+    "seed",
+    "variant",
+    "inputs",
+    "build",
+    "sumo",
+    "counts",
+    "tables",
+    "quality_gate",
+    "integrity_warnings",
+    "timing"
+  ],
+  "title": "RunRecord",
+  "type": "object"
+}

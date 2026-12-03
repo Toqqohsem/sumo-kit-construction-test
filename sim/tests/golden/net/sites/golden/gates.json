@@ -1,0 +1,11 @@
+[
+  {
+    "id": "east.a1",
+    "gate": "east",
+    "lanes": [
+      "CG_0"
+    ],
+    "pos": 315.6,
+    "end_pos": 435.6
+  }
+]

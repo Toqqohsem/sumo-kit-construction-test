@@ -1,0 +1,218 @@
+{
+  "$defs": {
+    "ClosureRun": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "enabled"
+      ],
+      "title": "ClosureRun",
+      "type": "object"
+    },
+    "DeliveryRun": {
+      "additionalProperties": false,
+      "properties": {
+        "fleet": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Fleet",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "origin": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Origin",
+          "type": "string"
+        },
+        "gate": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Gate",
+          "type": "string"
+        },
+        "first_departure": {
+          "title": "First Departure",
+          "type": "string"
+        },
+        "headway_min": {
+          "exclusiveMinimum": 0,
+          "title": "Headway Min",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fleet",
+        "count",
+        "origin",
+        "gate",
+        "first_departure",
+        "headway_min"
+      ],
+      "title": "DeliveryRun",
+      "type": "object"
+    },
+    "Scenario": {
+      "additionalProperties": false,
+      "properties": {
+        "region": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "network_version": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Network Version",
+          "type": "string"
+        },
+        "population": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Population",
+          "type": "string"
+        },
+        "site": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Site",
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/Window"
+        },
+        "world_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "World Id",
+          "type": "string"
+        },
+        "condition": {
+          "default": "dry",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Condition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "network_version",
+        "population",
+        "site",
+        "window",
+        "world_id"
+      ],
+      "title": "Scenario",
+      "type": "object"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "description": "Study window in Malaysia local time, \"HH:MM\" (design §5).",
+      "properties": {
+        "start": {
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Window",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "study_id": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Study Id",
+      "type": "string"
+    },
+    "variant_id": {
+      "pattern": "^[0-9a-f]{12}$",
+      "title": "Variant Id",
+      "type": "string"
+    },
+    "seed": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "baseline": {
+      "default": false,
+      "title": "Baseline",
+      "type": "boolean"
+    },
+    "scenario": {
+      "$ref": "#/$defs/Scenario"
+    },
+    "personas": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Personas"
+    },
+    "deliveries": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DeliveryRun"
+      },
+      "title": "Deliveries",
+      "type": "array"
+    },
+    "closures": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ClosureRun"
+      },
+      "title": "Closures",
+      "type": "array"
+    },
+    "render": {
+      "default": false,
+      "title": "Render",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "study_id",
+    "variant_id",
+    "seed",
+    "scenario"
+  ],
+  "title": "RunInput",
+  "type": "object"
+}

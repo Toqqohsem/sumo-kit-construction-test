@@ -1,0 +1,117 @@
+{
+  "table": "conflicts",
+  "schema_version": 1,
+  "doc": "One row per SSM conflict (only when the SSM device is on; OQ-16). Values are never asserted by the golden test, only the schema and the row count.",
+  "partition_keys": [
+    {
+      "name": "study_id",
+      "type": "string"
+    }
+  ],
+  "sort_key": [
+    "conflict_begin",
+    "ego_id",
+    "foe_id"
+  ],
+  "columns": [
+    {
+      "name": "variant_id",
+      "type": "string",
+      "unit": null,
+      "sumo": null,
+      "nullable": false,
+      "sentinel": null,
+      "doc": "12-hex variant id (design §4.4)"
+    },
+    {
+      "name": "ego_id",
+      "type": "string",
+      "unit": null,
+      "sumo": "conflict.ego",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "foe_id",
+      "type": "string",
+      "unit": null,
+      "sumo": "conflict.foe",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "conflict_begin",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "conflict.begin",
+      "nullable": false,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "conflict_end",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "conflict.end",
+      "nullable": false,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "min_ttc_s",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "minTTC.value",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null where SUMO writes NA (not computed; task 6)"
+    },
+    {
+      "name": "min_ttc_time",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "minTTC.time",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "max_drac_mps2",
+      "type": "float64",
+      "unit": "m/s^2",
+      "sumo": "maxDRAC.value",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "max_drac_time",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "maxDRAC.time",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "pet_s",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "PET.value",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Null where SUMO writes NA (not computed; task 6)"
+    },
+    {
+      "name": "pet_time",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "PET.time",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "SUMO seconds since 00:00 MYT (design §5)"
+    }
+  ]
+}
