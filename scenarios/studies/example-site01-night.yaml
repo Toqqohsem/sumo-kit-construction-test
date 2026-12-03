@@ -1,14 +1,18 @@
-# Example study spec from the full spec. The schema is owned by M2/M5 (scenarios/schema/).
-# Expands to 2 gates x 3 departures x 2 headways x 2 closure settings x 10 seeds = 240 runs,
-# plus 20 no-delivery baseline runs (closure on and off, 10 seeds).
+# Example study spec, copied from the full spec ("How a study runs"). The schema lives in scenarios/schema/.
+# Expands to 2 gates x 3 departures x 2 headways x 2 closure settings x 10 seeds = 240 delivery runs
+# for each of the 2 conditions, 480 in all, plus 40 no-delivery baseline runs
+# (closure on and off, 10 seeds, for each condition).
+# Times are Malaysia local time (UTC+8).
 
-study_id: site01-night-v1
+study_id: klv-site01-night-v1
 scenario:
-  site: site01
-  network_version: v3            # inputs/net/site01/v3
-  demand_version: d2             # background traffic
-  window: {start: "22:00", end: "04:00"}   # Malaysia time (UTC+8)
-personas: kl-mix-v0
+  region: klang-valley
+  network_version: v1            # inputs/net/klang-valley/v1
+  population: klv-2024-v1        # synthetic population version (M5a)
+  site: site01                   # gate area cut from the cached world (M4b)
+  window: {start: "22:00", end: "04:00"}
+personas: kl-mix-v0              # mapping table version (M5b)
+conditions: [dry, flash-flood-closure]   # swept, from the scenario library
 deliveries:
   - fleet: concrete-mixer
     count: 24
