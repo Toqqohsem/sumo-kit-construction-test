@@ -44,11 +44,16 @@ jobs:
           # Kiro applies it "when the selected model supports it" (Kiro CLI headless docs).
           KIRO_REVIEW_EFFORT: ${{ vars.KIRO_REVIEW_EFFORT || 'max' }}
         run: |
+          # Keep Kiro's stderr for the comment below, and still show it in this log.
+          set +e
           kiro-cli chat --v3 --no-interactive \
             ${KIRO_REVIEW_MODEL:+--model "$KIRO_REVIEW_MODEL"} \
             --effort "$KIRO_REVIEW_EFFORT" \
             --trust-tools=read_file,grep_search \
-            "$(cat .github/kiro/review-prompt.md)" > .kiro-review/review.md
+            "$(cat .github/kiro/review-prompt.md)" > .kiro-review/review.md 2> .kiro-review/stderr.log
+          status=$?
+          cat .kiro-review/stderr.log >&2
+          exit $status
 
       - name: Post the review
         env:
@@ -60,6 +65,12 @@ jobs:
             echo "### Kiro adversarial review (advisory)"
             # Kiro continues on its default model (warning on stderr) if it cannot set the requested one.
             echo "Requested model: ${KIRO_REVIEW_MODEL:-Kiro default}; requested effort: ${KIRO_REVIEW_EFFORT}"
+            # Show Kiro's own warnings (for example a model or effort it could not set), so a fallback is visible.
+            if grep -q '^\[warn\]' .kiro-review/stderr.log 2>/dev/null; then
+              echo
+              echo "Kiro warnings:"
+              grep '^\[warn\]' .kiro-review/stderr.log | sed 's/^/    /'
+            fi
             echo
             cat .kiro-review/review.md
           } > .kiro-review/comment.md
