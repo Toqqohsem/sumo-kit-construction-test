@@ -66,6 +66,7 @@ def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | 
                 run_config: Path | None = None) -> int:
     """One session run, design §1 steps 1-9. Returns the exit code; logs one summary or failure line."""
     import hashlib
+    import shutil
     import tempfile
     import time
     from datetime import UTC, datetime
@@ -80,6 +81,7 @@ def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | 
 
     started, t0 = datetime.now(UTC), time.monotonic()
     log = JsonLogger(study_id, variant_id)
+    work: Path | None = None
     try:
         # 1. resolve
         loaded = config.load(run_config)
@@ -136,11 +138,15 @@ def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | 
                   failed_checks=[c.name for c in result.checks if c.status == "failed"],
                   counts=rec.counts.model_dump(), rows={k: v.rows for k, v in infos.items()},
                   sumo_wall_s=rec.timing.sumo_wall_s, total_wall_s=rec.timing.total_wall_s)
+        if workdir is None:
+            shutil.rmtree(work, ignore_errors=True)  # simkit's own temporary folder; kept only after a failure
         return 0
     except SimkitError as exc:
         fields = {"exit_code": exc.exit_code, "class": exc.error_class, "reason": str(exc)}
         if isinstance(exc, SumoFailed) and getattr(exc, "log_tail", None):
             fields["sumo_log_tail"] = exc.log_tail
+        if work is not None:
+            fields["workdir"] = str(work)
         log.event("run_failed", level="error", **fields)
         return exc.exit_code
     except Exception as exc:  # a bug: report it in the same shape, exit 1

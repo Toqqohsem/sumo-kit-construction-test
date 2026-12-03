@@ -154,8 +154,9 @@ def test_window_outside_depart_range(tmp_path):
         fetch(root, v, tmp_path)
 
 
-def test_post_midnight_departures_written_from_zero_refused(tmp_path):
-    """A world that declares 22:00-04:00 but writes post-midnight departures as 0-14,400 s."""
+def test_post_midnight_departure_out_of_order_refused(tmp_path):
+    """A world that declares 22:00-04:00 but writes a post-midnight departure as 3,600 s at its place in time
+    order: the file is then out of order, and the order check refuses it."""
     v = golden_variant(window={"start": "22:00", "end": "04:00"})
     root = make_golden_store(tmp_path / "s", [v])
 
@@ -167,8 +168,7 @@ def test_post_midnight_departures_written_from_zero_refused(tmp_path):
         routes.write_bytes(gzip.compress(text.encode(), mtime=0))
 
     edit_world(root, "w1", wrap_midnight)
-    # Refused before SUMO either way: written in file order the wrapped time is also out of order.
-    with pytest.raises(InvalidInput, match="outside its declared depart_range_s|not sorted by departure"):
+    with pytest.raises(InvalidInput, match="not sorted by departure"):
         fetch(root, v, tmp_path)
 
 

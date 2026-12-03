@@ -664,37 +664,48 @@ departures at/after 79500: 71 | before 79500 (dropped?): 42
 
 ### Named test results: time convention and RNG (tasks 7 and 8)
 
-Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_timewin.py sim/tests/unit/test_rng.py -vv`
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_timewin.py sim/tests/unit/test_rng.py -vv`. This is the complete output, verbatim. An earlier version of this section had the `sim/tests/unit/` prefix and the session header removed, which the Kiro review of PR #7 rightly flagged.
 
 ```
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
 All checks passed!
-test_timewin.py::test_window_to_sumo[22:00-04:00-expected0] PASSED [  3%]
-test_timewin.py::test_window_to_sumo[00:00-06:00-expected1] PASSED [  7%]
-test_timewin.py::test_window_to_sumo[06:30-09:30-expected2] PASSED [ 11%]
-test_timewin.py::test_window_to_sumo[23:59-00:01-expected3] PASSED [ 15%]
-test_timewin.py::test_window_to_sumo[12:00-11:59-expected4] PASSED [ 19%]
-test_timewin.py::test_equal_start_and_end_is_invalid PASSED [ 23%]
-test_timewin.py::test_bad_times_rejected[24:00] PASSED    [ 26%]
-test_timewin.py::test_bad_times_rejected[7:00] PASSED     [ 30%]
-test_timewin.py::test_bad_times_rejected[07:60] PASSED    [ 34%]
-test_timewin.py::test_bad_times_rejected[0700] PASSED     [ 38%]
-test_timewin.py::test_bad_times_rejected[] PASSED         [ 42%]
-test_timewin.py::test_bad_times_rejected[07:00:00] PASSED [ 46%]
-test_timewin.py::test_post_midnight_seconds_map_to_next_local_day PASSED [ 50%]
-test_timewin.py::test_round_trip PASSED                   [ 53%]
-test_timewin.py::test_naive_datetime_rejected PASSED      [ 57%]
-test_timewin.py::test_results_do_not_depend_on_tz[Asia/Tokyo] PASSED [ 61%]
-test_timewin.py::test_results_do_not_depend_on_tz[America/New_York] PASSED [ 65%]
-test_timewin.py::test_results_do_not_depend_on_tz[UTC] PASSED [ 69%]
-test_rng.py::test_same_inputs_same_sequence PASSED        [ 73%]
-test_rng.py::test_different_purposes_differ PASSED        [ 76%]
-test_rng.py::test_different_seeds_differ PASSED           [ 80%]
-test_rng.py::test_purpose_required[] PASSED               [ 84%]
-test_rng.py::test_purpose_required[None] PASSED           [ 88%]
-test_rng.py::test_seed_must_be_int PASSED                 [ 92%]
-test_rng.py::test_stable_across_processes_and_hash_seeds PASSED [ 96%]
-test_rng.py::test_no_module_level_random_calls PASSED     [100%]
-============================== 26 passed in 0.67s ==============================
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 26 items
+
+sim/tests/unit/test_timewin.py::test_window_to_sumo[22:00-04:00-expected0] PASSED [  3%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[00:00-06:00-expected1] PASSED [  7%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[06:30-09:30-expected2] PASSED [ 11%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[23:59-00:01-expected3] PASSED [ 15%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[12:00-11:59-expected4] PASSED [ 19%]
+sim/tests/unit/test_timewin.py::test_equal_start_and_end_is_invalid PASSED [ 23%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[24:00] PASSED    [ 26%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[7:00] PASSED     [ 30%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[07:60] PASSED    [ 34%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[0700] PASSED     [ 38%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[] PASSED         [ 42%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[07:00:00] PASSED [ 46%]
+sim/tests/unit/test_timewin.py::test_post_midnight_seconds_map_to_next_local_day PASSED [ 50%]
+sim/tests/unit/test_timewin.py::test_round_trip PASSED                   [ 53%]
+sim/tests/unit/test_timewin.py::test_naive_datetime_rejected PASSED      [ 57%]
+sim/tests/unit/test_timewin.py::test_results_do_not_depend_on_tz[Asia/Tokyo] PASSED [ 61%]
+sim/tests/unit/test_timewin.py::test_results_do_not_depend_on_tz[America/New_York] PASSED [ 65%]
+sim/tests/unit/test_timewin.py::test_results_do_not_depend_on_tz[UTC] PASSED [ 69%]
+sim/tests/unit/test_rng.py::test_same_inputs_same_sequence PASSED        [ 73%]
+sim/tests/unit/test_rng.py::test_different_purposes_differ PASSED        [ 76%]
+sim/tests/unit/test_rng.py::test_different_seeds_differ PASSED           [ 80%]
+sim/tests/unit/test_rng.py::test_purpose_required[] PASSED               [ 84%]
+sim/tests/unit/test_rng.py::test_purpose_required[None] PASSED           [ 88%]
+sim/tests/unit/test_rng.py::test_seed_must_be_int PASSED                 [ 92%]
+sim/tests/unit/test_rng.py::test_stable_across_processes_and_hash_seeds PASSED [ 96%]
+sim/tests/unit/test_rng.py::test_no_module_level_random_calls PASSED     [100%]
+
+============================== 26 passed in 0.74s ==============================
 ```
 
 ### Golden tests under `--network none`, with names
@@ -831,3 +842,42 @@ Docker VM: 12 CPUs, 7959953408 bytes memory
 host Python 3.13.14
 ```
 
+### Final runs after the PR #7 review fixes (complete output, verbatim)
+
+CI's host steps (`pip install -e "sim[dev]" && ruff check sim && pytest sim/tests -m "not golden"`) through `bash sim/tools/host_checks.sh`. These cover the task 4, 9, 10, 12, 14, 15 and 16 tests again after the files they test changed:
+
+```
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 37%]
+........................................................................ [ 74%]
+.................................................                        [100%]
+193 passed, 8 deselected in 21.78s
+```
+
+CI's golden step with no network: `docker build -t simkit:ci sim -q && docker run --rm --network none simkit:ci pytest -m golden -v`
+
+```
+sha256:da976478d92e0ac232ce7f00390d9ba1158202bdc238ac5b90ab7a559caa6d83
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+rootdir: /opt/simkit
+configfile: pyproject.toml
+testpaths: tests
+collecting ... collected 201 items / 193 deselected / 8 selected
+
+tests/golden/test_golden.py::test_same_seed_twice_is_identical PASSED    [ 12%]
+tests/golden/test_golden.py::test_different_seed_changes_tripinfo PASSED [ 25%]
+tests/golden/test_golden.py::test_xml_and_parquet_paths 
+[golden 3] XML vs Parquet: 4 differing values [('edgedata', 'distance', 2436.09, 2436.08), ('gate_queue', 'max_jam_length_in_meters', 49.5, 49.51), ('gate_queue', 'jam_length_in_meters_sum', 9563.45, 9563.46), ('gate_queue', 'max_jam_length_in_meters', 50.8, 50.81)]
+PASSED           [ 37%]
+tests/golden/test_golden.py::test_probe_kpis PASSED                      [ 50%]
+tests/golden/test_golden.py::test_overload_is_invalid_but_completes PASSED [ 62%]
+tests/golden/test_golden.py::test_meso_runs_and_is_deterministic PASSED  [ 75%]
+tests/golden/test_golden.py::test_meso_routes_load_as_session_routes PASSED [ 87%]
+tests/golden/test_golden.py::test_ssm_conflicts_table PASSED             [100%]
+
+====================== 8 passed, 193 deselected in 8.38s =======================
+```
