@@ -6,11 +6,11 @@
 
 ## 1. What this is
 
-Ahmad's R&D project. Eclipse SUMO simulates traffic around one construction site in Kuala Lumpur; each study sweeps delivery plans (gate, start time, headway, lane closure) across seeds, scores every run on lorry delay and on the jam it adds to public roads, and replays the best and worst runs on a 3D web map.
+Ahmad's R&D project. Eclipse SUMO simulates construction deliveries to any site, point to point, starting with the Klang Valley. A cached mesoscopic world per region carries the background traffic; a detailed session covers the route to the site's gate. Each study sweeps delivery plans (gate, start time, headway, lane closure) across seeds and named conditions, scores every run on lorry delay and on the jam it adds to public roads, and replays the best and worst runs on a 3D web map.
 
 Fixed facts:
-- Prototype Region: `us-east-1`. Target Region later: `ap-southeast-5` (Malaysia). Every resource takes its Region and account from config; nothing is hard-coded to either.
-- AWS account: `sumo-dev` (one workload account). IaC: AWS CDK v2 in TypeScript.
+- Region: `ap-southeast-5` (Malaysia) for everything. `us-east-1` only for the viewer's WAF stack, because CloudFront requires its WAF there. Phase 2's Bedrock calls use a global inference profile, which may process prompts outside Malaysia: send it study parameters only, never site documents. A service Malaysia lacks runs in the nearest Region that has it; record where it ran. Every resource takes its Region and account from config; nothing is hard-coded.
+- AWS account: the testing-pmo POC account, shared with other POCs. Every resource carries the `sumo-sim` name prefix and the project tags, so this project stays apart from the others. IaC: AWS CDK v2 in TypeScript.
 - Agents never hold AWS credentials. Only GitHub Actions deploys, through an OIDC role, after Ahmad merges to `main`.
 
 ## 2. Pipeline: where each stage lives
@@ -32,6 +32,7 @@ Fixed facts:
 ## 3. Tech stack (pinned)
 
 - Simulation: Eclipse SUMO **1.28.0** exactly. M2 chooses the base (the official `ghcr.io/eclipse-sumo/sumo` image pinned by digest, or the `eclipse-sumo` wheel on `python:3.12-slim`) and records why, including whether Parquet output works in that build.
+- SUMO's mesoscopic model (`--mesosim`) runs the worlds; sessions run the microscopic model with the sublane model on. The one image runs both; M2 proves MESO runs on the golden tiny network.
 - `simkit` and the CLI: Python 3.12; `sumolib`, `pyarrow`, `pydantic` v2, `pyyaml`; `ruff` and `pytest`.
 - Lambdas: Python 3.12, standard library plus `boto3` where possible.
 - Infra: AWS CDK v2 (TypeScript), Node 24 LTS, `aws-cdk-lib/assertions` for tests.
@@ -47,7 +48,17 @@ Fixed facts:
 - Every Task state has `TimeoutSeconds` and a `Retry` with backoff and full jitter. No top-level `Catch` that ends in a `Fail` state: it defeats redrive.
 - Every Distributed Map sets `MaxConcurrency` from config and an explicit `ToleratedFailurePercentage`.
 - Glue tables are defined in CDK. Never add a crawler.
-- Execution name = study id (then `-a2`, `-a3`). Starting the same study twice must not create a second run.
+- Execution name = `world_id` for a world, or the study id for a session or any other study (then `-a2`, `-a3`). Starting the same world or study twice must not create a second run.
+
+### Worlds and sessions
+
+- A **world** runs a region's whole synthetic population on MESO, once per region × condition × population version × seed, and is cached under `worlds/<world_id>/`. `world_id` = a hash of network version, population version, condition, seed, SUMO version and image digest. A request whose world is already cached reuses it; never re-run a cached world.
+- A world runs as one long on-demand Fargate task, sized by memory from config, never on Spot: a run of hours should not be interrupted.
+- A world writes every vehicle's full route with exit times (`--vehroute-output` with `--vehroute-output.exit-times`) and travel times per edge. `cutRoutes.py` needs routes listed edge by edge, not just origin and destination.
+- A **session** is a study with a `world_id`. It builds its sub-network (the origin-to-site route plus a buffer around the gate, its width from config), then uses `cutRoutes.py` to keep every world vehicle whose route crosses it, with departure times taken from the exit times. Each kept vehicle keeps its world id, so it gets its persona back from the population tables. Then each variant's delivery fleet is added and the sweep runs as a normal study.
+- `session_id` = a hash of `world_id`, origin, site and plan grid.
+- **Cut-boundary check:** a session run is marked invalid when a queue reaches an edge on the cut boundary. The cut cannot see traffic backing up beyond it, so such a run would flatter the plan.
+- The world supplies volumes and timing only. Congestion near the site comes from the session, because MESO starts queues late and clears them early.
 
 ## 5. Project structure
 
@@ -64,13 +75,13 @@ infra/                        CDK app; config/<stage>.json
 sim/                          Dockerfile, simkit/ (package), tests/ (unit, golden/)
 lambdas/                      expand/, summary/
 workflows/                    study-runner.asl.json, render.asl.json (with ${placeholders})
-scenarios/                    sites/, personas/, studies/, schema/
+scenarios/                    sites/, personas/, studies/, schema/, conditions/ (scenario library)
 viewer/                       Vite app
 cli/                          the `sim` command
 .github/                      CI, review agent, templates
 ```
 
-Module folders under `.kiro/specs/`: `m1-infra-baseline`, `m2-sim-container`, `m3-network-build`, `m4-study-runner`, `m5-personas-deliveries`, `m6-viewer`, `m7-render`, `m8-phase2`.
+Module folders under `.kiro/specs/`: `m1-infra-baseline`, `m2-sim-container`, `m3-network-build`, `m4-study-runner`, `m4b-world-layer`, `m5a-population`, `m5b-personas-deliveries`, `m6-viewer`, `m7-render`, `m8-phase2`. M0 Foundation is this kit and has no spec folder.
 
 ## 6. Feature delivery workflow
 
@@ -91,8 +102,27 @@ Module folders under `.kiro/specs/`: `m1-infra-baseline`, `m2-sim-container`, `m
 
 ## 8. Data rules
 
-- Inputs are immutable once versioned (`inputs/net/<site>/<version>/`). A change is a new version.
-- Never delete or overwrite another study's data. Never write outside the prefixes in full-spec section "Architecture".
+- Inputs are immutable once versioned (`inputs/net/<region>/<version>/`, `inputs/population/<region>/<version>/`). A change is a new version.
+- Never delete or overwrite another study's or world's data. Never write outside these prefixes (full spec, Architecture › Storage layout):
+
+```
+s3://sumo-sim-<account>-<region>/
+  inputs/net/<region>/<version>/          network from OSM, passed the automated checks
+  inputs/population/<region>/<version>/   households, persons, trips (Parquet)
+  worlds/<world_id>/                      routes with exit times, edge travel times, run record
+  studies/<study_id>/spec.yaml            as submitted; a session is a study with a world_id
+  studies/<study_id>/variants.jsonl       one line per run
+  results/<table>/study_id=<id>/<variant_id>.parquet
+  runs/study_id=<id>/<variant_id>.json    run record, written last
+  viewer-data/<study_id>/                 summary.json, trajectory clips
+  viewer/                                 the static app
+  map/malaysia.pmtiles                    basemap
+```
+
+- **Synthetic microdata.** The `households`, `persons` and `trips` tables are generated by us from published DOSM tables; no row is a real person. SUMO vehicle id = `person_id` + `-` + `trip_no`.
+- No table has an ethnicity, religion or name column. The import drops such columns, and a test fails if one appears.
+- Every attribute records its lineage: source table, data year and draw method (for example `hh_income_district 2024, log-normal fit`).
+- Income, job and age never set driving style. They may set vehicle, pay model and trip timing, and each such link cites a source.
 - Units in raw tables are SUMO's: seconds, metres, metres per second. KPI columns carry the unit in the name (`travel_time_s`, `queue_length_m`).
 - Study windows are Malaysia local time (UTC+8). Convert explicitly; never rely on the container's time zone.
 - Do not invent traffic numbers (counts, vehicle shares, parameter values). Use SUMO defaults or leave a `TODO(calibration)` with the question.
