@@ -664,37 +664,48 @@ departures at/after 79500: 71 | before 79500 (dropped?): 42
 
 ### Named test results: time convention and RNG (tasks 7 and 8)
 
-Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_timewin.py sim/tests/unit/test_rng.py -vv`
+Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_timewin.py sim/tests/unit/test_rng.py -vv`. This is the complete output, verbatim. An earlier version of this section had the `sim/tests/unit/` prefix and the session header removed, which the Kiro review of PR #7 rightly flagged.
 
 ```
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
 All checks passed!
-test_timewin.py::test_window_to_sumo[22:00-04:00-expected0] PASSED [  3%]
-test_timewin.py::test_window_to_sumo[00:00-06:00-expected1] PASSED [  7%]
-test_timewin.py::test_window_to_sumo[06:30-09:30-expected2] PASSED [ 11%]
-test_timewin.py::test_window_to_sumo[23:59-00:01-expected3] PASSED [ 15%]
-test_timewin.py::test_window_to_sumo[12:00-11:59-expected4] PASSED [ 19%]
-test_timewin.py::test_equal_start_and_end_is_invalid PASSED [ 23%]
-test_timewin.py::test_bad_times_rejected[24:00] PASSED    [ 26%]
-test_timewin.py::test_bad_times_rejected[7:00] PASSED     [ 30%]
-test_timewin.py::test_bad_times_rejected[07:60] PASSED    [ 34%]
-test_timewin.py::test_bad_times_rejected[0700] PASSED     [ 38%]
-test_timewin.py::test_bad_times_rejected[] PASSED         [ 42%]
-test_timewin.py::test_bad_times_rejected[07:00:00] PASSED [ 46%]
-test_timewin.py::test_post_midnight_seconds_map_to_next_local_day PASSED [ 50%]
-test_timewin.py::test_round_trip PASSED                   [ 53%]
-test_timewin.py::test_naive_datetime_rejected PASSED      [ 57%]
-test_timewin.py::test_results_do_not_depend_on_tz[Asia/Tokyo] PASSED [ 61%]
-test_timewin.py::test_results_do_not_depend_on_tz[America/New_York] PASSED [ 65%]
-test_timewin.py::test_results_do_not_depend_on_tz[UTC] PASSED [ 69%]
-test_rng.py::test_same_inputs_same_sequence PASSED        [ 73%]
-test_rng.py::test_different_purposes_differ PASSED        [ 76%]
-test_rng.py::test_different_seeds_differ PASSED           [ 80%]
-test_rng.py::test_purpose_required[] PASSED               [ 84%]
-test_rng.py::test_purpose_required[None] PASSED           [ 88%]
-test_rng.py::test_seed_must_be_int PASSED                 [ 92%]
-test_rng.py::test_stable_across_processes_and_hash_seeds PASSED [ 96%]
-test_rng.py::test_no_module_level_random_calls PASSED     [100%]
-============================== 26 passed in 0.67s ==============================
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 26 items
+
+sim/tests/unit/test_timewin.py::test_window_to_sumo[22:00-04:00-expected0] PASSED [  3%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[00:00-06:00-expected1] PASSED [  7%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[06:30-09:30-expected2] PASSED [ 11%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[23:59-00:01-expected3] PASSED [ 15%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[12:00-11:59-expected4] PASSED [ 19%]
+sim/tests/unit/test_timewin.py::test_equal_start_and_end_is_invalid PASSED [ 23%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[24:00] PASSED    [ 26%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[7:00] PASSED     [ 30%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[07:60] PASSED    [ 34%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[0700] PASSED     [ 38%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[] PASSED         [ 42%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[07:00:00] PASSED [ 46%]
+sim/tests/unit/test_timewin.py::test_post_midnight_seconds_map_to_next_local_day PASSED [ 50%]
+sim/tests/unit/test_timewin.py::test_round_trip PASSED                   [ 53%]
+sim/tests/unit/test_timewin.py::test_naive_datetime_rejected PASSED      [ 57%]
+sim/tests/unit/test_timewin.py::test_results_do_not_depend_on_tz[Asia/Tokyo] PASSED [ 61%]
+sim/tests/unit/test_timewin.py::test_results_do_not_depend_on_tz[America/New_York] PASSED [ 65%]
+sim/tests/unit/test_timewin.py::test_results_do_not_depend_on_tz[UTC] PASSED [ 69%]
+sim/tests/unit/test_rng.py::test_same_inputs_same_sequence PASSED        [ 73%]
+sim/tests/unit/test_rng.py::test_different_purposes_differ PASSED        [ 76%]
+sim/tests/unit/test_rng.py::test_different_seeds_differ PASSED           [ 80%]
+sim/tests/unit/test_rng.py::test_purpose_required[] PASSED               [ 84%]
+sim/tests/unit/test_rng.py::test_purpose_required[None] PASSED           [ 88%]
+sim/tests/unit/test_rng.py::test_seed_must_be_int PASSED                 [ 92%]
+sim/tests/unit/test_rng.py::test_stable_across_processes_and_hash_seeds PASSED [ 96%]
+sim/tests/unit/test_rng.py::test_no_module_level_random_calls PASSED     [100%]
+
+============================== 26 passed in 0.74s ==============================
 ```
 
 ### Golden tests under `--network none`, with names
@@ -831,3 +842,353 @@ Docker VM: 12 CPUs, 7959953408 bytes memory
 host Python 3.13.14
 ```
 
+### Final runs after the PR #7 review fixes (complete output, verbatim)
+
+CI's host steps (`pip install -e "sim[dev]" && ruff check sim && pytest sim/tests -m "not golden"`) through `bash sim/tools/host_checks.sh`. This run printed dots only, so it shows the count, not which tests ran; the named run is under "Final runs after the PR #8 review fixes" below:
+
+```
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 37%]
+........................................................................ [ 74%]
+.................................................                        [100%]
+193 passed, 8 deselected in 21.78s
+```
+
+CI's golden step with no network: `docker build -t simkit:ci sim -q && docker run --rm --network none simkit:ci pytest -m golden -v`
+
+```
+sha256:da976478d92e0ac232ce7f00390d9ba1158202bdc238ac5b90ab7a559caa6d83
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+rootdir: /opt/simkit
+configfile: pyproject.toml
+testpaths: tests
+collecting ... collected 201 items / 193 deselected / 8 selected
+
+tests/golden/test_golden.py::test_same_seed_twice_is_identical PASSED    [ 12%]
+tests/golden/test_golden.py::test_different_seed_changes_tripinfo PASSED [ 25%]
+tests/golden/test_golden.py::test_xml_and_parquet_paths 
+[golden 3] XML vs Parquet: 4 differing values [('edgedata', 'distance', 2436.09, 2436.08), ('gate_queue', 'max_jam_length_in_meters', 49.5, 49.51), ('gate_queue', 'jam_length_in_meters_sum', 9563.45, 9563.46), ('gate_queue', 'max_jam_length_in_meters', 50.8, 50.81)]
+PASSED           [ 37%]
+tests/golden/test_golden.py::test_probe_kpis PASSED                      [ 50%]
+tests/golden/test_golden.py::test_overload_is_invalid_but_completes PASSED [ 62%]
+tests/golden/test_golden.py::test_meso_runs_and_is_deterministic PASSED  [ 75%]
+tests/golden/test_golden.py::test_meso_routes_load_as_session_routes PASSED [ 87%]
+tests/golden/test_golden.py::test_ssm_conflicts_table PASSED             [100%]
+
+====================== 8 passed, 193 deselected in 8.38s =======================
+```
+
+### Final runs after the PR #8 review fixes (complete output, verbatim)
+
+CI's host steps through `bash sim/tools/host_checks.sh sim/tests -m "not golden" -vv` (the script runs `pytest -q`, so `-vv` is needed to print names). Every unit test appears by name, including the task 4, 9, 10, 12, 14, 15 and 16 tests and the two new ones, `test_default_workdirs_are_distinct_removed_and_leave_the_record_unchanged` and `test_bug_failure_keeps_and_names_its_workdir`:
+
+```
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 203 items / 9 deselected / 194 selected
+
+sim/tests/unit/test_assemble.py::test_session_xml_matches_expected PASSED [  0%]
+sim/tests/unit/test_assemble.py::test_session_parquet_ssm_sublane_matches_expected PASSED [  1%]
+sim/tests/unit/test_assemble.py::test_same_bytes_in_two_directories PASSED [  1%]
+sim/tests/unit/test_assemble.py::test_every_generated_file_declares_its_schema PASSED [  2%]
+sim/tests/unit/test_assemble.py::test_seed_reaches_the_config PASSED     [  2%]
+sim/tests/unit/test_assemble.py::test_world_config_matches_expected PASSED [  3%]
+sim/tests/unit/test_assemble.py::test_unsupported_features_exit_2[changes0-personas] PASSED [  3%]
+sim/tests/unit/test_assemble.py::test_unsupported_features_exit_2[changes1-delivery] PASSED [  4%]
+sim/tests/unit/test_assemble.py::test_unsupported_features_exit_2[changes2-closures] PASSED [  4%]
+sim/tests/unit/test_assemble.py::test_unsupported_features_exit_2[changes3-render] PASSED [  5%]
+sim/tests/unit/test_assemble.py::test_disabled_closure_is_fine PASSED    [  5%]
+sim/tests/unit/test_assemble.py::test_run_refuses_meso_with_exit_2 PASSED [  6%]
+sim/tests/unit/test_assemble.py::test_assemble_cli_writes_sumocfg PASSED [  6%]
+sim/tests/unit/test_bundles.py::test_golden_inputs_fetch PASSED          [  7%]
+sim/tests/unit/test_bundles.py::test_variant_missing PASSED              [  7%]
+sim/tests/unit/test_bundles.py::test_variants_file_missing PASSED        [  8%]
+sim/tests/unit/test_bundles.py::test_variant_duplicated PASSED           [  8%]
+sim/tests/unit/test_bundles.py::test_variant_id_mismatch PASSED          [  9%]
+sim/tests/unit/test_bundles.py::test_variant_schema_failure PASSED       [  9%]
+sim/tests/unit/test_bundles.py::test_network_hash_mismatch PASSED        [ 10%]
+sim/tests/unit/test_bundles.py::test_network_manifest_missing PASSED     [ 10%]
+sim/tests/unit/test_bundles.py::test_unknown_site PASSED                 [ 11%]
+sim/tests/unit/test_bundles.py::test_geo_flag_disagrees_with_network PASSED [ 11%]
+sim/tests/unit/test_bundles.py::test_world_network_version_mismatch PASSED [ 12%]
+sim/tests/unit/test_bundles.py::test_world_population_mismatch PASSED    [ 12%]
+sim/tests/unit/test_bundles.py::test_world_condition_mismatch PASSED     [ 13%]
+sim/tests/unit/test_bundles.py::test_world_missing PASSED                [ 13%]
+sim/tests/unit/test_bundles.py::test_other_time_base_refused PASSED      [ 14%]
+sim/tests/unit/test_bundles.py::test_window_outside_depart_range PASSED  [ 14%]
+sim/tests/unit/test_bundles.py::test_post_midnight_departure_out_of_order_refused PASSED [ 15%]
+sim/tests/unit/test_bundles.py::test_post_midnight_departures_sorted_by_wrapped_time_refused PASSED [ 15%]
+sim/tests/unit/test_bundles.py::test_departures_before_begin_are_counted PASSED [ 16%]
+sim/tests/unit/test_bundles.py::test_unsorted_routes_refused PASSED      [ 17%]
+sim/tests/unit/test_bundles.py::test_probability_flows_make_the_count_unknown PASSED [ 17%]
+sim/tests/unit/test_cli_run.py::test_valid_run PASSED                    [ 18%]
+sim/tests/unit/test_cli_run.py::test_invalid_run_still_completes PASSED  [ 18%]
+sim/tests/unit/test_cli_run.py::test_record_is_written_last PASSED       [ 19%]
+sim/tests/unit/test_cli_run.py::test_missing_variant_exit_3 PASSED       [ 19%]
+sim/tests/unit/test_cli_run.py::test_id_mismatch_exit_2 PASSED           [ 20%]
+sim/tests/unit/test_cli_run.py::test_bundle_hash_mismatch_exit_2 PASSED  [ 20%]
+sim/tests/unit/test_cli_run.py::test_world_network_mismatch_exit_2 PASSED [ 21%]
+sim/tests/unit/test_cli_run.py::test_world_not_covering_window_exit_2 PASSED [ 21%]
+sim/tests/unit/test_cli_run.py::test_unknown_site_exit_2 PASSED          [ 22%]
+sim/tests/unit/test_cli_run.py::test_sumo_error_exit_4_with_bounded_tail PASSED [ 22%]
+sim/tests/unit/test_cli_run.py::test_missing_output_exit_5 PASSED        [ 23%]
+sim/tests/unit/test_cli_run.py::test_row_count_mismatch_exit_5 PASSED    [ 23%]
+sim/tests/unit/test_cli_run.py::test_parquet_format_warning_exit_5 PASSED [ 24%]
+sim/tests/unit/test_cli_run.py::test_parquet_path_without_bad_warning_completes PASSED [ 24%]
+sim/tests/unit/test_cli_run.py::test_non_file_store_exit_2 PASSED        [ 25%]
+sim/tests/unit/test_cli_run.py::test_sigterm_exit_143 PASSED             [ 25%]
+sim/tests/unit/test_cli_run.py::test_default_workdirs_are_distinct_removed_and_leave_the_record_unchanged PASSED [ 26%]
+sim/tests/unit/test_cli_run.py::test_bug_failure_keeps_and_names_its_workdir PASSED [ 26%]
+sim/tests/unit/test_cli_run.py::test_failed_run_keeps_and_names_its_workdir PASSED [ 27%]
+sim/tests/unit/test_cli_run.py::test_vehicle_skipped_out_of_order_is_exit_5 PASSED [ 27%]
+sim/tests/unit/test_cli_run.py::test_pre_begin_departures_are_logged_and_recorded PASSED [ 28%]
+sim/tests/unit/test_config.py::test_packaged_config_loads_with_its_hash PASSED [ 28%]
+sim/tests/unit/test_config.py::test_override_is_marked PASSED            [ 29%]
+sim/tests/unit/test_config.py::test_same_content_same_hash_even_as_override PASSED [ 29%]
+sim/tests/unit/test_config.py::test_invalid_override_rejected PASSED     [ 30%]
+sim/tests/unit/test_config.py::test_missing_override PASSED              [ 30%]
+sim/tests/unit/test_gate.py::test_clean_run_is_valid_with_cut_boundary_not_evaluated PASSED [ 31%]
+sim/tests/unit/test_gate.py::test_overload_run_is_invalid_on_teleports_and_backlog PASSED [ 31%]
+sim/tests/unit/test_gate.py::test_thresholds[stats-teleports-2.xml-teleport_share-failed] PASSED [ 32%]
+sim/tests/unit/test_gate.py::test_thresholds[stats-teleports-1.xml-teleport_share-passed] PASSED [ 32%]
+sim/tests/unit/test_gate.py::test_thresholds[stats-waiting-10.xml-backlog_share-failed] PASSED [ 33%]
+sim/tests/unit/test_gate.py::test_thresholds[stats-collisions-1.xml-collisions-failed] PASSED [ 34%]
+sim/tests/unit/test_gate.py::test_thresholds[stats-inserted-0.xml-inserted-failed] PASSED [ 34%]
+sim/tests/unit/test_gate.py::test_zero_inserted_leaves_shares_not_evaluated PASSED [ 35%]
+sim/tests/unit/test_gate.py::test_installed_cut_boundary_result_is_used PASSED [ 35%]
+sim/tests/unit/test_hooks.py::test_identity_cut PASSED                   [ 36%]
+sim/tests/unit/test_hooks.py::test_cut_boundary_not_installed PASSED     [ 36%]
+sim/tests/unit/test_hooks.py::test_dry_condition_changes_nothing PASSED  [ 37%]
+sim/tests/unit/test_hooks.py::test_other_conditions_refused PASSED       [ 37%]
+sim/tests/unit/test_hooks.py::test_nothing_requested_nothing_added PASSED [ 38%]
+sim/tests/unit/test_ids.py::test_variant_id_matches_the_documented_formula PASSED [ 38%]
+sim/tests/unit/test_ids.py::test_study_id_and_render_do_not_change_the_id PASSED [ 39%]
+sim/tests/unit/test_ids.py::test_default_valued_fields_do_not_change_the_id PASSED [ 39%]
+sim/tests/unit/test_ids.py::test_seed_changes_the_id PASSED              [ 40%]
+sim/tests/unit/test_ids.py::test_vectors_recompute PASSED                [ 40%]
+sim/tests/unit/test_integrity.py::test_recorded_runs_pass[w1-xml-xml-False] PASSED [ 41%]
+sim/tests/unit/test_integrity.py::test_recorded_runs_pass[w1-ssm-xml-xml-True] PASSED [ 41%]
+sim/tests/unit/test_integrity.py::test_recorded_runs_pass[w1-overload-xml-xml-False] PASSED [ 42%]
+sim/tests/unit/test_integrity.py::test_recorded_runs_pass[w1-parquet-parquet-False] PASSED [ 42%]
+sim/tests/unit/test_integrity.py::test_overload_teleport_warnings_match_statistics PASSED [ 43%]
+sim/tests/unit/test_integrity.py::test_tripinfo_row_missing_is_exit_5 PASSED [ 43%]
+sim/tests/unit/test_integrity.py::test_edge_missing_from_an_interval_is_exit_5 PASSED [ 44%]
+sim/tests/unit/test_integrity.py::test_detector_interval_missing_is_exit_5 PASSED [ 44%]
+sim/tests/unit/test_integrity.py::test_missing_output_file_is_exit_5 PASSED [ 45%]
+sim/tests/unit/test_integrity.py::test_truncated_output_is_exit_5 PASSED [ 45%]
+sim/tests/unit/test_integrity.py::test_parquet_format_warning_is_exit_5 PASSED [ 46%]
+sim/tests/unit/test_integrity.py::test_experimental_notice_alone_is_allowed PASSED [ 46%]
+sim/tests/unit/test_integrity.py::test_teleport_warning_mismatch_is_recorded_not_fatal PASSED [ 47%]
+sim/tests/unit/test_integrity.py::test_interval_rule_with_a_partial_last_interval PASSED [ 47%]
+sim/tests/unit/test_integrity.py::test_copy_of_fixture_dir_still_passes PASSED [ 48%]
+sim/tests/unit/test_logs.py::test_completed_run_logs PASSED              [ 48%]
+sim/tests/unit/test_logs.py::test_failed_run_logs_one_failure_line PASSED [ 49%]
+sim/tests/unit/test_logs.py::test_logger_refuses_markup_and_multiline PASSED [ 50%]
+sim/tests/unit/test_models.py::test_run_input_minimal_is_valid PASSED    [ 50%]
+sim/tests/unit/test_models.py::test_unknown_field_rejected PASSED        [ 51%]
+sim/tests/unit/test_models.py::test_study_id_pattern[Upper] PASSED       [ 51%]
+sim/tests/unit/test_models.py::test_study_id_pattern[-lead] PASSED       [ 52%]
+sim/tests/unit/test_models.py::test_study_id_pattern[has_underscore] PASSED [ 52%]
+sim/tests/unit/test_models.py::test_study_id_pattern[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] PASSED [ 53%]
+sim/tests/unit/test_models.py::test_study_id_pattern[] PASSED            [ 53%]
+sim/tests/unit/test_models.py::test_study_id_max_length_accepted PASSED  [ 54%]
+sim/tests/unit/test_models.py::test_variant_id_form[0123456789AB] PASSED [ 54%]
+sim/tests/unit/test_models.py::test_variant_id_form[0123456789a] PASSED  [ 55%]
+sim/tests/unit/test_models.py::test_variant_id_form[0123456789abc] PASSED [ 55%]
+sim/tests/unit/test_models.py::test_variant_id_form[g123456789ab] PASSED [ 56%]
+sim/tests/unit/test_models.py::test_seed_range[-1] PASSED                [ 56%]
+sim/tests/unit/test_models.py::test_seed_range[2147483648] PASSED        [ 57%]
+sim/tests/unit/test_models.py::test_window_equal_ends_rejected PASSED    [ 57%]
+sim/tests/unit/test_models.py::test_delivery_departure_must_be_hhmm PASSED [ 58%]
+sim/tests/unit/test_models.py::test_network_manifest_requires_hashes_for_files PASSED [ 58%]
+sim/tests/unit/test_models.py::test_world_manifest_checks PASSED         [ 59%]
+sim/tests/unit/test_models.py::test_packaged_run_config_validates PASSED [ 59%]
+sim/tests/unit/test_outputs.py::test_no_rows_lost[w1-xml-False] PASSED   [ 60%]
+sim/tests/unit/test_outputs.py::test_no_rows_lost[w1-ssm-xml-True] PASSED [ 60%]
+sim/tests/unit/test_outputs.py::test_no_rows_lost[w1-overload-xml-False] PASSED [ 61%]
+sim/tests/unit/test_outputs.py::test_xml_and_parquet_paths PASSED        [ 61%]
+sim/tests/unit/test_outputs.py::test_same_table_writes_identical_bytes PASSED [ 62%]
+sim/tests/unit/test_outputs.py::test_unfinished_trips_and_sentinels PASSED [ 62%]
+sim/tests/unit/test_outputs.py::test_empty_detector_intervals_are_null PASSED [ 63%]
+sim/tests/unit/test_outputs.py::test_edges_without_traffic_and_teleports PASSED [ 63%]
+sim/tests/unit/test_outputs.py::test_ssm_na_becomes_null PASSED          [ 64%]
+sim/tests/unit/test_outputs.py::test_row_hash_matches_documented_formula PASSED [ 64%]
+sim/tests/unit/test_outputs.py::test_vehroute_rows_have_exit_times PASSED [ 65%]
+sim/tests/unit/test_provenance.py::test_sumo_version_from_binary PASSED  [ 65%]
+sim/tests/unit/test_provenance.py::test_sumo_version_missing_binary PASSED [ 66%]
+sim/tests/unit/test_provenance.py::test_digest_from_ecs_metadata PASSED  [ 67%]
+sim/tests/unit/test_provenance.py::test_env_digest_ignored_on_ecs PASSED [ 67%]
+sim/tests/unit/test_provenance.py::test_unreadable_endpoint_exits_3 PASSED [ 68%]
+sim/tests/unit/test_provenance.py::test_off_ecs_env_digest PASSED        [ 68%]
+sim/tests/unit/test_provenance.py::test_off_ecs_unknown_with_warning PASSED [ 69%]
+sim/tests/unit/test_record.py::test_two_runs_differ_only_in_timing PASSED [ 69%]
+sim/tests/unit/test_record.py::test_record_contents PASSED               [ 70%]
+sim/tests/unit/test_record.py::test_override_config_is_marked PASSED     [ 70%]
+sim/tests/unit/test_rng.py::test_same_inputs_same_sequence PASSED        [ 71%]
+sim/tests/unit/test_rng.py::test_different_purposes_differ PASSED        [ 71%]
+sim/tests/unit/test_rng.py::test_different_seeds_differ PASSED           [ 72%]
+sim/tests/unit/test_rng.py::test_purpose_required[] PASSED               [ 72%]
+sim/tests/unit/test_rng.py::test_purpose_required[None] PASSED           [ 73%]
+sim/tests/unit/test_rng.py::test_seed_must_be_int PASSED                 [ 73%]
+sim/tests/unit/test_rng.py::test_stable_across_processes_and_hash_seeds PASSED [ 74%]
+sim/tests/unit/test_rng.py::test_no_module_level_random_calls PASSED     [ 74%]
+sim/tests/unit/test_runner.py::test_success_writes_outputs_and_log PASSED [ 75%]
+sim/tests/unit/test_runner.py::test_sumo_error_maps_to_exit_4_with_bounded_tail PASSED [ 75%]
+sim/tests/unit/test_runner.py::test_missing_binary_is_a_sumo_error PASSED [ 76%]
+sim/tests/unit/test_runner.py::test_sigterm_stops_sumo_and_exits_143 PASSED [ 76%]
+sim/tests/unit/test_schema_export.py::test_committed_schemas_equal_fresh_export PASSED [ 77%]
+sim/tests/unit/test_schema_export.py::test_column_types_are_m1_types PASSED [ 77%]
+sim/tests/unit/test_schema_export.py::test_no_reserved_or_duplicate_column_names PASSED [ 78%]
+sim/tests/unit/test_schema_export.py::test_sort_keys_are_columns PASSED  [ 78%]
+sim/tests/unit/test_schema_export.py::test_every_table_has_variant_id_and_units_on_numbers PASSED [ 79%]
+sim/tests/unit/test_store.py::test_round_trip PASSED                     [ 79%]
+sim/tests/unit/test_store.py::test_writes_outside_results_and_runs_refused[inputs/net/x] PASSED [ 80%]
+sim/tests/unit/test_store.py::test_writes_outside_results_and_runs_refused[studies/s/variants.jsonl] PASSED [ 80%]
+sim/tests/unit/test_store.py::test_writes_outside_results_and_runs_refused[worlds/w/routes.rou.xml.gz] PASSED [ 81%]
+sim/tests/unit/test_store.py::test_writes_outside_results_and_runs_refused[viewer-data/x] PASSED [ 81%]
+sim/tests/unit/test_store.py::test_writes_outside_results_and_runs_refused[other] PASSED [ 82%]
+sim/tests/unit/test_store.py::test_bad_keys_refused[../escape] PASSED    [ 82%]
+sim/tests/unit/test_store.py::test_bad_keys_refused[/abs/key] PASSED     [ 83%]
+sim/tests/unit/test_store.py::test_bad_keys_refused[results/../inputs/x] PASSED [ 84%]
+sim/tests/unit/test_store.py::test_bad_keys_refused[] PASSED             [ 84%]
+sim/tests/unit/test_store.py::test_bad_keys_refused[results/dir/] PASSED [ 85%]
+sim/tests/unit/test_store.py::test_bad_keys_refused[a\\b] PASSED         [ 85%]
+sim/tests/unit/test_store.py::test_missing_key PASSED                    [ 86%]
+sim/tests/unit/test_store.py::test_atomic_write_leaves_no_temp_on_failure PASSED [ 86%]
+sim/tests/unit/test_store.py::test_overwrite_replaces PASSED             [ 87%]
+sim/tests/unit/test_store.py::test_only_file_scheme[s3://bucket/prefix] PASSED [ 87%]
+sim/tests/unit/test_store.py::test_only_file_scheme[gs://b] PASSED       [ 88%]
+sim/tests/unit/test_store.py::test_only_file_scheme[http://x] PASSED     [ 88%]
+sim/tests/unit/test_store.py::test_only_file_scheme[/plain/path] PASSED  [ 89%]
+sim/tests/unit/test_store.py::test_open_file_store PASSED                [ 89%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[22:00-04:00-expected0] PASSED [ 90%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[00:00-06:00-expected1] PASSED [ 90%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[06:30-09:30-expected2] PASSED [ 91%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[23:59-00:01-expected3] PASSED [ 91%]
+sim/tests/unit/test_timewin.py::test_window_to_sumo[12:00-11:59-expected4] PASSED [ 92%]
+sim/tests/unit/test_timewin.py::test_equal_start_and_end_is_invalid PASSED [ 92%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[24:00] PASSED    [ 93%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[7:00] PASSED     [ 93%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[07:60] PASSED    [ 94%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[0700] PASSED     [ 94%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[] PASSED         [ 95%]
+sim/tests/unit/test_timewin.py::test_bad_times_rejected[07:00:00] PASSED [ 95%]
+sim/tests/unit/test_timewin.py::test_post_midnight_seconds_map_to_next_local_day PASSED [ 96%]
+sim/tests/unit/test_timewin.py::test_round_trip PASSED                   [ 96%]
+sim/tests/unit/test_timewin.py::test_naive_datetime_rejected PASSED      [ 97%]
+sim/tests/unit/test_timewin.py::test_results_do_not_depend_on_tz[Asia/Tokyo] PASSED [ 97%]
+sim/tests/unit/test_timewin.py::test_results_do_not_depend_on_tz[America/New_York] PASSED [ 98%]
+sim/tests/unit/test_timewin.py::test_results_do_not_depend_on_tz[UTC] PASSED [ 98%]
+sim/tests/unit/test_version.py::test_version_is_set PASSED               [ 99%]
+sim/tests/unit/test_version.py::test_cli_without_command_prints_help PASSED [100%]
+
+====================== 194 passed, 9 deselected in 19.30s ======================
+```
+
+CI's golden step with no network: `docker build -t simkit:ci sim -q && docker run --rm --network none simkit:ci pytest -m golden -v`. Test 6c is new:
+
+```
+sha256:2df5186b763e1697d318b80e37330c905368fb255fa50b181763ef948fd1581f
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+rootdir: /opt/simkit
+configfile: pyproject.toml
+testpaths: tests
+collecting ... collected 203 items / 194 deselected / 9 selected
+
+tests/golden/test_golden.py::test_same_seed_twice_is_identical PASSED    [ 11%]
+tests/golden/test_golden.py::test_different_seed_changes_tripinfo PASSED [ 22%]
+tests/golden/test_golden.py::test_xml_and_parquet_paths 
+[golden 3] XML vs Parquet: 4 differing values [('edgedata', 'distance', 2436.09, 2436.08), ('gate_queue', 'max_jam_length_in_meters', 49.5, 49.51), ('gate_queue', 'jam_length_in_meters_sum', 9563.45, 9563.46), ('gate_queue', 'max_jam_length_in_meters', 50.8, 50.81)]
+PASSED           [ 33%]
+tests/golden/test_golden.py::test_probe_kpis PASSED                      [ 44%]
+tests/golden/test_golden.py::test_overload_is_invalid_but_completes PASSED [ 55%]
+tests/golden/test_golden.py::test_meso_runs_and_is_deterministic PASSED  [ 66%]
+tests/golden/test_golden.py::test_meso_routes_load_as_session_routes PASSED [ 77%]
+tests/golden/test_golden.py::test_vehicle_skipped_by_real_sumo_is_exit_5 PASSED [ 88%]
+tests/golden/test_golden.py::test_ssm_conflicts_table PASSED             [100%]
+
+====================== 9 passed, 194 deselected in 8.53s =======================
+```
+
+### Golden test 6c: SUMO 1.28.0's own warning
+
+Command: `docker run --rm --network none simkit:ci pytest -m golden -k real_sumo -rP`. The captured line is what SUMO wrote to `sumo.log` when a hook returned the world routes with `lorry_3` moved before `lorry_2`; `integrity.SKIPPED_VEHICLE` matched it, and the run exited 5 with no record:
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /opt/simkit
+configfile: pyproject.toml
+testpaths: tests
+collected 203 items / 202 deselected / 1 selected
+
+tests/golden/test_golden.py .                                            [100%]
+
+==================================== PASSES ====================================
+_________________ test_vehicle_skipped_by_real_sumo_is_exit_5 __________________
+----------------------------- Captured stdout call -----------------------------
+Warning: Route file should be sorted by departure time, ignoring 'lorry_3'!
+====================== 1 passed, 202 deselected in 0.98s =======================
+```
+
+### The new tests fail when the fix is undone
+
+Unit tests. `sim/simkit/cli.py` was changed for this run only, then restored: the default folder became the fixed `tempfile.gettempdir() / f"simkit-{study_id}-{variant_id}-fixed"`, and the line that adds `workdir` on the exit-1 path became `pass`. Command: `bash sim/tools/host_checks.sh sim/tests/unit/test_cli_run.py -k "distinct or bug_failure" --tb=line -p no:cacheprovider`
+
+```
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+E   AssertionError: two default runs shared a folder: [PosixPath('/tmp/pytest-of-root/pytest-0/test_default_workdirs_are_dist0/tmp/simkit-golden-fe241ffbd111-fixed'), PosixPath('/tmp/pytest-of-root/pytest-0/test_default_workdirs_are_dist0/tmp/simkit-golden-fe241ffbd111-fixed')]
+    assert (2 == 2 and PosixPath('/tmp/pytest-of-root/pytest-0/test_default_workdirs_are_dist0/tmp/simkit-golden-fe241ffbd111-fixed') != PosixPath('/tmp/pytest-of-root/pytest-0/test_default_workdirs_are_dist0/tmp/simkit-golden-fe241ffbd111-fixed'))
+     +  where 2 = len([PosixPath('/tmp/pytest-of-root/pytest-0/test_default_workdirs_are_dist0/tmp/simkit-golden-fe241ffbd111-fixed'), PosixPath('/tmp/pytest-of-root/pytest-0/test_default_workdirs_are_dist0/tmp/simkit-golden-fe241ffbd111-fixed')])
+----------------------------- Captured stdout call -----------------------------
+{"ts":"2026-12-03T10:39:19.649Z","level":"info","event":"run_started","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","simkit_version":"0.1.0","sumo_version":"1.28.0","begin_s":79200,"end_s":80100,"run_config_source":"packaged","output_path":"xml"}
+{"ts":"2026-12-03T10:39:19.780Z","level":"info","event":"run_completed","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","valid":true,"failed_checks":[],"counts":{"loaded":113,"inserted":113,"running":8,"waiting":0,"teleports":0,"collisions":0,"sumo_warnings":0,"teleport_warnings":0},"rows":{"tripinfo":113,"edgedata":36,"gate_queue":3,"stats":1},"sumo_wall_s":0.068,"total_wall_s":0.163}
+{"ts":"2026-12-03T10:39:19.815Z","level":"info","event":"run_started","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","simkit_version":"0.1.0","sumo_version":"1.28.0","begin_s":79200,"end_s":80100,"run_config_source":"packaged","output_path":"xml"}
+{"ts":"2026-12-03T10:39:19.890Z","level":"info","event":"run_completed","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","valid":true,"failed_checks":[],"counts":{"loaded":113,"inserted":113,"running":8,"waiting":0,"teleports":0,"collisions":0,"sumo_warnings":0,"teleport_warnings":0},"rows":{"tripinfo":113,"edgedata":36,"gate_queue":3,"stats":1},"sumo_wall_s":0.064,"total_wall_s":0.109}
+/w/sim/tests/unit/test_cli_run.py:193: AssertionError: two default runs shared a folder: [PosixPath('/tmp/pytest-of-root/pytest-0/test_default_workdirs_are_dist0/tmp/simkit-golden-fe241ffbd111-fixed'), PosixPath('/tmp/pytest-of-root/pytest-0/test_default_workdirs_are_dist0/tmp/simkit-golden-fe241ffbd111-fixed')]
+E   KeyError: 'workdir'
+/w/sim/tests/unit/test_cli_run.py:217: KeyError: 'workdir'
+=========================== short test summary info ============================
+FAILED sim/tests/unit/test_cli_run.py::test_default_workdirs_are_distinct_removed_and_leave_the_record_unchanged
+FAILED sim/tests/unit/test_cli_run.py::test_bug_failure_keeps_and_names_its_workdir
+2 failed, 19 deselected in 1.08s
+```
+
+Golden test 6c. A copy of `integrity.py` with `if skipped:` changed to `if False:` was mounted over the image's copy. Without `--check-hash-based-pycs always` the mounted file was not used and the test passed against the image's own code, so the flag is part of the command: `docker run --rm --network none -v <copy>:/opt/simkit/simkit/integrity.py:ro simkit:ci python --check-hash-based-pycs always -m pytest -m golden -k real_sumo --tb=line`. With the guard off, SUMO still skips `lorry_3` and the run completes with exit 0:
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /opt/simkit
+configfile: pyproject.toml
+testpaths: tests
+collected 203 items / 202 deselected / 1 selected
+
+tests/golden/test_golden.py F                                            [100%]
+
+=================================== FAILURES ===================================
+E   assert (0 == 5)
+----------------------------- Captured stdout call -----------------------------
+Warning: Route file should be sorted by departure time, ignoring 'lorry_3'!
+/opt/simkit/tests/golden/test_golden.py:191: assert (0 == 5)
+=========================== short test summary info ============================
+FAILED tests/golden/test_golden.py::test_vehicle_skipped_by_real_sumo_is_exit_5
+====================== 1 failed, 202 deselected in 1.01s =======================
+```

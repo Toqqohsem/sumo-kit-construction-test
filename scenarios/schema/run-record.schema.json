@@ -600,12 +600,20 @@
           "$ref": "#/$defs/SsmConfig"
         },
         "ssm_results": {
-          "enum": [
-            "off",
-            "uncalibrated"
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "uncalibrated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Ssm Results",
-          "type": "string"
+          "default": null,
+          "title": "Ssm Results"
         }
       },
       "required": [
@@ -620,8 +628,7 @@
         "end_s",
         "output_path",
         "e2_thresholds",
-        "ssm",
-        "ssm_results"
+        "ssm"
       ],
       "title": "SumoInfo",
       "type": "object"
@@ -776,6 +783,7 @@
               "type": "null"
             }
           ],
+          "default": null,
           "title": "Departures Before Begin"
         }
       },
@@ -784,8 +792,7 @@
         "population_version",
         "condition",
         "depart_range_s",
-        "sha256",
-        "departures_before_begin"
+        "sha256"
       ],
       "title": "WorldInputs",
       "type": "object"

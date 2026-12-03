@@ -164,14 +164,77 @@ def test_sigterm_exit_143(tmp_path, fake_sumo):
     assert record(root, v["variant_id"]) is None
 
 
-def test_default_workdir_is_fresh_and_touches_nothing_else(tmp_path, fake_sumo):
+def test_default_workdirs_are_distinct_removed_and_leave_the_record_unchanged(tmp_path, fake_sumo, monkeypatch):
+    """Two runs of the same variant with the default workdir: each gets its own folder (a fixed name would give
+    both the same one), each folder is removed after success, and the folder's random name reaches no record field
+    (the record and the tables are identical apart from timing)."""
+    import tempfile
+
+    from simkit import bundles
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+    used: list[Path] = []
+    real_fetch = bundles.fetch
+
+    def fetch_and_note(store, run_input, work):
+        used.append(Path(work))
+        return real_fetch(store, run_input, work)
+
+    monkeypatch.setattr(bundles, "fetch", fetch_and_note)
     v = golden_variant()
     root = make_golden_store(tmp_path / "s", [v])
-    other = Path("/tmp/simkit") / v["variant_id"]
-    other.mkdir(parents=True, exist_ok=True)
-    (other / "sentinel").write_text("another study's scratch")
-    assert cli.run_session(root.as_uri(), "golden", v["variant_id"]) == 0
-    assert (other / "sentinel").read_text() == "another study's scratch"
+    records = []
+    for _ in range(2):
+        assert cli.run_session(root.as_uri(), "golden", v["variant_id"]) == 0
+        rec = record(root, v["variant_id"])
+        rec.pop("timing")
+        records.append(rec)
+    assert len(used) == 2 and used[0] != used[1], f"two default runs shared a folder: {used}"
+    assert all(u.parent == tmp_path / "tmp" for u in used)
+    assert not any(u.exists() for u in used), "each run's own temporary folder is removed"
+    assert records[0] == records[1]
+    assert "simkit-golden-" not in json.dumps(records[0]), "a workdir name reached the run record"
+
+
+def test_bug_failure_keeps_and_names_its_workdir(tmp_path, fake_sumo, monkeypatch, capsys):
+    import tempfile
+
+    from simkit import gate
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("a bug after SUMO ran")
+
+    monkeypatch.setattr(gate, "evaluate", broken)
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    assert cli.run_session(root.as_uri(), "golden", v["variant_id"]) == 1
+    failed = failure(capsys)
+    assert failed["class"] == "bug" and failed["exit_code"] == 1
+    assert Path(failed["workdir"]).is_dir() and (Path(failed["workdir"]) / "sumo.log").is_file()
+    assert record(root, v["variant_id"]) is None
+
+
+def test_failed_run_keeps_and_names_its_workdir(tmp_path, fake_sumo, monkeypatch, capsys):
+    import tempfile
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+    fake_sumo(exit=1)
+    v = golden_variant()
+    root = make_golden_store(tmp_path / "s", [v])
+    assert cli.run_session(root.as_uri(), "golden", v["variant_id"]) == 4
+    failed = failure(capsys)
+    assert Path(failed["workdir"]).is_dir() and (Path(failed["workdir"]) / "sumo.log").is_file()
+
+
+def test_vehicle_skipped_out_of_order_is_exit_5(tmp_path, fake_sumo):
+    fake_sumo(warn="Warning: Route file should be sorted by departure time, ignoring 'v.7'!")
+    code, root, vid = run(tmp_path)
+    assert code == 5 and record(root, vid) is None
 
 
 def test_pre_begin_departures_are_logged_and_recorded(tmp_path, fake_sumo, capsys):

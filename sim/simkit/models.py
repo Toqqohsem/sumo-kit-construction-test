@@ -181,7 +181,7 @@ class WorldInputs(Strict):
     sha256: dict[str, Sha256]
     # World departures before the session's begin: SUMO drops them without a warning (no warm-up, OQ-1).
     # None when a probability flow makes the number uncountable.
-    departures_before_begin: int | None
+    departures_before_begin: int | None = None
 
 
 class CutInfo(Strict):
@@ -221,7 +221,7 @@ class SumoInfo(Strict):
     output_path: Literal["xml", "parquet"]
     e2_thresholds: E2Thresholds
     ssm: SsmConfig
-    ssm_results: Literal["off", "uncalibrated"]  # sumo.md › Outputs: uncalibrated until OQ-16 is answered
+    ssm_results: Literal["off", "uncalibrated"] | None = None  # sumo.md › Outputs: uncalibrated until OQ-16
 
 
 class Counts(Strict):
