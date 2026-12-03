@@ -23,7 +23,8 @@ Merging the PR that commits `docs/20-specs/full-spec.md` is the approval. That f
   - block force pushes and deletion.
   - Leave admin bypass on, so you can merge your own spec and rule changes.
 - **Secret** `KIRO_API_KEY`: generate it in your Kiro account settings (API keys). Headless mode needs a Pro, Pro+ or Power plan.
-- **Repository variable** `KIRO_REVIEW_MODEL`: a model id different from the one autonomous mode uses, so the reviewer is a second opinion. Leave it empty to use Kiro's default.
+- **Repository variable** `KIRO_REVIEW_MODEL`: a model id different from the one autonomous mode uses, so the reviewer is a second opinion. Leave it empty to use Kiro's default. For Claude Opus 5.5, use the id Kiro CLI shows for it; Kiro's docs list the model by display name only.
+- **Repository variable** `KIRO_REVIEW_EFFORT` (optional): the reviewer's reasoning effort, one of `low`, `medium`, `high`, `xhigh`, `max`. Empty means `max`. Higher effort uses more Kiro credits.
 
 ### 4. Kiro Web
 Connect this repository to Kiro Web and turn on the autonomous agent. Issues labelled `kiro` start a task.
