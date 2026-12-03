@@ -1,0 +1,61 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "region": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Region",
+      "type": "string"
+    },
+    "version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Version",
+      "type": "string"
+    },
+    "net_file": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Net File",
+      "type": "string"
+    },
+    "netconvert_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Netconvert Version",
+      "type": "string"
+    },
+    "geo_referenced": {
+      "title": "Geo Referenced",
+      "type": "boolean"
+    },
+    "sites": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Sites",
+      "type": "array"
+    },
+    "sha256": {
+      "additionalProperties": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "title": "Sha256",
+      "type": "object"
+    }
+  },
+  "required": [
+    "region",
+    "version",
+    "net_file",
+    "netconvert_version",
+    "geo_referenced",
+    "sites",
+    "sha256"
+  ],
+  "title": "NetworkManifest",
+  "type": "object"
+}

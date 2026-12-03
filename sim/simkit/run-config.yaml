@@ -1,0 +1,17 @@
+# Packaged run config (design §4.6, D4). The image digest covers this file.
+edgedata_period_s: 300            # FS workload brief: 72 intervals over a 6-hour window
+gate_detector_period_s: 300       # OQ-13: aligned with edgeData until answered
+lateral_resolution_m: null        # null = SUMO default; OQ-6
+sumo_output_format: xml           # D9; parquet only if task 17 proves equal tables
+output_round_decimals: 2          # D9; SUMO's default --precision
+tripinfo_write_unfinished: true   # OQ-5
+ssm:
+  device_probability: null        # null = off; OQ-16
+  measures: [TTC, DRAC, PET]      # FS › Driver personas › What is recorded per vehicle
+  thresholds: null                # null = SUMO defaults (sumo.md › Outputs)
+quality_gate:
+  mode: report-only
+  max_teleport_share: 0.01        # FS quality gate
+  max_backlog_share: 0.02         # FS quality gate (D1)
+  max_collisions: 0               # FS quality gate; OQ-4
+log_tail_lines: 20

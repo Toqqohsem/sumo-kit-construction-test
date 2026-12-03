@@ -1,0 +1,95 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "world_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "World Id",
+      "type": "string"
+    },
+    "region": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Region",
+      "type": "string"
+    },
+    "network_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Network Version",
+      "type": "string"
+    },
+    "population_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Population Version",
+      "type": "string"
+    },
+    "condition": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Condition",
+      "type": "string"
+    },
+    "seed": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "sumo_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Sumo Version",
+      "type": "string"
+    },
+    "time_base": {
+      "const": "seconds-since-0000-MYT",
+      "title": "Time Base",
+      "type": "string"
+    },
+    "depart_range_s": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Depart Range S",
+      "type": "array"
+    },
+    "routes_file": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Routes File",
+      "type": "string"
+    },
+    "sha256": {
+      "additionalProperties": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "title": "Sha256",
+      "type": "object"
+    }
+  },
+  "required": [
+    "world_id",
+    "region",
+    "network_version",
+    "population_version",
+    "condition",
+    "seed",
+    "sumo_version",
+    "time_base",
+    "depart_range_s",
+    "routes_file",
+    "sha256"
+  ],
+  "title": "WorldManifest",
+  "type": "object"
+}

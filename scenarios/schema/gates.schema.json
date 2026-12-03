@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "description": "One entry of sites/<site>/gates.json.",
+  "properties": {
+    "id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "gate": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Gate",
+      "type": "string"
+    },
+    "lanes": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Lanes",
+      "type": "array"
+    },
+    "pos": {
+      "minimum": 0,
+      "title": "Pos",
+      "type": "number"
+    },
+    "end_pos": {
+      "exclusiveMinimum": 0,
+      "title": "End Pos",
+      "type": "number"
+    }
+  },
+  "required": [
+    "id",
+    "gate",
+    "lanes",
+    "pos",
+    "end_pos"
+  ],
+  "title": "GateApproach",
+  "type": "object"
+}

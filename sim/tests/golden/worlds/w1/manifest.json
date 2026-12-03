@@ -1,0 +1,18 @@
+{
+  "world_id": "golden-w1",
+  "region": "golden",
+  "network_version": "v1",
+  "population_version": "golden-synthetic",
+  "condition": "dry",
+  "seed": 1,
+  "sumo_version": "1.28.0",
+  "time_base": "seconds-since-0000-MYT",
+  "depart_range_s": [
+    79200.0,
+    80100.0
+  ],
+  "routes_file": "routes.rou.xml.gz",
+  "sha256": {
+    "routes.rou.xml.gz": "fe7d4bbafdbe08ecec065222a8252a8286ebde29ed9a93625f0b4106ae9eea19"
+  }
+}

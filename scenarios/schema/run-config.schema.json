@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "QualityGateConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "const": "report-only",
+          "default": "report-only",
+          "title": "Mode",
+          "type": "string"
+        },
+        "max_teleport_share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Max Teleport Share",
+          "type": "number"
+        },
+        "max_backlog_share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Max Backlog Share",
+          "type": "number"
+        },
+        "max_collisions": {
+          "minimum": 0,
+          "title": "Max Collisions",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_teleport_share",
+        "max_backlog_share",
+        "max_collisions"
+      ],
+      "title": "QualityGateConfig",
+      "type": "object"
+    },
+    "SsmConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "device_probability": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Probability"
+        },
+        "measures": {
+          "default": [
+            "TTC",
+            "DRAC",
+            "PET"
+          ],
+          "items": {
+            "enum": [
+              "TTC",
+              "DRAC",
+              "PET"
+            ],
+            "type": "string"
+          },
+          "title": "Measures",
+          "type": "array"
+        },
+        "thresholds": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "propertyNames": {
+                "enum": [
+                  "TTC",
+                  "DRAC",
+                  "PET"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thresholds"
+        }
+      },
+      "title": "SsmConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "edgedata_period_s": {
+      "exclusiveMinimum": 0,
+      "title": "Edgedata Period S",
+      "type": "integer"
+    },
+    "gate_detector_period_s": {
+      "exclusiveMinimum": 0,
+      "title": "Gate Detector Period S",
+      "type": "integer"
+    },
+    "lateral_resolution_m": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lateral Resolution M"
+    },
+    "sumo_output_format": {
+      "default": "xml",
+      "enum": [
+        "xml",
+        "parquet"
+      ],
+      "title": "Sumo Output Format",
+      "type": "string"
+    },
+    "output_round_decimals": {
+      "default": 2,
+      "maximum": 6,
+      "minimum": 0,
+      "title": "Output Round Decimals",
+      "type": "integer"
+    },
+    "tripinfo_write_unfinished": {
+      "default": true,
+      "title": "Tripinfo Write Unfinished",
+      "type": "boolean"
+    },
+    "ssm": {
+      "$ref": "#/$defs/SsmConfig",
+      "default": {
+        "device_probability": null,
+        "measures": [
+          "TTC",
+          "DRAC",
+          "PET"
+        ],
+        "thresholds": null
+      }
+    },
+    "quality_gate": {
+      "$ref": "#/$defs/QualityGateConfig"
+    },
+    "log_tail_lines": {
+      "default": 20,
+      "maximum": 200,
+      "minimum": 0,
+      "title": "Log Tail Lines",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "edgedata_period_s",
+    "gate_detector_period_s",
+    "quality_gate"
+  ],
+  "title": "RunConfig",
+  "type": "object"
+}

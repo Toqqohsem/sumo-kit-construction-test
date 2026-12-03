@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden network edges: every road two-way, one lane each way, 50 km/h (13.89 m/s).
+     Road length (one direction) 500 + 500 + 500 + 450 + 50 + 100 = 2,100 m. Synthetic test data. -->
+<edges>
+    <edge id="NC" from="N" to="C" numLanes="1" speed="13.89"/>
+    <edge id="CN" from="C" to="N" numLanes="1" speed="13.89"/>
+    <edge id="SC" from="S" to="C" numLanes="1" speed="13.89"/>
+    <edge id="CS" from="C" to="S" numLanes="1" speed="13.89"/>
+    <edge id="WC" from="W" to="C" numLanes="1" speed="13.89"/>
+    <edge id="CW" from="C" to="W" numLanes="1" speed="13.89"/>
+    <edge id="CG" from="C" to="G" numLanes="1" speed="13.89"/>
+    <edge id="GC" from="G" to="C" numLanes="1" speed="13.89"/>
+    <edge id="GE" from="G" to="E" numLanes="1" speed="13.89"/>
+    <edge id="EG" from="E" to="G" numLanes="1" speed="13.89"/>
+    <edge id="GS" from="G" to="SITE" numLanes="1" speed="13.89"/>
+    <edge id="SG" from="SITE" to="G" numLanes="1" speed="13.89"/>
+</edges>

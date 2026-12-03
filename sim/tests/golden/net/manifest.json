@@ -1,0 +1,14 @@
+{
+  "region": "golden",
+  "version": "v1",
+  "net_file": "net.net.xml.gz",
+  "netconvert_version": "1.28.0",
+  "geo_referenced": false,
+  "sites": [
+    "golden"
+  ],
+  "sha256": {
+    "net.net.xml.gz": "96764eb60105064f2160358c0de18971637b322499433e3b675b393afcfb298a",
+    "sites/golden/gates.json": "53c75a4c0132a1231f35a7f156cf89fd4d02beec951506d3ad57d26941134c1c"
+  }
+}

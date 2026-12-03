@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden world w1: synthetic test data, not traffic data. Window 22:00-22:15 MYT = SUMO 79200-80100 s.
+     - Background flows use SUMO's default passenger type (sigma 0.5, speedDev 0.1), so the seed matters.
+       None of them uses NC (kept free for the free-flow probe) or CG/GE/GS (kept for the gate probes).
+     - Free-flow probe: probe_free, alone on NC, from standstill, sigma 0 and speedDev 0.
+     - Queue probe: q_lorry stops 5 m before the end of CG for 300 s; q_car1..5 queue behind it,
+       inside the gate detector (the last 120 m of CG).
+     - Deliveries: three lorries to the site gate after the queue probe has cleared. -->
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
+    <vType id="probe_car" vClass="passenger" accel="2.6" decel="4.5" sigma="0" speedDev="0" length="5" minGap="2.5"/>
+    <vType id="probe_lorry" vClass="truck" accel="1.3" decel="4.0" sigma="0" speedDev="0" length="12" minGap="2.5"/>
+    <vType id="lorry" vClass="truck" length="12"/>
+
+    <route id="r_nc" edges="NC"/>
+    <route id="r_ws" edges="WC CS"/>
+    <route id="r_sw" edges="SC CW"/>
+    <route id="r_sn" edges="SC CN"/>
+    <route id="r_wn" edges="WC CN"/>
+    <route id="r_wge" edges="WC CG GE"/>
+    <route id="r_site" edges="WC CG GS"/>
+
+    <flow id="bg_sn" route="r_sn" begin="79200" end="80100" period="40"/>
+    <flow id="bg_sw" route="r_sw" begin="79200" end="80100" period="30"/>
+    <flow id="bg_wn" route="r_wn" begin="79200" end="80100" period="45"/>
+    <flow id="bg_ws" route="r_ws" begin="79200" end="80100" period="30"/>
+
+    <vehicle id="probe_free" type="probe_car" route="r_nc" depart="79210"/>
+
+    <vehicle id="q_lorry" type="probe_lorry" route="r_site" depart="79230">
+        <stop lane="CG_0" endPos="-5" duration="300"/>
+    </vehicle>
+    <vehicle id="q_car1" type="probe_car" route="r_wge" depart="79232"/>
+    <vehicle id="q_car2" type="probe_car" route="r_wge" depart="79234"/>
+    <vehicle id="q_car3" type="probe_car" route="r_wge" depart="79236"/>
+    <vehicle id="q_car4" type="probe_car" route="r_wge" depart="79238"/>
+    <vehicle id="q_car5" type="probe_car" route="r_wge" depart="79240"/>
+
+    <vehicle id="lorry_1" type="lorry" route="r_site" depart="79750"/>
+    <vehicle id="lorry_2" type="lorry" route="r_site" depart="79800"/>
+    <vehicle id="lorry_3" type="lorry" route="r_site" depart="79850"/>
+</routes>

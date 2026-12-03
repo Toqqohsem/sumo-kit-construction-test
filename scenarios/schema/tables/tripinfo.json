@@ -1,0 +1,223 @@
+{
+  "table": "tripinfo",
+  "schema_version": 1,
+  "doc": "One row per vehicle that departed (and, with write-unfinished, per vehicle still running at the end). Raw SUMO units.",
+  "partition_keys": [
+    {
+      "name": "study_id",
+      "type": "string"
+    }
+  ],
+  "sort_key": [
+    "vehicle_id"
+  ],
+  "columns": [
+    {
+      "name": "variant_id",
+      "type": "string",
+      "unit": null,
+      "sumo": null,
+      "nullable": false,
+      "sentinel": null,
+      "doc": "12-hex variant id (design §4.4)"
+    },
+    {
+      "name": "vehicle_id",
+      "type": "string",
+      "unit": null,
+      "sumo": "id",
+      "nullable": false,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "vtype",
+      "type": "string",
+      "unit": null,
+      "sumo": "vType",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "depart",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "depart",
+      "nullable": true,
+      "sentinel": null,
+      "doc": "Departure time, SUMO seconds since 00:00 MYT (design §5)"
+    },
+    {
+      "name": "depart_lane",
+      "type": "string",
+      "unit": null,
+      "sumo": "departLane",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "depart_pos",
+      "type": "float64",
+      "unit": "m",
+      "sumo": "departPos",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "depart_speed",
+      "type": "float64",
+      "unit": "m/s",
+      "sumo": "departSpeed",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "depart_delay",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "departDelay",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "arrival",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "arrival",
+      "nullable": true,
+      "sentinel": -1,
+      "doc": "Arrival time, SUMO seconds since 00:00 MYT (design §5); null if unfinished"
+    },
+    {
+      "name": "arrival_lane",
+      "type": "string",
+      "unit": null,
+      "sumo": "arrivalLane",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "arrival_pos",
+      "type": "float64",
+      "unit": "m",
+      "sumo": "arrivalPos",
+      "nullable": true,
+      "sentinel": -1,
+      "doc": ""
+    },
+    {
+      "name": "arrival_speed",
+      "type": "float64",
+      "unit": "m/s",
+      "sumo": "arrivalSpeed",
+      "nullable": true,
+      "sentinel": -1,
+      "doc": ""
+    },
+    {
+      "name": "duration",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "duration",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "route_length",
+      "type": "float64",
+      "unit": "m",
+      "sumo": "routeLength",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "waiting_time",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "waitingTime",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "waiting_count",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "waitingCount",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "stop_time",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "stopTime",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "time_loss",
+      "type": "float64",
+      "unit": "s",
+      "sumo": "timeLoss",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "reroute_no",
+      "type": "int64",
+      "unit": "count",
+      "sumo": "rerouteNo",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "devices",
+      "type": "string",
+      "unit": null,
+      "sumo": "devices",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "speed_factor",
+      "type": "float64",
+      "unit": "ratio",
+      "sumo": "speedFactor",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "vaporized",
+      "type": "string",
+      "unit": null,
+      "sumo": "vaporized",
+      "nullable": true,
+      "sentinel": null,
+      "doc": ""
+    },
+    {
+      "name": "finished",
+      "type": "bool",
+      "unit": null,
+      "sumo": null,
+      "nullable": false,
+      "sentinel": null,
+      "doc": "Derived: the vehicle arrived before the end (D7)"
+    }
+  ]
+}
