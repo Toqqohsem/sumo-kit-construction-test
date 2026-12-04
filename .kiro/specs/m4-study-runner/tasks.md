@@ -1,0 +1,142 @@
+# M4 Study runner: tasks
+
+Stage 40 (plan, part 2). Execute in order, and run each task's verification before starting the next (AGENTS §6). Paste every verification's real output into `docs/60-evidence/m4-study-runner.md`; record deviations, with reasons, in `docs/50-implementations/m4-study-runner.md`.
+
+Conventions:
+- **Start condition:** M1 and M2 are merged (PRs #6–#10). Before task 1, read the merged spec PR's review comments; an answer to any OQ changes the task it names.
+- Commands run from the repository root in a POSIX shell. `sim/tools/host_checks.sh` runs CI's simkit steps in `python:3.12-slim`; task 6 adds `lambdas/checks.sh` for CI's "Lambda and CLI tests" step. `infra/scripts/ci-local.sh` runs CI's CDK step with no network and no credentials.
+- No task calls AWS. `cdk synth` runs only through `ci-local.sh`.
+- **Flagged** tasks are the ones this plan is least sure of. Stop and ask whenever reality departs from `design.md`.
+
+---
+
+### 1. Study spec, expansion and plan id (irreversible: the variant keys)
+- **Action:**
+  - `sim/simkit/study.py`: `StudySpec` and its parts, `expand()`, `plan_id()` and `to_jsonl()`, exactly as design §3.
+  - Export `study-spec.schema.json` from `schema_export.py`.
+  - Add `scenario.world_id` to `scenarios/studies/example-site01-night.yaml`, with a comment that cites D7.
+- **Files:** `sim/simkit/study.py`, `sim/simkit/schema_export.py`, `scenarios/schema/study-spec.schema.json`, `scenarios/studies/example-site01-night.yaml`, `sim/tests/unit/test_study.py`
+- **Depends on:** none
+- **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_study.py sim/tests/unit/test_schema_export.py -vv`
+- **Requirements:** R1.1–R1.4, R2.1–R2.6, R11.4
+- **Stop and ask:** if the vectors in `variant-id-vectors.json` do not round-trip through `RunInput`, or the example does not expand to 480 + 40.
+
+### 2. Summary contract (irreversible: M6 reads it)
+- **Action:** `sim/simkit/summary.py`: the `Summary` model of design §7.3. Export `summary.schema.json`.
+- **Files:** `sim/simkit/summary.py`, `sim/simkit/schema_export.py`, `scenarios/schema/summary.schema.json`, `sim/tests/unit/test_summary_model.py`
+- **Depends on:** 1
+- **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_summary_model.py sim/tests/unit/test_schema_export.py -vv`
+- **Requirements:** R6.5
+
+### 3. Light imports
+- **Action:** A test that imports `simkit.study`, `simkit.summary` and `simkit.ids` in a subprocess where `pyarrow` and `sumolib` raise `ImportError`, as in a Lambda image without them. Move any heavy import that stops this into the function that needs it.
+- **Files:** `sim/tests/unit/test_import_light.py` (and `sim/simkit/*` only if an import must move)
+- **Depends on:** 2
+- **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_import_light.py -vv`
+- **Requirements:** OQ-1 (a)
+
+### 4. S3 store — *flagged*
+- **Action:**
+  - `S3Store` and `open_store()` in `sim/simkit/store.py`, as design §4. `simkit run` and `simkit assemble` accept `s3://`.
+  - Pin `boto3` in `sim/pyproject.toml`, and add it with hashes to `sim/requirements.lock`.
+  - Stubbed tests for every case in §4.
+- **Files:** `sim/simkit/store.py`, `sim/simkit/cli.py`, `sim/simkit/errors.py`, `sim/pyproject.toml`, `sim/requirements.lock`, `sim/tests/unit/test_store_s3.py`
+- **Depends on:** 1
+- **Verify:** `bash sim/tools/host_checks.sh && docker build -t simkit:ci sim && docker run --rm --network none simkit:ci pytest -m golden -q`
+- **Requirements:** R3.1–R3.4
+- **Flag:** adding boto3 changes the image and so its digest. Record the old and new image sizes. If the golden tests change in any way, stop and ask.
+
+### 5. `simkit expand`
+- **Action:** `simkit expand --spec FILE [--out FILE]`: validate, expand, write `variants.jsonl` (stdout by default). Exit 2 on an invalid spec, naming the field. For local checks and the CLI.
+- **Files:** `sim/simkit/cli.py`, `sim/tests/unit/test_cli_expand.py`
+- **Depends on:** 1
+- **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_cli_expand.py -vv`
+- **Requirements:** R2.4, R10.1
+
+### 6. Expand Lambda — *flagged*
+- **Action:**
+  - `lambdas/requirements.lock`: pydantic and PyYAML at simkit's pins, plus dependencies, with hashes.
+  - `lambdas/expand/handler.py` as design §5.1, against an injected S3 client.
+  - `lambdas/expand/Dockerfile` on `public.ecr.aws/lambda/python:3.12`, pinned by digest.
+  - `lambdas/checks.sh`: CI's "Lambda and CLI tests" step in `python:3.12-slim`.
+  - Tests use an in-memory S3 fake and recorded specs.
+- **Files:** `lambdas/requirements.lock`, `lambdas/checks.sh`, `lambdas/expand/pyproject.toml`, `lambdas/expand/handler.py`, `lambdas/expand/Dockerfile`, `lambdas/expand/tests/*`
+- **Depends on:** 3, 5
+- **Verify:** `bash lambdas/checks.sh lambdas/expand && docker build -f lambdas/expand/Dockerfile -t sumo-sim-expand . && docker run --rm --entrypoint python sumo-sim-expand -c "import handler, simkit.study; print('ok')"`
+- **Requirements:** R4.1–R4.3, R11.2
+- **Flag:** OQ-1. If the image grows past 500 MB, or pulling the Lambda base needs credentials, stop and ask.
+
+### 7. Summary Lambda
+- **Action:** `lambdas/summary/handler.py` (`audit`, `summarize`) and `kpi.py` (baseline join, plan grouping, medians, spreads, cannot-tell-apart, render picks, the row-count check), as design §5.2. Add the Dockerfile. Tests use recorded run records and a recorded `GetQueryResults` page set.
+- **Files:** `lambdas/summary/pyproject.toml`, `lambdas/summary/handler.py`, `lambdas/summary/kpi.py`, `lambdas/summary/Dockerfile`, `lambdas/summary/tests/*`
+- **Depends on:** 2, 6
+- **Verify:** `bash lambdas/checks.sh lambdas/summary && docker build -f lambdas/summary/Dockerfile -t sumo-sim-summary .`
+- **Requirements:** R6.1, R6.2, R6.5, R7.5, R11.2
+
+### 8. KPI query — *flagged*
+- **Action:** `workflows/sql/kpi.sql` as design §7.2, with one `?` parameter. A test checks that every column the summary Lambda reads is named in the query, and that the query has exactly one `?`.
+- **Files:** `workflows/sql/kpi.sql`, `lambdas/summary/tests/test_kpi_sql.py`
+- **Depends on:** 7
+- **Verify:** `bash lambdas/checks.sh lambdas/summary`
+- **Requirements:** R6.4
+- **Flag:** no Athena runs before the merge. The SQL is first exercised by the golden study (design §13, step 3). Keep it to plain aggregates.
+
+### 9. State machine template — *flagged*
+- **Action:** `workflows/study-runner.asl.json` as design §6. `infra/test/asl.test.ts` checks it:
+  - it substitutes typed test values, then parses;
+  - every placeholder used is supplied, and every one supplied is used;
+  - AGENTS §7 holds (`TimeoutSeconds` and full-jitter `Retry` on every Task; `MaxConcurrency` on every Map; `ToleratedFailurePercentage` on the Distributed Map);
+  - no top-level `Catch` reaches a `Fail`;
+  - both RunTask states set `PropagateTags` and pass only the two ids.
+- **Files:** `workflows/study-runner.asl.json`, `infra/test/asl.test.ts`
+- **Depends on:** 8
+- **Verify:** `npm --prefix infra test -- asl.test.ts`
+- **Requirements:** R5.1–R5.6, R6.3, R6.4, R6.6, R7.4, R8.1, R8.2, R11.1
+- **Flag:** JSONata field forms in a Distributed Map (`ItemReader`, `ItemSelector`) and `batchCreatePartition`'s argument shape are written from the documentation, not run. If the CDK synthesis in task 11 or the first deploy rejects a field, record it and stop and ask.
+
+### 10. Config additions
+- **Action:** `workflow` and `alerts` blocks in `lib/config.ts` (type, validation, defaults as design §8) and in `config/dev.json` and the test fixture.
+- **Files:** `infra/lib/config.ts`, `infra/config/dev.json`, `infra/test/fixtures/config.json`, `infra/test/config.test.ts`
+- **Depends on:** none
+- **Verify:** `npm --prefix infra test -- config.test.ts`
+- **Requirements:** R5.2, R8.3, R9.1; OQ-10
+
+### 11. Workflow stack — *flagged*
+- **Action:**
+  - `infra/lib/workflow-stack.ts` as design §8: state machine, roles, the two `DockerImageFunction`s, log groups, topic, two rules and outputs. Wire it into `lib/app.ts`.
+  - `workflow.test.ts` asserts the role statements exactly, the rules' patterns, logging and `MaxConcurrency` from the quotas.
+  - `app.test.ts` gains the new stack in its stack list.
+- **Files:** `infra/lib/workflow-stack.ts`, `infra/lib/app.ts`, `infra/test/workflow.test.ts`, `infra/test/app.test.ts`
+- **Depends on:** 9, 10, 6, 7
+- **Verify:** `npm --prefix infra test && bash infra/scripts/ci-local.sh`
+- **Requirements:** R8.3–R8.6, R9.1, R9.2, R11.3
+- **Flag:**
+  - The image assets build from the repository root with an `exclude` list (design §5); record each asset's staged size.
+  - If CDK's validator reports a resource type missing in the stage Region (as it did for Budgets in M1), stop and ask.
+
+### 12. The `sim` command
+- **Action:** `cli/` as design §9: `start`, `status` and `rerun-failed [--all]`. Tests stub `s3`, `stepfunctions` and `cloudformation` with `Stubber`.
+- **Files:** `cli/pyproject.toml`, `cli/simcli/*.py`, `cli/tests/*`
+- **Depends on:** 5, 11
+- **Verify:** `bash lambdas/checks.sh cli`
+- **Requirements:** R7.1–R7.3, R10.1, R10.2, R11.2
+
+### 13. Golden studies and Ahmad's upload script — *flagged: never run the script*
+- **Action:**
+  - Write `scenarios/studies/golden-m4.yaml`, `golden-m4-redrive.yaml` and `golden-m4-overload.yaml` as design §13. A test expands each with `simkit expand` and checks its run count.
+  - Write `infra/scripts/upload-golden-inputs.sh` (header: agents never run it; `set -euo pipefail`; the bucket from the data stack's output). It builds the golden store with `sim/tools/golden_store.sh`, then copies `inputs/` and `worlds/` only, refusing to overwrite an existing key.
+- **Files:** `scenarios/studies/golden-m4*.yaml`, `sim/tests/unit/test_golden_studies.py`, `infra/scripts/upload-golden-inputs.sh`
+- **Depends on:** 5
+- **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_golden_studies.py -vv && bash -n infra/scripts/upload-golden-inputs.sh`
+- **Requirements:** OQ-4; design §13
+
+### 14. CI-equivalent run, completion report, evidence, build PR
+- **Action:**
+  - Run every CI step locally: `sim/tools/host_checks.sh`, the golden step in the image, `lambdas/checks.sh` for each Lambda and `cli`, and `infra/scripts/ci-local.sh`.
+  - Write `docs/50-implementations/m4-study-runner.md`: deviations, each OQ as answered or default shipped, image sizes, and design §13 as the post-merge checklist.
+  - Write `docs/60-evidence/m4-study-runner.md`, with every verification's real output and each command echoed.
+  - Open the build PR. List P1–P4 and "No SUMO options changed", and say that the done-when checks run after the merge.
+- **Files:** `docs/50-implementations/m4-study-runner.md`, `docs/60-evidence/m4-study-runner.md`
+- **Depends on:** 1–13
+- **Verify:** `bash sim/tools/host_checks.sh && bash lambdas/checks.sh lambdas/expand lambdas/summary cli && bash infra/scripts/ci-local.sh`
+- **Requirements:** all; AGENTS §12
