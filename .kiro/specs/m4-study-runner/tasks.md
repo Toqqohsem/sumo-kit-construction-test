@@ -12,13 +12,13 @@ Conventions:
 
 ### 1. Study spec, expansion and plan id (irreversible: the variant keys)
 - **Action:**
-  - `sim/simkit/study.py`: `StudySpec` and its parts, `expand()`, `plan_id()` and `to_jsonl()`, exactly as design §3.
+  - `sim/simkit/study.py`: `StudySpec` and its parts (with `scenario.worlds` and its validator), `count_runs()`, `expand()`, `plan_id()` and `to_jsonl()`, exactly as design §3. `expand()` checks `count_runs()` against the cap before it builds any run.
   - Export `study-spec.schema.json` from `schema_export.py`.
-  - Add `scenario.world_id` to `scenarios/studies/example-site01-night.yaml`, with a comment that cites D7.
+  - Add `scenario.worlds` (one world id per condition) to `scenarios/studies/example-site01-night.yaml`, with a comment that cites D7.
 - **Files:** `sim/simkit/study.py`, `sim/simkit/schema_export.py`, `scenarios/schema/study-spec.schema.json`, `scenarios/studies/example-site01-night.yaml`, `sim/tests/unit/test_study.py`
 - **Depends on:** none
 - **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_study.py sim/tests/unit/test_schema_export.py -vv`
-- **Requirements:** R1.1–R1.4, R2.1–R2.6, R11.4
+- **Requirements:** R1.1–R1.5, R2.1–R2.6, R11.4
 - **Stop and ask:** if the vectors in `variant-id-vectors.json` do not round-trip through `RunInput`, or the example does not expand to 480 + 40.
 
 ### 2. Summary contract (irreversible: M6 reads it)
@@ -85,37 +85,39 @@ Conventions:
 - **Action:** `workflows/study-runner.asl.json` as design §6. `infra/test/asl.test.ts` checks it:
   - it substitutes typed test values, then parses;
   - every placeholder used is supplied, and every one supplied is used;
-  - AGENTS §7 holds (`TimeoutSeconds` and full-jitter `Retry` on every Task; `MaxConcurrency` on every Map; `ToleratedFailurePercentage` on the Distributed Map);
+  - AGENTS §7 holds (`TimeoutSeconds` and full-jitter `Retry` on every Task; `MaxConcurrency` on every Map; `ToleratedFailurePercentage` and a `ResultWriter` on the Distributed Map);
   - no top-level `Catch` reaches a `Fail`;
-  - both RunTask states set `PropagateTags` and pass only the two ids.
+  - both RunTask states set `PropagateTags` and pass only the two ids, and the Spot state catches `States.TaskFailed` and `States.Timeout`;
+  - the file holds no account id, no Region and no ARN with an account in it.
 - **Files:** `workflows/study-runner.asl.json`, `infra/test/asl.test.ts`
 - **Depends on:** 8
 - **Verify:** `npm --prefix infra test -- asl.test.ts`
-- **Requirements:** R5.1–R5.6, R6.3, R6.4, R6.6, R7.4, R8.1, R8.2, R11.1
+- **Requirements:** R5.1–R5.6, R6.1, R6.3, R6.4, R6.6, R7.4, R8.1, R8.2, R11.1
 - **Flag:** JSONata field forms in a Distributed Map (`ItemReader`, `ItemSelector`) and `batchCreatePartition`'s argument shape are written from the documentation, not run. If the CDK synthesis in task 11 or the first deploy rejects a field, record it and stop and ask.
 
 ### 10. Config additions
-- **Action:** `workflow` and `alerts` blocks in `lib/config.ts` (type, validation, defaults as design §8) and in `config/dev.json` and the test fixture.
+- **Action:** `workflow` (with `maxConcurrency`, default `null`) and `alerts` blocks in `lib/config.ts` (type, validation, defaults as design §8) and in `config/dev.json` and the test fixture.
 - **Files:** `infra/lib/config.ts`, `infra/config/dev.json`, `infra/test/fixtures/config.json`, `infra/test/config.test.ts`
 - **Depends on:** none
 - **Verify:** `npm --prefix infra test -- config.test.ts`
-- **Requirements:** R5.2, R8.3, R9.1; OQ-10
+- **Requirements:** R5.2, R8.3, R9.1; OQ-10, OQ-19
 
 ### 11. Workflow stack — *flagged*
 - **Action:**
   - `infra/lib/workflow-stack.ts` as design §8: state machine, roles, the two `DockerImageFunction`s, log groups, topic, two rules and outputs. Wire it into `lib/app.ts`.
-  - `workflow.test.ts` asserts the role statements exactly, the rules' patterns, logging and `MaxConcurrency` from the quotas.
-  - `app.test.ts` gains the new stack in its stack list.
+  - `workflow.test.ts` asserts the role statements exactly, the rules' patterns, logging, the log group names, and `MaxConcurrency` from the quotas and the cap.
+  - `app.test.ts` gains the new stack in its stack list. Its prefix check accepts exactly `/aws/vendedlogs/states/sumo-sim-<stage>-` in front of the prefix (OQ-21, P8), and a new case proves `/aws/vendedlogs/states/other-project` still fails.
 - **Files:** `infra/lib/workflow-stack.ts`, `infra/lib/app.ts`, `infra/test/workflow.test.ts`, `infra/test/app.test.ts`
 - **Depends on:** 9, 10, 6, 7
 - **Verify:** `npm --prefix infra test && bash infra/scripts/ci-local.sh`
 - **Requirements:** R8.3–R8.6, R9.1, R9.2, R11.3
 - **Flag:**
+  - The `app.test.ts` allowance changes an M1 test. Make it only if this spec was merged with OQ-21's default unchanged; otherwise stop and ask.
   - The image assets build from the repository root with an `exclude` list (design §5); record each asset's staged size.
   - If CDK's validator reports a resource type missing in the stage Region (as it did for Budgets in M1), stop and ask.
 
 ### 12. The `sim` command
-- **Action:** `cli/` as design §9: `start`, `status` and `rerun-failed [--all]`. Tests stub `s3`, `stepfunctions` and `cloudformation` with `Stubber`.
+- **Action:** `cli/` as design §9: `start`, `status` and `rerun-failed`. Tests stub `s3`, `stepfunctions` and `cloudformation` with `Stubber`.
 - **Files:** `cli/pyproject.toml`, `cli/simcli/*.py`, `cli/tests/*`
 - **Depends on:** 5, 11
 - **Verify:** `bash lambdas/checks.sh cli`
@@ -123,7 +125,10 @@ Conventions:
 
 ### 13. Golden studies and Ahmad's upload script — *flagged: never run the script*
 - **Action:**
-  - Write `scenarios/studies/golden-m4.yaml`, `golden-m4-redrive.yaml` and `golden-m4-overload.yaml` as design §13. A test expands each with `simkit expand` and checks its run count.
+  - Write `scenarios/studies/golden-m4.yaml`, `golden-m4-twin.yaml`, `golden-m4-redrive.yaml` and `golden-m4-overload.yaml` as design §13. A test expands each with `simkit expand` and checks:
+    - its run count;
+    - that `golden-m4` and `golden-m4-twin` give the same variant ids;
+    - that the overload study uses seeds 1, 2 and 3.
   - Write `infra/scripts/upload-golden-inputs.sh` (header: agents never run it; `set -euo pipefail`; the bucket from the data stack's output). It builds the golden store with `sim/tools/golden_store.sh`, then copies `inputs/` and `worlds/` only, refusing to overwrite an existing key.
 - **Files:** `scenarios/studies/golden-m4*.yaml`, `sim/tests/unit/test_golden_studies.py`, `infra/scripts/upload-golden-inputs.sh`
 - **Depends on:** 5
@@ -135,7 +140,7 @@ Conventions:
   - Run every CI step locally: `sim/tools/host_checks.sh`, the golden step in the image, `lambdas/checks.sh` for each Lambda and `cli`, and `infra/scripts/ci-local.sh`.
   - Write `docs/50-implementations/m4-study-runner.md`: deviations, each OQ as answered or default shipped, image sizes, and design §13 as the post-merge checklist.
   - Write `docs/60-evidence/m4-study-runner.md`, with every verification's real output and each command echoed.
-  - Open the build PR. List P1–P4 and "No SUMO options changed", and say that the done-when checks run after the merge.
+  - Open the build PR. List every proposed change (P1–P8) and "No SUMO options changed", and say that the done-when checks run after the merge.
 - **Files:** `docs/50-implementations/m4-study-runner.md`, `docs/60-evidence/m4-study-runner.md`
 - **Depends on:** 1–13
 - **Verify:** `bash sim/tools/host_checks.sh && bash lambdas/checks.sh lambdas/expand lambdas/summary cli && bash infra/scripts/ci-local.sh`
