@@ -4,7 +4,7 @@ Built by Claude Code (Opus 5.5) from `.kiro/specs/m1-infra-baseline/` as merged 
 
 ## Summary
 
-All 15 tasks in `tasks.md` are done. Nothing here called AWS.
+All 15 tasks in `tasks.md` are done. No command in this build was an AWS call: the verifications are `npm test` (in-process synthesis, R9.3), local `docker`, `bash -n`, and package-registry lookups; `cdk synth` ran only in a container with no network and no credentials. The laptop holds AWS credentials and nothing blocks a host-side call, so this rests on what the commands are (docs/60 › Build host).
 
 - `npm test`: 133 tests in 11 suites pass on Node 24 (the CI-equivalent run, docs/60 › Task 15). Each suite also passes on the host's Node 26 (docs/60 › Tasks 2–13).
 - `cdk synth -c stage=dev` passes in a container with no network and no credentials. It gives five stacks:
@@ -23,6 +23,28 @@ All 15 tasks in `tasks.md` are done. Nothing here called AWS.
   - Deviation 7: the task security group's egress is written inline, because CDK's default leaves AWS's allow-all egress in place.
   - Deviation 14: the budget lives in `ap-southeast-1`, because CloudFormation has no `AWS::Budgets::Budget` in `ap-southeast-5` (Ahmad's answer to OQ-10).
   - Needs attention 1: Athena cannot read the `runs` table until M2 writes each run record on one line.
+
+## Where the answers came from
+
+The build prompt (from Ahmad's orchestrator, 3 Dec 2026) carried these answers, quoted as given:
+
+> - OQ-1 account and budget email: commit both in infra/config/dev.json. account: 614817374855, budgetEmail: hilman@pepperlabs.my. The repo is public. Ahmad accepts that and will make it private later.
+> - OQ-2 CDK qualifier: sumosim, through DefaultStackSynthesizer({ qualifier: 'sumosim' }) on every stack. The bootstrap commands in README.md §5 also set --toolkit-stack-name CDKToolkit-sumosim, so they never overwrite another POC's CDKToolkit stack in this shared account. Ahmad bootstraps both ap-southeast-5 and us-east-1.
+> - OQ-3 GitHub OIDC provider: config switch githubOidcProvider: "create" | "import", default "create". "import" builds the ARN from the deploying account (arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com), so no ARN goes in config. README §5 says: if the bootstrap stack fails because the provider already exists, set "import" and deploy again.
+> - OQ-11 architecture: X86_64, because M2's image is linux/amd64.
+> - OQ-12 VPC CIDR: 10.0.0.0/16.
+> - OQ-14 fargateSpot: false for the first deploy. Fargate Spot is not confirmed in ap-southeast-5; Ahmad flips it to true after one Spot test task succeeds.
+> - OQ-17 S3 prefix-list id: pl-8fa045e6. If it is null, `cdk synth -c stage=dev` fails with a clear message that names the lookup command in README §5. The tests use a fixture value.
+> - OQ-6 Glue: M1 owns the database and the tables. Generate each table's columns from scenarios/schema/tables/*.json, never from a hand-copied list, and include conflicts. The runs table reads the JSON run records (OpenX JSON SerDe), because AGENTS §4 writes them as .json. aws.md says Parquet, so list this under "Proposed spec or rule changes". M4 owns partition registration.
+> - Every other OQ: ship the spec's default.
+
+During the build Ahmad answered three questions in the Claude Code session (4 Dec 2026), each by choosing an option:
+
+| Question | Ahmad's choice |
+| --- | --- |
+| M2 writes run records across many lines, but the OpenX SerDe needs one per line. How should M1 handle `runs`? | "OpenX + M2 fix later": keep OpenX, flag it, propose an M2 follow-up |
+| Generate every `runs` field from the run-record schema (structs and maps), or only the top-level scalars? | "Full mapping" |
+| `AWS::Budgets::Budget` is not offered in ap-southeast-5. Where should the budget live? | "ap-southeast-1", the nearest Region that has it (AGENTS §1) |
 
 ## Build environment
 
@@ -126,7 +148,7 @@ The smoke image (task 7):
     - The R9.1 items, plus the build prompt's: NAT gateway; internet, attachment or egress-only gateway; public subnet; default route; public bucket; a bucket that allows non-TLS requests; a task role writing outside its four prefixes; any ingress other than 443 from a security group; ingress into the task group; Glue crawler.
     - Two more: a security group with no inline egress, which keeps AWS's default allow-all (deviation 7), and egress to `0.0.0.0/0` or `::/0`.
 14. **Smoke-task script.** `infra/scripts/smoke-task.sh`, checked with `bash -n` only. Its header says agents never run it. It takes the Region from `AWS_REGION` and holds no account or ARN. It exits 3 when the task never ran its container (deviation 17).
-15. **CI-equivalent run, this report, evidence, PR.** README §5 is rewritten as Ahmad's first-deploy steps (deviation 20).
+15. **CI-equivalent run, this report, evidence, PR.** `infra/scripts/ci-local.sh` runs CI's CDK step on Node 24 with no network and no credentials. README §5 is rewritten as Ahmad's first-deploy steps (deviation 20).
 
 ## Deviations from the plan
 
@@ -146,7 +168,7 @@ Items the build prompt answered are not deviations; they are in the OQ table. It
 | 10 | all | Design §2 file layout | Extra files: `lib/project-stack.ts` (stack base: name, env, qualifier, AZs), `lib/app.ts` (the builder `bin/` and the tests share), `lib/constructs/platform.ts`, `config/regions.json`, `smoke/.dockerignore`, `test/helpers.ts`, a run-record fixture and a broken table fixture | Shared code, and fixtures the tests need. |
 | 11 | 4 | Design §2: no `cdk.context.json` | None exists; `app.test.ts` checks this | — |
 | 12 | 6 | Design §6: Parquet tables from the schema files | Plus `runs` (JSON, OpenX) from the run-record JSON Schema, column comments, and `sumo_sim.schema_source` | Ahmad's OQ-6 answer and the full mapping (asked). |
-| 13 | 6, 12 | R2.1: every name M1 sets starts with `sumo-sim-<stage>` or `sumo_sim` | Glue table names are the bare table names (`tripinfo`, `runs`, …) inside `sumo_sim`. The bucket is `sumo-sim-<account>-<region>`. Inline IAM policy names are prefixed; CDK's own (`Inline`) are not. | aws.md › Data names the tables that way, and their names are scoped to the database. The bucket follows FS › Storage layout. Inline policy names are scoped to their role. |
+| 13 | 6, 8, 12 | R2.1: every name M1 sets starts with `sumo-sim-<stage>` or `sumo_sim` | Glue table names are the bare table names (`tripinfo`, `runs`, …) inside `sumo_sim`. The bucket is `sumo-sim-<account>-<region>`. The task log group is `/sumo-sim/<stage>/tasks`, so the prefix test in `app.test.ts` accepts one leading `/`. Inline IAM policy names are prefixed; CDK's own (`Inline`) are not. | aws.md › Data names the tables that way, and their names are scoped to the database. The bucket follows FS › Storage layout. The log group name is design §7's, written with CloudWatch's usual leading slash. Inline policy names are scoped to their role. |
 | 14 | 10 | R1.6: no M1 resource outside the configured Region | The cost stack deploys to `budget.region` = `ap-southeast-1` | Asked. CloudFormation has no `AWS::Budgets::Budget` in `ap-southeast-5`. AGENTS §1 sends a missing service to the nearest Region that has it. Proposed change to R1.6 (M1-P5). |
 | 15 | 10 | `costFilters` or `filterExpression` | `costFilters.TagKeyValue` | See task 10. |
 | 16 | 8 | Design §7 sets `aws:SourceAccount` on the task role's trust | Also on the execution role's trust | Same confused-deputy guard; ECS supports it for both roles. |
@@ -154,12 +176,13 @@ Items the build prompt answered are not deviations; they are in the OQ table. It
 | 18 | 7 | `ContainerImage.fromAsset(…, { platform })` | Also, the Dockerfile's `FROM` has no `--platform` | The base digest is a multi-platform index, so the asset's platform chooses. |
 | 19 | 7 | Design §11 fields | The JSON line also carries `self_test` | It makes the self-test output unambiguous. |
 | 20 | 15 | README §5 (P4) | §5 rewritten as eleven steps. §7 now points to §5 instead of repeating it. §5 bootstraps three Regions (`ap-southeast-1` added, OQ-10) and orders the Spot test after `fargateSpot` is flipped (Needs attention 2). | The build prompt asked for exact first-deploy steps; two copies of them could drift apart. |
+| 21 | 15 | — | Three scripts in `infra/scripts/`: `ci-local.sh` (the CI-equivalent run, Task 15), `synth-summary.js` (stack list and resource counts from `cdk.out`) and `budget-regions.ts` (the OQ-10 probe) | Added after the Kiro review of this PR, so every evidence block comes from a committed command. None calls AWS. |
 
 ## Needs attention (Ahmad)
 
 1. **Athena cannot read the `runs` table yet.** M2 writes each run record with `model_dump_json(indent=2)` (`sim/simkit/record.py:106`), across many lines. The OpenX JSON SerDe reads one record per line, so a query on `runs` will fail until M2 writes each record compactly on one line. As you chose: the table ships with OpenX, and a small M2 follow-up PR is proposed (write the record without `indent`, and check the golden tests that read records).
 2. **The Spot test needs the switch flipped first.** With `fargateSpot: false`, `FARGATE_SPOT` is not associated with the cluster, and ECS refuses a RunTask that names it. README §5 step 10 therefore sets `fargateSpot: true` through a small PR, deploys, then runs the Spot smoke task, and reverts the switch if that fails. Is that the order you want?
-3. **Deviations made, then recorded.** 1–4, 6–11, 13 and 15–20 were not asked first; 12 and 14 were asked. The ones that change behaviour: 7 (inline egress), 9 (tagging raw resources), 6 (Region constants in config) and 1 (tool versions). Approve or reverse each.
+3. **Deviations made, then recorded.** 1–4, 6–11, 13 and 15–21 were not asked first; 12 and 14 were asked. The ones that change behaviour: 7 (inline egress), 9 (tagging raw resources), 6 (Region constants in config) and 1 (tool versions). Approve or reverse each.
 4. **Cross-stack reference strength.** `cdk synth` warns that cross-stack references default to "strong" (exports, which protect the producer). The compute and capacity stacks import the bucket ARN, VPC and cluster name that way. Keep "strong" (set the feature flag `@aws-cdk/core:defaultCrossStackReferences` to `"strong"` to silence the warning), or plan the move to "weak"? The build changes neither.
 5. **OQ-4 is still open.** Every merge deploys through the bootstrap's CloudFormation execution role, which has AdministratorAccess in a shared account. A narrower `--cloudformation-execution-policies` would be added to README §5 step 5.
 6. **Unverified until the first deploy or query:**
@@ -168,6 +191,43 @@ Items the build prompt answered are not deviations; they are in the OQ table. It
    - the three interface endpoint services in both configured zones;
    - the budget's `CostFilters` tag form;
    - struct fields named after SQL keywords in `runs` (`window.start`, `window.end`, `tables[…].key`, `rows`), which need double quotes in Athena queries.
+
+## Review of PR #9 (Kiro, Claude Opus 5.5)
+
+**Evidence gaps, fixed in docs/60** (no code change):
+
+- Task 7 now shows the exact `tasks.md` command and its full output, plus a no-cache build that shows the hashed `pip install`.
+- A fresh `pip-compile` reproduces the committed lock exactly.
+- The host's Node, npm and Docker versions are recorded.
+- `npm view` and `npm audit` output backs the version choices (deviation 1) and the audit note.
+- The egress mutation runs from a patch file, and blob hashes show the file restored.
+- Jest's agent detection is quoted from its own code.
+- The W3010 warning is shown without its acknowledgement.
+- The Budgets probe and the CI-equivalent run come from committed scripts (deviation 21), so no block's command is a comment.
+
+**Findings answered here, not changed:**
+
+- **Rule findings already disclosed:**
+  - `athena-results/` (P1);
+  - `runs` as JSON (M1-P6, Ahmad's OQ-6 answer);
+  - the `conflicts` table (named in that answer);
+  - `fargateSpot: false` (OQ-14);
+  - the budget in ap-southeast-1 (OQ-10, M1-P5);
+  - the account id in README §5 (OQ-1);
+  - deviations made before asking (Needs attention 3).
+- **The log group's leading `/`:** now listed in deviation 13. The name is design §7's.
+- **Node 24:** `engines` stays `>=24`. CI and the Task 15 run use Node 24; the host runs used Node 26.
+- **"Agents never hold AWS credentials":** the build ran on Ahmad's laptop, which holds credentials, as CLAUDE.md describes. Keeping AWS out rests on the commands used (see Summary).
+
+**Risks the review raised, for Ahmad** (not changed in this PR):
+
+1. **ARM64 is not usable yet.** `sim/Dockerfile` pins `FROM --platform=linux/amd64`. Setting `tasks.architecture: ARM64` would give ARM64 session and world tasks with an amd64 image, which fails at start ("exec format error"). The ARM64 test checks the task definitions only. M2 would need a multi-platform base first.
+2. **The Spot flip updates the capacity association in place.** If `FARGATE_SPOT` is refused, CloudFormation rolls that one resource back to its previous state (`FARGATE` only). This is not tested; README §5 step 10 is where it would show.
+3. **Any task can overwrite `worlds/` and `results/`.** The task role writes `worlds/*` and `results/*`, as aws.md › IAM specifies, so any session could overwrite a cached world or another study's results. IAM does not enforce AGENTS §8's "never overwrite". A spec question for M4/M4b: per-study conditions, or a separate world role?
+4. **The image can change on redeploy.** `deploy-dev` rebuilds `sim/` on every merge, and `sim/Dockerfile` runs `apt-get update` and then installs six Debian packages without version pins (M2 deviation 1 records the versions seen, but does not pin them). So the image digest can change between builds, and a changed digest changes `world_id`. Worth a look before M4b.
+5. **No stage name on shared resources.** The bucket, the `sumo_sim` database and the OIDC provider carry no stage, so a second stage in the same account and Region would collide (OQ-8, default kept).
+6. **The smoke egress check counts any `OSError` as blocked.** That includes "network unreachable", which is what blocked egress looks like inside the VPC. A failure for some other reason would also read as blocked. The check probes one target, `1.1.1.1:443` (OQ-15).
+7. **Task logs are deleted with the stack.** The log group uses `RemovalPolicy.DESTROY`, as design §7 sets (logs are disposable).
 
 ## Proposed changes to the full spec or rules
 
