@@ -74,18 +74,18 @@ Conventions:
 - **Flag:** OQ-1. If the image grows past 500 MB, or pulling the Lambda base needs credentials, stop and ask.
 
 ### 7. Summary Lambda
-- **Action:** `lambdas/summary/handler.py` (`audit`, `summarize`) and `kpi.py` (baseline join, plan grouping, medians, spreads, cannot-tell-apart, render picks, the row-count check), as design §5.2. Add the Dockerfile. Tests use recorded run records and a recorded `GetQueryResults` page set.
+- **Action:** `lambdas/summary/handler.py` (`audit`, `summarize`) and `kpi.py` (baseline join, plan grouping, medians, spreads, cannot-tell-apart, render picks, the row-count checks against the KPI rows and each record's `tables.<table>.rows`), as design §5.2. Add the Dockerfile. Tests use recorded run records and a recorded `GetQueryResults` page set.
 - **Files:** `lambdas/summary/pyproject.toml`, `lambdas/summary/handler.py`, `lambdas/summary/kpi.py`, `lambdas/summary/Dockerfile`, `lambdas/summary/tests/*`
 - **Depends on:** 2, 6
 - **Verify:** `bash lambdas/checks.sh lambdas/summary && docker build -f lambdas/summary/Dockerfile -t sumo-sim-summary .`
-- **Requirements:** R6.1, R6.2, R6.5, R7.5, R11.2
+- **Requirements:** R6.1, R6.2, R6.5, R6.7, R7.5, R11.2
 
 ### 8. KPI query — *flagged*
-- **Action:** `workflows/sql/kpi.sql` as design §7.2, with one `?` parameter. Its rows come from `runs`; each table's per-variant aggregate is left-joined to it on `variant_id`. A test checks that every column the summary Lambda reads is named in the query, that the query has exactly one `?`, and that its outermost `FROM` is `runs`.
+- **Action:** `workflows/sql/kpi.sql` as design §7.2, with one `?` parameter. Its rows come from `runs`; each table's per-variant aggregate, with its `count(*)` as `rows_<table>`, is left-joined to it on `variant_id`. A test checks that every column the summary Lambda reads is named in the query, that the query has exactly one `?`, that its outermost `FROM` is `runs`, and that it has a `rows_<table>` column for every table in `scenarios/schema/tables/`.
 - **Files:** `workflows/sql/kpi.sql`, `lambdas/summary/tests/test_kpi_sql.py`
 - **Depends on:** 7
 - **Verify:** `bash lambdas/checks.sh lambdas/summary`
-- **Requirements:** R6.4
+- **Requirements:** R6.4, R6.7
 - **Flag:** no Athena runs before the merge. The SQL is first exercised by the golden study (design §13, step 3). Keep it to plain aggregates.
 
 ### 9. State machine template — *flagged*
@@ -95,7 +95,7 @@ Conventions:
   - AGENTS §7 holds (`TimeoutSeconds` and full-jitter `Retry` on every Task; `MaxConcurrency` on every Map; `ToleratedFailurePercentage` and a `ResultWriter` on the Distributed Map);
   - no top-level `Catch` reaches a `Fail`;
   - both RunTask states set `PropagateTags` and pass only the two ids, and neither has `States.TaskFailed` in a `Retry`;
-  - the Spot state catches `States.TaskFailed`, `States.Timeout` and `ECS.AmazonECSException` into `AfterSpotFailure`; its only way back to Spot tests `SpotInterruption` and `$spotAttempt < ${SpotRetries}` and passes through `WaitBeforeSpot`; everything else goes to `RunOnDemand` (P12);
+  - the Spot state catches `States.ALL` into `AfterSpotFailure`, and `RunOnDemand` has no `Catch`; its only way back to Spot tests `SpotInterruption` and `$spotAttempt < ${SpotRetries}` and passes through `WaitBeforeSpot`; everything else goes to `RunOnDemand` (P12);
   - the file holds no account id, no Region and no ARN with an account in it.
 - **Files:** `workflows/study-runner.asl.json`, `infra/test/asl.test.ts`
 - **Depends on:** 8
@@ -130,7 +130,7 @@ Conventions:
   - If CDK's validator reports a resource type missing in the stage Region (as it did for Budgets in M1), stop and ask.
 
 ### 12. The `sim` command
-- **Action:** `cli/` as design §9: `start`, `status` and `rerun-failed`. `start` never uploads a spec whose bytes equal the stored one, and a test proves no `put_object` call happens then. A new spec is uploaded with `IfNoneMatch="*"`; a test answers it 412 and proves `start` reads the stored spec back and carries on (same bytes) or refuses (other bytes). Tests stub `s3`, `stepfunctions` and `cloudformation` with `Stubber`.
+- **Action:** `cli/` as design §9: `start`, `status` and `rerun-failed`. `start` never uploads a spec whose bytes equal the stored one, and a test proves no `put_object` call happens then. A new spec is uploaded with `IfNoneMatch="*"`; a test answers it 412 and proves `start` reads the stored spec back and carries on (same bytes) or refuses (other bytes). Another answers it 409, then succeeds, and proves the retry; a third answers 409 four times and proves `start` stops with a message. `Stubber` must accept the `IfNoneMatch` parameter: if the pinned boto3 rejects it, stop and ask. Tests stub `s3`, `stepfunctions` and `cloudformation` with `Stubber`.
 - **Files:** `cli/pyproject.toml`, `cli/simcli/*.py`, `cli/tests/*`
 - **Depends on:** 5, 11
 - **Verify:** `bash lambdas/checks.sh cli`
