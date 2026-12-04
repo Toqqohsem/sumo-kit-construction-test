@@ -2,7 +2,7 @@
 
 Stage 30 (scoped spec). Written from the approved full spec (doc rev 113, 3 Dec 2026), `AGENTS.md`, both steering files, and the merged M1 and M2 builds (PRs #6–#10). "FS › X" cites a full-spec section by name, and "FS silent" marks a requirement the full spec does not address; "aws.md › X" and "sumo.md › X" cite a steering section; "M1 …" and "M2 …" cite the merged module specs and completion reports.
 
-Revised after the Kiro review of PR #11 (see "Changes after the review" at the end), again with Ahmad's decisions of 4 Dec 2026 (see "Ahmad's decisions"), and after the Kiro reviews of PRs #13 and #14 (see the two "Changes after the review" sections at the end).
+Revised after the Kiro review of PR #11 (see "Changes after the review" at the end), again with Ahmad's decisions of 4 Dec 2026 (see "Ahmad's decisions"), and after the Kiro reviews of PRs #13, #14 and #15 (see the "Changes after the review" sections at the end).
 
 ## Scope
 
@@ -36,7 +36,11 @@ M4 turns a study spec into runs and a published result (FS › How a study runs;
 - The render pipeline (M7): `workflows/render.asl.json`, trajectory clips.
 - The viewer and its hosting (M6).
 - Calibration and the scenario assistant (M8).
-- Changing M1's stacks, beyond reading their constructs, adding config fields, and the one test allowance in OQ-21.
+- Changing M1's stacks, beyond reading their constructs and these listed edits, which merging this spec approves:
+  - config fields (`workflow`, `alerts`) in `lib/config.ts`, `config/dev.json` and the test fixture;
+  - `SIMKIT_DEADLINE_S` on the session container in `compute-stack.ts`, so the next deploy registers a new session task definition revision (R3.5), with its assertion in `compute.test.ts`;
+  - the workflow stack wired into `lib/app.ts`, and `app.test.ts`'s stack lists extended to it;
+  - the one test allowance in OQ-21.
 - Per-study write scoping for the task role (M1 docs/50, risk 3; OQ-20).
 - Running anything in AWS from an agent's machine (CLAUDE.md). Ahmad runs the post-merge checks.
 
@@ -48,9 +52,9 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 
 - **R1.1** `simkit` shall define the study spec as a pydantic model, and `simkit schema` shall export it as `scenarios/schema/study-spec.schema.json`. *FS › How a study runs, step 1 ("its JSON Schema"); sumo.md › Study spec ("one source of truth")*
 - **R1.2** The model shall accept the full spec's example (`scenarios/studies/example-site01-night.yaml`) with `scenario.worlds` added (OQ-3). *FS › How a study runs (study spec example)*
-- **R1.3** The study id shall be 1–64 characters of lowercase letters, digits and hyphens, starting with a letter or digit, as M2's run input requires. *FS › How a study runs (`study_id: klv-site01-night-v1`); FS silent on the pattern; M2 design §4.4*
+- **R1.3** The study id shall be 1–64 characters of lowercase letters, digits and hyphens, starting with a letter or digit, as M2's run input requires, and shall not end in `-a` followed by digits, which names a study's later executions (R7.3, R7.6). *FS › How a study runs (`study_id: klv-site01-night-v1`); FS silent on the pattern; M2 design §4.4*
 - **R1.4** Swept fields (gate, first departure, headway, closure `enabled`) shall accept a single value or a list; `conditions` and `seeds` shall be required. *FS › How a study runs (study spec example)*
-- **R1.5** `scenario.worlds` shall name one world id for each condition in `conditions`, and no other. *FS › Scale (one world per region × condition × population × seed); M2 design §4.3 (a run's world must have its condition); OQ-3*
+- **R1.5** `scenario.worlds` shall name one world id for each condition in `conditions`, and no other. *FS › Scale (one world per region × condition × population × seed); M2 `bundles.py` (a run's world must have its condition); OQ-3*
 
 ### R2 Expansion
 
@@ -73,7 +77,7 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 ### R4 Expand step (Lambda)
 
 - **R4.1** The expand Lambda shall read `studies/<study_id>/spec.yaml`, validate and expand it (R1, R2), and write `studies/<study_id>/variants.jsonl`. *FS › How a study runs, step 1; FS › Architecture › Storage layout*
-- **R4.2** If the spec is invalid or too large, names a network bundle or site that is not in the bucket, or names a world that is missing or whose region, network, population or condition differ from what the runs need, then the expand step shall fail with a message that names the field or key, before any run starts. *FS › How a study runs, step 1; M2 design §4.3; AGENTS §11 rule 6*
+- **R4.2** If the spec is invalid or too large, names a network bundle or site that is not in the bucket, or names a world that is missing, whose id, region, network, population or condition differ from what the runs need, or whose departure range does not cover the study window, then the expand step shall fail with a message that names the field or key, before any run starts. *FS › How a study runs, step 1; M2 design §4.3; AGENTS §11 rule 6*
 - **R4.3** The expand Lambda shall return only counts and keys to the state machine, never the variants themselves. *FS › How a study runs, step 3 ("The task receives S3 pointers, not parameters"); AGENTS §4*
 
 ### R5 Running the variants
@@ -90,26 +94,28 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 - **R6.1** When the map finishes, the state machine shall count the study's completed, valid, invalid and failed runs from its run records (`runs/study_id=<id>/`), over the study's full variant list (`studies/<id>/variants.jsonl`), whatever subset the execution ran, treating a missing record as a failed run. *FS › How a study runs (quality gate is report-only); FS › Re-run rules; M2 OQ-14 (failed runs write no record)*
 - **R6.2** If the study's run records show more than one image digest, or any record with `run_config_source: override`, then publish shall refuse the study and name the cause. *FS › Re-run rules ("One study, one image digest"); M2 design §4.1*
 - **R6.3** The state machine shall register the study's partition on each Glue table with a direct Step Functions SDK integration, not a Lambda, and registering again shall not fail. *FS › How a study runs, step 4; aws.md › Workflows; AGENTS §9 (unregistered partition returns zero rows)*
-- **R6.4** The state machine shall run the KPI query in the project's Athena workgroup and wait for it (`.sync`), passing the study id as a query parameter. *FS › How a study runs, step 4*
-- **R6.5** The summary Lambda shall write `viewer-data/<study_id>/summary.json` with, per plan (a run's parameters without its seed): each KPI's median and spread across seeds, the "cannot tell apart" flags, the invalid-run count, and the render picks. Invalid runs, and delivery runs whose baseline is invalid or missing, shall be left out of the KPIs and counted. *FS › How a study runs (KPIs; quality gate); FS › Viewer › Data*
-- **R6.6** The state machine shall put a `study.completed` event carrying the study id, the status and the counts of valid, invalid and failed runs. *FS › How a study runs, step 6*
-- **R6.7** If, for a completed run, the number of rows Athena reads from a table differs from the count in the run record (zero for a table the record does not list), or the KPI query returns fewer rows than there are completed runs, then the summary step shall fail, naming the run and the table. *FS › How a study runs, step 4; AGENTS §9 (an unregistered partition returns zero rows; Parquet output is experimental, check row counts); Kiro review of PR #14*
+- **R6.4** The state machine shall run the KPI query in the project's Athena workgroup and wait for it (`.sync`), passing the study id as a query parameter (R6.8). *FS › How a study runs, step 4*
+- **R6.5** The summary Lambda shall write `viewer-data/<study_id>/summary.json` with, per plan (a run's parameters without its seed, condition and world, so a plan spans every condition): each KPI's median and spread across seeds, the "cannot tell apart" flags, the counts of planned, valid, invalid and failed runs, and the render picks. Invalid runs shall be left out of every KPI and counted. A delivery run whose baseline is invalid or missing shall be left out of the extra delay only, and counted; its other KPIs still count. A study with no valid run, or no run record, shall still get a `summary.json`, with empty statistics. *FS › How a study runs (KPIs; quality gate); FS › Summary (worst case across scenarios); FS › Viewer › Data*
+- **R6.6** The state machine shall put a `study.completed` event whose detail is `{"study_id", "execution", "status", "valid_runs", "invalid_runs", "failed_runs"}`, with numeric counts. *FS › How a study runs, step 6; FS › Architecture, Observability row (the zero-valid alarm reads it)*
+- **R6.7** If the KPI rows and the run records written before the KPI query started do not name the same variants, one KPI row each, or a run's row count for a table is missing or differs from the count in its run record (zero for a table the record does not list), then the summary step shall fail, naming the run and the table. A record written after the query started shall be left out of that summary and counted as late. *FS silent; AGENTS §9 (an unregistered partition returns zero rows; Parquet output is experimental, check row counts); Kiro reviews of PRs #14 and #15*
+- **R6.8** The KPI query shall filter every table it reads on the study id, so runs of another study that share a `variant_id` never enter its rows. *FS › Storage layout (tables partitioned by `study_id`); FS silent on the query; Kiro review of PR #15*
 
 ### R7 Re-runs, redrive and duplicate starts
 
 - **R7.1** `sim study start` shall start the state machine with execution name = study id; when that execution is still running with the same input, it shall report it instead of starting a second. It shall not upload a spec whose bytes equal the stored one, and shall upload a new spec with a conditional write, so a repeated start, or two starts at once, create no second object version. *FS › Architecture (start a study: "A repeated start returns the first run"); AGENTS §4*
 - **R7.2** If a study's spec already exists in the bucket with different content, then `sim study start` shall refuse, saying a changed spec needs a new study id. *FS › Re-run rules ("new code means a new study id"); AGENTS §8 (inputs immutable)*
-- **R7.3** `sim study rerun-failed <study_id>` shall start a new execution named `<study_id>-a<N>` (the next free N) that runs only the variants with no run record. *FS › Re-run rules; AGENTS §4*
+- **R7.3** `sim study rerun-failed <study_id>` shall start a new execution named `<study_id>-a<N>` (the next free N) that runs only the variants with no run record. When every variant has a record, it shall refuse and point to `sim study publish`, and while an execution of the study is running, it shall refuse. *FS › Re-run rules; AGENTS §4*
 - **R7.4** The state machine shall have no top-level `Catch` that ends in a `Fail` state, so a failed execution can be redriven and re-runs only its children that did not succeed. *FS › Re-run rules; AGENTS §4*
-- **R7.5** Running a study's runs again, under the same or another study id, shall give byte-identical result tables. Only the run records' `timing` and `study_id` may differ. *FS › Re-run rules; M4 done-when*
+- **R7.5** Running a study's runs again, under the same or another study id, shall give byte-identical result tables. Only the run records' `timing` and the fields that hold the study id (`study_id`, `variant.study_id`, `tables.<t>.key`) may differ. *FS › Re-run rules; M4 done-when; M2 design §8 (wall-clock values go to `timing`)*
+- **R7.6** `sim study publish <study_id>` shall start a new execution named `<study_id>-a<N>` (the next free N) that runs no variant and repeats the audit, the partitions, the KPI query and the summary for the whole study. It shall refuse a study with no variant list, or with an execution still running. *FS › Re-run rules (execution names `<study_id>-a<N>`); FS silent on publishing again; Kiro review of PR #15 (a redrive re-reads the old query result)*
 
 ### R8 Workflow definition and stack
 
 - **R8.1** The state machine definition shall live in `workflows/study-runner.asl.json` with `${placeholders}` resolved through `DefinitionSubstitutions`; no definition inline in TypeScript. *FS silent; aws.md › Workflows; AGENTS §5*
 - **R8.2** Every Task state shall have `TimeoutSeconds` and a `Retry` with backoff and full jitter, and every Map shall set `MaxConcurrency`. *FS › Architecture, Orchestration row ("retries per run, caps concurrency"); AGENTS §4, §7*
 - **R8.3** The state machine shall log at level `ERROR` to a `/aws/vendedlogs/states/` log group with the retention in config (14 days). *FS › Architecture, Observability row; aws.md › Workflows*
-- **R8.4** The state machine role shall be able only to: run this project's session task definition on its cluster with tags, pass the task and execution roles, invoke the two Lambdas, use its Athena workgroup and the result prefixes it reads and writes, read the Glue tables and create their partitions, read the study's variant lists, write the map results, and put events. *FS › Security and guardrails (Step Functions role row); aws.md › IAM; M1 R2.3*
-- **R8.5** Each Lambda role shall reach only the keys its Lambda reads and writes: expand reads `studies/*/spec.yaml` and input and world manifests and writes `studies/*/variants.jsonl`; summary reads `runs/`, the study's variant lists and Athena results, and writes `viewer-data/`. *FS › Security and guardrails; aws.md › IAM; AGENTS §8*
+- **R8.4** The state machine role shall be able only to: run, track and stop this project's session tasks on its cluster with tags, pass the task and execution roles, keep the `.sync` event rules that Step Functions manages, start, track, stop and redrive its own child executions, invoke the two Lambdas, use its Athena workgroup and the result prefixes it reads and writes, read the Glue tables and create their partitions, read the study's variant lists, write the map results, put events, and deliver its logs. *FS › Security and guardrails (Step Functions role row); aws.md › IAM, widened by P13; M1 R2.3*
+- **R8.5** Each Lambda role shall reach only the keys its Lambda reads and writes: expand reads `studies/*/spec.yaml`, `studies/*/variants.jsonl` and input and world manifests and writes `studies/*/variants.jsonl`; summary reads `runs/`, `studies/*/spec.yaml`, the study's variant lists and Athena results, and writes `viewer-data/`. *FS › Security and guardrails; aws.md › IAM; AGENTS §8*
 - **R8.6** Every M4 resource shall carry the project tags, and every name M4 sets shall start with `sumo-sim-<stage>`, or `/sumo-sim/<stage>/` for log groups, except the state machine's log group, whose path aws.md fixes (OQ-21). M1's guardrail checks shall pass on the workflow stack. *FS › Architecture › Accounts; aws.md › CDK; M1 R2.1, R2.2, R9.1*
 
 ### R9 Alerts
@@ -119,7 +125,7 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 
 ### R10 The `sim` command
 
-- **R10.1** The `sim` command shall provide `study start <spec.yaml>`, `study status <study_id>` and `study rerun-failed <study_id>`, and shall validate a spec locally with simkit's model before uploading it. *FS › Architecture (start a study); FS › Re-run rules*
+- **R10.1** The `sim` command shall provide `study start <spec.yaml>`, `study status <study_id>`, `study rerun-failed <study_id>` and `study publish <study_id>`, and shall validate a spec locally with simkit's model before uploading it. *FS › Architecture (start a study); FS › Re-run rules*
 - **R10.2** The `sim` command shall take its stage, Region and resource names from `infra/config/<stage>.json` and the deployed stack outputs, never from literals. *FS silent; AGENTS §10*
 
 ### R11 Tests
@@ -133,7 +139,7 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
   *FS › Pre-mortem ("Agent code passes its own tests…": a golden scenario and reviewed options); FS silent on ASL tests; AGENTS §7, §10*
 - **R11.2** The Lambda and CLI tests shall use recorded inputs and stubbed AWS clients, and make no AWS call. *FS silent; AGENTS §7*
 - **R11.3** The CDK tests shall cover the workflow stack: the state machine, its role statements, the Lambda roles, the log groups and the two rules, plus M1's guardrails. *FS silent; AGENTS §7*
-- **R11.4** A test shall reproduce `scenarios/schema/variant-id-vectors.json` through the expansion path, and expand the full spec's example into 480 delivery runs and 40 baselines. *FS › How a study runs (the example's counts); M2 design §4.4*
+- **R11.4** A test shall reproduce `scenarios/schema/variant-id-vectors.json` through `RunInput` and `ids.variant_id`, the path expansion uses (the vectors include a `render: true` case that expansion never produces), and expand the full spec's example into 480 delivery runs and 40 baselines. *FS › How a study runs (the example's counts); M2 design §4.4*
 
 ## Decisions (please confirm)
 
@@ -144,34 +150,37 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 - **D5 Map results to S3.** The map writes its results list to `studies/<study_id>/map-results/` (FS step 2; P6), and each child's output is `{}`. The run records stay the audit trail (AGENTS §9); the results list serves `sim study status`.
 - **D6 Zero-valid-runs as an event rule.** The `study.completed` event carries the counts, so the "zero valid runs" alarm is an EventBridge rule on that event, not a CloudWatch metric (R9.2).
 - **D7 Worlds named per condition until M4b.** The study spec carries `scenario.worlds: {condition: world_id}`, and expand checks each world's manifest against the runs (R1.5, R4.2). M4b replaces this with the world-id hash and the cache lookup (OQ-3).
-- **D8 Execution input.** `{"study_id": "...", "variants_key": "studies/<study_id>/variants.jsonl"}`. A re-run of failed variants writes `studies/<study_id>/variants-a<N>.jsonl` and passes its key, so expand is skipped (P6). Audit and summary still read the full list (D3).
+- **D8 Execution input.** `sim study start` passes `{"study_id": "..."}` only, and `Mode` sends it to Expand, which writes `studies/<study_id>/variants.jsonl` and returns its key. A re-run of failed variants writes `studies/<study_id>/variants-a<N>.jsonl` and passes its key, so expand is skipped (P6). Audit and summary still read the full list (D3). Publishing again passes `{"study_id": "...", "publish_only": true}`: no expand, no map (R7.6).
 
 ## Ahmad's decisions (4 Dec 2026)
 
 Ahmad answered in the Claude Code session that built this spec. The Kiro review of PR #12 had pointed out that merging a spec is not a rule approval.
 
 - **Rule proposals.** He approved every proposal in this file: P1–P8, plus P9–P11 below. Agents never edit `AGENTS.md`, `.kiro/steering/` or `docs/20-specs/` (AGENTS §2), so Ahmad applies the rule text himself; the exact text is in the description of the PR that adds this section. The build cites this approval wherever it relies on a proposal.
-- **Spot timeout.** A run deadline in simkit (R3.5, R5.3), so a Spot task normally stops itself before its on-demand attempt starts. In AWS it comes from the session task definition.
+- **Spot timeout.** `simkit run --deadline-s` (R3.5, R5.3), so a Spot task stops itself before its on-demand attempt starts.
 - **Concurrency.** The smaller of the two quotas (R5.2, P11).
 - **The route.** These answers go into this spec before the build, so the build follows the spec with no deviation for them.
 - **Record.** Ahmad merged this section in PR #13. The rule files keep their old text until he edits them; the build records in docs/50 which of them carry the approved text (tasks, start condition).
 - **Spot retries (later the same day).** After the Kiro review of PR #13, Ahmad chose that only an interrupted Spot task is tried on Spot again. Every other Spot failure, the deadline (exit 7) included, goes straight to the one on-demand attempt (R5.3, P12).
+- **The authoring agent's choices (later the same day).** After the Kiro review of PR #16, Ahmad approved OQ-23 (a)–(t) and OQ-24's default as the M4 design, and P13 below. For OQ-25 he chose to keep the OpenX SerDe for `runs` for now, and to switch only if R6.7's checks ever catch a misread.
 
-These approvals settle OQ-1 (a), OQ-2, OQ-3, OQ-5, OQ-11, OQ-19 and OQ-21. The other open questions ship their defaults until answered.
+The bullets above are the record as merged in PR #13, plus the later Spot-retry decision. Two later details are the authoring agent's, not Ahmad's: the deadline reaches the task through its task definition, not the command (OQ-23 (b)), and the stop is bounded (R3.6, OQ-23 (a)).
+
+These approvals settle OQ-1 (a), OQ-2, OQ-3, OQ-5 (the `delivery.` naming only; the share-in-window default through OQ-23 (q)), OQ-11, OQ-19, OQ-21, OQ-23 and OQ-24, and set OQ-25's interim answer. The other open questions ship their defaults until answered.
 
 ## Open questions
 
 | # | Question | Until answered |
 | --- | --- | --- |
-| OQ-1 | **How the Lambdas get simkit's models.** The expand Lambda needs pydantic and PyYAML (D2). AGENTS §3 says Lambdas use "standard library plus `boto3` where possible", and FS › Architecture calls the helpers "Small Python jobs; no container needed". Options:<br>(a) container-image Lambdas built from `lambdas/<name>/Dockerfile` on the AWS Lambda Python 3.12 base, installing simkit's models with pydantic and PyYAML, no SUMO;<br>(b) zip Lambdas with only the standard library, which would duplicate validation and expansion;<br>(c) expand as a Fargate task in the sim image, which departs from FS ("Lambda"). | (a). It keeps one source of truth, and the image builds at deploy time like M1's assets, so synthesis needs no network. Proposed as P2. |
-| OQ-2 | **boto3 in simkit.** The S3 store (R3) needs boto3 in the sim image. AGENTS §3 lists boto3 for Lambdas. M2 OQ-3 suggested M4 adds the store, with M2's P3. | Added to simkit and the image lock. Proposed as P1. |
-| OQ-3 | **Worlds before M4b.** FS: `world_id` = hash of network, population, condition, seed, SUMO version and image digest, one world per region × condition × population × seed. The image digest is known only after the image is pushed, no world exists yet, and FS does not say which world seed a session seed uses. M2 checks a world's condition against the run but not its seed. | The spec names one world per condition (`scenario.worlds`, D7). Every seed of a condition uses that world. M4b replaces it. |
+| OQ-1 | **How the Lambdas get simkit's models.** The expand Lambda needs pydantic and PyYAML (D2). AGENTS §3 says Lambdas use "standard library plus `boto3` where possible", and FS › Architecture calls the helpers "Small Python jobs; no container needed". Options:<br>(a) container-image Lambdas built from `lambdas/<name>/Dockerfile` on the AWS Lambda Python 3.12 base, installing simkit's models with pydantic and PyYAML, no SUMO;<br>(b) zip Lambdas with only the standard library, which would duplicate validation and expansion;<br>(c) expand as a Fargate task in the sim image, which departs from FS ("Lambda"). | Answered: (a), P2, approved by Ahmad on 4 Dec 2026. It keeps one source of truth, and the image builds at deploy time like M1's assets, so synthesis needs no network. |
+| OQ-2 | **boto3 in simkit.** The S3 store (R3) needs boto3 in the sim image. AGENTS §3 lists boto3 for Lambdas. M2 OQ-3 suggested M4 adds the store, with M2's P3. | Answered: added to simkit and the image lock, P1, approved by Ahmad on 4 Dec 2026. |
+| OQ-3 | **Worlds before M4b.** FS: `world_id` = hash of network, population, condition, seed, SUMO version and image digest, one world per region × condition × population × seed. The image digest is known only after the image is pushed, no world exists yet, and FS does not say which world seed a session seed uses. M2 checks a world's condition against the run but not its seed. | Answered: the spec names one world per condition (`scenario.worlds`, D7), P3, approved by Ahmad on 4 Dec 2026. Every seed of a condition uses that world. M4b replaces it. |
 | OQ-4 | **Inputs for the post-merge proof.** Upload M2's golden network (`inputs/net/golden/v1/`) and worlds (`worlds/golden-w1/`, `worlds/golden-w1-overload/`) to the dev bucket, and run small golden studies? | Yes, with a script for Ahmad (design §13). The studies have no deliveries, so M2's hooks run them. |
-| OQ-5 | **Delivery KPIs.** Travel time origin→gate, waiting before the gate, share inside the window (FS › KPIs) need delivery vehicles told apart from background traffic, and their origin and gate. M5b schedules them. | The KPI query computes them for vehicles whose `vtype` starts with `delivery.` (P4); until M5b they are null. |
+| OQ-5 | **Delivery KPIs.** Travel time origin→gate, waiting before the gate, share inside the window (FS › KPIs) need delivery vehicles told apart from background traffic, and their origin and gate. M5b schedules them. | Answered by Ahmad on 4 Dec 2026 (P4): vehicles whose `vtype` starts with `delivery.` are deliveries, and the KPI query computes their KPIs; until M5b they are null. Added later as a default, not yet answered: the share inside the window needs M5b's schedule, so `summary.json` lists it under `not_computed` until then (OQ-23 (q)). |
 | OQ-6 | **Spread and "cannot tell apart".** FS: "When that spread is wider than the gap between two variants, the summary says they cannot be told apart." Which spread (min–max, interquartile, standard deviation) and which gap? | Spread = min to max across seeds. Two plans cannot be told apart on a KPI when the gap between their medians is not larger than the wider of their two spreads. Marked as a starting rule. |
 | OQ-7 | **"Whether that queue reaches the nearest junction".** Needs each gate approach's length to its upstream junction, which no bundle carries yet (M3 gates hold lanes and positions only). | Not computed; the field is null with a reason. |
-| OQ-8 | **Extra delay to background traffic.** FS: "extra delay to background traffic against the no-delivery baseline". | Sum of `time_loss` over non-delivery `tripinfo` rows, minus the same sum in the baseline run with the same condition, closures and seed. Until M5b every row counts as background. When that baseline is invalid or missing, the run's extra delay is null, with the reason, and left out of the medians. |
-| OQ-9 | **Render picks.** `render: {best: 2, worst: 2}`: best and worst by which KPI? | By the plan's worst-case extra delay (OQ-8) across conditions, valid runs only; ties broken by plan id. M7 consumes the picks. |
+| OQ-8 | **Extra delay to background traffic.** FS: "extra delay to background traffic against the no-delivery baseline". | Sum of `time_loss + depart_delay` over non-delivery `tripinfo` rows, minus the same sum in the baseline run with the same condition, closures and seed. `depart_delay` counts vehicles held before entering. Vehicles that never entered are not in `tripinfo`, and teleported vehicles skip part of their jam, so when a run has more background vehicles waiting to enter, or more teleports, than its baseline, its extra delay is marked a lower bound. Background vehicles waiting = `vehicles_waiting` − (the run's planned delivery vehicles − its `delivery_trips`), so the run's own lorries waiting at the gate do not count. A statistic is a lower bound when any run in it is. Until M5b every row counts as background. When that baseline is invalid or missing, only the run's extra delay is null: it is left out of the extra-delay statistics and counted as `no_baseline`, and its other KPIs still count (R6.5). |
+| OQ-9 | **Render picks.** `render: {best: 2, worst: 2}`: best and worst by which KPI? | By the plan's worst-case extra delay (OQ-8) across conditions, valid runs only, delivery plans only; ties broken by plan id. A plan whose worst case is a lower bound is never picked as best, since its true delay may be higher. The counts come from `spec.yaml`. M7 consumes the picks. |
 | OQ-10 | **Alert email.** | `budget.email` from config, through a new `alerts.email` that defaults to it. |
 | OQ-11 | **What "Spot still fails" covers.** FS: two Spot retries, then once on-demand. Two cases are open:<br>(1) A run that fails deterministically (exit 1, 2, 3, 5; M2 §11) fails again on every attempt, and Step Functions' `Retry` cannot tell exit codes apart. Each attempt starts a task and pulls the 351,597,079-byte image (M2 docs/50); the time and cost per attempt are not measured.<br>(2) A run that hits the 2-hour timeout would take 2 more hours per retry. | Answered (P12, Ahmad, 4 Dec 2026). Only a Spot interruption is retried on Spot, at most twice. Every other Spot failure, including a deterministic failure, the deadline (exit 7) and a timeout, gets the one on-demand attempt and no Spot retry. A deterministic failure now costs 2 attempts, not 4. The post-merge redrive check records the time per failed attempt. |
 | OQ-12 | (Withdrawn after the review: the map now writes its results to S3, as FS says; D5.) | — |
@@ -181,11 +190,13 @@ These approvals settle OQ-1 (a), OQ-2, OQ-3, OQ-5, OQ-11, OQ-19 and OQ-21. The o
 | OQ-16 | **What "valid" counts in the alarm.** A study whose runs all completed but all failed the quality gate has zero valid runs. Alarm then too? | Yes: zero valid runs alarms, whatever the cause. |
 | OQ-17 | **Which seeds.** FS writes `seeds: 10` but does not say which values. The values matter: a seed is part of `variant_id` and of every run's result. | `seeds: N` means seeds 1 to N (M2's golden run uses seed 1); a list gives the seeds exactly. |
 | OQ-18 | **The DBKL lorry-ban warning.** sumo.md › Study spec lists it with the study spec rules, but FS's module table gives it to M5b ("the ban warning has a test"), and it needs fleet masses that only M5b defines. | M5b; M4 leaves it out (Not in this module). |
-| OQ-19 | **A concurrency ceiling in a shared account.** The Fargate quota is account-wide, and other POCs share testing-pmo. With `dev`'s 200 vCPU, one study could use all of it. | `workflow.maxConcurrency` in config caps R5.2's figure; `null` (the default) means no cap. Ahmad sets it if other POCs need headroom. |
+| OQ-19 | **A concurrency ceiling in a shared account.** The Fargate quota is account-wide, and other POCs share testing-pmo. With `dev`'s 200 vCPU, one study could use all of it. | Answered: `workflow.maxConcurrency` in config caps R5.2's figure (P9, approved by Ahmad on 4 Dec 2026); `null` (the default) means no cap. Ahmad sets it if other POCs need headroom. |
 | OQ-20 | **Overwrites across studies.** M1's task role may write any `results/`, `runs/` and `worlds/` key (aws.md › IAM), so IAM cannot stop a run from overwriting another study's keys (M1 docs/50, risk 3). | Unchanged in M4. simkit writes only its own keys (AGENTS §4), and the S3 store keeps M2's prefix check. Per-study scoping is a question for M4b. |
-| OQ-21 | **The state machine's log group name.** aws.md › Workflows requires a `/aws/vendedlogs/states/` log group, while aws.md › CDK and M1's `app.test.ts` require names that start with the project prefix. The two rules conflict for this one resource. | Name it `/aws/vendedlogs/states/sumo-sim-<stage>-study-runner`. Extend M1's prefix test to accept exactly that AWS-required path in front of the prefix, and nothing else (P8). Merging this spec approves that test change; without it, the build stops and asks. The Lambda log groups are `/sumo-sim/<stage>/lambda/<name>`, which already pass. |
+| OQ-21 | **The state machine's log group name.** aws.md › Workflows requires a `/aws/vendedlogs/states/` log group, while aws.md › CDK and M1's `app.test.ts` require names that start with the project prefix. The two rules conflict for this one resource. | Answered (P8, P10, approved by Ahmad on 4 Dec 2026): name it `/aws/vendedlogs/states/sumo-sim-<stage>-study-runner`. Extend M1's prefix test to accept exactly that AWS-required path in front of the prefix, and nothing else (P8). Merging this spec approves that test change; without it, the build stops and asks. The Lambda log groups are `/sumo-sim/<stage>/lambda/<name>`, which already pass. |
 | OQ-22 | **Features with no implementation yet.** Personas, deliveries, enabled closures and conditions other than `dry` pass expand, then fail at run time (exit 2) until M5b. Each such run costs task starts (OQ-11). Should expand refuse them early instead? | No. Expand refuses spec errors only (R4.2), and leaves feature support to the run (M2's hooks), so M5b can add features without touching expand. The redrive check (design §13) relies on run-time failures. |
-| OQ-23 | **Choices made while fixing the reviews of PRs #13 and #14.** FS and the rules do not settle these, and no one has answered them:<br>(a) the grace between SIGTERM and SIGKILL when simkit stops SUMO (R3.6);<br>(b) the run deadline comes from the session task definition (`SIMKIT_DEADLINE_S`), not from the child (R3.5, R5.5);<br>(c) the spec upload is a conditional write, retried up to 3 times on `409` (R7.1);<br>(d) `childTimeoutSeconds` is at least 120, so a valid margin always exists (design §8);<br>(e) `summary.json` labels are an enum in the schema (design §7.3);<br>(f) the KPI query starts from `runs` and counts each table's rows per run (R6.7);<br>(g) the Spot state catches every error, so any Spot failure reaches on-demand (R5.3). | (a) 20 s: under ECS's default container stop timeout (30 s, per the ECS documentation), a process-stop setting, not traffic data. (b)–(g) as written. Each fixes a defect a review found, and ships as the default until answered. |
+| OQ-23 | **Choices made while fixing the reviews of PRs #13, #14 and #15.** FS and the rules do not settle these, and no one has answered them:<br>(a) the grace between SIGTERM and SIGKILL when simkit stops SUMO (R3.6);<br>(b) the run deadline comes from the session task definition (`SIMKIT_DEADLINE_S`), not from the child (R3.5, R5.5);<br>(c) the spec upload is a conditional write, retried up to 3 times on `409` (R7.1);<br>(d) `childTimeoutSeconds` is at least 120, so a valid margin always exists (design §8);<br>(e) `summary.json` labels are an enum in the schema (design §7.3);<br>(f) the KPI query starts from `runs` and counts each table's rows per run (R6.7);<br>(g) the Spot state catches every error it can (`States.ALL`), so any Spot failure reaches on-demand (R5.3);<br>(h) `sim study publish`, with `-a<N>` execution names, publishes a study again (R7.6);<br>(i) the KPI query binds the study id to one `?` per table reference (R6.8);<br>(j) the summary counts the run records it reads itself, not the audit's, so a record that lands after the audit is counted (R6.7);<br>(k) the Spot path is tested locally with the `jsonata` package, a new dev dependency of `infra/` (design §12);<br>(l) a plan leaves out the condition and its world, so it spans conditions (design §3);<br>(m) a study id may not end in `-a<N>` (R1.3);<br>(n) baseline runs form their own plans, never picked for rendering (design §5.2, §7.3);<br>(o) a root `.dockerignore` gives the Lambda images the same build context locally and in CDK (design §5);<br>(p) a delivery run with no valid baseline loses only its extra delay, and its other KPIs count (R6.5);<br>(q) the share of deliveries inside the window is listed as not computed until M5b (OQ-5);<br>(r) `lower_bound` counts background waiting and teleports against the baseline, and bars a plan from the best picks (OQ-8, OQ-9);<br>(s) a record written after the KPI query started is counted as late, not as a failure (R6.7);<br>(t) an execution input whose `publish_only` is not the boolean `true`, or whose study id does not match M2's pattern, fails at `Mode` (design §6). | Answered: approved by Ahmad on 4 Dec 2026, after the Kiro review of PR #16, as written. (a) is 20 s: under ECS's default container stop timeout of 30 s (design §14), a process-stop setting, not traffic data. |
+| OQ-24 | **Near-miss conflicts as a KPI.** FS › KPIs lists "near-miss conflicts below the TTC threshold". sumo.md › Outputs leaves open which vehicles carry the SSM device and which thresholds apply (M2 OQ-16). | Answered: approved by Ahmad on 4 Dec 2026 (OQ-23 approval). Not computed; `summary.json` lists it under `not_computed` until the thresholds are set; the `conflicts` table is still registered and counted (R6.7). |
+| OQ-25 | **The SerDe of M1's `runs` table.** M1 reads run records with the OpenX JSON SerDe (M1 docs/50). Athena's page on that SerDe warns that it can return extra or missing rows, or nulls not in the data, and suggests the Hive JSON SerDe (`org.apache.hive.hcatalog.data.JsonSerDe`). Switch? | Ahmad, 4 Dec 2026: keep OpenX for now; M4 builds against it, and R6.7's checks fail the summary on any misread (design §11). Switch to the Hive JSON SerDe in a small M1 fix PR if those checks ever fire. Stays open until then. |
 
 ## Proposed changes to the full spec or rules
 
@@ -202,7 +213,9 @@ These approvals settle OQ-1 (a), OQ-2, OQ-3, OQ-5, OQ-11, OQ-19 and OQ-21. The o
 - **P11** FS › How a study runs, step 2: `MaxConcurrency` = min(Spot vCPU quota, on-demand vCPU quota) ÷ task vCPU while Spot is on, so one study's on-demand attempts fit the on-demand quota (R5.2).
 - **P12** FS › How a study runs, step 2 and aws.md › Workflows ("two retries … then one attempt on FARGATE"): the two Spot retries are for Spot interruptions only. Any other Spot failure, a run's own error, its deadline, a failed start, and a Spot timeout, goes straight to the one on-demand attempt (R5.3, OQ-11).
 
-All of P1–P12 were approved by Ahmad on 4 Dec 2026 ("Ahmad's decisions").
+- **P13** aws.md › IAM, state machine role: besides the task definitions, `iam:PassRole`, the two Lambdas, Athena on its workgroup and Glue partitions, the role also manages its own Distributed Map child executions (start, describe, stop, redrive), the `.sync` event rule Step Functions manages for ECS, and log delivery to its log group. It also puts events on the default bus, reads the study's variant lists, writes the map results, and reads and writes Athena's result prefix (R8.4, design §8).
+
+All of P1–P13 were approved by Ahmad on 4 Dec 2026 ("Ahmad's decisions").
 
 ## Changes after the review
 
@@ -237,9 +250,57 @@ The Kiro review of PR #13 found errors in the merged spec. This revision:
 ## Changes after the review of PR #14
 
 The Kiro review of PR #14 found these errors in the merged spec. This revision:
-- **Every Spot error reaches on-demand:** the Spot state catches `States.ALL`. Before, `ECS.ServerException` after its retries, or any unlisted error, failed the child with no on-demand attempt (R5.3, design §6). Only `RunOnDemand` can now fail a child, so a redrive never reads an unset `spotAttempt`.
+- **Every Spot error reaches on-demand:** the Spot state catches `States.ALL`. Before, `ECS.ServerException` after its retries, or any unlisted error, failed the child with no on-demand attempt (R5.3, design §6). Only `RunOnDemand` can now fail a child, so a redrive never reads an unset `spotAttempt` (since replaced by `spot_attempt` in the child's state data; see the review of PR #16).
 - **Overlapping attempts:** the two tasks write the same table bytes, but their run records differ in `timing`, and the last one written stays. The spec no longer says "the same bytes" for records (R5.3, design §4.1).
 - **A missing partition no longer hides as NULL:** the KPI query counts each table's rows per run, and `summarize` fails when a count differs from the run record's (R6.7, design §7.2).
 - **`409` on the spec upload:** retried up to 3 times; then the CLI stops with a message (design §9).
 - **Unasked choices:** the grace period and the other choices made to fix the reviews are listed as OQ-23, with their defaults.
 - **Notes:** the deadline applies to M7's renders too, and an ad-hoc Athena query that does not join `runs` can see tables without a record (design §4.1).
+
+## Changes after the review of PR #15
+
+The Kiro review of PR #15 found these errors in the merged spec. This revision:
+- **Studies mixed in the KPI query:** every table reference is filtered on the study id, bound to one `?` each (R6.8). Without it, the twin study, which shares every variant id, would have doubled its row counts.
+- **A redrive could not clear a publish failure:** it re-reads the old query result. `sim study publish` starts a publish-only execution, `<id>-a<N>`, after the fix (R7.6, D8). It also publishes a study whose last execution failed at the map; the redrive check now uses it (design §13 step 6).
+- **NULL counts:** each `rows_<table>` is `coalesce(count(*), 0)`, and a NULL count fails the summary (R6.7).
+- **Rows and records:** the summary counts the records it reads itself and needs exactly one KPI row per record, so a record that lands after the audit is counted, not half-counted (R6.7).
+- **The Spot path never ran in `dev`:** `jsonata.test.ts` evaluates the template's expressions locally, and a post-merge check runs the first study with Spot on (design §12, §13 step 8).
+- **Overstated claims:** `States.ALL` does not catch `States.Runtime` or `States.DataLimitExceeded`. The row count cannot catch wrong values. Byte-identical tables across hosts rest on §13 step 5.
+- **Citations and records:** R6.7 cites "FS silent". The Ahmad's-decisions line no longer says how the task gets its deadline, which was the authoring agent's choice (OQ-23 (b)), not his. OQ-23 lists the new choices.
+
+A full re-review of the spec before this revision went to a PR also found, and this revision fixes:
+- **Starts skipped Expand:** D8 gave a start a `variants_key`, which `Mode` sends straight to the map. A start now passes `{"study_id"}` only (D8, design §9).
+- **Data flow between states:** each top-level state's arguments and outputs are now specified, and every state takes the study id from the execution context (design §6).
+- **Plans and conditions:** `plan_id` leaves out the condition and its world, so the worst case across conditions exists (R6.5, design §3).
+- **Render counts:** the summary reads them from `spec.yaml`, and its role may (R8.5).
+- **Roles:** expand may read `variants.jsonl`; the Athena, Glue and child-execution statements match what the integrations call (R8.4, design §8).
+- **The event:** its detail is defined, and tests tie it to the zero-valid rule (R6.6).
+- **Empty studies:** a study with no valid run still gets `summary.json`, so step 7's alert is the zero-valid one (R6.5).
+- **Extra delay:** it counts `depart_delay`, and is marked a lower bound when vehicles never entered (OQ-8).
+- **Names:** study ids cannot end in `-a<N>` (R1.3); `rerun-failed` refuses while an execution runs (R7.3).
+- **Expand's checks:** the world id and its departure range, and a missing key reported as missing under the role's 403 (R4.2, design §5.1).
+- **The post-merge checks:** the redrive study's aborted runs, the twin study's record fields and the golden seeds' validity are restated (design §13).
+- **Smaller fixes:** column names, the Lambda packages and lock, the EventBridge and RunTask retries, config validation, and citations. OQ-24 covers the near-miss KPI.
+- **Summary contract:** per plan and condition, `summary.json` counts planned, valid, invalid, failed and `no_baseline` runs, and each null statistic says why (design §7.3). R6.5, OQ-8 and design §5.2 state one rule for a run with no valid baseline.
+- **Build context:** a root `.dockerignore` makes the local Lambda builds match the CDK assets (design §5).
+
+## Changes after the review of PR #16
+
+The Kiro review of PR #16, and checks run before the push (design §14), found these. This revision:
+- **The decision record:** the "Spot timeout" bullet is back to its text as merged in PR #13; the details that were the authoring agent's are said so outside it. OQ-5 separates the approved naming (P4) from a later default.
+- **Late records:** a record written after the KPI query started is counted as late and left out, instead of failing the summary; `sim study publish` picks it up (R6.7, design §5.2).
+- **`lower_bound`:** counts only background vehicles waiting, so a run's own lorries do not trigger it, and also teleports; a lower-bound plan is never picked as best (OQ-8, OQ-9).
+- **`publish_only`:** an input whose value is not the boolean `true` fails at `Mode` instead of re-running the study (design §6).
+- **The KPI parameters:** the `$map` is wrapped in `[ ]`. A local check showed that a one-element `$map` returns a single string, not a list (design §6, §14).
+- **Verification:** design §14 records what was checked before the build, by local runs in the image, by evaluating the JSONata, and against the AWS documentation.
+- **Task 13:** its verification is a command (`sim/tools/check_golden_m4.sh`).
+- **Expand:** also checks the network manifest's region and version, as M2 does.
+- **OQ-23 (q)–(t):** the new defaults are listed for Ahmad to answer.
+- **Checked against the AWS documentation:**
+  - `athena:GetDataCatalog` is dropped (needed only for external catalogs).
+  - `Mode` validates the study id, because Athena parses parameter values as SQL.
+  - The zero-valid rule uses EventBridge's numeric matcher.
+  - The Spot attempt count lives in the child's state data, since a redrive resumes a child at its failed state, and the stop-code match accepts either key case.
+  - `AmazonECS.Unknown`, `Lambda.ClientExecutionTimeoutException` and `Glue.AlreadyExistsException` are handled.
+  - OQ-25 raises the OpenX SerDe warning for M1's `runs` table.
+- **Approvals:** Ahmad approved OQ-23 (a)–(t), OQ-24's default and P13, and kept OpenX for `runs` for now (OQ-25), on 4 Dec 2026 ("Ahmad's decisions").
