@@ -1,0 +1,28 @@
+{
+  "stage": "test",
+  "account": "111111111111",
+  "region": "ap-southeast-5",
+  "availabilityZones": ["ap-southeast-5a", "ap-southeast-5b"],
+  "vpcCidr": "10.0.0.0/16",
+  "network": { "s3PrefixListId": "pl-0123abcd" },
+  "cdkQualifier": "testqual",
+  "tags": { "owner": "ahmad" },
+  "github": {
+    "owner": "example-owner",
+    "repo": "example-repo",
+    "environment": "dev",
+    "oidcProvider": "create"
+  },
+  "fargateSpot": true,
+  "tasks": {
+    "architecture": "X86_64",
+    "session": { "cpu": 1024, "memoryMiB": 4096 },
+    "world": null,
+    "smoke": { "cpu": 256, "memoryMiB": 512 }
+  },
+  "quotas": { "fargateSpotVcpu": 200, "fargateOnDemandVcpu": 200 },
+  "logs": { "retentionDays": 14 },
+  "athena": { "bytesScannedCutoffGb": 10, "resultsExpiryDays": null },
+  "budget": { "enabled": true, "limitsUsd": [100, 200], "email": "budget@example.com", "region": "ap-southeast-1" },
+  "smoke": { "egressHost": "1.1.1.1", "egressPort": 443, "timeoutS": 5 }
+}

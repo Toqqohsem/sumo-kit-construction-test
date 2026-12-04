@@ -1,0 +1,248 @@
+# M1 Infra baseline: completion report (stage 50)
+
+Built by Claude Code (Opus 5.5) from `.kiro/specs/m1-infra-baseline/` as merged in PR #2, task by task, on branch `build/m1-infra-baseline`. Ahmad's answers to the open questions came with the build prompt (3 Dec 2026); three more came during the build (4 Dec 2026). The verification output for every task is in `docs/60-evidence/m1-infra-baseline.md`.
+
+## Summary
+
+All 15 tasks in `tasks.md` are done. No command in this build was an AWS call: the verifications are `npm test` (in-process synthesis, R9.3), local `docker`, `bash -n`, and package-registry lookups; `cdk synth` ran only in a container with no network and no credentials. The laptop holds AWS credentials and nothing blocks a host-side call, so this rests on what the commands are (docs/60 › Build host).
+
+- `npm test`: 133 tests in 11 suites pass on Node 24 (the CI-equivalent run, docs/60 › Task 15). Each suite also passes on the host's Node 26 (docs/60 › Tasks 2–13).
+- `cdk synth -c stage=dev` passes in a container with no network and no credentials. It gives five stacks:
+
+  | Stack | Region | Resources |
+  | --- | --- | --- |
+  | `sumo-sim-dev-network` | ap-southeast-5 | 17 |
+  | `sumo-sim-dev-data` | ap-southeast-5 | 10 |
+  | `sumo-sim-dev-compute` | ap-southeast-5 | 6 |
+  | `sumo-sim-dev-capacity` | ap-southeast-5 | 1 |
+  | `sumo-sim-dev-cost` | ap-southeast-1 | 2 |
+
+  `sumo-sim-dev-bootstrap` is added only with `-c bootstrap=true`. The cost stack's second resource is CDK's own `CDK::Metadata` (version reporting). CDK added it to the `ap-southeast-1` stack but to none of the `ap-southeast-5` stacks.
+- **Done-when** (CI deploys; a test task writes to S3 with no internet route) needs AWS. Ahmad runs it after the merge, in README §5 steps 8–10.
+- **Read these first:**
+  - Deviation 7: the task security group's egress is written inline, because CDK's default leaves AWS's allow-all egress in place.
+  - Deviation 14: the budget lives in `ap-southeast-1`, because CloudFormation has no `AWS::Budgets::Budget` in `ap-southeast-5` (Ahmad's answer to OQ-10).
+  - Needs attention 1: Athena cannot read the `runs` table until M2 writes each run record on one line.
+
+## Where the answers came from
+
+The build prompt (from Ahmad's orchestrator, 3 Dec 2026) carried these answers, quoted as given:
+
+> - OQ-1 account and budget email: commit both in infra/config/dev.json. account: 614817374855, budgetEmail: hilman@pepperlabs.my. The repo is public. Ahmad accepts that and will make it private later.
+> - OQ-2 CDK qualifier: sumosim, through DefaultStackSynthesizer({ qualifier: 'sumosim' }) on every stack. The bootstrap commands in README.md §5 also set --toolkit-stack-name CDKToolkit-sumosim, so they never overwrite another POC's CDKToolkit stack in this shared account. Ahmad bootstraps both ap-southeast-5 and us-east-1.
+> - OQ-3 GitHub OIDC provider: config switch githubOidcProvider: "create" | "import", default "create". "import" builds the ARN from the deploying account (arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com), so no ARN goes in config. README §5 says: if the bootstrap stack fails because the provider already exists, set "import" and deploy again.
+> - OQ-11 architecture: X86_64, because M2's image is linux/amd64.
+> - OQ-12 VPC CIDR: 10.0.0.0/16.
+> - OQ-14 fargateSpot: false for the first deploy. Fargate Spot is not confirmed in ap-southeast-5; Ahmad flips it to true after one Spot test task succeeds.
+> - OQ-17 S3 prefix-list id: pl-8fa045e6. If it is null, `cdk synth -c stage=dev` fails with a clear message that names the lookup command in README §5. The tests use a fixture value.
+> - OQ-6 Glue: M1 owns the database and the tables. Generate each table's columns from scenarios/schema/tables/*.json, never from a hand-copied list, and include conflicts. The runs table reads the JSON run records (OpenX JSON SerDe), because AGENTS §4 writes them as .json. aws.md says Parquet, so list this under "Proposed spec or rule changes". M4 owns partition registration.
+> - Every other OQ: ship the spec's default.
+
+During the build Ahmad answered three questions in the Claude Code session (4 Dec 2026), each by choosing an option:
+
+| Question | Ahmad's choice |
+| --- | --- |
+| M2 writes run records across many lines, but the OpenX SerDe needs one per line. How should M1 handle `runs`? | "OpenX + M2 fix later": keep OpenX, flag it, propose an M2 follow-up |
+| Generate every `runs` field from the run-record schema (structs and maps), or only the top-level scalars? | "Full mapping" |
+| `AWS::Budgets::Budget` is not offered in ap-southeast-5. Where should the budget live? | "ap-southeast-1", the nearest Region that has it (AGENTS §1) |
+
+## Build environment
+
+- Windows 11, Git Bash, Docker Desktop (engine 29.9.3, linux/x86_64). Host Node v26.13.1, npm 11.20.0.
+- CI uses Node 24, so the CI-equivalent run used `node:24-bookworm-slim` (Node v24.23.0, npm 11.21.3). There, `npm ci` ran with network but without credentials; `npm test` and `cdk synth` ran with `--network none`.
+- **Docker Desktop** was not running at the start of the build. Ahmad started it.
+- **No AWS from this laptop.** The laptop holds AWS credentials, and the CDK CLI asks STS for the default account before synthesizing (design §16). So `cdk synth` ran only inside the container above, with no `~/.aws` mounted and no network.
+
+## Pinned versions (task 1)
+
+Exact versions in `infra/package.json`, from npm on 3 Dec 2026:
+
+| Package | Version | Note |
+| --- | --- | --- |
+| `aws-cdk-lib` | 2.278.0 | latest |
+| `constructs` | 10.8.1 | latest |
+| `aws-cdk` (CLI) | 2.1149.0 | latest |
+| `typescript` | 6.0.3 | not the latest (7.0.2): deviation 1 |
+| `ts-node` | 10.9.2 | latest |
+| `jest` | 30.5.2 | latest |
+| `ts-jest` | 29.4.15 | latest |
+| `@types/jest` | 30.0.0 | latest |
+| `@types/node` | 24.19.4 | the Node 24 line, not the latest (26.6.11): deviation 1 |
+
+The smoke image (task 7):
+- base: `python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`, the same multi-platform index digest M2 uses;
+- `boto3` 1.44.18 and its six dependencies, each exact with hashes, generated with `pip-compile --generate-hashes` (pip-tools 7.7.0) in that image.
+
+`npm audit` reports 18 moderate findings, all in Jest's dev-only dependency tree (`glob`, `minimatch` through `@jest/*` and `babel-plugin-istanbul`). They run only in tests and never ship.
+
+## Open questions: answered or default shipped
+
+| OQ | Status | What the build does |
+| --- | --- | --- |
+| OQ-1 account id in a public repo | **Answered by Ahmad** | `account: "614817374855"` and `budget.email` are committed in `infra/config/dev.json`. Ahmad accepts the public repo and will make it private later. |
+| OQ-2 CDK qualifier | **Answered by Ahmad** | `sumosim`, through `DefaultStackSynthesizer({ qualifier })` on every stack (`lib/project-stack.ts`). README §5 bootstraps with `--qualifier sumosim --toolkit-stack-name CDKToolkit-sumosim`. |
+| OQ-3 GitHub OIDC provider | **Answered by Ahmad** | `github.oidcProvider`: `"create"` (default) or `"import"`. "import" trusts `arn:<partition>:iam::<AWS::AccountId>:oidc-provider/token.actions.githubusercontent.com`, built from the deploying account, so no ARN goes in config. README §5 step 6 says when to switch. |
+| OQ-4 CloudFormation execution policy | Default shipped | The bootstrap keeps CDK's default execution policy (AdministratorAccess). Still open: see Needs attention 5. |
+| OQ-5 Athena results prefix | Default shipped | Results go under `athena-results/` (P1). `athena.resultsExpiryDays` is `null`, so there is no expiry rule. |
+| OQ-6 Glue tables | **Answered by Ahmad** (plus two answers during the build) | M1 owns the database and the tables. Columns are generated from `scenarios/schema/tables/*.json`, never copied by hand, so `conflicts` is included. `runs` reads the JSON run records with the OpenX JSON SerDe. M4 owns partition registration. During the build Ahmad chose: (a) the full type mapping for `runs` (nested blocks become structs, open objects become maps); (b) keep OpenX although M2 writes records across many lines, flag it, and fix M2 in a follow-up (Needs attention 1). |
+| OQ-7 owner of the sim task definitions | Default shipped | M1 owns them behind `sim/Dockerfile` (D5). That file now exists, so `dev` gets `sumo-sim-dev-session`. |
+| OQ-8 second stage | Default shipped | One Glue database, `sumo_sim`. |
+| OQ-9 world task size | Default shipped | `tasks.world` is `null`, so there is no world task definition until M4b sets a size. |
+| OQ-10 Budgets in ap-southeast-5 | **Answered by Ahmad during the build** (4 Dec) | CDK's offline registry says CloudFormation has no `AWS::Budgets::Budget` in `ap-southeast-5` (docs/60 › Task 10, extra). Ahmad chose `ap-southeast-1`, the nearest Region that has it (AGENTS §1). New config field `budget.region`. |
+| OQ-11 CPU architecture | **Answered by Ahmad** | `X86_64`, because M2's image is `linux/amd64`. The asset platform follows config (R5.8). |
+| OQ-12 VPC CIDR | **Answered by Ahmad** | `10.0.0.0/16`. |
+| OQ-13 separate ECR repository | Default shipped | None. Images go to the qualifier's CDK asset repository, `cdk-sumosim-container-assets-<account>-<region>`. |
+| OQ-14 first `fargateSpot` | **Answered by Ahmad** | `false`. README §5 step 10 flips it for the one Spot test task (Needs attention 2). |
+| OQ-15 smoke details | Default shipped | `runs/study_id=smoke-m1/<task-id>.json`; egress target `1.1.1.1:443` with a 5-second timeout. |
+| OQ-16 post-merge evidence | Default shipped | Through a follow-up PR (README §5 step 11). |
+| OQ-17 S3 prefix-list id | **Answered by Ahmad** | `pl-8fa045e6`. When it is `null`, synthesis fails with a message that names the field and the README §5 lookup command. The tests use the fixture value `pl-0123abcd`. |
+
+## Tasks
+
+1. **Scaffold.** `infra/` with exact pins; `cdk.json` has only the `app` entry. `.gitignore` is unchanged: its existing `node_modules/` and `cdk.out/` patterns already match `infra/node_modules/` and `infra/cdk.out/` (deviation 2).
+2. **Config.**
+   - `lib/config.ts` holds the type, `loadConfig()` and `validate()`. `validate()` reports every problem at once as `config/<stage>.json: <field>: <reason>`, refuses unknown fields so a typo cannot be ignored, and checks Fargate CPU/memory pairs.
+   - `dev.json` carries the answers above.
+   - `test/fixtures/config.json` uses the fake account `111111111111`.
+3. **Names and tags.** `lib/naming.ts`. `applyTags()` adds the three tags with `Tags.of(app)` and also tags the raw CfnResources that `Tags.of()` cannot reach (deviation 9).
+4. **Network.**
+   - Flagged task. Nothing added a route, an AZ lookup or a prefix-list lookup.
+   - `restrictDefaultSecurityGroup` adds a Lambda function and its role, as the flag expected.
+   - The S3 egress rule uses the prefix-list id from config.
+   - The interface endpoints set `open: false`: the default would add ingress from the whole VPC CIDR.
+   - The task group's egress is written inline (deviation 7).
+5. **Data.** The bucket, the `sumo_sim` database and the workgroup `sumo-sim-dev`, exactly as design §6. The bucket name follows FS › Storage layout (`sumo-sim-<account>-<region>`), so it carries `sumo-sim` but not the stage.
+6. **Glue tables** (`lib/constructs/glue-table.ts`).
+   - Five Parquet tables from `scenarios/schema/tables/*.json`, with the design §6 type map. Each column comment is the file's `unit` and `doc`, cut to Glue's 255 characters.
+   - `runs` from `scenarios/schema/run-record.schema.json`: `integer`→`bigint`, `number`→`double`, X-or-null→X, `enum`/`const`→`string`, an object with properties→`struct<…>`, an object with only `additionalProperties`→`map<string,…>`, an array→`array<…>`, the `depart_range_s` pair→`array<double>`.
+   - Any other construct fails synthesis, naming the file and the path.
+   - `study_id` is not a `runs` column, because it is the partition key; Hive refuses a name in both.
+   - Each table records its source file in `sumo_sim.schema_source`. The generated `runs` mapping is printed in docs/60 › Task 6.
+7. **Smoke container.**
+   - Non-root (uid 10001).
+   - `pip install --require-hashes --no-deps`.
+   - The `FROM` line carries no `--platform`, so the CDK asset platform, which follows config, picks the image (deviation 18).
+   - Self-test under `--network none`: `egress_blocked: true`, exit 0. Two extra checks: exit 1 with the network on, and exit 2 outside ECS without calling AWS.
+8. **Compute.**
+   - The task and execution roles hold exactly the statements of design §7, as inline policies.
+   - The task definitions get them through `withoutPolicyUpdates()`, so neither `ContainerImage.fromAsset` nor the `awslogs` driver can attach a grant of its own. The test asserts the stack has no `AWS::IAM::Policy`.
+   - Both roles trust only `ecs-tasks.amazonaws.com` with `aws:SourceAccount` (deviation 16).
+9. **Capacity.** One `ClusterCapacityProviderAssociations`: `["FARGATE"]` in `dev` (OQ-14), with an empty default strategy.
+10. **Cost.**
+    - Flagged task. The first test run showed that CloudFormation has no `AWS::Budgets::Budget` in `ap-southeast-5`. I stopped and asked; Ahmad chose `ap-southeast-1`.
+    - The tag filter is `CostFilters.TagKeyValue = ["user:project$sumo-sim"]`. aws-cdk-lib 2.278 also offers `FilterExpression`, but the tag-key form it expects could not be confirmed without AWS, so the documented `CostFilters` form is used (design §9 asked for this to be recorded).
+11. **Bootstrap.** Flagged task. `CfnOIDCProvider` in 2.278 does not require a thumbprint list, so none is set. The deploy role may only `sts:AssumeRole` on `cdk-sumosim-*` in this account, which covers all three bootstrapped Regions.
+12. **App wiring.**
+    - `lib/app.ts` builds the stacks; `bin/sumo-sim.ts` reads `-c stage` and `-c bootstrap`, and prints config errors and exits 1.
+    - When the budget is off, synthesis prints a warning.
+    - `app.test.ts` covers design §15 and the build prompt:
+      - every stack, with and without `bootstrap`;
+      - no missing context;
+      - every taggable resource carries the three tags, including the raw ones;
+      - every name M1 sets, and every stack name, starts with `sumo-sim`;
+      - the qualifier on every stack;
+      - Regions, with no stack in `us-east-1`;
+      - no account, ARN or Region literal in `lib/` or `bin/`;
+      - a real run of `bin/sumo-sim.ts`.
+13. **Guardrails** (`lib/guardrails.ts`). Eleven pure checks. `guardrails.test.ts` breaks a template for each one; the stack tests and `app.test.ts` run them all.
+    - The R9.1 items, plus the build prompt's: NAT gateway; internet, attachment or egress-only gateway; public subnet; default route; public bucket; a bucket that allows non-TLS requests; a task role writing outside its four prefixes; any ingress other than 443 from a security group; ingress into the task group; Glue crawler.
+    - Two more: a security group with no inline egress, which keeps AWS's default allow-all (deviation 7), and egress to `0.0.0.0/0` or `::/0`.
+14. **Smoke-task script.** `infra/scripts/smoke-task.sh`, checked with `bash -n` only. Its header says agents never run it. It takes the Region from `AWS_REGION` and holds no account or ARN. It exits 3 when the task never ran its container (deviation 17).
+15. **CI-equivalent run, this report, evidence, PR.** `infra/scripts/ci-local.sh` runs CI's CDK step on Node 24 with no network and no credentials. README §5 is rewritten as Ahmad's first-deploy steps (deviation 20).
+
+## Deviations from the plan
+
+Items the build prompt answered are not deviations; they are in the OQ table. Items asked and answered during the build are marked "asked".
+
+| # | Task | Plan says | Built | Why |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | "Latest releases on the build date" | TypeScript 6.0.3 (latest is 7.0.2); `@types/node` 24.19.4 (latest is 26.6.11) | `ts-jest` 29.4.15 (the latest) declares `typescript >=4.3 <7`. Node is 24 (AGENTS §3), so the Node 24 typings. |
+| 2 | 1 | Add `infra/cdk.out/` and `infra/node_modules/` to `.gitignore` | No change | The existing `node_modules/` and `cdk.out/` lines already match them at any depth. |
+| 3 | 1 | — | `tsconfig.json` uses `module`/`moduleResolution: node16` and `isolatedModules: true` | TypeScript 6 deprecates `node10` resolution. `ts-jest` warns about hybrid module kinds without `isolatedModules`. |
+| 4 | 2–13 | — | `jest.config.js` sets `reporters: ['default']` and `verbose: true` | Jest 30 switches to an "agent" reporter that prints only failures when it sees `CLAUDECODE` or `AI_AGENT`. The evidence must list test names (AGENTS §6.4). |
+| 5 | 2 | Design §3: `github.oidcProviderArn`; a `null` prefix-list id omits the S3 rule with a warning | `github.oidcProvider: "create" \| "import"`; a `null` prefix-list id fails synthesis, naming README §5's lookup command; new `budget.region` | Ahmad's answers to OQ-3, OQ-17 and OQ-10. The prompt's `budgetEmail` maps to the design's existing `budget.email`. |
+| 6 | 2 | `lib/config.ts` holds the default Region | `infra/config/regions.json` holds the default Region and the WAF-only Region; `lib/config.ts` reads it | R1.2 needs a default, and R1.3 forbids Region literals outside `infra/config/`. The grep in `app.test.ts` is now strict, with no exemption. |
+| 7 | 4 | Design §5: `taskSg` egress via rules to the endpoint group and the prefix list | The two egress rules are written inline on the group (`addPropertyOverride('SecurityGroupEgress', …)`) | CDK cannot inline a rule whose peer is a security group or a prefix list. It writes separate `AWS::EC2::SecurityGroupEgress` resources and removes the "no traffic" placeholder, leaving the group with **no inline egress**. AWS then keeps its default allow-all egress, and the separate rules only add to it. The mutation in docs/60 › Task 4 shows the guard catching it. Proposed for AGENTS §9 (M1-P7). |
+| 8 | 4 | — | `Validations.of(vpc).acknowledge('CloudFormation-Validate::W3010')` | CDK 2.278 validates templates at synthesis and warns about hard-coded AZs. They come from config on purpose (R1.5). |
+| 9 | 3, 12 | `Tags.of(app)` | Also an aspect that adds the three tags to raw `AWS::IAM::Role` and `AWS::Lambda::Function` CfnResources | The Lambda and role behind `restrictDefaultSecurityGroup` are raw CfnResources, which `Tags.of()` skips. They would have been untagged (R2.2). |
+| 10 | all | Design §2 file layout | Extra files: `lib/project-stack.ts` (stack base: name, env, qualifier, AZs), `lib/app.ts` (the builder `bin/` and the tests share), `lib/constructs/platform.ts`, `config/regions.json`, `smoke/.dockerignore`, `test/helpers.ts`, a run-record fixture and a broken table fixture | Shared code, and fixtures the tests need. |
+| 11 | 4 | Design §2: no `cdk.context.json` | None exists; `app.test.ts` checks this | — |
+| 12 | 6 | Design §6: Parquet tables from the schema files | Plus `runs` (JSON, OpenX) from the run-record JSON Schema, column comments, and `sumo_sim.schema_source` | Ahmad's OQ-6 answer and the full mapping (asked). |
+| 13 | 6, 8, 12 | R2.1: every name M1 sets starts with `sumo-sim-<stage>` or `sumo_sim` | Glue table names are the bare table names (`tripinfo`, `runs`, …) inside `sumo_sim`. The bucket is `sumo-sim-<account>-<region>`. The task log group is `/sumo-sim/<stage>/tasks`, so the prefix test in `app.test.ts` accepts one leading `/`. Inline IAM policy names are prefixed; CDK's own (`Inline`) are not. | aws.md › Data names the tables that way, and their names are scoped to the database. The bucket follows FS › Storage layout. The log group name is design §7's, written with CloudWatch's usual leading slash. Inline policy names are scoped to their role. |
+| 14 | 10 | R1.6: no M1 resource outside the configured Region | The cost stack deploys to `budget.region` = `ap-southeast-1` | Asked. CloudFormation has no `AWS::Budgets::Budget` in `ap-southeast-5`. AGENTS §1 sends a missing service to the nearest Region that has it. Proposed change to R1.6 (M1-P5). |
+| 15 | 10 | `costFilters` or `filterExpression` | `costFilters.TagKeyValue` | See task 10. |
+| 16 | 8 | Design §7 sets `aws:SourceAccount` on the task role's trust | Also on the execution role's trust | Same confused-deputy guard; ECS supports it for both roles. |
+| 17 | 14 | The script exits with the container's exit code | Also exits 3 when the task never ran its container, for example with no Spot capacity | Otherwise that case would print `None` and exit oddly. |
+| 18 | 7 | `ContainerImage.fromAsset(…, { platform })` | Also, the Dockerfile's `FROM` has no `--platform` | The base digest is a multi-platform index, so the asset's platform chooses. |
+| 19 | 7 | Design §11 fields | The JSON line also carries `self_test` | It makes the self-test output unambiguous. |
+| 20 | 15 | README §5 (P4) | §5 rewritten as eleven steps. §7 now points to §5 instead of repeating it. §5 bootstraps three Regions (`ap-southeast-1` added, OQ-10) and orders the Spot test after `fargateSpot` is flipped (Needs attention 2). | The build prompt asked for exact first-deploy steps; two copies of them could drift apart. |
+| 21 | 15 | — | Three scripts in `infra/scripts/`: `ci-local.sh` (the CI-equivalent run, Task 15), `synth-summary.js` (stack list and resource counts from `cdk.out`) and `budget-regions.ts` (the OQ-10 probe) | Added after the Kiro review of this PR, so every evidence block comes from a committed command. None calls AWS. |
+
+## Needs attention (Ahmad)
+
+1. **Athena cannot read the `runs` table yet.** M2 writes each run record with `model_dump_json(indent=2)` (`sim/simkit/record.py:106`), across many lines. The OpenX JSON SerDe reads one record per line, so a query on `runs` will fail until M2 writes each record compactly on one line. As you chose: the table ships with OpenX, and a small M2 follow-up PR is proposed (write the record without `indent`, and check the golden tests that read records).
+2. **The Spot test needs the switch flipped first.** With `fargateSpot: false`, `FARGATE_SPOT` is not associated with the cluster, and ECS refuses a RunTask that names it. README §5 step 10 therefore sets `fargateSpot: true` through a small PR, deploys, then runs the Spot smoke task, and reverts the switch if that fails. Is that the order you want?
+3. **Deviations made, then recorded.** 1–4, 6–11, 13 and 15–21 were not asked first; 12 and 14 were asked. The ones that change behaviour: 7 (inline egress), 9 (tagging raw resources), 6 (Region constants in config) and 1 (tool versions). Approve or reverse each.
+4. **Cross-stack reference strength.** `cdk synth` warns that cross-stack references default to "strong" (exports, which protect the producer). The compute and capacity stacks import the bucket ARN, VPC and cluster name that way. Keep "strong" (set the feature flag `@aws-cdk/core:defaultCrossStackReferences` to `"strong"` to silence the warning), or plan the move to "weak"? The build changes neither.
+5. **OQ-4 is still open.** Every merge deploys through the bootstrap's CloudFormation execution role, which has AdministratorAccess in a shared account. A narrower `--cloudformation-execution-policies` would be added to README §5 step 5.
+6. **Unverified until the first deploy or query:**
+   - Budgets in `ap-southeast-1` (from CDK's offline registry);
+   - Fargate Spot in `ap-southeast-5`;
+   - the three interface endpoint services in both configured zones;
+   - the budget's `CostFilters` tag form;
+   - struct fields named after SQL keywords in `runs` (`window.start`, `window.end`, `tables[…].key`, `rows`), which need double quotes in Athena queries.
+
+## Review of PR #9 (Kiro, Claude Opus 5.5)
+
+**Evidence gaps, fixed in docs/60** (no code change):
+
+- Task 7 now shows the exact `tasks.md` command and its full output, plus a no-cache build that shows the hashed `pip install`.
+- A fresh `pip-compile` reproduces the committed lock exactly.
+- The host's Node, npm and Docker versions are recorded.
+- `npm view` and `npm audit` output backs the version choices (deviation 1) and the audit note.
+- The egress mutation runs from a patch file, and blob hashes show the file restored.
+- Jest's agent detection is quoted from its own code.
+- The W3010 warning is shown without its acknowledgement.
+- The Budgets probe and the CI-equivalent run come from committed scripts (deviation 21), so no block's command is a comment.
+
+**Findings answered here, not changed:**
+
+- **Rule findings already disclosed:**
+  - `athena-results/` (P1);
+  - `runs` as JSON (M1-P6, Ahmad's OQ-6 answer);
+  - the `conflicts` table (named in that answer);
+  - `fargateSpot: false` (OQ-14);
+  - the budget in ap-southeast-1 (OQ-10, M1-P5);
+  - the account id in README §5 (OQ-1);
+  - deviations made before asking (Needs attention 3).
+- **The log group's leading `/`:** now listed in deviation 13. The name is design §7's.
+- **Node 24:** `engines` stays `>=24`. CI and the Task 15 run use Node 24; the host runs used Node 26.
+- **"Agents never hold AWS credentials":** the build ran on Ahmad's laptop, which holds credentials, as CLAUDE.md describes. Keeping AWS out rests on the commands used (see Summary).
+
+**Risks the review raised, for Ahmad** (not changed in this PR):
+
+1. **ARM64 is not usable yet.** `sim/Dockerfile` pins `FROM --platform=linux/amd64`. Setting `tasks.architecture: ARM64` would give ARM64 session and world tasks with an amd64 image, which fails at start ("exec format error"). The ARM64 test checks the task definitions only. M2 would need a multi-platform base first.
+2. **The Spot flip updates the capacity association in place.** If `FARGATE_SPOT` is refused, CloudFormation rolls that one resource back to its previous state (`FARGATE` only). This is not tested; README §5 step 10 is where it would show.
+3. **Any task can overwrite `worlds/` and `results/`.** The task role writes `worlds/*` and `results/*`, as aws.md › IAM specifies, so any session could overwrite a cached world or another study's results. IAM does not enforce AGENTS §8's "never overwrite". A spec question for M4/M4b: per-study conditions, or a separate world role?
+4. **The image can change on redeploy.** `deploy-dev` rebuilds `sim/` on every merge, and `sim/Dockerfile` runs `apt-get update` and then installs six Debian packages without version pins (M2 deviation 1 records the versions seen, but does not pin them). So the image digest can change between builds, and a changed digest changes `world_id`. Worth a look before M4b.
+5. **No stage name on shared resources.** The bucket, the `sumo_sim` database and the OIDC provider carry no stage, so a second stage in the same account and Region would collide (OQ-8, default kept).
+6. **The smoke egress check counts any `OSError` as blocked.** That includes "network unreachable", which is what blocked egress looks like inside the VPC. A failure for some other reason would also read as blocked. The check probes one target, `1.1.1.1:443` (OQ-15).
+7. **Task logs are deleted with the stack.** The log group uses `RemovalPolicy.DESTROY`, as design §7 sets (logs are disposable).
+
+## Proposed changes to the full spec or rules
+
+From the spec (unchanged): P1 (`athena-results/` in the storage layout and AGENTS §8), P2 (AGENTS §7 ingress wording), P3 (`capacity` and `cost` in aws.md's stack list). P4 is done: README §5.
+
+New in this build:
+
+- **M1-P5** FS › Malaysia first and R1.6: the budget's CloudFormation resource runs in `ap-southeast-1`, the nearest Region that has `AWS::Budgets::Budget` (OQ-10). Add a "Budgets (CloudFormation)" row to the "what runs where" table, and `ap-southeast-1` to README §5's SCP check.
+- **M1-P6** aws.md › Data: `runs` is a JSON table (OpenX JSON SerDe) over `runs/…/<variant_id>.json`, not Parquet (OQ-6).
+- **M1-P7** AGENTS §9 silent failure: a security group with no inline egress keeps AWS's default allow-all egress. CDK's `addEgressRule()` to a security-group or prefix-list peer writes a separate rule and drops the no-traffic placeholder, so the group ends up open.
+- **M1-P8** AGENTS §9 silent failure: Athena's JSON SerDes read one record per line. A pretty-printed JSON file fails or misreads.
+- **M1-P9** AGENTS §9, from design §14:
+  - A tag-filtered budget reports USD 0 until `project` is activated as a cost allocation tag.
+  - Fargate spend is untagged unless RunTask sets `propagateTags: TASK_DEFINITION`. M4 must set it and needs `ecs:TagResource`.
+
+## SUMO options
+
+None added, removed or changed.

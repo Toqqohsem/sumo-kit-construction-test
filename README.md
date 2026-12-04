@@ -29,16 +29,42 @@ Merging the PR that commits `docs/20-specs/full-spec.md` is the approval. That f
 ### 4. Kiro Web
 Connect this repository to Kiro Web and turn on the autonomous agent. Issues labelled `kiro` start a task.
 
-### 5. AWS (ap-southeast-5, in the testing-pmo account)
-You run these steps from your machine; agents never do.
-1. The workload runs in the existing testing-pmo POC account, which other POCs share, so every resource carries the `sumo-sim` name prefix and the project tags. Before M1, check that the account's service control policies allow `ap-southeast-5` and the viewer's WAF stack in `us-east-1`.
-2. Request quota increases in `ap-southeast-5` now, because they take time:
-   - Service Quotas → AWS Fargate → **Fargate Spot vCPU resource count**, and **Fargate On-Demand vCPU resource count**.
-   - Ask for 200 vCPU each. That matches about 200 runs in parallel.
-   - Fargate Spot is not yet confirmed in `ap-southeast-5`. If its quota is not listed there, raise On-Demand only; the on-demand fallback runs everything.
-3. Bootstrap CDK once in each Region:
-   - `npx cdk bootstrap aws://<account-id>/ap-southeast-5` (everything else)
-   - `npx cdk bootstrap aws://<account-id>/us-east-1` (the viewer's WAF stack only)
+### 5. AWS: first deploy (testing-pmo account 614817374855)
+You run every step here from your own machine, with your own AWS credentials; agents never do. Run the `npx cdk` commands from `infra/` after `npm ci`. M1's build (`docs/50-implementations/m1-infra-baseline.md`) explains each choice.
+
+1. **Service control policies.** The account is shared with other POCs. Check that its SCPs allow the three Regions this project uses: `ap-southeast-5` (everything), `ap-southeast-1` (the budget only: CloudFormation has no `AWS::Budgets::Budget` in `ap-southeast-5`) and `us-east-1` (the viewer's WAF stack, from M6).
+2. **S3 prefix list id.** The task security group's S3 rule needs it, and synthesis stops without it. `infra/config/dev.json` holds `pl-8fa045e6`; confirm it once:
+   ```
+   aws ec2 describe-managed-prefix-lists --region ap-southeast-5 --filters Name=prefix-list-name,Values=com.amazonaws.ap-southeast-5.s3 --query "PrefixLists[0].PrefixListId" --output text
+   ```
+   If it prints another id, put that id in `network.s3PrefixListId` through a small PR.
+3. **Fargate quotas** in `ap-southeast-5` (they take time): Service Quotas → AWS Fargate → **Fargate On-Demand vCPU resource count** and **Fargate Spot vCPU resource count**, 200 each (about 200 runs in parallel). If the Spot quota is not listed, raise On-Demand only; the on-demand path runs everything. Put the granted figures in `quotas` in `infra/config/dev.json`.
+4. **Cost allocation tag.** In the payer account's Billing console → Cost allocation tags, activate `project`. Until then the budget (filtered on `project=sumo-sim`) sees no spend.
+5. **Bootstrap CDK** with this project's qualifier and its own toolkit stack, so nothing touches another POC's `CDKToolkit` stack:
+   ```
+   npx cdk bootstrap aws://614817374855/ap-southeast-5 aws://614817374855/ap-southeast-1 aws://614817374855/us-east-1 --qualifier sumosim --toolkit-stack-name CDKToolkit-sumosim
+   ```
+6. **Deploy the bootstrap stack** (the GitHub OIDC deploy role). CI never deploys it:
+   ```
+   npx cdk deploy -c stage=dev -c bootstrap=true --toolkit-stack-name CDKToolkit-sumosim sumo-sim-dev-bootstrap
+   ```
+   If it fails because the account already has the provider for `token.actions.githubusercontent.com`, set `"oidcProvider": "import"` under `github` in `infra/config/dev.json` and deploy again (commit that change through a PR).
+   Note the `DeployRoleArn` output.
+7. **GitHub settings.**
+   - Create the environment `dev`: deployment branches `main` only; add yourself as a required reviewer if you want to approve each deploy.
+   - Set the **repository** variables (not environment variables: the deploy job reads them before it enters the environment) `AWS_DEPLOY_ROLE_ARN` = the `DeployRoleArn` output, and `AWS_REGION` = `ap-southeast-5`.
+8. **First deploy.** Actions → `deploy-dev` → Run workflow (or merge the next PR). It deploys `sumo-sim-dev-network`, `-data`, `-compute` and `-capacity` in `ap-southeast-5`, and `sumo-sim-dev-cost` in `ap-southeast-1`. **Done-when, part 1:** the run is green and the five stacks exist.
+9. **Smoke task on Fargate** (no internet route, writes to S3):
+   ```
+   AWS_REGION=ap-southeast-5 infra/scripts/smoke-task.sh dev FARGATE
+   ```
+   **Done-when, part 2:** exit 0, `"egress_blocked": true` in the task log, and one object under `runs/study_id=smoke-m1/`.
+10. **One Fargate Spot test task.** `fargateSpot` is `false` for the first deploy, and a Spot task can run only once `FARGATE_SPOT` is associated with the cluster. So: set `"fargateSpot": true` in `infra/config/dev.json` through a small PR, let `deploy-dev` deploy it, then run
+    ```
+    AWS_REGION=ap-southeast-5 infra/scripts/smoke-task.sh dev FARGATE_SPOT
+    ```
+    Exit 0 confirms Fargate Spot in `ap-southeast-5`. If `sumo-sim-dev-capacity` fails to deploy, or the task fails for lack of Spot capacity, set `fargateSpot` back to `false`: only the capacity stack is affected.
+11. **Evidence.** Paste the output of steps 8–10 into `docs/60-evidence/m1-infra-baseline.md` through a follow-up PR.
 
 ### 6. First wave: specs for M1, M2 and M3 in parallel
 These three need only M0. For each one, run the spec prompt in `docs/prompts.md` in Kiro Web spec mode, then review and merge the spec PR. Then open a build issue from the **Kiro module build** template and add the `kiro` label.
@@ -53,12 +79,7 @@ These three need only M0. For each one, run the spec prompt in `docs/prompts.md`
 The waves follow the dependencies in `.kiro/specs/README.md`. M3 ends with your `netedit` review of the golden site's gate area, which waits until the site is named. You review a site's gate area only before its results go to a user.
 
 ### 7. Turn on deploys (after M1's build PR merges)
-1. From your machine, deploy the bootstrap stack that M1 creates (the OIDC deploy role). This is a one-time step.
-2. Set repository variables `AWS_DEPLOY_ROLE_ARN` (from the stack output) and `AWS_REGION` = `ap-southeast-5`. They must be repository-level: the deploy job checks them before it enters the environment.
-3. Create the environment `dev`:
-   - deployment branches: `main` only;
-   - optional required reviewer, if you want to approve each deploy.
-4. Every later merge to `main` deploys to the testing-pmo account.
+Follow §5, steps 5 to 9: bootstrap, the bootstrap stack, the `dev` environment and the two repository variables, then the first deploy. After that, every merge to `main` deploys to the testing-pmo account.
 
 ### 8. After M2
 Add one Kiro Web scheduled task: weekly, check for a new SUMO release, bump the pin on a branch, run the golden test, open a PR only if something changed.

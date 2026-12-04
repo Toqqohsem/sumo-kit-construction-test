@@ -1,0 +1,8 @@
+{
+  "table": "broken",
+  "columns": [
+    { "name": "variant_id", "type": "string" },
+    { "name": "when", "type": "timestamp" }
+  ],
+  "partition_keys": [{ "name": "study_id", "type": "string" }]
+}

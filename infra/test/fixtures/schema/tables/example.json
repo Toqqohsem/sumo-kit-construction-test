@@ -1,0 +1,14 @@
+{
+  "table": "example",
+  "schema_version": 1,
+  "doc": "Fixture table for glue-table.test.ts. Every type in the design §6 type map appears once.",
+  "columns": [
+    { "name": "variant_id", "type": "string", "doc": "Variant id" },
+    { "name": "count_total", "type": "int64" },
+    { "name": "count_small", "type": "int32" },
+    { "name": "duration_s", "type": "float64", "unit": "s", "doc": "Time spent" },
+    { "name": "ratio", "type": "float32" },
+    { "name": "finished", "type": "bool" }
+  ],
+  "partition_keys": [{ "name": "study_id", "type": "string" }]
+}
