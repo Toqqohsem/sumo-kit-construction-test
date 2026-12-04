@@ -22,7 +22,7 @@ Conventions:
 - **Stop and ask:** if the vectors in `variant-id-vectors.json` do not round-trip through `RunInput`, or the example does not expand to 480 + 40.
 
 ### 2. Summary contract (irreversible: M6 reads it)
-- **Action:** `sim/simkit/summary.py`: the `Summary` model of design §7.3, with `baseline` on each plan, `counts` (planned, valid, invalid, failed, `no_baseline`) per plan and condition, `lower_bound` and `null_reason` on each KPI statistic, null statistics for an empty plan, a nullable `image_digest`, and the `labels` enum. Export `summary.schema.json`.
+- **Action:** `sim/simkit/summary.py`: the `Summary` model of design §7.3, with `baseline` on each plan, `counts` (planned, valid, invalid, failed, `late`, `no_baseline`) per plan and condition, `lower_bound` and `null_reason` on each KPI statistic, null statistics for an empty plan, a nullable `image_digest`, and the `labels` enum. Export `summary.schema.json`.
 - **Files:** `sim/simkit/summary.py`, `sim/simkit/schema_export.py`, `scenarios/schema/summary.schema.json`, `sim/tests/unit/test_summary_model.py`
 - **Depends on:** 1
 - **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_summary_model.py sim/tests/unit/test_schema_export.py -vv`
@@ -68,18 +68,19 @@ Conventions:
   - `lambdas/expand/Dockerfile` on `public.ecr.aws/lambda/python:3.12`, pinned by digest.
   - `lambdas/checks.sh`: CI's "Lambda and CLI tests" step in `python:3.12-slim`.
   - Tests use an in-memory S3 fake that answers 403 for a missing key, and recorded specs (design §12).
+  - Record in docs/50 the boto3 version the verification prints: the Lambda base image's own, which AWS does not publish (design §5).
 - **Files:** `.dockerignore`, `lambdas/requirements.lock`, `lambdas/checks.sh`, `lambdas/expand/pyproject.toml`, `lambdas/expand/sumo_expand/handler.py`, `lambdas/expand/Dockerfile`, `lambdas/expand/tests/*`
 - **Depends on:** 3, 5
-- **Verify:** `bash lambdas/checks.sh lambdas/expand && docker build -f lambdas/expand/Dockerfile -t sumo-sim-expand . && docker run --rm --entrypoint python sumo-sim-expand -c "import sumo_expand.handler, simkit.study; print('ok')"`
+- **Verify:** `bash lambdas/checks.sh lambdas/expand && docker build -f lambdas/expand/Dockerfile -t sumo-sim-expand . && docker run --rm --entrypoint python sumo-sim-expand -c "import boto3, sumo_expand.handler, simkit.study; print('ok, boto3', boto3.__version__)"`
 - **Requirements:** R4.1–R4.3, R11.2
 - **Flag:** OQ-1. If the image grows past 500 MB, or pulling the Lambda base needs credentials, stop and ask.
 
 ### 7. Summary Lambda
-- **Action:** `lambdas/summary/sumo_summary/handler.py` (`audit`, `summarize`) and `kpi.py` (baseline join, plan grouping across conditions, extra delay with `lower_bound`, medians, spreads, cannot-tell-apart, render picks from `spec.yaml`, the empty cases, the KPI row's `valid` against the record's, and the row checks of R6.7: `summarize` lists the run records itself, needs exactly one KPI row per record, and fails on a NULL or different `rows_<table>`), as design §5.2. Add the Dockerfile. Tests use recorded run records and a recorded `GetQueryResults` page set.
+- **Action:** `lambdas/summary/sumo_summary/handler.py` (`audit`, `summarize`) and `kpi.py` (baseline join, plan grouping across conditions, extra delay with `lower_bound`, medians, spreads, cannot-tell-apart, render picks from `spec.yaml`, the empty cases, the KPI row's `valid` against the record's, and the row checks of R6.7: `summarize` lists the run records itself, treats a record as late unless written at least 5 s before the query's submission, drops late records with their KPI rows, needs exactly one KPI row per remaining record, and fails on a NULL or different `rows_<table>`), as design §5.2. A late baseline makes its delivery runs `no_baseline`; `late` is counted per plan. `lower_bound` counts background vehicles waiting (deliveries due by the end − 1 s, a null `delivery_trips` read as 0, a negative count fails), background vehicles still driving at the end, and teleports. The output carries `late`. Add the Dockerfile. Tests use recorded run records and a recorded `GetQueryResults` page set.
 - **Files:** `lambdas/summary/pyproject.toml`, `lambdas/summary/sumo_summary/handler.py`, `lambdas/summary/sumo_summary/kpi.py`, `lambdas/summary/Dockerfile`, `lambdas/summary/tests/*`
 - **Depends on:** 2, 6
 - **Verify:** `bash lambdas/checks.sh lambdas/summary && docker build -f lambdas/summary/Dockerfile -t sumo-sim-summary .`
-- **Requirements:** R6.1, R6.2, R6.5, R6.7, R7.5, R8.5, R11.2
+- **Requirements:** R6.1, R6.2, R6.5, R6.6, R6.7, R7.5, R11.2
 
 ### 8. KPI query — *flagged*
 - **Action:** `workflows/sql/kpi.sql` as design §7.2, with one `?` per table reference, each bound to the study id. Its rows come from `runs`. Each table's per-variant aggregate, with `coalesce(count(*), 0)` as `rows_<table>`, is left-joined to it on `variant_id`, and every table reference, `runs` included, has `study_id = ?` in its own `WHERE` (R6.8). A test checks:
@@ -96,20 +97,21 @@ Conventions:
 ### 9. State machine template — *flagged*
 - **Action:** `workflows/study-runner.asl.json` as design §6, with the `Mode` choice first (D8) and the data flow of §6's table. `infra/test/asl.test.ts` checks it:
   - it substitutes a typed test value for every `${…}` in the file, then parses (task 11 checks that the stack supplies exactly those names);
-  - no top-level state reads `$states.input.study_id`, and both Announce states write `valid_runs`, `invalid_runs` and `failed_runs`;
+  - no top-level state after `Mode` reads `$states.input.study_id`, and both Announce states write `valid_runs`, `invalid_runs`, `failed_runs` and `late_runs`;
   - AGENTS §7 holds (`TimeoutSeconds` and full-jitter `Retry` on every Task; `MaxConcurrency` on every Map; `ToleratedFailurePercentage` and a `ResultWriter` on the Distributed Map);
-  - no top-level `Catch` reaches a `Fail`;
+  - no top-level `Catch` reaches a `Fail`, and only the Spot state and `batchCreatePartition` have a `Catch` (design §1);
   - both RunTask states set `PropagateTags` and pass only the two ids, and neither has `States.TaskFailed` in a `Retry`;
   - the Spot state catches `States.ALL` into `AfterSpotFailure`, and `RunOnDemand` has no `Catch`; its only way back to Spot tests `spot_interrupted` and the input's `spot_attempt` against `${SpotRetries}` and passes through `WaitBeforeSpot`; everything else goes to `RunOnDemand` (P12);
   - the file holds no account id, no Region and no ARN with an account in it;
-  - `Mode` sends `publish_only` to `Audit`, a `variants_key` to `RunVariants`, and anything else to `Expand`;
+  - `Mode`'s seven `BadInput` rules come first, in the order of design §6, then `publish_only` goes to `Audit`, a `variants_key` to `RunVariants`, and anything else to `Expand`;
+  - the file declares `"QueryLanguage": "JSONata"` (design §14);
   - `KpiQuery` builds its `ExecutionParameters` from `${KpiParameterCount}`.
 
-  `infra/test/jsonata.test.ts` evaluates the template's own JSONata strings with the `jsonata` package, as design §12 lists. Add `jsonata` to `infra/package.json` as a dev dependency with an exact pin, and record the version in docs/50.
+  `infra/test/jsonata.test.ts` evaluates the template's own JSONata strings with the `jsonata` package, as design §12 lists. Add `jsonata` to `infra/package.json` as a dev dependency pinned exactly at 2.0.6, the version Step Functions implements (design §14).
 - **Files:** `workflows/study-runner.asl.json`, `infra/test/asl.test.ts`, `infra/test/jsonata.test.ts`, `infra/package.json`, `infra/package-lock.json`
 - **Depends on:** 8
 - **Verify:** `npm --prefix infra test -- asl.test.ts jsonata.test.ts`
-- **Requirements:** R5.1–R5.6, R6.1, R6.2, R6.3, R6.4, R6.6, R6.8, R7.4, R7.6, R8.1, R8.2, R11.1; D8
+- **Requirements:** R5.1–R5.6, R6.1, R6.2, R6.3, R6.4, R6.6, R6.8, R7.4, R7.6, R7.7, R8.1, R8.2, R11.1; D8
 - **Flag:**
   - JSONata field forms in a Distributed Map (`ItemReader`, `ItemSelector`, `ResultWriter`) and `batchCreatePartition`'s argument shape are written from the documentation, not run. If the CDK synthesis in task 11 or the first deploy rejects a field, record it and stop and ask.
   - The `ResultWriter` prefix `studies/<id>/map-results/` relies on P6, and the Spot-retry loop on P12, both approved by Ahmad on 4 Dec 2026 (requirements › Ahmad's decisions). Cite that approval in docs/50.
@@ -124,15 +126,15 @@ Conventions:
 
 ### 11. Workflow stack — *flagged*
 - **Action:**
-  - `infra/lib/workflow-stack.ts` as design §8: state machine, roles, the two `DockerImageFunction`s (with `ignoreMode: IgnoreMode.DOCKER`, design §14), log groups, topic, two rules and outputs. Wire it into `lib/app.ts`.
+  - `infra/lib/workflow-stack.ts` as design §8: state machine, roles, the two `DockerImageFunction`s (with `ignoreMode: IgnoreMode.DOCKER`, design §14), log groups, topic, three rules and outputs. Wire it into `lib/app.ts`.
   - `infra/lib/compute-stack.ts`: the session container gets `SIMKIT_DEADLINE_S` = `runDeadlineSeconds(config)`; the world container does not (design §4.1). `compute.test.ts` asserts both.
   - The stack counts the `?` in `kpi.sql` and passes it as `${KpiParameterCount}`.
-  - `workflow.test.ts` asserts that the stack's `DefinitionSubstitutions` keys equal the template's `${…}` names, the role statements exactly, the rules' patterns (the zero-valid rule on `detail.valid_runs`), logging, the resource and log group names (R8.6), the child's `TimeoutSeconds`, `${KpiParameterCount}`, and `MaxConcurrency` per R5.2: the smaller of the two quotas while Spot is on, the on-demand quota while it is off, each ÷ task vCPU, capped by `maxConcurrency`.
+  - `workflow.test.ts` asserts that the stack's `DefinitionSubstitutions` keys equal the template's `${…}` names, the role statements exactly, the rules' patterns (the zero-valid rule on `detail.valid_runs` = 0 with `detail.late_runs` = 0, the late-runs rule on `detail.late_runs` > 0) and the late-runs rule's message (the study and `sim study publish`), logging, the resource and log group names (R8.6), the child's `TimeoutSeconds`, `${KpiParameterCount}`, and `MaxConcurrency` per R5.2: the smaller of the two quotas while Spot is on, the on-demand quota while it is off, each ÷ task vCPU, capped by `maxConcurrency`.
   - `app.test.ts` gains the new stack in its stack list. Its prefix check accepts exactly `/aws/vendedlogs/states/sumo-sim-<stage>-` in front of the prefix (OQ-21, P8), and a new case proves `/aws/vendedlogs/states/other-project` still fails.
 - **Files:** `infra/lib/workflow-stack.ts`, `infra/lib/compute-stack.ts`, `infra/lib/app.ts`, `infra/test/workflow.test.ts`, `infra/test/compute.test.ts`, `infra/test/app.test.ts`
 - **Depends on:** 9, 10, 6, 7
 - **Verify:** `npm --prefix infra test && bash infra/scripts/ci-local.sh`
-- **Requirements:** R3.5, R5.2, R5.3, R6.8, R8.3–R8.6, R9.1, R9.2, R11.3
+- **Requirements:** R3.5, R5.2, R5.3, R6.8, R8.3–R8.6, R9.1–R9.3, R11.3
 - **Flag:**
   - The `app.test.ts` allowance changes an M1 test. Ahmad approved it on 4 Dec 2026 (P8; requirements › Ahmad's decisions). Make exactly the allowance design §12 describes, and cite the approval in docs/50. P10 (`/sumo-sim/<stage>/` log groups) needs no test change: M1's prefix check already accepts that form (OQ-21).
   - The state machine role's statements beyond aws.md's list rest on P13, approved by Ahmad on 4 Dec 2026; cite it in docs/50.
@@ -141,7 +143,7 @@ Conventions:
   - If CDK's validator reports a resource type missing in the stage Region (as it did for Budgets in M1), stop and ask.
 
 ### 12. The `sim` command
-- **Action:** `cli/` as design §9: `start`, `status`, `rerun-failed` and `publish`. `publish` starts the next `<id>-a<N>` with `publish_only` and refuses a study with no `variants.jsonl` or with a running execution; `rerun-failed` with nothing to re-run points to it, and refuses while an execution runs. `start` sends `{"study_id"}` only, and refuses a study id ending in `-a<N>`. `start` never uploads a spec whose bytes equal the stored one, and a test proves no `put_object` call happens then. A new spec is uploaded with `IfNoneMatch="*"`; a test answers it 412 and proves `start` reads the stored spec back and carries on (same bytes) or refuses (other bytes). Another answers it 409, then succeeds, and proves the retry; a third answers 409 four times and proves `start` stops with a message. `Stubber` must accept the `IfNoneMatch` parameter: if the pinned boto3 rejects it, stop and ask. Tests stub `s3`, `stepfunctions` and `cloudformation` with `Stubber`.
+- **Action:** `cli/` as design §9: `start`, `status`, `rerun-failed` and `publish`. `status` says to run `publish` when the summary has late runs, or when a run record is newer than `summary.json` (design §9). `publish` starts the next `<id>-a<N>` with `publish_only` and refuses a study with no `variants.jsonl` or with a running execution; `rerun-failed` with nothing to re-run points to it, and refuses while an execution runs. `start` sends `{"study_id"}` only, and refuses a study id ending in `-a<N>`. `start` never uploads a spec whose bytes equal the stored one, and a test proves no `put_object` call happens then. A new spec is uploaded with `IfNoneMatch="*"`; a test answers it 412 and proves `start` reads the stored spec back and carries on (same bytes) or refuses (other bytes). Another answers it 409, then succeeds, and proves the retry; a third answers 409 four times and proves `start` stops with a message. `Stubber` must accept the `IfNoneMatch` parameter: if the pinned boto3 rejects it, stop and ask. Tests stub `s3`, `stepfunctions` and `cloudformation` with `Stubber`.
 - **Files:** `cli/pyproject.toml`, `cli/simcli/*.py`, `cli/tests/*`
 - **Depends on:** 5, 11
 - **Verify:** `bash lambdas/checks.sh cli`
@@ -154,7 +156,13 @@ Conventions:
     - that `golden-m4` and `golden-m4-twin` give the same variant ids;
     - that `golden-m4-spot` equals `golden-m4-redrive` apart from its study id;
     - that the overload study uses seeds 1, 2 and 3.
-  - Write `sim/tools/check_golden_m4.sh`: it builds a local store with `sim/tools/golden_store.sh`, expands `golden-m4.yaml` and `golden-m4-redrive.yaml` with `simkit expand --out`, runs every variant in the image with `simkit run --store file://…`, and prints each run's exit code and `quality_gate.valid`. Expect `golden-m4`'s three runs valid and the redrive study's closure-on runs exit 2 (design §14 ran the same checks before the build). If they differ, stop and ask.
+  - Write `sim/tools/check_golden_m4.sh`, which repeats design §14's local run. It first builds `simkit:ci` from the working tree, so the image has task 5's `simkit expand`. Then it builds a local store with `sim/tools/golden_store.sh`, expands `golden-m4.yaml`, `golden-m4-twin.yaml`, `golden-m4-redrive.yaml` and `golden-m4-overload.yaml` with `simkit expand --out`, and runs every variant in the image with `simkit run --store file://…`. It prints:
+    - each run's exit code and `quality_gate.valid`;
+    - for each run, whether its record's `tables.<t>.rows` equals its Parquet file's row count;
+    - for `golden-m4` and `golden-m4-twin`, whether each table's bytes are identical and which record fields differ;
+    - for `golden-m4`'s seed 1 and `golden-m4-overload`'s seed 1, the `tripinfo` row, null and unfinished counts.
+
+    It then runs design §14's insertion-delay case with `netgenerate` and `sumo` in the image and prints each vehicle's `departDelay` and `timeLoss`. Expect what design §14 records: `golden-m4`'s three runs valid, the redrive study's closure-on runs exit 2, the overload runs invalid, every row count equal, the twin's tables identical with only the study-id fields and `timing` differing, and the held vehicle's `timeLoss` well below its `departDelay`. The script exits non-zero when any result differs, so the verification fails rather than relying on someone reading the output. If they differ, stop and ask.
   - Write `infra/scripts/upload-golden-inputs.sh` (header: agents never run it; `set -euo pipefail`; the bucket from the data stack's output). It builds the golden store with `sim/tools/golden_store.sh`, then copies `inputs/` and `worlds/` only, refusing to overwrite an existing key.
 - **Files:** `scenarios/studies/golden-m4*.yaml`, `sim/tests/unit/test_golden_studies.py`, `sim/tools/check_golden_m4.sh`, `infra/scripts/upload-golden-inputs.sh`
 - **Depends on:** 5
