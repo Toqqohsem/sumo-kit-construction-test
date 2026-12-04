@@ -243,7 +243,7 @@ M1 (PR #9) defines the Glue table `runs` over `runs/study_id=<id>/<variant_id>.j
 
 - **Fixed.**
   - The mutation transcript was abridged: one command was not echoed, and the restore step showed a placeholder. docs/60 now holds the script and its complete output. The mutation restores with `git checkout` and compares blob hashes with the committed file.
-  - The test did not assert the absence of ``; it now does, with LF, CR and CRLF inside string values.
+  - The test did not assert the absence of `\r`; it now does, with LF, CR and CRLF inside string values.
 - **Not verified here, and why.** Whether Athena's OpenX SerDe parses a record into M1's generated columns cannot be checked without AWS. That covers map keys such as `--seed` and `net.net.xml.gz`, a JSON `study_id` key that is also the partition column, and nested structs. A valid record that does not match a struct type may come back as NULL fields rather than an error. M4 registers the partitions and runs the first queries, and its spec should include a query on `runs` that checks a known record's fields.
 
 ## Deviations

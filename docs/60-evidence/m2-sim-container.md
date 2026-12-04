@@ -1371,3 +1371,74 @@ $ gh run list --workflow deploy-dev --limit 50 --json createdAt\,headSha\,conclu
 2026-12-03T02:32:31Z 75ad9a0 skipped
 exit 0
 ```
+
+### Supporting searches (second Kiro review of PR #10)
+
+Read-only searches at the PR head before this docs change (`ef7632a`). They show:
+- `record.write` is the only writer of run records, and it goes through `to_json`. The other `indent=` and `model_dump_json` hits write bundle manifests, gates, schemas and test fixtures, not run records.
+- Every reader of `runs/study_id=…` keys is listed.
+- The `record.py` and `test_record.py` blobs under test are the ones at the PR head. They were last changed in `6a7e043`, the commit the evidence run above names.
+- M1's smoke task writes its record with `json.dumps(...)` without `indent`, so it is one line.
+
+```bash
+#!/usr/bin/env bash
+# Supporting searches for PR #10, each command echoed (shell-quoted) before it runs.
+set -uo pipefail
+show() { printf '$'; printf ' %q' "$@"; printf '\n'; "$@"; local rc=$?; echo "exit $rc"; return 0; }
+show git rev-parse --short HEAD
+show git grep -n -e 'to_json' -e 'record\.write' -e 'model_dump_json' -e 'indent=' -- sim
+show git grep -n -e 'runs/study_id' -- sim
+show git log --format=%h -1 -- sim/simkit/record.py sim/tests/unit/test_record.py
+show git rev-parse HEAD:sim/simkit/record.py HEAD:sim/tests/unit/test_record.py 6a7e043:sim/tests/unit/test_record.py
+show git grep -n -e 'json.dumps' -e 'put_object' -- infra/smoke/smoke.py
+```
+
+```
+$ git rev-parse --short HEAD
+ef7632a
+exit 0
+$ git grep -n -e to_json -e record\\.write -e model_dump_json -e indent= -- sim
+sim/simkit/cli.py:136:        record.write(s, rec)
+sim/simkit/outputs/schemas.py:49:    def to_json(self) -> dict:
+sim/simkit/record.py:105:def to_json(record: RunRecord) -> bytes:
+sim/simkit/record.py:112:    return (record.model_dump_json() + "\n").encode("utf-8")
+sim/simkit/record.py:117:    store.put_bytes(key, to_json(RunRecord.model_validate_json(to_json(record))))  # validated round trip
+sim/simkit/schema_export.py:97:    return json.dumps(obj, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
+sim/simkit/schema_export.py:104:        files[f"tables/{name}.json"] = _dump(table.to_json())
+sim/tests/conftest.py:59:    (bundle / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+sim/tests/unit/test_assemble.py:29:    p.write_text(RunConfig.model_validate(data).model_dump_json())
+sim/tests/unit/test_config.py:17:    text = packaged.config.model_dump_json()
+sim/tests/unit/test_config.py:29:    p.write_text(packaged.config.model_dump_json())
+sim/tests/unit/test_record.py:70:    out = record.to_json(tricky)
+sim/tools/build_golden.py:88:    gates_path.write_text(json.dumps(gates, indent=2) + "\n", encoding="utf-8", newline="\n")
+sim/tools/build_golden.py:99:    (out / "manifest.json").write_text(manifest.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n")
+sim/tools/build_golden.py:123:    (out / "manifest.json").write_text(manifest.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n")
+sim/tools/record_fixtures.sh:58:          open(sys.argv[1], "w"), indent=2)
+exit 0
+$ git grep -n -e runs/study_id -- sim
+sim/simkit/record.py:33:    return f"runs/study_id={study_id}/{variant_id}.json"
+sim/tests/golden/test_golden.py:41:    path = root / f"runs/study_id=golden/{variant['variant_id']}.json"
+sim/tests/unit/test_cli_run.py:36:    p = root / f"runs/study_id=golden/{vid}.json"
+sim/tests/unit/test_cli_run.py:71:    assert order[-1] == f"runs/study_id=golden/{vid}.json"
+sim/tests/unit/test_record.py:27:    rec = json.loads((root / f"runs/study_id=golden/{v['variant_id']}.json").read_text())
+sim/tests/unit/test_record.py:63:    raw = (root / f"runs/study_id=golden/{vid}.json").read_bytes()
+sim/tests/unit/test_store.py:16:    s.put_file("runs/study_id=s/abc.json", src)
+sim/tests/unit/test_store.py:17:    s.download("runs/study_id=s/abc.json", tmp_path / "copy" / "x.json")
+sim/tests/unit/test_store.py:49:        s._atomic_write("runs/study_id=s/x.json", boom)
+sim/tests/unit/test_store.py:56:    s.put_bytes("runs/study_id=s/x.json", b"one")
+sim/tests/unit/test_store.py:57:    s.put_bytes("runs/study_id=s/x.json", b"two")
+sim/tests/unit/test_store.py:58:    assert s.read_bytes("runs/study_id=s/x.json") == b"two"
+exit 0
+$ git log --format=%h -1 -- sim/simkit/record.py sim/tests/unit/test_record.py
+6a7e043
+exit 0
+$ git rev-parse HEAD:sim/simkit/record.py HEAD:sim/tests/unit/test_record.py 6a7e043:sim/tests/unit/test_record.py
+78f5a4d60ce560aca1bf2c11eb1c53a793ca87f6
+3ad52a3c4943562933db302ddce05b32223f3dcc
+3ad52a3c4943562933db302ddce05b32223f3dcc
+exit 0
+$ git grep -n -e json.dumps -e put_object -- infra/smoke/smoke.py
+infra/smoke/smoke.py:54:    s3.put_object(Bucket=bucket, Key=key, Body=json.dumps(record, sort_keys=True).encode("utf-8"), ContentType="application/json")
+infra/smoke/smoke.py:91:    print(json.dumps(result, sort_keys=True))
+exit 0
+```
