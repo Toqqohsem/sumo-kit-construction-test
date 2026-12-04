@@ -14,6 +14,7 @@ sumo-sim-<stage>-study-runner        Step Functions Standard, QueryLanguage JSON
         ▼                                   ▼
   RunVariants   Distributed Map over the execution's variant list; results list → studies/<id>/map-results/ (R5, D5)
      └─ child (STANDARD, inline): Spot? → RunOnSpot (2 retries, full jitter, 2 h) ─catch TaskFailed or Timeout─► RunOnDemand (once) → {}
+        (each task runs `simkit run … --deadline-s <2 h − margin>`, so it ends itself before the state times out; §4.1)
   Audit          Lambda (summary, action audit) over the whole study's variants.jsonl: counts, digests, overrides (R6.1, R6.2, D3)
   Refused? ──── yes ──► AnnounceRefused → Fail "StudyRefused"   (a Choice, not a Catch; D3)
   RegisterPartitions   inline Map over the six tables: glue:getTable → glue:batchCreatePartition (R6.3, D4)
@@ -30,6 +31,7 @@ Failures anywhere propagate: no state has a `Catch` except the child's Spot-to-o
 sim/simkit/study.py             StudySpec model, expand(spec) -> list[RunInput], plan_id(run)       (R1, R2)
 sim/simkit/summary.py           Summary model (summary.json contract for M6)                         (R6.5)
 sim/simkit/store.py             + S3Store, open_store(uri)                                           (R3)
+sim/simkit/runner.py, errors.py + the run deadline (`--deadline-s`, exit 7 "deadline")                  (R3.5)
 sim/simkit/schema_export.py     + study-spec.schema.json, summary.schema.json
 sim/simkit/cli.py               + `simkit expand --spec FILE` (prints variants.jsonl; local use)
 sim/pyproject.toml              + boto3 (exact pin)                                                   (OQ-2)
@@ -133,6 +135,13 @@ class S3Store:
 - `exists()` lists rather than heads. Under a prefix-conditioned `ListBucket`, a `HeadObject` on a missing key may answer 403, not 404 (the condition key `s3:prefix` is not set on `HeadObject`). A `ListObjectsV2` call with `Prefix` = the key does carry `s3:prefix`, so it tells "missing" from "denied" (R3.3). The first golden study confirms this (design §13).
 - Tests use `botocore.stub.Stubber`: 200, 404, 403, a write that fails then succeeds, a write that keeps failing (exit 6), and the prefix refusal. No AWS call.
 
+### 4.1 Run deadline (R3.5, R5.3)
+
+- `simkit run --deadline-s N` arms a timer when simkit starts. When it fires, simkit stops SUMO exactly as it does on SIGTERM (M2's runner: terminate, then kill after a grace period), writes no table and no record, and exits **7** (`DeadlineReached`, class `deadline`, "retry helps: rarely").
+- A run that ends with exit 7 left only its work folder behind. Its keys in the bucket are untouched, so the on-demand attempt starts clean.
+- The state machine passes `N = childTimeoutSeconds − deadlineMarginSeconds` (§6, §8). The margin covers what happens outside simkit's clock but inside the state's: task placement, the image pull, and the container's exit. So the task ends, and Step Functions sees `States.TaskFailed`, before the state's own timeout. The `States.Timeout` path stays as a backstop.
+- Without `--deadline-s`, simkit behaves as in M2 (local runs, the golden test).
+
 ## 5. Lambdas (R4, R6; OQ-1)
 
 Both are container-image Lambdas: `lambdas/<name>/Dockerfile` on `public.ecr.aws/lambda/python:3.12` pinned by digest. Each installs `lambdas/requirements.lock` with `--require-hashes`, then simkit from `sim/` with `--no-deps` (no pyarrow, no SUMO), then its handler. The CDK `DockerImageFunction` builds the image from the repository root with an `exclude` list that keeps only `sim/simkit`, `sim/pyproject.toml`, `lambdas/` and `scenarios/schema/`. A test imports `simkit.study`, `simkit.summary` and `simkit.ids` with `pyarrow` and `sumolib` blocked, to prove the Lambda needs neither.
@@ -175,7 +184,8 @@ Both actions are pure functions of what they read: same inputs, same bytes out (
 | `${Cluster}`, `${SessionTaskDefinition}` (family ARN, no revision) | compute stack |
 | `${Subnets}` (JSON list), `${SecurityGroup}` | network stack |
 | `${SpotEnabled}` (`true`/`false`) | `fargateSpot` |
-| `${MaxConcurrency}` | `floor(quota / (tasks.session.cpu / 1024))`, at least 1, where `quota` is `quotas.fargateSpotVcpu` while Spot is on (FS step 2) and `quotas.fargateOnDemandVcpu` while it is off; then capped by `workflow.maxConcurrency` when set (R5.2, OQ-19) |
+| `${MaxConcurrency}` | `floor(quota / (tasks.session.cpu / 1024))`, at least 1, where `quota` is `min(quotas.fargateSpotVcpu, quotas.fargateOnDemandVcpu)` while Spot is on, so every on-demand fallback fits (P11), and `quotas.fargateOnDemandVcpu` while it is off; then capped by `workflow.maxConcurrency` when set (R5.2, OQ-19, P9) |
+| `${RunDeadlineSeconds}` | `workflow.childTimeoutSeconds − workflow.deadlineMarginSeconds` (R3.5, §4.1) |
 | `${ToleratedFailurePercentage}` | `workflow.toleratedFailurePercentage` (5) |
 | `${ChildTimeoutSeconds}` | `workflow.childTimeoutSeconds` (7200) |
 | `${SpotRetries}` | `workflow.spotRetries` (2) |
@@ -195,7 +205,8 @@ Both actions are pure functions of what they read: same inputs, same bytes out (
     "NetworkConfiguration": {"AwsvpcConfiguration": {"Subnets": ${Subnets}, "SecurityGroups": ["${SecurityGroup}"], "AssignPublicIp": "DISABLED"}},
     "PropagateTags": "TASK_DEFINITION",
     "Overrides": {"ContainerOverrides": [{"Name": "sim", "Command": ["simkit", "run", "--store", "s3://${Bucket}",
-      "--study-id", "{% $states.input.study_id %}", "--variant-id", "{% $states.input.variant_id %}"]}]}
+      "--study-id", "{% $states.input.study_id %}", "--variant-id", "{% $states.input.variant_id %}",
+      "--deadline-s", "${RunDeadlineSeconds}"]}]}
   },
   "TimeoutSeconds": ${ChildTimeoutSeconds},
   "Retry": [
@@ -258,11 +269,12 @@ The query computes per-run aggregates only. Joining a run to its baseline, group
   "cannot_tell_apart": [{"kpi": "extra_delay_s", "condition": "dry", "plans": ["…", "…"]}],
   "not_computed": {"queue_reaches_junction": "no approach length in the network bundle (OQ-7)"},
   "render": {"best": ["plan_id", "..."], "worst": ["..."], "by": "worst-case extra_delay_s (OQ-9)"},
-  "labels": ["uncalibrated"]
+  "labels": ["uncalibrated", "worlds-shared-across-seeds"]
 }
 ```
 
-The `uncalibrated` label stays until M8 (FS › Summary: results compare options; they are not forecasts).
+- The `uncalibrated` label stays until M8 (FS › Summary: results compare options; they are not forecasts).
+- `worlds-shared-across-seeds` stays until M4b. Every seed of a condition uses one world (OQ-3), so the background traffic does not vary with the seed, and the spreads, and with them the "cannot tell apart" verdicts, can understate the real variation.
 
 ## 8. Workflow stack (`infra/lib/workflow-stack.ts`; R8, R9)
 
@@ -271,11 +283,12 @@ The `uncalibrated` label stays until M8 (FS › Summary: results compare options
 **Config additions** (`infra/config/<stage>.json`, validated by `lib/config.ts`):
 
 ```json
-"workflow": {"toleratedFailurePercentage": 5, "childTimeoutSeconds": 7200, "spotRetries": 2, "logRetentionDays": 14, "maxConcurrency": null},
+"workflow": {"toleratedFailurePercentage": 5, "childTimeoutSeconds": 7200, "deadlineMarginSeconds": 300,
+             "spotRetries": 2, "logRetentionDays": 14, "maxConcurrency": null},
 "alerts": {"email": null}
 ```
 
-`alerts.email` `null` means `budget.email` (OQ-10). `maxConcurrency` `null` means no cap (OQ-19). `toleratedFailurePercentage` must be 0–100, `childTimeoutSeconds` 60–86,400, `spotRetries` 0–5, `maxConcurrency` a positive integer or null, and `logRetentionDays` a CloudWatch value.
+`alerts.email` `null` means `budget.email` (OQ-10). `maxConcurrency` `null` means no cap (OQ-19). `toleratedFailurePercentage` must be 0–100, `childTimeoutSeconds` 60–86,400, `spotRetries` 0–5, `maxConcurrency` a positive integer or null, `deadlineMarginSeconds` from 60 to half of `childTimeoutSeconds`, and `logRetentionDays` a CloudWatch value. The 300-second margin is a timing setting for the task's start and stop, not traffic data; the post-merge checks record how long a task takes to start.
 
 **Resources.**
 - The state machine `sumo-sim-<stage>-study-runner`: `STANDARD`, from the template, logging `ERROR` with execution data off, to `/aws/vendedlogs/states/sumo-sim-<stage>-study-runner` (retention from config).
@@ -326,7 +339,7 @@ sim --stage dev study rerun-failed <study_id>
 
 - Config comes from `infra/config/<stage>.json` (Region, account); resource names from the stack outputs (`describe-stacks`; R10.2).
 - **start.**
-  - If `studies/<id>/spec.yaml` exists with other bytes, refuse (R7.2); with the same bytes, carry on.
+  - If `studies/<id>/spec.yaml` exists with other bytes, refuse (R7.2). With the same bytes, carry on without uploading it again: the bucket is versioned, so an upload would add a version (R7.1).
   - If an execution named `<id>` exists, report it: running, or closed with its status (R7.1). Step Functions returns the existing execution for the same name and input while it runs.
 - **rerun-failed.** It refuses a study with nothing to re-run. N is the smallest free suffix. The new execution's audit and summary still cover the whole study (D3).
 - Tests stub `stepfunctions`, `s3` and `cloudformation` with `botocore.stub.Stubber`.
@@ -339,7 +352,8 @@ sim --stage dev study rerun-failed <study_id>
 | Spot interrupted or no Spot capacity | child Task | retried twice, then one on-demand attempt | none |
 | A run fails deterministically (exit 1, 2, 3, 5) | child | 3 Spot attempts + 1 on-demand; each starts a task and pulls the image, time not yet measured (OQ-11) | counts toward the tolerated failures |
 | More than 5% of runs fail | Map | execution FAILED; alert | fix the cause, then redrive: only failed children re-run |
-| A run exceeds 2 h on Spot | child Task timeout | one on-demand attempt (R5.3) | none |
+| A run reaches its deadline | simkit exits 7 before the state's timeout (§4.1) | on Spot: retried, then one on-demand attempt; on-demand: the child fails | look at the run; raise `childTimeoutSeconds` |
+| A run exceeds 2 h on Spot without its deadline firing (backstop) | child Task timeout | one on-demand attempt (R5.3) | none |
 | A run exceeds 2 h on-demand | child Task timeout | counted as failed | look at the run; raise `childTimeoutSeconds` |
 | Two image digests, or an override config | Audit | `refused` event, execution FAILED; alert | new study id |
 | Partition creation error other than "already exists" | RegisterPartitions | execution FAILED | redrive after fixing |
@@ -365,11 +379,12 @@ sim --stage dev study rerun-failed <study_id>
 | --- | --- |
 | `sim/tests/unit/test_study.py` | the model accepts the FS example (+`worlds`); `worlds` must match `conditions` exactly; the run count is computed before any run is built, and a huge `seeds` is refused fast; 480 + 40 runs; baselines per condition × closure × seed; the cap and `allow_large`; duplicate ids refused; two expansions byte-identical; `variant-id-vectors.json` reproduced through `RunInput`; `plan_id` ignores only the seed |
 | `sim/tests/unit/test_store_s3.py` | §4 cases with `Stubber` |
+| `sim/tests/unit/test_deadline.py` | with a fake SUMO that sleeps, `--deadline-s 2` stops it, writes no table or record, and exits 7; without the flag the run completes (§4.1) |
 | `sim/tests/unit/test_import_light.py` | `simkit.study`, `simkit.summary` and `simkit.ids` import with `pyarrow` and `sumolib` blocked |
 | `lambdas/expand/tests/` | recorded specs (valid, invalid field, over the cap, missing world, changed spec) against an in-memory S3 fake |
 | `lambdas/summary/tests/` | `audit` on recorded run records (two digests, an override, missing records); `summarize` on a recorded KPI result: baseline join, medians, spreads, cannot-tell-apart, render picks, the row-count check; byte-identical output twice |
-| `infra/test/asl.test.ts` | the template parses after substitution; every placeholder is supplied by the stack and every supplied one is used; every Task has `TimeoutSeconds` and a `Retry` with `JitterStrategy: FULL`; every Map has `MaxConcurrency`; the Distributed Map has `ToleratedFailurePercentage` and a `ResultWriter`; no top-level `Catch` reaches a `Fail`; both RunTask states set `PropagateTags` and pass only the two ids; the Spot state catches `States.TaskFailed` and `States.Timeout`; the file holds no account id, Region or account-bearing ARN |
-| `infra/test/workflow.test.ts` | the role statements of §8 exactly; the Lambda roles; the log groups, their names and the logging level; both rules' patterns; the topic policy; M1's guardrails and tags; `MaxConcurrency` follows the quotas (Spot on → Spot quota; Spot off → on-demand quota; `maxConcurrency` caps both) |
+| `infra/test/asl.test.ts` | the template parses after substitution; every placeholder is supplied by the stack and every supplied one is used; every Task has `TimeoutSeconds` and a `Retry` with `JitterStrategy: FULL`; every Map has `MaxConcurrency`; the Distributed Map has `ToleratedFailurePercentage` and a `ResultWriter`; no top-level `Catch` reaches a `Fail`; both RunTask states set `PropagateTags` and pass only the two ids and the deadline; the Spot state catches `States.TaskFailed` and `States.Timeout`; the file holds no account id, Region or account-bearing ARN |
+| `infra/test/workflow.test.ts` | `${RunDeadlineSeconds}` is below `${ChildTimeoutSeconds}` by the configured margin; the role statements of §8 exactly; the Lambda roles; the log groups, their names and the logging level; both rules' patterns; the topic policy; M1's guardrails and tags; `MaxConcurrency` follows the quotas (Spot on → Spot quota; Spot off → on-demand quota; `maxConcurrency` caps both) |
 | `infra/test/app.test.ts` | M1's prefix check accepts `/aws/vendedlogs/states/sumo-sim-<stage>-` and nothing else new (OQ-21); a test proves `/aws/vendedlogs/states/other-project` still fails |
 | `cli/tests/` | start (new, same spec, changed spec, already running, closed), status, rerun-failed (`-a2`, `-a3`, nothing to re-run), with `Stubber` |
 
@@ -385,7 +400,7 @@ The golden studies use M2's golden inputs: region `golden`, network `v1`, site `
    - that `exists()` tells missing from denied under the task role (§4);
    - that Athena reads the registered partitions (OQ-13);
    - that the KPI query runs (§7.2).
-4. **Duplicate start:** run the same command again → the CLI reports the existing execution, and no second execution or object is created (R7.1).
+4. **Duplicate start:** run the same command again → the CLI reports the existing execution. No second execution is created, and `studies/golden-m4/spec.yaml` keeps a single object version (R7.1).
 5. **Repeated run:** `sim study start scenarios/studies/golden-m4-twin.yaml`, the same spec under the study id `golden-m4-twin`. Its variant ids equal `golden-m4`'s. Each table's Parquet object for each variant is byte-identical across the two studies (compare SHA-256 or ETag), and the run records differ only in `study_id` and `timing` (R7.5).
 6. **Redrive and the failure alarm:** `sim study start scenarios/studies/golden-m4-redrive.yaml`. It has one closure with `enabled: [false, true]`. M2 refuses enabled closures (exit 2) and runs the others, so half the runs fail, the map exceeds 5%, and the execution ends FAILED → the failure email. Then:
    - Redrive the execution: the children that did not succeed run again (and fail again); the succeeded ones do not.

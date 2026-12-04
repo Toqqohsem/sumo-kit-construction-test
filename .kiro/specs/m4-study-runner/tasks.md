@@ -46,12 +46,14 @@ Conventions:
 - **Requirements:** R3.1–R3.4
 - **Flag:** adding boto3 changes the image and so its digest. Record the old and new image sizes. If the golden tests change in any way, stop and ask.
 
-### 5. `simkit expand`
-- **Action:** `simkit expand --spec FILE [--out FILE]`: validate, expand, write `variants.jsonl` (stdout by default). Exit 2 on an invalid spec, naming the field. For local checks and the CLI.
-- **Files:** `sim/simkit/cli.py`, `sim/tests/unit/test_cli_expand.py`
+### 5. `simkit expand` and the run deadline
+- **Action:**
+  - `simkit expand --spec FILE [--out FILE]`: validate, expand, write `variants.jsonl` (stdout by default). Exit 2 on an invalid spec, naming the field. For local checks and the CLI.
+  - `simkit run --deadline-s N`, as design §4.1: a timer from simkit's start stops SUMO the way SIGTERM does, writes nothing further, and exits 7 (`DeadlineReached`). Add exit 7 to the exit-code table in `errors.py`.
+- **Files:** `sim/simkit/cli.py`, `sim/simkit/runner.py`, `sim/simkit/errors.py`, `sim/tests/unit/test_cli_expand.py`, `sim/tests/unit/test_deadline.py`
 - **Depends on:** 1
-- **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_cli_expand.py -vv`
-- **Requirements:** R2.4, R10.1
+- **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_cli_expand.py sim/tests/unit/test_deadline.py -vv`
+- **Requirements:** R2.4, R3.5, R10.1
 
 ### 6. Expand Lambda — *flagged*
 - **Action:**
@@ -93,10 +95,12 @@ Conventions:
 - **Depends on:** 8
 - **Verify:** `npm --prefix infra test -- asl.test.ts`
 - **Requirements:** R5.1–R5.6, R6.1, R6.3, R6.4, R6.6, R7.4, R8.1, R8.2, R11.1
-- **Flag:** JSONata field forms in a Distributed Map (`ItemReader`, `ItemSelector`) and `batchCreatePartition`'s argument shape are written from the documentation, not run. If the CDK synthesis in task 11 or the first deploy rejects a field, record it and stop and ask.
+- **Flag:**
+  - JSONata field forms in a Distributed Map (`ItemReader`, `ItemSelector`, `ResultWriter`) and `batchCreatePartition`'s argument shape are written from the documentation, not run. If the CDK synthesis in task 11 or the first deploy rejects a field, record it and stop and ask.
+  - The `ResultWriter` prefix `studies/<id>/map-results/` relies on P6, approved by Ahmad on 4 Dec 2026 (requirements › Ahmad's decisions). Cite that approval in docs/50.
 
 ### 10. Config additions
-- **Action:** `workflow` (with `maxConcurrency`, default `null`) and `alerts` blocks in `lib/config.ts` (type, validation, defaults as design §8) and in `config/dev.json` and the test fixture.
+- **Action:** `workflow` (with `deadlineMarginSeconds` and `maxConcurrency`, default `null`) and `alerts` blocks in `lib/config.ts` (type, validation, defaults as design §8) and in `config/dev.json` and the test fixture.
 - **Files:** `infra/lib/config.ts`, `infra/config/dev.json`, `infra/test/fixtures/config.json`, `infra/test/config.test.ts`
 - **Depends on:** none
 - **Verify:** `npm --prefix infra test -- config.test.ts`
@@ -112,12 +116,12 @@ Conventions:
 - **Verify:** `npm --prefix infra test && bash infra/scripts/ci-local.sh`
 - **Requirements:** R8.3–R8.6, R9.1, R9.2, R11.3
 - **Flag:**
-  - The `app.test.ts` allowance changes an M1 test. Make it only if this spec was merged with OQ-21's default unchanged; otherwise stop and ask.
+  - The `app.test.ts` allowance changes an M1 test. Ahmad approved it on 4 Dec 2026 (P8, P10; requirements › Ahmad's decisions). Make exactly the allowance design §12 describes, and cite the approval in docs/50.
   - The image assets build from the repository root with an `exclude` list (design §5); record each asset's staged size.
   - If CDK's validator reports a resource type missing in the stage Region (as it did for Budgets in M1), stop and ask.
 
 ### 12. The `sim` command
-- **Action:** `cli/` as design §9: `start`, `status` and `rerun-failed`. Tests stub `s3`, `stepfunctions` and `cloudformation` with `Stubber`.
+- **Action:** `cli/` as design §9: `start`, `status` and `rerun-failed`. `start` never uploads a spec whose bytes equal the stored one, and a test proves no `put_object` call happens then. Tests stub `s3`, `stepfunctions` and `cloudformation` with `Stubber`.
 - **Files:** `cli/pyproject.toml`, `cli/simcli/*.py`, `cli/tests/*`
 - **Depends on:** 5, 11
 - **Verify:** `bash lambdas/checks.sh cli`
@@ -140,7 +144,7 @@ Conventions:
   - Run every CI step locally: `sim/tools/host_checks.sh`, the golden step in the image, `lambdas/checks.sh` for each Lambda and `cli`, and `infra/scripts/ci-local.sh`.
   - Write `docs/50-implementations/m4-study-runner.md`: deviations, each OQ as answered or default shipped, image sizes, and design §13 as the post-merge checklist.
   - Write `docs/60-evidence/m4-study-runner.md`, with every verification's real output and each command echoed.
-  - Open the build PR. List every proposed change (P1–P8) and "No SUMO options changed", and say that the done-when checks run after the merge.
+  - Open the build PR. List every proposed change (P1–P11) with Ahmad's approval of 4 Dec 2026, state "No SUMO options changed", and say that the done-when checks run after the merge.
 - **Files:** `docs/50-implementations/m4-study-runner.md`, `docs/60-evidence/m4-study-runner.md`
 - **Depends on:** 1–13
 - **Verify:** `bash sim/tools/host_checks.sh && bash lambdas/checks.sh lambdas/expand lambdas/summary cli && bash infra/scripts/ci-local.sh`

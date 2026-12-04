@@ -2,7 +2,7 @@
 
 Stage 30 (scoped spec). Written from the approved full spec (doc rev 113, 3 Dec 2026), `AGENTS.md`, both steering files, and the merged M1 and M2 builds (PRs #6–#10). "FS › X" cites a full-spec section by name, and "FS silent" marks a requirement the full spec does not address; "aws.md › X" and "sumo.md › X" cite a steering section; "M1 …" and "M2 …" cite the merged module specs and completion reports.
 
-Revised after the Kiro review of PR #11 (see "Changes after the review" at the end).
+Revised after the Kiro review of PR #11 (see "Changes after the review" at the end), and again with Ahmad's decisions of 4 Dec 2026 (see "Ahmad's decisions").
 
 ## Scope
 
@@ -67,6 +67,7 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 - **R3.2** The S3 store shall take its Region from `AWS_REGION` and its credentials from the task role, and hold no account, Region or bucket literal. *FS › Architecture, Delivery row; AGENTS §10*
 - **R3.3** If a key is absent, the S3 store shall report it as missing input; if access is denied, it shall report "access denied" for that key, with a different error class and message from "missing", so a permission fault is not mistaken for a missing input. Both exit 3 (input not readable). *FS silent; M2 design §11; M1 design §7*
 - **R3.4** If a write fails after the store's retries, then `simkit run` shall exit 6. *FS silent; M2 design §11*
+- **R3.5** When `simkit run` is given `--deadline-s N`, and N seconds pass after it starts, it shall stop SUMO as it does on SIGTERM, write nothing further, and exit 7 ("deadline"). *FS › How a study runs, step 2 (2-hour timeout); FS silent on how the task ends; Ahmad, 4 Dec 2026*
 
 ### R4 Expand step (Lambda)
 
@@ -77,8 +78,8 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 ### R5 Running the variants
 
 - **R5.1** The state machine shall run every line of its variant list in a Distributed Map with `STANDARD` child workflows, reading the items straight from S3 and writing the map's results list to S3. *FS › How a study runs, step 2 ("the results list goes to S3"); aws.md › Workflows*
-- **R5.2** The map's `MaxConcurrency` shall be the Fargate Spot vCPU quota divided by the session task's vCPU (the on-demand quota while `fargateSpot` is false), capped by `workflow.maxConcurrency` when config sets it, and never a literal. Its `ToleratedFailurePercentage` shall be set explicitly (5 in `dev`). *FS › How a study runs, step 2; aws.md › Cost guards; OQ-19*
-- **R5.3** Each child shall start the session task on `FARGATE_SPOT` with two retries (exponential backoff, full jitter) and a 2-hour timeout, then once on `FARGATE` if Spot still fails or times out. *FS › How a study runs, step 2; aws.md › Workflows; OQ-11*
+- **R5.2** The map's `MaxConcurrency` shall be the smaller of the Fargate Spot and on-demand vCPU quotas divided by the session task's vCPU (the on-demand quota alone while `fargateSpot` is false), so every on-demand fallback fits. It shall be capped by `workflow.maxConcurrency` when config sets it, and never be a literal. Its `ToleratedFailurePercentage` shall be set explicitly (5 in `dev`). *FS › How a study runs, step 2 (formula changed by P11); aws.md › Cost guards; OQ-19; Ahmad, 4 Dec 2026*
+- **R5.3** Each child shall start the session task on `FARGATE_SPOT` with two retries (exponential backoff, full jitter) and a 2-hour timeout, then once on `FARGATE` if Spot still fails or times out. The task shall run with a deadline (R3.5) a margin below that timeout, so it stops itself and never runs beside its own on-demand retry; the state timeout is a backstop. *FS › How a study runs, step 2; aws.md › Workflows; OQ-11; Ahmad, 4 Dec 2026*
 - **R5.4** While `fargateSpot` is `false` in config, each child shall start the task on `FARGATE` only. *FS › Malaysia first, step 3 ("If Spot is missing, the on-demand fallback runs everything"); M1 R5.2*
 - **R5.5** The child shall pass the task only the study id and the variant id (as container command arguments), never the run's parameters. *FS › How a study runs, step 3; AGENTS §4 (container overrides cap at 8,192 characters)*
 - **R5.6** Every RunTask shall propagate the task definition's tags to the task. *FS › Security and guardrails (budgets filtered on the project tag); M1 design §14*
@@ -94,7 +95,7 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 
 ### R7 Re-runs, redrive and duplicate starts
 
-- **R7.1** `sim study start` shall start the state machine with execution name = study id; when that execution is still running with the same input, it shall report it instead of starting a second. *FS › Architecture (start a study: "A repeated start returns the first run"); AGENTS §4*
+- **R7.1** `sim study start` shall start the state machine with execution name = study id; when that execution is still running with the same input, it shall report it instead of starting a second. It shall not upload a spec whose bytes equal the stored one, so a repeated start creates no new object version. *FS › Architecture (start a study: "A repeated start returns the first run"); AGENTS §4*
 - **R7.2** If a study's spec already exists in the bucket with different content, then `sim study start` shall refuse, saying a changed spec needs a new study id. *FS › Re-run rules ("new code means a new study id"); AGENTS §8 (inputs immutable)*
 - **R7.3** `sim study rerun-failed <study_id>` shall start a new execution named `<study_id>-a<N>` (the next free N) that runs only the variants with no run record. *FS › Re-run rules; AGENTS §4*
 - **R7.4** The state machine shall have no top-level `Catch` that ends in a `Fail` state, so a failed execution can be redriven and re-runs only its children that did not succeed. *FS › Re-run rules; AGENTS §4*
@@ -143,6 +144,17 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 - **D7 Worlds named per condition until M4b.** The study spec carries `scenario.worlds: {condition: world_id}`, and expand checks each world's manifest against the runs (R1.5, R4.2). M4b replaces this with the world-id hash and the cache lookup (OQ-3).
 - **D8 Execution input.** `{"study_id": "...", "variants_key": "studies/<study_id>/variants.jsonl"}`. A re-run of failed variants writes `studies/<study_id>/variants-a<N>.jsonl` and passes its key, so expand is skipped (P6). Audit and summary still read the full list (D3).
 
+## Ahmad's decisions (4 Dec 2026)
+
+Ahmad answered in the Claude Code session that built this spec. The Kiro review of PR #12 had pointed out that merging a spec is not a rule approval.
+
+- **Rule proposals.** He approved every proposal in this file: P1–P8, plus P9–P11 below. Agents never edit `AGENTS.md`, `.kiro/steering/` or `docs/20-specs/` (AGENTS §2), so Ahmad applies the rule text himself; the exact text is in the description of the PR that adds this section. The build cites this approval wherever it relies on a proposal.
+- **Spot timeout.** `simkit run --deadline-s` (R3.5, R5.3), so a Spot task stops itself before its on-demand attempt starts.
+- **Concurrency.** The smaller of the two quotas (R5.2, P11).
+- **The route.** These answers go into this spec before the build, so the build follows the spec with no deviation for them.
+
+These approvals settle OQ-1 (a), OQ-2, OQ-3, OQ-5, OQ-19 and OQ-21. The other open questions ship their defaults until answered.
+
 ## Open questions
 
 | # | Question | Until answered |
@@ -180,6 +192,11 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 - **P6** FS › Architecture › Storage layout and AGENTS §8: add `studies/<study_id>/variants-a<N>.jsonl` (the variant list of a re-run execution; D8, R7.3) and `studies/<study_id>/map-results/` (the map's results list; D5, R5.1).
 - **P7** AGENTS §3: the `sim` command may use `boto3`, since it starts executions and uploads specs (R10).
 - **P8** aws.md › CDK: a name may begin with a path that AWS requires (`/aws/vendedlogs/states/`) before the project prefix. M1's `app.test.ts` accepts that one path (OQ-21).
+- **P9** aws.md › Cost guards: a stage may cap `MaxConcurrency` in config (`workflow.maxConcurrency`) below the quota-derived figure, because the account's Fargate quota is shared with other POCs (OQ-19).
+- **P10** aws.md › CDK: a log group's name may start with `/sumo-sim/<stage>/` (the prefix after CloudWatch's leading slash) (R8.6).
+- **P11** FS › How a study runs, step 2: `MaxConcurrency` = min(Spot vCPU quota, on-demand vCPU quota) ÷ task vCPU while Spot is on, so every on-demand fallback fits the on-demand quota (R5.2).
+
+All of P1–P11 were approved by Ahmad on 4 Dec 2026 ("Ahmad's decisions").
 
 ## Changes after the review
 
