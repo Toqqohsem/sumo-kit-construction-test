@@ -163,20 +163,20 @@ class S3Store:
 - **After exit 7.** A run stopped at its deadline leaves only its work folder behind; its keys in the bucket are untouched.
 - **Tables without a record.** A SIGTERM during the uploads (a Spot interruption) can still leave some tables with no record, as in M2. Every reader goes through the run records: the audit counts records (§5.2), and `kpi.sql` takes its rows from `runs` (§7.2), so such tables never reach the KPIs. A later attempt overwrites them with the same bytes (AGENTS §4). An ad-hoc Athena query that reads a table without joining `runs` can still see them.
 - **Renders.** M7's re-runs use the session task definition, so the deadline applies to them too. M7's spec decides whether renders need a longer one.
-- **The margin.** It covers what happens outside simkit's clock but inside the state's: task placement, the image pull, the uploads, and the container's stop (SUMO's part bounded at 20 s). So the task normally ends, and Step Functions sees `States.TaskFailed`, before the state's own timeout.
+- **The margin.** It covers what happens outside simkit's clock but inside the state's: task placement, the image pull, the uploads, and the container's stop (SUMO's part bounded at 20 s). So the task normally ends, and Step Functions sees `States.TaskFailed`, before the state's own timeout. The deadline is also what ends the task when the state does time out: Step Functions documents stopping a `.sync` task when the execution is aborted, not when a state times out (§14).
 - **The backstop.** If start, uploads and stop take longer than the margin, the state's timeout fires first. The on-demand attempt can then start while the Spot task is still stopping. Both write the same tables with the same bytes (AGENTS §4, R7.5; §13 step 5 checks this across two runs in AWS). Their run records differ only in `timing`, as M2 designed them (the statistic output's wall-clock values go to the record's `timing` block, never to a table), and whichever lands last stays, so the overlap costs Fargate time, not correctness. Nobody has measured a task's start in the account yet: the first golden study records it (§13), and the fix is a larger margin.
 - **Runs that need longer.** A run that needs between N and 7,200 s of simkit time, which the 2-hour timeout alone would have let finish, now fails at its deadline. The response is a larger `childTimeoutSeconds` (§10).
 
 ## 5. Lambdas (R4, R6; OQ-1)
 
-Both are container-image Lambdas: `lambdas/<name>/Dockerfile` on `public.ecr.aws/lambda/python:3.12` pinned by digest. Each installs `lambdas/requirements.lock` with `--require-hashes` (the lock includes `setuptools` at M2's pin, so nothing is downloaded unhashed), then simkit from `sim/` with `--no-deps --no-build-isolation` (no pyarrow, no SUMO), then its handler package. Each Lambda has its own package name (`sumo_expand`, `sumo_summary`), so CI, which installs both into one environment, cannot import the wrong `handler`. The image's command is `sumo_expand.handler.handle` or `sumo_summary.handler.handle`. Both images build from the repository root. A root `.dockerignore` keeps only `sim/simkit`, `sim/pyproject.toml`, `lambdas/` and `scenarios/schema/` (`*`, then a `!` line for each). The local `docker build -f lambdas/<name>/Dockerfile .` and the CDK `DockerImageFunction` (ignore mode `DOCKER`, which reads that file) therefore see the same context. No other image builds from the root: M1's smoke image and M2's sim image have their own folders. A test imports `simkit.study`, `simkit.summary` and `simkit.ids` with `pyarrow` and `sumolib` blocked, to prove the Lambda needs neither.
+Both are container-image Lambdas: `lambdas/<name>/Dockerfile` on `public.ecr.aws/lambda/python:3.12` pinned by digest. Each installs `lambdas/requirements.lock` with `--require-hashes` (the lock includes `setuptools` at M2's pin, so nothing is downloaded unhashed), then simkit from `sim/` with `--no-deps --no-build-isolation` (no pyarrow, no SUMO), then its handler package. boto3 comes with the Lambda base image, whose version AWS does not publish; the handlers use only long-standing calls (`get_object`, `put_object`, `list_objects_v2`, `get_query_results`, `get_query_execution`), and task 6 prints the version in the pinned image into docs/50. Each Lambda has its own package name (`sumo_expand`, `sumo_summary`), so CI, which installs both into one environment, cannot import the wrong `handler`. The image's command is `sumo_expand.handler.handle` or `sumo_summary.handler.handle`. Both images build from the repository root. A root `.dockerignore` keeps only `sim/simkit`, `sim/pyproject.toml`, `lambdas/` and `scenarios/schema/` (`*`, then a `!` line for each). The local `docker build -f lambdas/<name>/Dockerfile .` and the CDK `DockerImageFunction` (ignore mode `DOCKER`, which reads that file) therefore see the same context. No other image builds from the root: M1's smoke image and M2's sim image have their own folders. A test imports `simkit.study`, `simkit.summary` and `simkit.ids` with `pyarrow` and `sumolib` blocked, to prove the Lambda needs neither.
 
 ### 5.1 Expand (`lambdas/expand/sumo_expand/handler.py`)
 
 Input `{"study_id"}`. Output `{"variants_key", "runs", "baselines"}` (R4.3).
 
 1. Read `studies/<study_id>/spec.yaml`, parse YAML with `yaml.safe_load`, validate `StudySpec`. The spec's `study_id` must equal the input's.
-2. Check that the network manifest `inputs/net/<region>/<network_version>/manifest.json` exists and lists the site. Then, for each condition, check `worlds/<world_id>/manifest.json`:
+2. Check that the network manifest `inputs/net/<region>/<network_version>/manifest.json` exists, that its `region` and `version` match, and that it lists the site. Then, for each condition, check `worlds/<world_id>/manifest.json`:
    - it exists;
    - its `world_id`, `region`, `network_version`, `population_version` and `condition` match the runs;
    - its `depart_range_s` covers the run interval, which M2's `timewin.window_to_sumo` computes from the study window.
@@ -198,12 +198,12 @@ Input `{"study_id"}`. Output `{"variants_key", "runs", "baselines"}` (R4.3).
 **`summarize`** — input `{"study_id", "query_execution_id"}` (the whole study, D3):
 - read `studies/<id>/spec.yaml` for the render counts (`render.best`, `render.worst`), which no run carries;
 - read the KPI rows (`athena:GetQueryResults`, paginated), one row per `variant_id` (§7.2);
-- list `runs/study_id=<id>/` again and read the records. These, not the audit's counts, are the summary's completed runs, because a record can land after the audit (§4.1, the backstop). If they show a second image digest or an override, `summarize` fails with the audit's cause (R6.2);
-- check the rows (R6.7): the KPI rows and the records name the same variants, one KPI row each; every KPI row's `valid` (read by Athena through the OpenX SerDe) is non-null and equals the record's `quality_gate.valid`; every `rows_<table>` is a number (NULL means the query is wrong) and equals the record's `tables.<table>.rows`, or 0 for a table the record does not list. Any mismatch fails `summarize`, naming the run and the table. After the fix, `sim study publish` runs the publish steps again (§9);
+- list `runs/study_id=<id>/` again and read the records. These, not the audit's counts, are the summary's completed runs, because a record can land after the audit (§4.1, the backstop). A record whose `LastModified` is after the KPI query's submission time (`athena:GetQueryExecution`) is late: the query could not have seen it, so it is left out of this summary and counted in `counts.late`, and `sim study publish` includes it later. If the records show a second image digest or an override, `summarize` fails with the audit's cause (R6.2);
+- check the rows (R6.7): the KPI rows and the records that are not late name the same variants, one KPI row each; every KPI row's `valid` (read by Athena through the OpenX SerDe) is non-null and equals the record's `quality_gate.valid`; every `rows_<table>` is a number (NULL means the query is wrong) and equals the record's `tables.<table>.rows`, or 0 for a table the record does not list. Any mismatch fails `summarize`, naming the run and the table. After the fix, `sim study publish` runs the publish steps again (§9);
 - join each run to its record's `variant` to get plan, condition, closures, seed and the baseline flag;
-- extra delay (OQ-8) = the run's `background_delay_s` minus that of the baseline with the same condition, closures and seed. When that baseline is invalid or has no record, only the run's extra delay is null: it is left out of the extra-delay statistics and counted as `no_baseline`, while the run's other KPIs, which do not depend on the baseline, still count (R6.5). When the run has more vehicles still waiting to enter (`vehicles_waiting`) than its baseline, those vehicles are missing from `tripinfo`, so its extra delay is a lower bound: the plan's KPI is marked `lower_bound: true`;
+- extra delay (OQ-8) = the run's `background_delay_s` minus that of the baseline with the same condition, closures and seed. When that baseline is invalid or has no record, only the run's extra delay is null: it is left out of the extra-delay statistics and counted as `no_baseline`, while the run's other KPIs, which do not depend on the baseline, still count (R6.5). The extra delay is a lower bound when the run has more background vehicles still waiting to enter than its baseline, since those are missing from `tripinfo`, or more teleports, since a teleported vehicle skips part of its jam. Background waiting = `vehicles_waiting` − (the run's planned delivery vehicles − its `delivery_trips`), so the run's own lorries waiting at the gate do not count. A KPI statistic is marked `lower_bound: true` when any run in it is (OQ-8);
 - per plan and condition: each KPI's median and spread (min to max) across the valid runs' seeds; "cannot tell apart" between two plans on a KPI when the gap between medians is not larger than the wider spread (OQ-6);
-- render picks: best and worst delivery plans by worst-case extra delay across conditions (OQ-9); baseline plans are never picked;
+- render picks: best and worst delivery plans by worst-case extra delay across conditions (OQ-9); baseline plans are never picked, and a plan whose worst case is a lower bound is never picked as best;
 - empty cases never raise: with no valid run, or no record at all, `summary.json` is still written, with `seeds: 0`, null medians and spreads, no render picks, and `image_digest` null when there is no record. The execution then reaches `Announce`, so a study with zero valid runs gets the zero-valid alert (R9.2), not a failure;
 - write `viewer-data/<study_id>/summary.json` (§7.3); output `{"summary_key", "valid", "invalid", "failed"}`, counted from these records; `Announce` sends these counts (R6.6).
 
@@ -233,20 +233,20 @@ Both actions are pure functions of what they read: same inputs, same bytes out (
 
 | State | Arguments (JSONata) | Output / Assign |
 | --- | --- | --- |
-| `Mode` (Choice) | `$states.input.publish_only = true` → `Audit`; `$exists($states.input.variants_key)` → `RunVariants`; otherwise → `Expand` | input passed on |
+| `Mode` (Choice) | `$not($exists($states.input.study_id)) or $not($contains($states.input.study_id, /^[a-z0-9][a-z0-9-]{0,63}$/))` → `BadInput`; `$exists($states.input.publish_only) and $states.input.publish_only != true` → `BadInput` (a `Fail`, error `InvalidExecutionInput`, reached through the `Choice`, not a `Catch`); `$exists($states.input.publish_only) and $states.input.publish_only = true` → `Audit`; `$exists($states.input.variants_key)` → `RunVariants`; otherwise → `Expand` | input passed on |
 | `Expand` | `Payload: {"study_id": <id>}` | `Output: $states.result.Payload` (has `variants_key`) |
 | `RunVariants` | `ItemReader` key `$states.input.variants_key` (from Expand's output, or from a rerun's execution input) | `Output: {}` |
 | `Audit` | `Payload: {"action": "audit", "study_id": <id>}` | `Assign: {"audit": $states.result.Payload}` |
 | `Refused?` (Choice) | `$audit.refused` → `AnnounceRefused` | — |
 | `RegisterPartitions` | `Items: ${Tables}`; each item reads the table name and `<id>` | `Output: {}` |
-| `KpiQuery` | `QueryString`, `QueryExecutionContext: {"Catalog": "AwsDataCatalog", "Database": "${GlueDatabase}"}`, `WorkGroup`, `ExecutionParameters` (below) | `Assign: {"queryExecutionId": $states.result.QueryExecution.QueryExecutionId}` |
+| `KpiQuery` | `QueryString`, `QueryExecutionContext: {"Catalog": "AwsDataCatalog", "Database": "${GlueDatabase}"}`, `WorkGroup`, `ExecutionParameters` (below) | `Assign: {"queryExecutionId": $states.result.QueryExecution.QueryExecutionId}`. The `.sync` output's shape is not documented by AWS; the first study confirms it (§13 step 3) |
 | `Summarize` | `Payload: {"action": "summarize", "study_id": <id>, "query_execution_id": $queryExecutionId}` | `Assign: {"summary": $states.result.Payload}` |
 | `Announce` | one entry, `Source: ${EventSource}`, `DetailType: study.completed`, `Detail` from `$summary` (below) | — |
 | `AnnounceRefused` | the same entry with `status: "refused"` and counts from `$audit` | — |
 
 The `study.completed` detail (R6.6) is `{"study_id", "execution", "status", "valid_runs", "invalid_runs", "failed_runs"}`. `execution` is `$states.context.Execution.Name`. `status` is `refused`, `completed_with_failures` (when `failed_runs` > 0) or `completed`. The counts are numbers. The zero-valid rule matches `detail.valid_runs` = 0 (§8), and the tests tie the two together (§12).
 
-**Child (item processor, `ExecutionType: STANDARD`).** Item selector: `{"study_id": $states.context.Execution.Input.study_id, "variant_id": $states.context.Map.Item.Value.variant_id}` (R5.5).
+**Child (item processor, `ExecutionType: STANDARD`).** Item selector: `{"study_id": $states.context.Execution.Input.study_id, "variant_id": $states.context.Map.Item.Value.variant_id}` (R5.5). The child keeps its Spot attempt count in its state data (`spot_attempt`), not in a variable: a redrive resumes a STANDARD child at its failed state with that state's input (§14), and state data travels with it.
 
 ```json
 "RunOnSpot": {
@@ -261,59 +261,60 @@ The `study.completed` detail (R6.6) is `{"study_id", "execution", "status", "val
   },
   "TimeoutSeconds": ${ChildTimeoutSeconds},
   "Retry": [
-    {"ErrorEquals": ["ECS.AmazonECSException", "ECS.ServerException"], "IntervalSeconds": 5, "MaxAttempts": 6, "BackoffRate": 2, "JitterStrategy": "FULL"}
+    {"ErrorEquals": ["AmazonECS.Unknown", "ECS.AmazonECSException", "ECS.ServerException"],
+     "IntervalSeconds": 5, "MaxAttempts": 6, "BackoffRate": 2, "JitterStrategy": "FULL"}
   ],
   "Catch": [{"ErrorEquals": ["States.ALL"],
-             "Output": "{% $states.input %}",
-             "Assign": {"spotInterrupted": "{% <SpotInterrupted, below> %}"},
+             "Output": "{% $merge([$states.input, {\"spot_interrupted\": <SpotInterrupted, below>}]) %}",
              "Next": "AfterSpotFailure"}],
   "Next": "Done"
 },
 "AfterSpotFailure": {
   "Type": "Choice",
-  "Choices": [{"Condition": "{% $spotInterrupted and $spotAttempt < ${SpotRetries} %}", "Next": "WaitBeforeSpot"}],
+  "Choices": [{"Condition": "{% $states.input.spot_interrupted = true and ($exists($states.input.spot_attempt) ? $states.input.spot_attempt : 0) < ${SpotRetries} %}",
+               "Next": "WaitBeforeSpot"}],
   "Default": "RunOnDemand"
 },
 "WaitBeforeSpot": {
   "Type": "Wait",
-  "Seconds": "{% 1 + $floor($random() * 30 * $power(2, $spotAttempt)) %}",
-  "Assign": {"spotAttempt": "{% $spotAttempt + 1 %}"},
+  "Seconds": "{% 1 + $floor($random() * 30 * $power(2, ($exists($states.input.spot_attempt) ? $states.input.spot_attempt : 0))) %}",
+  "Output": "{% $merge([$states.input, {\"spot_attempt\": ($exists($states.input.spot_attempt) ? $states.input.spot_attempt : 0) + 1}]) %}",
   "Next": "RunOnSpot"
 }
 ```
 
-`<SpotInterrupted>` is this JSONata (written here without the JSON string escaping):
+`<SpotInterrupted>` is this JSONata (written here without the JSON string escaping). The key's case is not documented: the ECS API writes `stopCode`, and Step Functions may pass the task on as `StopCode`. So the match accepts both:
 
 ```
 $states.errorOutput.Error = "States.TaskFailed"
-  and $contains($states.errorOutput.Cause, /"StopCode"\s*:\s*"SpotInterruption"/)
+  and $contains($states.errorOutput.Cause, /"[Ss]topCode"\s*:\s*"SpotInterruption"/)
 ```
 
-- **First state.** The child starts with a `Pass` that assigns `spotAttempt: 0`, then the `Choice` on `${SpotEnabled}`. With Spot off, the child goes straight to `RunOnDemand` (R5.4).
-- **What goes back to Spot (P12).** Only an interrupted Spot task: ECS stopped it with stop code `SpotInterruption`. It waits between 1 s and 30 × 2^attempt s (full jitter), then runs on Spot again, at most `${SpotRetries}` (2) times.
+- **First state.** The `Choice` on `${SpotEnabled}`. With Spot off, the child goes straight to `RunOnDemand` (R5.4). No state in the child uses a variable, so a redrive has nothing to restore beyond each state's input.
+- **What goes back to Spot (P12).** A Spot task that ECS stopped with stop code `SpotInterruption`. Per the ECS documentation, that code also covers a task that found no Fargate Spot capacity, so missing capacity is retried on Spot as well (§14). The task waits between 1 s and 30 × 2^attempt s (full jitter), then runs on Spot again, at most `${SpotRetries}` (2) times.
 - **What goes straight to on-demand.** Every other Spot failure gets the one on-demand attempt with no Spot retry (R5.3, OQ-11):
   - the run's own error (exit 1, 2, 3, 5);
   - its deadline (exit 7);
-  - a task that failed to start;
-  - a RunTask call that still fails after its retries (`ECS.AmazonECSException`, `ECS.ServerException`), which may be how ECS reports missing Spot capacity: not confirmed, since Spot is off in `dev`;
+  - a task that failed to start for another reason;
+  - a RunTask call that still fails after its retries. `AmazonECS.Unknown` is the error the documentation gives for RunTask answering with `failures`; `ECS.AmazonECSException` and `ECS.ServerException` are not documented and are kept in case the API errors surface that way;
   - a Spot timeout (`States.Timeout`);
   - any other error the Spot state raises.
-- **The `Catch`.** It catches `States.ALL`. That matches every error except `States.Runtime` and the terminal `States.DataLimitExceeded`, which no `Catch` handles. Both come from a fault in the template or the payload, not from the run, so an on-demand attempt would hit them too; they fail the child. Every other Spot failure reaches the on-demand attempt (R5.3). The `Catch` keeps the state's input (`Output`), so `RunOnDemand` and a second `RunOnSpot` read the same two ids.
-- **Redrive.** Apart from those two errors, only `RunOnDemand` can fail a child. The Spot state catches the rest, and the `Pass`, `Choice` and `Wait` states raise nothing of their own unless their JSONata is wrong. So a redrive either resumes a failed child at `RunOnDemand`, which reads only its input, or starts it again at the `Pass` that sets `spotAttempt`. Neither path reads an unset variable.
-- **Where the Spot path is tested.** With Spot off, as in `dev`, the child goes straight to `RunOnDemand`, so the Spot states do not run in AWS until Spot is turned on. `jsonata.test.ts` evaluates their expressions locally (§12), and the first study with Spot on is a post-merge check (§13 step 8).
-- **Retries of the API call.** `RunOnSpot` and `RunOnDemand` retry only ECS API errors, that is the RunTask call itself, with full jitter (R8.2): 6 retries (7 attempts in all) from 5 s, because up to `MaxConcurrency` children call RunTask at once. Which error name ECS throttling surfaces as is confirmed by the first study with more runs than the golden ones. `States.TaskFailed` is never in a `Retry`, because `Retry` cannot tell an interruption from the run's own failure.
+- **The `Catch`.** It catches `States.ALL`. That matches every error except `States.Runtime` and the terminal `States.DataLimitExceeded`, which `States.ALL` does not cover (§14). Both come from a fault in the template or the payload, not from the run, so an on-demand attempt would hit them too; they fail the child. Every other Spot failure reaches the on-demand attempt (R5.3). Its `Output` keeps the two ids and adds `spot_interrupted`.
+- **Redrive.** Apart from those two errors, only `RunOnDemand` can fail a child. A redrive resumes a failed STANDARD child at its failed state (§14), so at `RunOnDemand` with its recorded input. An aborted child (stopped when the Map Run failed) resumes at the state it was in, `RunOnSpot`, `RunOnDemand` or `WaitBeforeSpot`, with that state's input, `spot_attempt` included.
+- **Where the Spot path is tested.** With Spot off, as in `dev`, the child goes straight to `RunOnDemand`, so the Spot states do not run in AWS until Spot is turned on. `jsonata.test.ts` evaluates their expressions locally (§12, §14), and the first study with Spot on is a post-merge check (§13 step 8).
+- **Retries of the API call.** `RunOnSpot` and `RunOnDemand` retry only RunTask-call errors, with full jitter (R8.2): 6 retries (7 attempts in all) from 5 s, because up to `MaxConcurrency` children call RunTask at once. Which error ECS throttling surfaces as is confirmed by the first study with more runs than the golden ones. `States.TaskFailed` is never in a `Retry`: it matches every error except `States.Timeout`, so it would retry the run's own failures too.
 - **`RunOnDemand`.** It is the same Task with `FARGATE` and no `Catch`. The run gets one on-demand attempt, and a failure or timeout there fails the child.
-- **Not yet run.** Where the stop code sits in the error is written from the Step Functions and ECS documentation: `Cause` is the stopped task as JSON, with `StopCode`. The redrive check (§13 step 6) looks at a failed run's `Cause` and confirms `StopCode` is there (`EssentialContainerExited`). An interruption cannot be forced, so the `SpotInterruption` branch is first seen in a real one. A `Cause` that is not JSON, or has no stop code, counts as "not interrupted" and goes to on-demand: the safe side.
+- **Not yet run in AWS.** No AWS page documents the `Cause` of a failed `runTask.sync` state. Step Functions' documentation says a service integration's `Cause` is a JSON string, and the ECS API's task has `stopCode`. The redrive check (§13 step 6) reads a failed run's `Cause` and records the key's exact name and case. A `Cause` that is not JSON, or has no stop code, counts as "not interrupted" and goes to on-demand: the safe side.
 - `Done` is a `Pass` with `"Output": {}` (D5).
 - Retry and wait intervals are Step Functions settings, not traffic data. They are chosen so an interrupted run is tried again after tens of seconds.
 
 **Top level.**
 - `Mode` is the first state, a `Choice` on the execution input (D8), as in the data-flow table above.
-- `Expand`, `Audit` and `Summarize` are `arn:aws:states:::lambda:invoke` Tasks with `TimeoutSeconds` 900. They retry `Lambda.ServiceException`, `Lambda.AWSLambdaException`, `Lambda.SdkClientException` and `Lambda.TooManyRequestsException` (full jitter), never their own errors.
-- `RunVariants` has `ItemReader` `arn:aws:states:::s3:getObject` with `ReaderConfig.InputType: JSONL`, the bucket and `variants_key`. `MaxConcurrency` and `ToleratedFailurePercentage` come from the placeholders. Its `ResultWriter` (`arn:aws:states:::s3:putObject`) writes to `${Bucket}`, prefix `studies/<study_id>/map-results/` (D5, R5.1).
+- `Expand`, `Audit` and `Summarize` are `arn:aws:states:::lambda:invoke` Tasks with `TimeoutSeconds` 900. They retry `Lambda.ServiceException`, `Lambda.AWSLambdaException`, `Lambda.SdkClientException` and `Lambda.ClientExecutionTimeoutException`, the set Step Functions' best practices recommend, plus `Lambda.TooManyRequestsException` (full jitter), never their own errors.
+- `RunVariants` has no `Retry`: a retry of a Map state starts a new Map Run and runs the succeeded children again. Recovery is a redrive (§10), which runs only the unsuccessful ones. `RunVariants` has `ItemReader` `arn:aws:states:::s3:getObject` with `ReaderConfig.InputType: JSONL`, the bucket and `variants_key`. `MaxConcurrency` and `ToleratedFailurePercentage` come from the placeholders. Its `ResultWriter` (`arn:aws:states:::s3:putObject`) writes to `${Bucket}`, prefix `studies/<study_id>/map-results/` (D5, R5.1).
 - **ARNs in the template.** The service integration identifiers (`arn:aws:states:::ecs:runTask.sync`, `lambda:invoke`, `athena:startQueryExecution.sync`, `events:putEvents`, `s3:getObject`, `aws-sdk:glue:…`) name a Step Functions integration. They hold no account and no Region. Every account-specific ARN comes from a placeholder, and the ASL test fails on an account id, a Region or an ARN with an account in it (R11.1).
-- `RegisterPartitions` is an inline `Map` over `${Tables}` with `MaxConcurrency` 1. It starts no task, so its concurrency has nothing to do with the Fargate quota; aws.md's "derived from the quota" rule is read as applying to Maps that start tasks (P5). Each item runs `aws-sdk:glue:getTable`, then `aws-sdk:glue:batchCreatePartition`, with the partition's storage descriptor built by JSONata: the table's descriptor with `Location` = the table's location + `study_id=<id>/` (D4). A `Choice` fails the item if `Errors` holds any code other than `AlreadyExistsException`. Both Tasks have a timeout and retry `Glue.ConcurrentModificationException`, `Glue.InternalServiceException` and `Glue.OperationTimeoutException`.
-- `KpiQuery` is `arn:aws:states:::athena:startQueryExecution.sync` with `QueryString: ${KpiQuery}`, `WorkGroup: ${WorkGroup}`, `QueryExecutionContext` naming `${GlueDatabase}` (so the table names in `kpi.sql` resolve there), and `ExecutionParameters` = `${KpiParameterCount}` copies of the quoted study id, one per `?` (`$map([1..${KpiParameterCount}], function($i) { "'" & $states.context.Execution.Input.study_id & "'" })`; R6.8). The study id pattern (`[a-z0-9-]`) cannot carry a quote. `TimeoutSeconds` 900; it retries `Athena.TooManyRequestsException`.
+- `RegisterPartitions` is an inline `Map` over `${Tables}` with `MaxConcurrency` 1. It starts no task, so its concurrency has nothing to do with the Fargate quota; aws.md's "derived from the quota" rule is read as applying to Maps that start tasks (P5). Each item runs `aws-sdk:glue:getTable`, then `aws-sdk:glue:batchCreatePartition`, with the partition's storage descriptor built by JSONata: the table's descriptor with `Location` = the table's location + `study_id=<id>/` (D4). A `Choice` fails the item if `Errors` holds any code other than `AlreadyExistsException`. The Glue API reference also lists `AlreadyExistsException` as an error of the whole call, so `batchCreatePartition` also catches `Glue.AlreadyExistsException` into a `Pass` that ends the item: registering again never fails, whichever way Glue reports it (R6.3). Both Tasks have a timeout and retry `Glue.ConcurrentModificationException`, `Glue.InternalServiceException` and `Glue.OperationTimeoutException` (SDK integration errors are `Glue.` plus the exception name, §14).
+- `KpiQuery` is `arn:aws:states:::athena:startQueryExecution.sync` with `QueryString: ${KpiQuery}`, `WorkGroup: ${WorkGroup}`, `QueryExecutionContext` naming `${GlueDatabase}` (so the table names in `kpi.sql` resolve there), and `ExecutionParameters` = `${KpiParameterCount}` copies of the quoted study id, one per `?` (`[$map([1..${KpiParameterCount}], function($i) { "'" & $states.context.Execution.Input.study_id & "'" })]`, wrapped in `[ ]` because a one-element `$map` returns a single value, not a list (§14); R6.8). Athena parses each parameter value as SQL text, not as bound data, so `Mode` refuses an execution whose study id does not match M2's pattern (`^[a-z0-9][a-z0-9-]{0,63}$`) before any state uses it; such an id cannot carry a quote. Whether `study_id = ?` still prunes partitions is not documented; the first study records the bytes scanned (§13 step 3). `TimeoutSeconds` 900; it retries `Athena.TooManyRequestsException`.
 - `Announce` and `AnnounceRefused` are `arn:aws:states:::events:putEvents` with `Source: ${EventSource}`, `DetailType: study.completed`, and the detail of R6.6 (status `completed`, `completed_with_failures` or `refused`). They retry `EventBridge.InternalException`, `EventBridge.ThrottlingException` and `EventBridge.FailedEntry`, the error the integration raises when an entry fails.
 
 ## 7. Publish (R6)
@@ -350,7 +351,7 @@ The query computes per-run aggregates only. Joining a run to its baseline, group
   "schema_version": 1,
   "study_id": "...",
   "image_digest": "sha256:...",          // null when the study has no run record
-  "counts": {"planned": 520, "completed": 518, "valid": 510, "invalid": 8, "failed": 2},
+  "counts": {"planned": 520, "completed": 518, "valid": 510, "invalid": 8, "failed": 2, "late": 0},
   "kpis": ["extra_delay_s", "max_gate_queue_m", "delivery_median_duration_s", "delivery_p90_duration_s", "delivery_waiting_s"],
   "plans": [
     {"plan_id": "…", "baseline": false, "parameters": {"gate": "north", "...": "..."},
@@ -395,7 +396,7 @@ The query computes per-run aggregates only. Joining a run to its baseline, group
 - The state machine's log group, `/aws/vendedlogs/states/sumo-sim-<stage>-study-runner`. aws.md fixes the path, and M1's prefix test gets one narrow allowance for it (OQ-21, P8).
 - The SNS topic `sumo-sim-<stage>-alerts`, with an email subscription to the alert address (Ahmad confirms it once).
 - Rule `sumo-sim-<stage>-study-failed`: source `aws.states`, detail-type `Step Functions Execution Status Change`, `detail.status` ∈ {FAILED, TIMED_OUT, ABORTED}, `detail.stateMachineArn` = this state machine (R9.1). Target: the topic, with an input transformer that names the study and the status.
-- Rule `sumo-sim-<stage>-zero-valid`: source `sumo-sim.<stage>`, detail-type `study.completed`, `detail.valid_runs` = 0 (numeric) (R9.2). Target: the topic.
+- Rule `sumo-sim-<stage>-zero-valid`: source `sumo-sim.<stage>`, detail-type `study.completed`, `detail.valid_runs` matched with `[{"numeric": ["=", 0]}]`, which matches the JSON number 0 in any spelling (R9.2). Target: the topic.
 - The topic policy allows only these two rules to publish.
 - Outputs: `StudyRunnerArn`, `AlertsTopicArn`.
 
@@ -412,7 +413,7 @@ The query computes per-run aggregates only. Joining a run to its baseline, group
 | InvokeLambdas | `lambda:InvokeFunction` | the two functions |
 | ReadVariants | `s3:GetObject` | `studies/*/variants*.jsonl` |
 | WriteMapResults | `s3:PutObject`, `s3:GetObject`, `s3:AbortMultipartUpload`, `s3:ListMultipartUploadParts` | `studies/*/map-results/*` |
-| AthenaQuery | `athena:StartQueryExecution`, `athena:GetQueryExecution`, `athena:GetQueryResults`, `athena:StopQueryExecution` on the workgroup; `athena:GetDataCatalog` on `datacatalog/AwsDataCatalog` | as listed |
+| AthenaQuery | `athena:StartQueryExecution`, `athena:GetQueryExecution`, `athena:GetQueryResults`, `athena:StopQueryExecution` | the workgroup. `athena:GetDataCatalog` is needed only for an external catalog (Athena API reference), so it is left out; if the first study is denied an action, the error names it |
 | AthenaData | `s3:GetObject` on `results/*`, `runs/*`; `s3:ListBucket` (`s3:prefix` ∈ `results/*`, `runs/*`, `athena-results/*`) and `s3:ListBucketMultipartUploads` on the bucket; `s3:GetBucketLocation`; `s3:PutObject`, `s3:GetObject`, `s3:AbortMultipartUpload`, `s3:ListMultipartUploadParts` on `athena-results/*` | the bucket |
 | Catalog | `glue:GetDatabase`, `glue:GetTable`, `glue:GetPartition`, `glue:GetPartitions`, `glue:BatchGetPartition`, `glue:BatchCreatePartition` | catalog, `sumo_sim` and its tables |
 | PutEvents | `events:PutEvents` | the default event bus |
@@ -422,7 +423,7 @@ The query computes per-run aggregates only. Joining a run to its baseline, group
 - Expand: `s3:GetObject` on `studies/*/spec.yaml`, `studies/*/variants.jsonl`, `inputs/net/*/manifest.json` and `worlds/*/manifest.json`; `s3:PutObject` on `studies/*/variants.jsonl`; `s3:ListBucket` (`s3:prefix` ∈ `studies/*`, `inputs/*`, `worlds/*`); its log group.
 - Summary: `s3:GetObject` on `runs/*`, `studies/*/spec.yaml`, `studies/*/variants*.jsonl` and `athena-results/*`; `s3:ListBucket` (`s3:prefix` ∈ `runs/*`, `studies/*`, `athena-results/*`); `s3:PutObject` on `viewer-data/*`; `athena:GetQueryResults` and `athena:GetQueryExecution` on the workgroup; its log group.
 
-The Athena and Glue statements follow the Step Functions documentation's policy for `athena:startQueryExecution.sync`, cut to what a `SELECT` over this database needs; the first study (§13 step 3) confirms them. `guardrails.ts` gains no new check; the workflow stack's tests run M1's `checkTemplate` and the tag and prefix checks of `app.test.ts` (R8.6).
+The Athena and Glue statements take, from the Step Functions documentation's policy for `athena:startQueryExecution.sync`, only what a `SELECT` over this database and its result location needs. That policy grants S3 on every bucket and Glue write and delete actions, which this role must not have. The first study (§13 step 3) confirms them. `guardrails.ts` gains no new check; the workflow stack's tests run M1's `checkTemplate` and the tag and prefix checks of `app.test.ts` (R8.6).
 
 ## 9. The `sim` command (`cli/`; R7, R10)
 
@@ -442,7 +443,7 @@ sim --stage dev study publish <study_id>      StartExecution "<id>-a<N>" with pu
 - **start.**
   - Validate the spec locally, including the study id pattern, which refuses an id ending in `-a<N>` (R1.3).
   - If `studies/<id>/spec.yaml` exists with other bytes, refuse (R7.2). With the same bytes, carry on without uploading it again: the bucket is versioned, so an upload would add a version (R7.1).
-  - If it does not exist, upload it with a conditional write (`put_object(..., IfNoneMatch="*")`). When two starts race, S3 lets one write and answers the other `412 Precondition Failed`. The loser reads the stored spec and goes back to the step above, so the key gets one version (R7.1). S3 can also answer `409 ConditionalRequestConflict` while another conditional write to the key is in flight. The CLI retries the upload up to 3 times after a short jittered wait, then handles 412 or success as above. If it still gets 409, it stops and says so (exit non-zero). Conditional writes are written from the S3 documentation: the first golden study's start sends one, so a bucket that rejects the header fails there, visibly. The `IfNoneMatch` parameter needs a boto3 that knows it; the CLI test calls `put_object` through `Stubber`, which validates parameters against the pinned boto3's service model.
+  - If it does not exist, upload it with a conditional write (`put_object(..., IfNoneMatch="*")`). When two starts race, S3 lets the first to finish write and answers the other `412 Precondition Failed`. The loser reads the stored spec and goes back to the step above, so the key gets one version (R7.1). S3 answers `409 ConditionalRequestConflict` when a conflicting operation, such as a delete, completes during the upload, and the PutObject reference says to retry then. The CLI retries the upload up to 3 times after a short jittered wait, then handles 412 or success as above. If it still gets 409, it stops and says so (exit non-zero). Conditional writes are written from the S3 documentation: the first golden study's start sends one, so a bucket that rejects the header fails there, visibly. The `IfNoneMatch` parameter needs a boto3 that knows it; the CLI test calls `put_object` through `Stubber`, which validates parameters against the pinned boto3's service model.
   - If an execution named `<id>` exists, report it: running, or closed with its status (R7.1). Step Functions returns the existing execution for the same name and input while it runs.
 - **rerun-failed.** It refuses a study with nothing to re-run, and points to `publish`. It also refuses while an execution of the study (`<id>` or `<id>-a<N>`) is running, because runs still in flight have no record yet and would start twice. N is the next free suffix. The new execution's audit and summary still cover the whole study (D3).
 - **publish (R7.6).** It starts `<id>-a<N>` (the next free N) with `{"study_id": "<id>", "publish_only": true}`: the audit, partitions, KPI query and summary for the whole study, with no runs (D8). It refuses a study with no `studies/<id>/variants.jsonl` (never expanded), and a study with an execution still running (`<id>` or `<id>-a<N>`). Use it after fixing what made a publish step fail, since a redrive would re-read the old query result, and to publish a study whose last execution failed at the map (§13 step 6). It sends `study.completed` again, so a study with zero valid runs alerts again.
@@ -460,6 +461,8 @@ sim --stage dev study publish <study_id>      StartExecution "<id>-a<N>" with pu
 | More than 5% of runs fail | Map | the Map Run fails as soon as the failures pass the tolerance, and Step Functions stops the children still running (ABORTED); execution FAILED; alert | fix the cause, then redrive: failed and aborted children run again, succeeded ones do not. A cause fixed in the image needs a new study id: the redriven runs would carry a new image digest, and the audit refuses a study with two (R6.2) |
 | A run reaches its deadline | simkit exits 7 before the state's timeout (§4.1) | on Spot: one on-demand attempt, no Spot retry (P12); on-demand: the child fails | look at the run; a run that needs longer than the deadline needs a larger `childTimeoutSeconds` |
 | An on-demand task cannot be placed (the shared account's quota is used up) | child | the run fails | counts toward the tolerated failures; redrive later |
+| RunTask stays throttled past its retries (many children starting at once) | child | on Spot: the on-demand attempt, which may be throttled too; then the run fails | redrive; if it recurs, lower `workflow.maxConcurrency` |
+| An execution input with a `publish_only` that is not the boolean `true` | `Mode` | execution FAILED (`InvalidExecutionInput`) before any run; alert | start it again with a correct input; the CLI only sends `true` |
 | A run exceeds 2 h on Spot without its deadline firing (backstop) | child Task timeout | one on-demand attempt, which may start while the Spot task is still stopping (§4.1) | if it recurs, raise `deadlineMarginSeconds` |
 | A run exceeds 2 h on-demand | child Task timeout | counted as failed | look at the run; raise `childTimeoutSeconds` |
 | Two image digests, or an override config | Audit | `refused` event, execution FAILED; alert | new study id |
@@ -486,7 +489,7 @@ sim --stage dev study publish <study_id>      StartExecution "<id>-a<N>" with pu
   - **The alert never matching its event.** The zero-valid rule reads `detail.valid_runs`; the ASL and stack tests check that both Announce states write that key as a number (§12).
   - **Interruptions read as other failures.** If the `Cause` of an interrupted Spot task has another shape than §6 expects, every interruption goes straight to on-demand. The runs still complete, at the on-demand price, and nothing alerts except the budget alerts (M1). The first real interruption shows which it is.
   - **Studies mixed in the KPI query.** Variant ids repeat across studies. Every table reference in `kpi.sql` is filtered on the study, and a test checks it (R6.8, §12).
-  - **A JSON key Athena cannot map.** A `runs` record whose shape differs from the generated columns may return NULL fields rather than an error (PR #10 review; not verified without AWS). `summarize` checks that every KPI row's `valid` is non-null and equals the record's (§5.2).
+  - **A JSON key Athena cannot map, or the SerDe misreading.** A `runs` record whose shape differs from the generated columns may return NULL fields rather than an error (PR #10 review). Athena's page on the OpenX JSON SerDe, which M1 chose for `runs`, also warns that it can return extra or missing rows, or nulls not in the data. `summarize` checks that the KPI rows match the records one to one and that each `valid` equals the record's (§5.2, R6.7), so such a misread fails the summary instead of reaching it. Whether `runs` should move to the Hive JSON SerDe is an M1 question (OQ-25).
 
 ## 12. Testing (R11)
 
@@ -497,9 +500,9 @@ sim --stage dev study publish <study_id>      StartExecution "<id>-a<N>" with pu
 | `sim/tests/unit/test_deadline.py` | with a fake SUMO that sleeps, `--deadline-s 2` stops it, writes no table or record, and exits 7; `SIMKIT_DEADLINE_S` does the same without the flag; a deadline already passed before SUMO starts exits 7 without starting it; a deadline that passes after SUMO has exited still uploads every table and the record (exit 0); a fake SUMO that ignores SIGTERM is killed after the grace period (shortened by the test); with neither flag nor variable the run completes (§4.1) |
 | `sim/tests/unit/test_import_light.py` | `simkit.study`, `simkit.summary` and `simkit.ids` import with `pyarrow` and `sumolib` blocked |
 | `lambdas/expand/tests/` | recorded specs (valid, invalid field, over the cap, missing world, a world whose `world_id` or `depart_range_s` does not fit, changed spec, the same spec again with no new write) against an in-memory S3 fake that answers 403, like S3 under the prefix-conditioned role, for a missing key; a missing manifest raises `MissingInput` naming the key |
-| `lambdas/summary/tests/` | `audit` on recorded run records (two digests, an override, missing records); `summarize` on a recorded KPI result: baseline join, medians, spreads, cannot-tell-apart, render picks; the row checks (a record with no KPI row; a KPI row with no record; a NULL `rows_<table>`; a `rows_<table>` of 0 against a record count above 0; a `conflicts` count above 0 for a record without `conflicts`); a KPI row whose `valid` is NULL or differs from its record; `counts` per plan and condition, including `no_baseline`, and `null_reason` on each null statistic; a delivery run with an invalid baseline keeps its other KPIs; a record that landed after the audit is counted; a second digest among the records fails; all runs invalid, and no record at all, still write `summary.json` (nulls, `seeds: 0`) and report `valid: 0`; `lower_bound` when a run has more vehicles waiting than its baseline; plans span conditions; render picks come from `spec.yaml` and skip baseline plans; byte-identical output twice |
-| `infra/test/asl.test.ts` | the template parses after substituting a test value for every `${…}` in it; `Mode` sends `publish_only` to `Audit`, a `variants_key` to `RunVariants` and anything else to `Expand`; `KpiQuery` builds its `ExecutionParameters` from `${KpiParameterCount}` and sets `QueryExecutionContext`; no top-level state reads `$states.input.study_id`; `Refused?` sends `$audit.refused` to `AnnounceRefused` and then a `Fail`, and anything else to `RegisterPartitions`; both Announce states write `valid_runs`, `invalid_runs` and `failed_runs`; every Task has `TimeoutSeconds` and a `Retry` with `JitterStrategy: FULL`; every Map has `MaxConcurrency`; the Distributed Map has `ToleratedFailurePercentage` and a `ResultWriter`; no top-level `Catch` reaches a `Fail`; both RunTask states set `PropagateTags` and pass only the two ids; neither RunTask state has `States.TaskFailed` in a `Retry`; the Spot state catches `States.ALL` into `AfterSpotFailure`, whose only way back to Spot tests `SpotInterruption` and `$spotAttempt < ${SpotRetries}` and passes through `WaitBeforeSpot`; the file holds no account id, Region or account-bearing ARN |
-| `infra/test/jsonata.test.ts` | evaluates the template's own JSONata strings (read from the substituted file, so the JSON escaping is tested too) with the `jsonata` package. `<SpotInterrupted>` is true for `States.TaskFailed` with a `Cause` in the documented stopped-task shape and `StopCode: SpotInterruption`; false for `EssentialContainerExited`, for `States.Timeout`, and for a `Cause` that is not JSON. `WaitBeforeSpot` gives whole seconds in [1, 30 × 2^attempt] for attempts 0 and 1 over many draws. `AfterSpotFailure` stops sending work back to Spot at `${SpotRetries}`. `KpiQuery`'s parameters are N quoted copies of the study id, taken from the execution context while the state's input is RegisterPartitions' output. `Mode` routes the three execution inputs of D8 as §6 says. `Announce` turns a sample `$summary` into the detail of §6, with numeric counts and the right `status`, and `AnnounceRefused` turns a sample `$audit` into the same detail with `status: "refused"`. Step Functions' JSONata may differ from the package in detail, so this proves the expressions' logic and escaping, not the service |
+| `lambdas/summary/tests/` | `audit` on recorded run records (two digests, an override, missing records); `summarize` on a recorded KPI result: baseline join, medians, spreads, cannot-tell-apart, render picks; the row checks (a record with no KPI row; a KPI row with no record; a NULL `rows_<table>`; a `rows_<table>` of 0 against a record count above 0; a `conflicts` count above 0 for a record without `conflicts`); a KPI row whose `valid` is NULL or differs from its record; `counts` per plan and condition, including `no_baseline`, and `null_reason` on each null statistic; a delivery run with an invalid baseline keeps its other KPIs; a record that landed after the audit but before the query is counted; a record written after the query started is counted as late and does not fail; `lower_bound` ignores the run's own waiting lorries and counts teleports; a lower-bound plan is not picked as best; a second digest among the records fails; all runs invalid, and no record at all, still write `summary.json` (nulls, `seeds: 0`) and report `valid: 0`; `lower_bound` when a run has more vehicles waiting than its baseline; plans span conditions; render picks come from `spec.yaml` and skip baseline plans; byte-identical output twice |
+| `infra/test/asl.test.ts` | the template parses after substituting a test value for every `${…}` in it; `Mode` sends `publish_only` to `Audit`, a `variants_key` to `RunVariants` and anything else to `Expand`; `KpiQuery` builds its `ExecutionParameters` from `${KpiParameterCount}` and sets `QueryExecutionContext`; no top-level state reads `$states.input.study_id`; `Refused?` sends `$audit.refused` to `AnnounceRefused` and then a `Fail`, and anything else to `RegisterPartitions`; both Announce states write `valid_runs`, `invalid_runs` and `failed_runs`; every Task has `TimeoutSeconds` and a `Retry` with `JitterStrategy: FULL`; every Map has `MaxConcurrency`; the Distributed Map has `ToleratedFailurePercentage` and a `ResultWriter`; no top-level `Catch` reaches a `Fail`; both RunTask states set `PropagateTags` and pass only the two ids; neither RunTask state has `States.TaskFailed` in a `Retry`; the Spot state catches `States.ALL` into `AfterSpotFailure`, whose only way back to Spot tests `spot_interrupted` and the input's `spot_attempt` against `${SpotRetries}` and passes through `WaitBeforeSpot`; the child holds no variable; the file holds no account id, Region or account-bearing ARN |
+| `infra/test/jsonata.test.ts` | evaluates the template's own JSONata strings (read from the substituted file, so the JSON escaping is tested too) with the `jsonata` package. `<SpotInterrupted>` is true for `States.TaskFailed` with a `Cause` in the documented stopped-task shape and `StopCode: SpotInterruption`; false for `EssentialContainerExited`, for `States.Timeout`, and for a `Cause` that is not JSON. `WaitBeforeSpot` gives whole seconds in [1, 30 × 2^attempt] for attempts 0 and 1 over many draws. `AfterSpotFailure` stops sending work back to Spot at `${SpotRetries}`. `KpiQuery`'s parameters are N quoted copies of the study id, taken from the execution context while the state's input is RegisterPartitions' output. `Mode` routes the three execution inputs of D8 as §6 says, and sends `publish_only: "true"` (a string), `publish_only: false` and a study id outside M2's pattern to `BadInput`. Under repeated interruptions a child goes Spot, Spot, then on-demand. `KpiQuery`'s parameters stay a list with one placeholder. `Announce` turns a sample `$summary` into the detail of §6, with numeric counts and the right `status`, and `AnnounceRefused` turns a sample `$audit` into the same detail with `status: "refused"`. Step Functions' JSONata may differ from the package in detail, so this proves the expressions' logic and escaping, not the service |
 | `infra/test/workflow.test.ts` | the stack's `DefinitionSubstitutions` keys equal the `${…}` names in the template; the child's `TimeoutSeconds` equals `childTimeoutSeconds`; `${KpiParameterCount}` equals the number of `?` in `kpi.sql`; the names of the state machine, functions, topic and both rules (R8.6); the zero-valid rule matches `detail.valid_runs`; the role statements of §8 exactly; the Lambda roles; the log groups, their names and the logging level; both rules' patterns; the topic policy; M1's guardrails and tags; `MaxConcurrency` follows R5.2 (Spot on → the smaller of the two quotas; Spot off → the on-demand quota; each ÷ task vCPU; `maxConcurrency` caps both) |
 | `infra/test/compute.test.ts` | the session container's `SIMKIT_DEADLINE_S` equals `childTimeoutSeconds − deadlineMarginSeconds`, and is below `childTimeoutSeconds`; the world container (when configured) has no `SIMKIT_DEADLINE_S` |
 | `infra/test/app.test.ts` | M1's prefix check accepts `/aws/vendedlogs/states/sumo-sim-<stage>-` and nothing else new (OQ-21); a test proves `/aws/vendedlogs/states/other-project` still fails |
@@ -515,7 +518,7 @@ The golden studies use M2's golden inputs: region `golden`, network `v1`, site `
 2. `infra/scripts/upload-golden-inputs.sh dev` puts M2's golden network and both golden worlds into `inputs/net/golden/v1/`, `worlds/golden-w1/` and `worlds/golden-w1-overload/` (OQ-4).
 3. **First study.** `sim study start scenarios/studies/golden-m4.yaml`: `worlds: {dry: golden-w1}`, seeds 1–3, so 3 baseline runs. Expect `SUCCEEDED`, 3 valid runs (M2's evidence shows seed 1 valid on `golden-w1`; task 13 runs seeds 2 and 3 in the image and records theirs), six partitions, a results list under `studies/golden-m4/map-results/`, and `summary.json`. This study also confirms:
    - that Athena reads the registered partitions (OQ-13);
-   - that the KPI query runs (§7.2);
+   - that the KPI query runs (§7.2), and how many bytes it scanned (pruning to the study's partitions is not documented for a `?` predicate, §6);
    - how long a task takes from RunTask to running, and from SUMO's end to stopped, against the 300-second margin (§4.1). The child execution's history shows the task's timestamps.
 4. **Duplicate start:** run the same command again → the CLI reports the existing execution. No second execution is created, and `studies/golden-m4/spec.yaml` keeps a single object version (R7.1).
 5. **Repeated run:** with no deploy since step 3 (a new image would change `build.image_digest`), `sim study start scenarios/studies/golden-m4-twin.yaml`, the same spec under the study id `golden-m4-twin`. Its variant ids equal `golden-m4`'s. Each table's Parquet object for each variant is byte-identical across the two studies: the records' `tables.<t>.sha256` and `row_hash` match. The run records differ only in `study_id`, `variant.study_id`, `tables.<t>.key` and `timing` (R7.5). Both studies' `summary.json` pass the row checks, which shows each KPI query read only its own study (R6.8).
@@ -528,3 +531,73 @@ The golden studies use M2's golden inputs: region `golden`, network `v1`, site `
 7. **Zero-valid alarm:** `sim study start scenarios/studies/golden-m4-overload.yaml`: `worlds: {dry: golden-w1-overload}`, seeds `[1, 2, 3]`. M2's evidence shows those seeds invalid in this window (3.1% teleports, 82.3% backlog; M2 docs/50, task 5). So `study.completed` arrives with `valid_runs: 0` → the zero-valid email.
 8. **Spot (when `fargateSpot` is turned on).** `sim study start scenarios/studies/golden-m4-spot.yaml`, the redrive spec under its own id. As in step 6, the Map Run fails at the first failure, so some runs end ABORTED. Each failed child's history shows `RunOnSpot` → `AfterSpotFailure` → `RunOnDemand` with no wait (P12). This is the first time the Spot states' JSONata runs in AWS. An interruption cannot be forced, so `WaitBeforeSpot` first runs on a real one.
 9. Paste the outputs into `docs/60-evidence/m4-study-runner.md` through a follow-up PR.
+
+## 14. Checked before the build (4 Dec 2026)
+
+These checks ran before this spec went to its PR, with no AWS call. The build repeats the local ones in its own tests and evidence; the AWS-side ones stay post-merge checks (§13).
+
+**In the simulation image** (`simkit:ci` built from `main`, `docker run --network none`, a script in the scratchpad using M2's golden bundles):
+- `golden-m4`: seeds 1, 2 and 3 on `golden-w1` each exit 0 and are valid (113 inserted, 0 teleports, 0 backlog). So §13 step 3's 3 valid runs hold.
+- `golden-m4-redrive`: the three closure-on runs exit 2 with no record in about 0.2 s; the three closure-off runs exit 0, valid, in about 0.5 s. A closure-on run fails before the others finish, so the Map Run can fail while closure-off runs are still going (§13 step 6).
+- `golden-m4-twin`: the same variants under another study id give byte-identical Parquet files (`sha256` and `row_hash` equal). The records differ in exactly `study_id`, `variant.study_id`, `tables.<t>.key` and `timing`; `sumo.sumocfg_sha256` and `sumo.options` are equal (R7.5).
+- Every record's `tables.<t>.rows` equals its Parquet file's row count, and with SSM off no `conflicts` table is written (R6.7).
+- `tripinfo` on `golden-w1` seed 1: 113 rows, none with a null `vtype`, `depart_delay` or `time_loss`; 8 unfinished. The golden world's vehicle types are `lorry`, `probe_car` and `probe_lorry`, so every row counts as background. `stats` has `vehicles_waiting` and `teleports_total` (§7.2).
+- `golden-m4-overload`: seeds 1, 2 and 3 on `golden-w1-overload` are invalid (128 inserted, 3.125% teleports, 82.3% backlog), as §13 step 7 expects.
+
+**The JSONata**, evaluated with the `jsonata` package 2.3.1, written as JSON strings the way the template holds them, in two passes (the second after the documentation findings below):
+- The Spot `Catch` output: `spot_interrupted` is true for `States.TaskFailed` with `StopCode` or `stopCode` `SpotInterruption`. It is false for `EssentialContainerExited` (exit 7), `States.Timeout`, and `AmazonECS.Unknown` with no `Cause`, and the input's `spot_attempt` is kept.
+- `AfterSpotFailure` sends work back to Spot with no attempt yet and at attempt 1, and stops at 2. Under repeated interruptions the path is Spot, Spot, then on-demand.
+- `WaitBeforeSpot` gave whole seconds from 1 to 30 (no attempt yet) and 1 to 60 (attempt 1) over 5,000 draws each, and its output raises `spot_attempt` by one.
+- `Mode` routes start, rerun and publish inputs as §6 says. It sends to `BadInput`: `publish_only` as the string `"true"` or as `false`, a study id with a quote, an upper-case one, a missing one, and one of 65 characters. A 64-character id passes.
+- `KpiQuery`'s parameters: a one-element `$map` returned a single string, not a list, so the expression is wrapped in `[ ]`. Wrapped, it gives a list for one placeholder and six quoted copies for six, while the state's input is RegisterPartitions' output.
+- The `Announce` and `AnnounceRefused` details come out with numeric counts and the right `status`.
+
+Step Functions' JSONata may still differ from the package in detail. The first deploy and the Spot check (§13 step 8) are where that would show.
+
+**boto3 1.44.18** (M1's pin), offline with `Stubber`: `put_object` accepts `IfNoneMatch` (sent as `If-None-Match`). Answers of 412 `PreconditionFailed` and 409 `ConditionalRequestConflict` reach the caller as `ClientError` with those codes. An unknown parameter is refused, so the CLI tests do check the parameter names.
+
+**CDK 2.278.0:** `DockerImageAsset` reads `.dockerignore` from the build folder. With the keep-list of §5, `IgnoreStrategy.docker` keeps exactly the files that `docker build` sees (checked on a mock tree). CDK reads `.dockerignore` in every ignore mode, and `DOCKER` is the effective default in CDK v2; the workflow stack still sets `ignoreMode: IgnoreMode.DOCKER` explicitly. `DefinitionBody.fromFile` does not apply CDK's `queryLanguage` property, so the template file itself carries `"QueryLanguage": "JSONata"`, and holds no literal `${` other than its placeholders.
+
+**Against the AWS documentation** (Step Functions, ECS and Athena developer guides and API references, read on 4 Dec 2026):
+- Confirmed:
+  - `Catch` may use `Assign` and `Output` with `$states.errorOutput` and `$states.input`; a service integration's `Cause` is a JSON string.
+  - `Wait` accepts a JSONata integer from 0.
+  - Step Functions implements JSONata 2.0.6 and adds `$random`, `$parse`, `$partition`, `$range`, `$hash` and `$uuid`.
+  - `States.ALL` does not cover `States.Runtime` or `States.DataLimitExceeded`; `States.TaskFailed` matches everything except `States.Timeout`.
+  - `MaxAttempts` counts retries.
+  - `EventBridge.FailedEntry` is raised when an entry fails, and `Detail` may be an object.
+  - A Distributed Map Run fails when failures exceed `ToleratedFailurePercentage`, and its running STANDARD children end ABORTED. Redriving the parent redrives only unsuccessful children, resuming each at its failed state.
+  - Child ARNs are `…:execution:<stateMachine>/<mapRunLabel>:<name>`.
+  - The ECS stop codes include `SpotInterruption`, which also covers missing Spot capacity. Fargate's `stopTimeout` defaults to 30 s (2–120), and the Spot warning arrives as SIGTERM.
+  - SDK integration errors are `<Service>.<Exception>`.
+  - Athena's `ExecutionParameters` bind in order, need at least one item, and take a string literal with its quotes.
+- Not documented, so left to the first deploy:
+  - the key case of `StopCode` in a `runTask.sync` `Cause` (the match accepts both);
+  - the error names of a failing RunTask call other than `AmazonECS.Unknown`;
+  - the `.sync` Athena output's shape;
+  - whether `BatchCreatePartition` reports an existing partition per partition or for the whole call (both are handled);
+  - Distributed Map and JSONata in `ap-southeast-5` (OQ-15).
+- Changed by these findings:
+  - the child's attempt count moved from a variable into its state data;
+  - `AmazonECS.Unknown` was added to the RunTask retries, and `Lambda.ClientExecutionTimeoutException` to the Lambda retries;
+  - `Glue.AlreadyExistsException` is caught;
+  - `Mode` guards `publish_only` with `$exists`;
+  - the deadline is named as what ends a timed-out task.
+- Also confirmed:
+  - Athena's `ExecutionParameters` are positional and parsed as SQL text, with a string carrying its single quotes.
+  - `GetObject` and `HeadObject` on a missing key answer 404 with `s3:ListBucket` and 403 without it, and `ListObjectsV2`'s `Prefix` is what `s3:prefix` tests.
+  - `If-None-Match: *` gives 412 when the key exists, also on a versioned bucket (a delete marker counts as absent), and needs no extra permission. boto3 and botocore accept it from 1.35.2 (20 Aug 2024).
+  - EventBridge matches numbers by their text, so the zero-valid rule uses the numeric matcher.
+  - The Step Functions status events carry `status` and `stateMachineArn` as the failure rule reads them.
+  - A Map state's own `Retry` would start a new Map Run.
+- Not documented, so left to the first deploy:
+  - whether a `?` predicate prunes partitions (bytes scanned, §13 step 3);
+  - whether `GetObject` under a prefix-conditioned `ListBucket` answers 403 or 404 for a missing key (`exists()` lists first, so either works);
+  - the boto3 version in the Lambda base image.
+- Changed by these findings:
+  - `athena:GetDataCatalog` dropped;
+  - `Mode` validates the study id;
+  - `RunVariants` has no `Retry`;
+  - the zero-valid rule uses the numeric matcher;
+  - the 409 wording;
+  - OQ-25 raises the OpenX SerDe warning for M1's `runs` table.

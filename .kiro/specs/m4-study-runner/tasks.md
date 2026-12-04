@@ -3,7 +3,7 @@
 Stage 40 (plan, part 2). Execute in order, and run each task's verification before starting the next (AGENTS §6). Paste every verification's real output into `docs/60-evidence/m4-study-runner.md`; record deviations, with reasons, in `docs/50-implementations/m4-study-runner.md`.
 
 Conventions:
-- **Start condition:** M1 and M2 are merged (PRs #6–#10), and so is this spec's PR (AGENTS §2). Before task 1, read the merged spec PRs' review comments; an answer to any OQ changes the task it names. Then check `AGENTS.md`, `.kiro/steering/` and `docs/20-specs/` for the rule text of P1–P12, and record in docs/50 which proposals they carry and which rest on the approval in requirements › Ahmad's decisions.
+- **Start condition:** M1 and M2 are merged (PRs #6–#10), and so is this spec's PR (AGENTS §2). Before task 1, read the merged spec PRs' review comments; an answer to any OQ changes the task it names. Then check `AGENTS.md`, `.kiro/steering/` and `docs/20-specs/` for the rule text of P1–P13, and record in docs/50 which proposals they carry and which rest on the approval in requirements › Ahmad's decisions.
 - Commands run from the repository root in a POSIX shell. `sim/tools/host_checks.sh` runs CI's simkit steps in `python:3.12-slim`; task 6 adds `lambdas/checks.sh` for CI's "Lambda and CLI tests" step. `infra/scripts/ci-local.sh` runs CI's CDK step with no network and no credentials.
 - No task calls AWS. `cdk synth` runs only through `ci-local.sh`.
 - **Flagged** tasks are the ones this plan is least sure of. Stop and ask whenever reality departs from `design.md`.
@@ -100,7 +100,7 @@ Conventions:
   - AGENTS §7 holds (`TimeoutSeconds` and full-jitter `Retry` on every Task; `MaxConcurrency` on every Map; `ToleratedFailurePercentage` and a `ResultWriter` on the Distributed Map);
   - no top-level `Catch` reaches a `Fail`;
   - both RunTask states set `PropagateTags` and pass only the two ids, and neither has `States.TaskFailed` in a `Retry`;
-  - the Spot state catches `States.ALL` into `AfterSpotFailure`, and `RunOnDemand` has no `Catch`; its only way back to Spot tests `SpotInterruption` and `$spotAttempt < ${SpotRetries}` and passes through `WaitBeforeSpot`; everything else goes to `RunOnDemand` (P12);
+  - the Spot state catches `States.ALL` into `AfterSpotFailure`, and `RunOnDemand` has no `Catch`; its only way back to Spot tests `spot_interrupted` and the input's `spot_attempt` against `${SpotRetries}` and passes through `WaitBeforeSpot`; everything else goes to `RunOnDemand` (P12);
   - the file holds no account id, no Region and no ARN with an account in it;
   - `Mode` sends `publish_only` to `Audit`, a `variants_key` to `RunVariants`, and anything else to `Expand`;
   - `KpiQuery` builds its `ExecutionParameters` from `${KpiParameterCount}`.
@@ -113,7 +113,7 @@ Conventions:
 - **Flag:**
   - JSONata field forms in a Distributed Map (`ItemReader`, `ItemSelector`, `ResultWriter`) and `batchCreatePartition`'s argument shape are written from the documentation, not run. If the CDK synthesis in task 11 or the first deploy rejects a field, record it and stop and ask.
   - The `ResultWriter` prefix `studies/<id>/map-results/` relies on P6, and the Spot-retry loop on P12, both approved by Ahmad on 4 Dec 2026 (requirements › Ahmad's decisions). Cite that approval in docs/50.
-  - Where the stop code sits in the error (`Cause` with `StopCode`), JSONata's `$random()` and `Assign` in `Catch` and `Wait` are written from the documentation, not run. If the CDK validator or the first deploy rejects one, record it and stop and ask.
+  - The key case of the stop code in `Cause`, and `$merge`, `$random()` and `Output` in `Catch` and `Wait`, follow the documentation (design §14) but have not run in AWS. If the CDK validator or the first deploy rejects one, record it and stop and ask.
 
 ### 10. Config additions
 - **Action:** `workflow` (with `deadlineMarginSeconds` and `maxConcurrency`, default `null`) and `alerts` blocks in `lib/config.ts` (type, validation, defaults as design §8; `childTimeoutSeconds` 120–86,400) and in `config/dev.json` and the test fixture. Add `runDeadlineSeconds(config)`. A test proves `childTimeoutSeconds` 119 is refused, that 120 accepts a margin of 60, and that `alerts.email` and `budget.email` both null are refused.
@@ -124,7 +124,7 @@ Conventions:
 
 ### 11. Workflow stack — *flagged*
 - **Action:**
-  - `infra/lib/workflow-stack.ts` as design §8: state machine, roles, the two `DockerImageFunction`s, log groups, topic, two rules and outputs. Wire it into `lib/app.ts`.
+  - `infra/lib/workflow-stack.ts` as design §8: state machine, roles, the two `DockerImageFunction`s (with `ignoreMode: IgnoreMode.DOCKER`, design §14), log groups, topic, two rules and outputs. Wire it into `lib/app.ts`.
   - `infra/lib/compute-stack.ts`: the session container gets `SIMKIT_DEADLINE_S` = `runDeadlineSeconds(config)`; the world container does not (design §4.1). `compute.test.ts` asserts both.
   - The stack counts the `?` in `kpi.sql` and passes it as `${KpiParameterCount}`.
   - `workflow.test.ts` asserts that the stack's `DefinitionSubstitutions` keys equal the template's `${…}` names, the role statements exactly, the rules' patterns (the zero-valid rule on `detail.valid_runs`), logging, the resource and log group names (R8.6), the child's `TimeoutSeconds`, `${KpiParameterCount}`, and `MaxConcurrency` per R5.2: the smaller of the two quotas while Spot is on, the on-demand quota while it is off, each ÷ task vCPU, capped by `maxConcurrency`.
@@ -135,6 +135,7 @@ Conventions:
 - **Requirements:** R3.5, R5.2, R5.3, R6.8, R8.3–R8.6, R9.1, R9.2, R11.3
 - **Flag:**
   - The `app.test.ts` allowance changes an M1 test. Ahmad approved it on 4 Dec 2026 (P8; requirements › Ahmad's decisions). Make exactly the allowance design §12 describes, and cite the approval in docs/50. P10 (`/sumo-sim/<stage>/` log groups) needs no test change: M1's prefix check already accepts that form (OQ-21).
+  - The state machine role's statements beyond aws.md's list rest on P13, approved by Ahmad on 4 Dec 2026; cite it in docs/50.
   - Adding `SIMKIT_DEADLINE_S` changes M1's session task definition, so the next deploy registers a new revision. Record it in docs/50.
   - The image assets build from the repository root through the root `.dockerignore` (design §5); record each asset's staged file list and size, and check that they match the local builds of tasks 6 and 7.
   - If CDK's validator reports a resource type missing in the stage Region (as it did for Budgets in M1), stop and ask.
@@ -153,11 +154,11 @@ Conventions:
     - that `golden-m4` and `golden-m4-twin` give the same variant ids;
     - that `golden-m4-spot` equals `golden-m4-redrive` apart from its study id;
     - that the overload study uses seeds 1, 2 and 3.
-  - Run `golden-m4`'s three variants in the image against the local golden store (`sim/tools/golden_store.sh`, `simkit expand --out` for the variant list, then `simkit run --store file://…` per variant), and paste each record's `quality_gate.valid` into docs/60. M2 showed seed 1 valid on `golden-w1`; if seed 2 or 3 is invalid, stop and ask, since design §13 step 3 expects 3 valid runs.
+  - Write `sim/tools/check_golden_m4.sh`: it builds a local store with `sim/tools/golden_store.sh`, expands `golden-m4.yaml` and `golden-m4-redrive.yaml` with `simkit expand --out`, runs every variant in the image with `simkit run --store file://…`, and prints each run's exit code and `quality_gate.valid`. Expect `golden-m4`'s three runs valid and the redrive study's closure-on runs exit 2 (design §14 ran the same checks before the build). If they differ, stop and ask.
   - Write `infra/scripts/upload-golden-inputs.sh` (header: agents never run it; `set -euo pipefail`; the bucket from the data stack's output). It builds the golden store with `sim/tools/golden_store.sh`, then copies `inputs/` and `worlds/` only, refusing to overwrite an existing key.
-- **Files:** `scenarios/studies/golden-m4*.yaml`, `sim/tests/unit/test_golden_studies.py`, `infra/scripts/upload-golden-inputs.sh`
+- **Files:** `scenarios/studies/golden-m4*.yaml`, `sim/tests/unit/test_golden_studies.py`, `sim/tools/check_golden_m4.sh`, `infra/scripts/upload-golden-inputs.sh`
 - **Depends on:** 5
-- **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_golden_studies.py -vv && bash -n infra/scripts/upload-golden-inputs.sh`, then the three local runs above
+- **Verify:** `bash sim/tools/host_checks.sh sim/tests/unit/test_golden_studies.py -vv && bash -n infra/scripts/upload-golden-inputs.sh && bash sim/tools/check_golden_m4.sh`
 - **Requirements:** OQ-4; design §13
 
 ### 14. CI-equivalent run, completion report, evidence, build PR
@@ -165,7 +166,7 @@ Conventions:
   - Run every CI step locally: `sim/tools/host_checks.sh`, the golden step in the image, `lambdas/checks.sh` for each Lambda and `cli`, and `infra/scripts/ci-local.sh`.
   - Write `docs/50-implementations/m4-study-runner.md`: deviations, each OQ as answered or default shipped, image sizes, and design §13 as the post-merge checklist.
   - Write `docs/60-evidence/m4-study-runner.md`, with every verification's real output and each command echoed.
-  - Open the build PR. List every proposed change (P1–P12) with Ahmad's approval of 4 Dec 2026, state "No SUMO options changed", and say that the done-when checks run after the merge. Tick AGENTS §12 item by item, including "CI green, nothing weakened" and "no hard-coded Region, account or ARN".
+  - Open the build PR. List every proposed change (P1–P13) with Ahmad's approval of 4 Dec 2026, state "No SUMO options changed", and say that the done-when checks run after the merge. Tick AGENTS §12 item by item, including "CI green, nothing weakened" and "no hard-coded Region, account or ARN".
 - **Files:** `docs/50-implementations/m4-study-runner.md`, `docs/60-evidence/m4-study-runner.md`
 - **Depends on:** 1–13
 - **Verify:** `bash sim/tools/host_checks.sh && docker build -t simkit:ci sim && docker run --rm --network none simkit:ci pytest -m golden -q && bash lambdas/checks.sh lambdas/expand lambdas/summary cli && bash infra/scripts/ci-local.sh`
