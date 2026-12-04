@@ -224,6 +224,16 @@ Needs attention (AGENTS §6.3). These are Ahmad's calls; nothing below was chang
 3. **Two run-record fields are optional under `schema_version: 1`** (deviation 17). A missing `sumo.ssm_results` validates, and `null` in `inputs.world.departures_before_begin` cannot say whether the count was not computed or could not be counted (a probability flow). The alternative is to make both required and bump to `schema_version: 2`.
 4. **Exit 5 on a skipped vehicle stops a whole sweep** (deviation 20) if a hook writes an unsorted file for every variant: retries repeat the same failure, and the map's tolerated failure percentage is exceeded. Keep exit 5, which makes M4b and M5b sort their files, or mark such a run invalid through the gate instead?
 
+## Follow-up after M1: run records on one line
+
+M1 (PR #9) defines the Glue table `runs` over `runs/study_id=<id>/<variant_id>.json`, read with the OpenX JSON SerDe, as Ahmad decided for OQ-6. That SerDe reads one JSON object per line, but `record.to_json` wrote the record indented (`model_dump_json(indent=2)`), across 188 lines for the golden run. Athena queries on `runs` would therefore fail. Ahmad chose to keep OpenX and fix M2 (M1 docs/50, Needs attention 1).
+
+- **Change.** `record.to_json` now writes the record compactly, on one line, followed by a newline (`model_dump_json()`). The content, the key order, the schema (`schema_version: 1`) and the S3 key are unchanged. JSON escapes newlines inside string values, so a record always takes exactly one line.
+- **Not a deviation.** Design §8 sets the record's fields, not its formatting (its example is formatted for reading). Every reader in simkit and its tests parses the whole file with `json.loads`, so none depended on the indentation.
+- **Test.** `test_record_is_one_json_object_on_one_line`: a run's record file ends in its only newline and parses back to the same record. A record whose `integrity_warnings` holds a string with a newline still takes one line. With the old `indent=2` restored, the test fails (188 newlines); docs/60.
+- **Checks.** CI's host step (ruff and 195 unit tests) and its golden step (9 golden tests in the image, `--network none`) pass; docs/60.
+- **Records already written** by earlier builds keep the old format. None exist in S3: nothing has been deployed yet.
+
 ## Deviations
 
 | # | Task | Plan | What was done | Why |

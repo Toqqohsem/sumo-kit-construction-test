@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from conftest import golden_variant, make_golden_store
 
-from simkit import cli
+from simkit import cli, record
 from simkit.models import RunRecord
 
 CONFIGS = Path(__file__).resolve().parents[1] / "golden" / "configs"
@@ -55,6 +55,18 @@ def test_record_contents(tmp_path, fake_sumo):
     assert rec["tables"]["tripinfo"]["rows"] == 113
     statuses = {c["name"]: c["status"] for c in rec["quality_gate"]["checks"]}
     assert rec["quality_gate"]["valid"] and statuses["cut_boundary"] == "not_evaluated"
+
+
+def test_record_is_one_json_object_on_one_line(tmp_path, fake_sumo):
+    """M1's `runs` table reads records with the OpenX JSON SerDe: one object per line."""
+    root, vid, rec = run_once(tmp_path, "line", fake_sumo)
+    raw = (root / f"runs/study_id=golden/{vid}.json").read_bytes()
+    assert raw.endswith(b"\n") and raw.count(b"\n") == 1
+    assert RunRecord.model_validate_json(raw) == RunRecord.model_validate(rec)
+    # A newline inside a string value is escaped, so the record still takes one line.
+    tricky = RunRecord.model_validate({**rec, "integrity_warnings": ["first line\nsecond line"]})
+    out = record.to_json(tricky)
+    assert out.count(b"\n") == 1 and RunRecord.model_validate_json(out) == tricky
 
 
 def test_override_config_is_marked(tmp_path, fake_sumo):

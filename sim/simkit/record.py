@@ -103,7 +103,13 @@ def build(
 
 
 def to_json(record: RunRecord) -> bytes:
-    return (record.model_dump_json(indent=2) + "\n").encode("utf-8")
+    """One compact JSON object on one line, then a newline.
+
+    Athena reads `runs/` through the OpenX JSON SerDe (M1's `runs` table), which takes one record per
+    line; an indented record fails the query. JSON escapes newlines inside strings, so the only newline
+    in the output is the last byte.
+    """
+    return (record.model_dump_json() + "\n").encode("utf-8")
 
 
 def write(store: Store, record: RunRecord) -> str:
