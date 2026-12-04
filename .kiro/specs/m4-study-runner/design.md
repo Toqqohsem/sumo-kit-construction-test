@@ -147,11 +147,12 @@ class S3Store:
   - If the deadline has passed before SUMO starts, simkit exits **7** without starting SUMO.
   - If it passes while SUMO runs, simkit stops SUMO (the bounded stop below), writes no table and no record, and exits **7** (`DeadlineReached`, class `deadline`, "retry helps: rarely").
   - Once SUMO has exited, the deadline no longer applies. The tables and the record are uploaded, record last, so a finished simulation is never thrown away because its uploads were late.
-- **Bounded stop (R3.6).** M2's runner sends SUMO SIGTERM and then waits with no time limit (`runner.py`, `on_term`). M4 bounds it: SIGTERM, then SIGKILL if SUMO has not exited within 20 s. The same stop serves SIGTERM from ECS (a Spot interruption; ECS's default stop timeout is 30 s) and the deadline. The 20 s is a process-stop setting, not traffic data.
+- **Bounded stop (R3.6).** M2's runner sends SUMO SIGTERM and then waits with no time limit (`runner.py`, `on_term`). M4 bounds it: SIGTERM, then SIGKILL if SUMO has not exited within 20 s. The same stop serves SIGTERM from ECS (a Spot interruption) and the deadline. ECS sends SIGKILL itself after the container's stop timeout, 30 s by default according to the ECS task definition documentation (not checked here); 20 s stays under it. The 20 s is a process-stop setting, not traffic data (OQ-23).
 - **After exit 7.** A run stopped at its deadline leaves only its work folder behind; its keys in the bucket are untouched.
-- **Tables without a record.** A SIGTERM during the uploads (a Spot interruption) can still leave some tables with no record, as in M2. Every reader goes through the run records: the audit counts records (§5.2), and `kpi.sql` takes its rows from `runs` (§7.2), so such tables never reach the KPIs. A later attempt overwrites them with the same bytes (AGENTS §4).
+- **Tables without a record.** A SIGTERM during the uploads (a Spot interruption) can still leave some tables with no record, as in M2. Every reader goes through the run records: the audit counts records (§5.2), and `kpi.sql` takes its rows from `runs` (§7.2), so such tables never reach the KPIs. A later attempt overwrites them with the same bytes (AGENTS §4). An ad-hoc Athena query that reads a table without joining `runs` can still see them.
+- **Renders.** M7's re-runs use the session task definition, so the deadline applies to them too. M7's spec decides whether renders need a longer one.
 - **The margin.** It covers what happens outside simkit's clock but inside the state's: task placement, the image pull, the uploads, and the container's stop (SUMO's part bounded at 20 s). So the task normally ends, and Step Functions sees `States.TaskFailed`, before the state's own timeout.
-- **The backstop.** If start, uploads and stop take longer than the margin, the state's timeout fires first. The on-demand attempt can then start while the Spot task is still stopping. Both write the same keys with the same bytes (AGENTS §4), so the overlap costs Fargate time, not correctness. Nobody has measured a task's start in the account yet: the first golden study records it (§13), and the fix is a larger margin.
+- **The backstop.** If start, uploads and stop take longer than the margin, the state's timeout fires first. The on-demand attempt can then start while the Spot task is still stopping. Both write the same tables with the same bytes (AGENTS §4, R7.5). Their run records differ only in `timing`, and whichever lands last stays, so the overlap costs Fargate time, not correctness. Nobody has measured a task's start in the account yet: the first golden study records it (§13), and the fix is a larger margin.
 - **Runs that need longer.** A run that needs between N and 7,200 s of simkit time, which the 2-hour timeout alone would have let finish, now fails at its deadline. The response is a larger `childTimeoutSeconds` (§10).
 
 ## 5. Lambdas (R4, R6; OQ-1)
@@ -178,6 +179,7 @@ Input `{"study_id", "spec_key"}`. Output `{"variants_key", "runs", "baselines"}`
 
 **`summarize`** — input `{"study_id", "query_execution_id", "audit": {...}}` (the whole study, D3):
 - read the KPI rows (`athena:GetQueryResults`, paginated), one row per `variant_id` (§7.2);
+- check the rows: as many KPI rows as completed runs, and each run's `rows_<table>` equal to its record's `tables.<table>.rows` (0 for a table the record does not list). Any mismatch fails `summarize`, naming the run and the table (R6.7);
 - join each run to its record's `variant` to get plan, condition, closures, seed and the baseline flag;
 - extra delay (OQ-8) = background `time_loss_s` minus that of the baseline with the same condition, closures and seed. When that baseline is invalid or has no record, the run's extra delay is null, with the reason, and it is left out of the medians and counted (R6.5);
 - per plan and condition: each KPI's median and spread (min to max) across the valid runs' seeds; "cannot tell apart" between two plans on a KPI when the gap between medians is not larger than the wider spread (OQ-6);
@@ -222,7 +224,7 @@ Both actions are pure functions of what they read: same inputs, same bytes out (
   "Retry": [
     {"ErrorEquals": ["ECS.AmazonECSException", "ECS.ServerException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2, "JitterStrategy": "FULL"}
   ],
-  "Catch": [{"ErrorEquals": ["States.TaskFailed", "States.Timeout", "ECS.AmazonECSException"],
+  "Catch": [{"ErrorEquals": ["States.ALL"],
              "Output": "{% $states.input %}",
              "Assign": {"spotInterrupted": "{% <SpotInterrupted, below> %}"},
              "Next": "AfterSpotFailure"}],
@@ -254,9 +256,11 @@ $states.errorOutput.Error = "States.TaskFailed"
   - the run's own error (exit 1, 2, 3, 5);
   - its deadline (exit 7);
   - a task that failed to start;
-  - a RunTask call that still fails after its retries (`ECS.AmazonECSException`), which may be how ECS reports missing Spot capacity: not confirmed, since Spot is off in `dev`;
-  - a Spot timeout (`States.Timeout`).
-- **The `Catch`.** It keeps the state's input (`Output`), so `RunOnDemand` and a second `RunOnSpot` read the same two ids.
+  - a RunTask call that still fails after its retries (`ECS.AmazonECSException`, `ECS.ServerException`), which may be how ECS reports missing Spot capacity: not confirmed, since Spot is off in `dev`;
+  - a Spot timeout (`States.Timeout`);
+  - any other error the Spot state raises.
+- **The `Catch`.** It catches `States.ALL`, so no Spot failure can end the child without its on-demand attempt (R5.3). It keeps the state's input (`Output`), so `RunOnDemand` and a second `RunOnSpot` read the same two ids.
+- **Redrive.** Only `RunOnDemand` can fail a child: the Spot state catches everything, and the `Pass`, `Choice` and `Wait` states raise nothing of their own unless their JSONata is wrong, which the first deploy and the redrive check would show. So a redrive either resumes a failed child at `RunOnDemand`, which reads only its input, or starts it again at the `Pass` that sets `spotAttempt`. Neither path reads an unset variable.
 - **Retries of the API call.** `RunOnSpot` and `RunOnDemand` retry only ECS API errors, that is the RunTask call itself, with full jitter (R8.2). `States.TaskFailed` is never in a `Retry`, because `Retry` cannot tell an interruption from the run's own failure.
 - **`RunOnDemand`.** It is the same Task with `FARGATE` and no `Catch`. The run gets one on-demand attempt, and a failure or timeout there fails the child.
 - **Not yet run.** Where the stop code sits in the error is written from the Step Functions and ECS documentation: `Cause` is the stopped task as JSON, with `StopCode`. The redrive check (§13) looks at a failed run's `Cause` and confirms `StopCode` is there (`EssentialContainerExited`). An interruption cannot be forced, so the `SpotInterruption` branch is first seen in a real one. A `Cause` that is not JSON, or has no stop code, counts as "not interrupted" and goes to on-demand: the safe side.
@@ -289,8 +293,11 @@ One row per `variant_id` of the study, from the `sumo_sim` tables (Trino SQL, `s
 | `delivery_trips`, `delivery_median_duration_s`, `delivery_p90_duration_s`, `delivery_waiting_s` | —, s, s, s | `tripinfo` rows whose `vtype` starts with `delivery.`; `approx_percentile`. Null until M5b (OQ-5) |
 | `max_gate_queue_m` | m | `max(max_jam_length_in_meters)` over `gate_queue` (FS: longest queue on the gate approach) |
 | `teleports`, `vehicles_inserted`, `vehicles_waiting` | — | `stats` |
+| `rows_tripinfo`, `rows_edgedata`, `rows_gate_queue`, `rows_stats`, `rows_conflicts` | — | `count(*)` of each table for the variant, 0 when it has none (R6.7) |
 
 Its rows are the study's run records. Each table is aggregated per `variant_id` in a subquery and left-joined to `runs` on `variant_id`. A table written without a record, for example by a run stopped during its uploads (§4.1), never reaches the KPIs.
+
+With a left join, a table whose partition was never registered would show up as NULL KPIs, not as missing rows, so the row count alone would not catch it. The `rows_<table>` columns close that gap. `summarize` compares each one with the run record's `tables.<table>.rows`, and a table the record does not list (for example `conflicts` with SSM off) must count 0. A mismatch fails `summarize`, naming the run and the table (R6.7). The same check catches a Parquet file whose rows Athena reads differently from what simkit wrote (AGENTS §9).
 
 The query computes per-run aggregates only. Joining a run to its baseline, grouping by plan and the seed statistics happen in the summary Lambda, where tests can reach them.
 
@@ -383,7 +390,7 @@ sim --stage dev study rerun-failed <study_id>
 - Config comes from `infra/config/<stage>.json` (Region, account); resource names from the stack outputs (`describe-stacks`; R10.2).
 - **start.**
   - If `studies/<id>/spec.yaml` exists with other bytes, refuse (R7.2). With the same bytes, carry on without uploading it again: the bucket is versioned, so an upload would add a version (R7.1).
-  - If it does not exist, upload it with a conditional write (`put_object(..., IfNoneMatch="*")`). When two starts race, S3 lets one write and answers the other `412 Precondition Failed`. The loser reads the stored spec and goes back to the step above, so the key gets one version (R7.1). Conditional writes are written from the S3 documentation: the first golden study's start sends one, so a bucket that rejects the header fails there, visibly.
+  - If it does not exist, upload it with a conditional write (`put_object(..., IfNoneMatch="*")`). When two starts race, S3 lets one write and answers the other `412 Precondition Failed`. The loser reads the stored spec and goes back to the step above, so the key gets one version (R7.1). S3 can also answer `409 ConditionalRequestConflict` while another conditional write to the key is in flight. The CLI retries the upload up to 3 times after a short jittered wait, then handles 412 or success as above. If it still gets 409, it stops and says so (exit non-zero). Conditional writes are written from the S3 documentation: the first golden study's start sends one, so a bucket that rejects the header fails there, visibly. The `IfNoneMatch` parameter needs a boto3 that knows it; the CLI test calls `put_object` through `Stubber`, which validates parameters against the pinned boto3's service model.
   - If an execution named `<id>` exists, report it: running, or closed with its status (R7.1). Step Functions returns the existing execution for the same name and input while it runs.
 - **rerun-failed.** It refuses a study with nothing to re-run. N is the smallest free suffix. The new execution's audit and summary still cover the whole study (D3).
 - Tests stub `stepfunctions`, `s3` and `cloudformation` with `botocore.stub.Stubber`.
@@ -404,13 +411,15 @@ sim --stage dev study rerun-failed <study_id>
 | Two image digests, or an override config | Audit | `refused` event, execution FAILED; alert | new study id |
 | Partition creation error other than "already exists" | RegisterPartitions | execution FAILED | redrive after fixing |
 | KPI query fails | KpiQuery | execution FAILED; alert | redrive |
+| Fewer KPI rows than completed runs, or a table's row count differs from its run record (R6.7) | Summarize | execution FAILED; alert | check the partition and the Parquet file named in the error, then redrive |
 | Zero valid runs | Announce | zero-valid alert (the execution succeeds) | look at the quality gate in the run records |
 | Same study started twice | CLI / Step Functions | the running execution is reported; no second one | none |
 | Distributed Map or Lambda images unsupported in the Region | first deploy | stack fails | OQ-15 |
 
 ## 11. Silent failures that apply here (AGENTS §9)
 
-- **An unregistered partition returns zero rows.** RegisterPartitions runs before the KPI query, and the summary compares the KPI rows with the audit's `completed` count: a mismatch fails `summarize` ("N completed runs, M KPI rows").
+- **An unregistered partition returns zero rows.** RegisterPartitions runs before the KPI query, and `summarize` checks two things. A missing `runs` partition gives fewer KPI rows than completed runs ("N completed runs, M KPI rows"). A missing table partition gives `rows_<table>` = 0 against the record's count. Either fails `summarize` (R6.7).
+- **Parquet output is experimental.** The same per-table check compares what Athena reads with what simkit wrote (R6.7).
 - **Step Functions log delivery is best effort.** The audit reads the run records, not the logs.
 - **Insertion backlog and teleports.** Invalid runs are counted and left out of the KPIs (R6.5), never averaged in.
 - **New in M4:**
@@ -429,12 +438,12 @@ sim --stage dev study rerun-failed <study_id>
 | `sim/tests/unit/test_deadline.py` | with a fake SUMO that sleeps, `--deadline-s 2` stops it, writes no table or record, and exits 7; `SIMKIT_DEADLINE_S` does the same without the flag; a deadline already passed before SUMO starts exits 7 without starting it; a deadline that passes after SUMO has exited still uploads every table and the record (exit 0); a fake SUMO that ignores SIGTERM is killed after the grace period (shortened by the test); with neither flag nor variable the run completes (§4.1) |
 | `sim/tests/unit/test_import_light.py` | `simkit.study`, `simkit.summary` and `simkit.ids` import with `pyarrow` and `sumolib` blocked |
 | `lambdas/expand/tests/` | recorded specs (valid, invalid field, over the cap, missing world, changed spec) against an in-memory S3 fake |
-| `lambdas/summary/tests/` | `audit` on recorded run records (two digests, an override, missing records); `summarize` on a recorded KPI result: baseline join, medians, spreads, cannot-tell-apart, render picks, the row-count check; byte-identical output twice |
-| `infra/test/asl.test.ts` | the template parses after substitution; every placeholder is supplied by the stack and every supplied one is used; every Task has `TimeoutSeconds` and a `Retry` with `JitterStrategy: FULL`; every Map has `MaxConcurrency`; the Distributed Map has `ToleratedFailurePercentage` and a `ResultWriter`; no top-level `Catch` reaches a `Fail`; both RunTask states set `PropagateTags` and pass only the two ids; neither RunTask state has `States.TaskFailed` in a `Retry`; the Spot state catches `States.TaskFailed`, `States.Timeout` and `ECS.AmazonECSException` into `AfterSpotFailure`, whose only way back to Spot tests `SpotInterruption` and `$spotAttempt < ${SpotRetries}` and passes through `WaitBeforeSpot`; the file holds no account id, Region or account-bearing ARN |
+| `lambdas/summary/tests/` | `audit` on recorded run records (two digests, an override, missing records); `summarize` on a recorded KPI result: baseline join, medians, spreads, cannot-tell-apart, render picks; the row-count checks (fewer KPI rows than completed runs; a `rows_<table>` of 0 against a record count above 0; a `conflicts` count above 0 for a record without `conflicts`); byte-identical output twice |
+| `infra/test/asl.test.ts` | the template parses after substitution; every placeholder is supplied by the stack and every supplied one is used; every Task has `TimeoutSeconds` and a `Retry` with `JitterStrategy: FULL`; every Map has `MaxConcurrency`; the Distributed Map has `ToleratedFailurePercentage` and a `ResultWriter`; no top-level `Catch` reaches a `Fail`; both RunTask states set `PropagateTags` and pass only the two ids; neither RunTask state has `States.TaskFailed` in a `Retry`; the Spot state catches `States.ALL` into `AfterSpotFailure`, whose only way back to Spot tests `SpotInterruption` and `$spotAttempt < ${SpotRetries}` and passes through `WaitBeforeSpot`; the file holds no account id, Region or account-bearing ARN |
 | `infra/test/workflow.test.ts` | the child's `TimeoutSeconds` equals `childTimeoutSeconds`; the role statements of §8 exactly; the Lambda roles; the log groups, their names and the logging level; both rules' patterns; the topic policy; M1's guardrails and tags; `MaxConcurrency` follows R5.2 (Spot on → the smaller of the two quotas; Spot off → the on-demand quota; each ÷ task vCPU; `maxConcurrency` caps both) |
 | `infra/test/compute.test.ts` | the session container's `SIMKIT_DEADLINE_S` equals `childTimeoutSeconds − deadlineMarginSeconds`, and is below `childTimeoutSeconds`; the world container (when configured) has no `SIMKIT_DEADLINE_S` |
 | `infra/test/app.test.ts` | M1's prefix check accepts `/aws/vendedlogs/states/sumo-sim-<stage>-` and nothing else new (OQ-21); a test proves `/aws/vendedlogs/states/other-project` still fails |
-| `cli/tests/` | start (new, same spec, changed spec, already running, closed, and a conditional upload answered 412 then read back as the same spec), status, rerun-failed (`-a2`, `-a3`, nothing to re-run), with `Stubber` |
+| `cli/tests/` | start (new, same spec, changed spec, already running, closed, a conditional upload answered 412 then read back as the same spec, one answered 409 then accepted, and one answered 409 four times), status, rerun-failed (`-a2`, `-a3`, nothing to re-run), with `Stubber` |
 
 Nothing in M4 runs Athena SQL locally; `kpi.sql` is first exercised by the golden study after the merge (§13).
 
