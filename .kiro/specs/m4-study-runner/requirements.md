@@ -2,7 +2,7 @@
 
 Stage 30 (scoped spec). Written from the approved full spec (doc rev 113, 3 Dec 2026), `AGENTS.md`, both steering files, and the merged M1 and M2 builds (PRs #6–#10). "FS › X" cites a full-spec section by name, and "FS silent" marks a requirement the full spec does not address; "aws.md › X" and "sumo.md › X" cite a steering section; "M1 …" and "M2 …" cite the merged module specs and completion reports.
 
-Revised after the Kiro review of PR #11 (see "Changes after the review" at the end), and again with Ahmad's decisions of 4 Dec 2026 (see "Ahmad's decisions").
+Revised after the Kiro review of PR #11 (see "Changes after the review" at the end), again with Ahmad's decisions of 4 Dec 2026 (see "Ahmad's decisions"), and after the Kiro review of PR #13 (see "Changes after the review of PR #13").
 
 ## Scope
 
@@ -67,7 +67,8 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 - **R3.2** The S3 store shall take its Region from `AWS_REGION` and its credentials from the task role, and hold no account, Region or bucket literal. *FS › Architecture, Delivery row; AGENTS §10*
 - **R3.3** If a key is absent, the S3 store shall report it as missing input; if access is denied, it shall report "access denied" for that key, with a different error class and message from "missing", so a permission fault is not mistaken for a missing input. Both exit 3 (input not readable). *FS silent; M2 design §11; M1 design §7*
 - **R3.4** If a write fails after the store's retries, then `simkit run` shall exit 6. *FS silent; M2 design §11*
-- **R3.5** When `simkit run` is given `--deadline-s N`, and N seconds pass after it starts, it shall stop SUMO as it does on SIGTERM, write nothing further, and exit 7 ("deadline"). *FS › How a study runs, step 2 (2-hour timeout); FS silent on how the task ends; Ahmad, 4 Dec 2026*
+- **R3.5** When `simkit run` has a deadline of N seconds (`--deadline-s N`, or `SIMKIT_DEADLINE_S` without the flag), and N seconds pass after it starts before SUMO has exited, it shall stop SUMO (R3.6), write no table and no record, and exit 7 ("deadline"). Once SUMO has exited, the deadline shall no longer apply. *FS › How a study runs, step 2 (2-hour timeout); FS silent on how the task ends; Ahmad, 4 Dec 2026*
+- **R3.6** When simkit stops SUMO, on SIGTERM or at its deadline, it shall send SUMO SIGTERM and, if SUMO has not exited within 20 seconds, SIGKILL. *FS silent; M2 design §11 (SIGTERM, exit 143); Kiro review of PR #13 (M2's runner waits with no limit)*
 
 ### R4 Expand step (Lambda)
 
@@ -78,10 +79,10 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 ### R5 Running the variants
 
 - **R5.1** The state machine shall run every line of its variant list in a Distributed Map with `STANDARD` child workflows, reading the items straight from S3 and writing the map's results list to S3. *FS › How a study runs, step 2 ("the results list goes to S3"); aws.md › Workflows*
-- **R5.2** The map's `MaxConcurrency` shall be the smaller of the Fargate Spot and on-demand vCPU quotas divided by the session task's vCPU (the on-demand quota alone while `fargateSpot` is false), so every on-demand fallback fits. It shall be capped by `workflow.maxConcurrency` when config sets it, and never be a literal. Its `ToleratedFailurePercentage` shall be set explicitly (5 in `dev`). *FS › How a study runs, step 2 (formula changed by P11); aws.md › Cost guards; OQ-19; Ahmad, 4 Dec 2026*
-- **R5.3** Each child shall start the session task on `FARGATE_SPOT` with two retries (exponential backoff, full jitter) and a 2-hour timeout, then once on `FARGATE` if Spot still fails or times out. The task shall run with a deadline (R3.5) a margin below that timeout, so it stops itself and never runs beside its own on-demand retry; the state timeout is a backstop. *FS › How a study runs, step 2; aws.md › Workflows; OQ-11; Ahmad, 4 Dec 2026*
+- **R5.2** The map's `MaxConcurrency` shall be the smaller of the Fargate Spot and on-demand vCPU quotas divided by the session task's vCPU (the on-demand quota alone while `fargateSpot` is false), so one study's on-demand attempts fit the on-demand quota. The quota is account-wide, so other studies and other POCs can still use it up (OQ-19). It shall be capped by `workflow.maxConcurrency` when config sets it, and never be a literal. Its `ToleratedFailurePercentage` shall be set explicitly (5 in `dev`). *FS › How a study runs, step 2 (formula changed by P11); aws.md › Cost guards; OQ-19; Ahmad, 4 Dec 2026*
+- **R5.3** Each child shall start the session task on `FARGATE_SPOT` with a 2-hour timeout. If ECS interrupted the Spot task (stop code `SpotInterruption`), the child shall start it on Spot again, at most twice, each time after a wait with exponential backoff and full jitter. Any other Spot failure, and a Spot timeout, shall go straight to one attempt on `FARGATE`. The session task definition shall give every task a deadline (R3.5) a margin below that timeout, so a task normally stops itself before the state times out. The state timeout is a backstop: when it fires, the on-demand attempt may start while the Spot task is still stopping, which costs time, not correctness, because both write the same keys with the same bytes. *FS › How a study runs, step 2; aws.md › Workflows; AGENTS §4; OQ-11; Ahmad, 4 Dec 2026 (P12)*
 - **R5.4** While `fargateSpot` is `false` in config, each child shall start the task on `FARGATE` only. *FS › Malaysia first, step 3 ("If Spot is missing, the on-demand fallback runs everything"); M1 R5.2*
-- **R5.5** The child shall pass the task only the study id and the variant id (as container command arguments), never the run's parameters. *FS › How a study runs, step 3; AGENTS §4 (container overrides cap at 8,192 characters)*
+- **R5.5** The child shall pass the task only the study id and the variant id (as container command arguments), never the run's parameters. The run deadline comes from the task definition (R3.5), not from the child. *FS › How a study runs, step 3; AGENTS §4 (container overrides cap at 8,192 characters)*
 - **R5.6** Every RunTask shall propagate the task definition's tags to the task. *FS › Security and guardrails (budgets filtered on the project tag); M1 design §14*
 
 ### R6 Publish
@@ -95,7 +96,7 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 
 ### R7 Re-runs, redrive and duplicate starts
 
-- **R7.1** `sim study start` shall start the state machine with execution name = study id; when that execution is still running with the same input, it shall report it instead of starting a second. It shall not upload a spec whose bytes equal the stored one, so a repeated start creates no new object version. *FS › Architecture (start a study: "A repeated start returns the first run"); AGENTS §4*
+- **R7.1** `sim study start` shall start the state machine with execution name = study id; when that execution is still running with the same input, it shall report it instead of starting a second. It shall not upload a spec whose bytes equal the stored one, and shall upload a new spec with a conditional write, so a repeated start, or two starts at once, create no second object version. *FS › Architecture (start a study: "A repeated start returns the first run"); AGENTS §4*
 - **R7.2** If a study's spec already exists in the bucket with different content, then `sim study start` shall refuse, saying a changed spec needs a new study id. *FS › Re-run rules ("new code means a new study id"); AGENTS §8 (inputs immutable)*
 - **R7.3** `sim study rerun-failed <study_id>` shall start a new execution named `<study_id>-a<N>` (the next free N) that runs only the variants with no run record. *FS › Re-run rules; AGENTS §4*
 - **R7.4** The state machine shall have no top-level `Catch` that ends in a `Fail` state, so a failed execution can be redriven and re-runs only its children that did not succeed. *FS › Re-run rules; AGENTS §4*
@@ -149,11 +150,13 @@ EARS keywords: **shall** (always), **When** (event), **While** (state), **Where*
 Ahmad answered in the Claude Code session that built this spec. The Kiro review of PR #12 had pointed out that merging a spec is not a rule approval.
 
 - **Rule proposals.** He approved every proposal in this file: P1–P8, plus P9–P11 below. Agents never edit `AGENTS.md`, `.kiro/steering/` or `docs/20-specs/` (AGENTS §2), so Ahmad applies the rule text himself; the exact text is in the description of the PR that adds this section. The build cites this approval wherever it relies on a proposal.
-- **Spot timeout.** `simkit run --deadline-s` (R3.5, R5.3), so a Spot task stops itself before its on-demand attempt starts.
+- **Spot timeout.** A run deadline in simkit (R3.5, R5.3), so a Spot task normally stops itself before its on-demand attempt starts. In AWS it comes from the session task definition.
 - **Concurrency.** The smaller of the two quotas (R5.2, P11).
 - **The route.** These answers go into this spec before the build, so the build follows the spec with no deviation for them.
+- **Record.** Ahmad merged this section in PR #13. The rule files keep their old text until he edits them; the build records in docs/50 which of them carry the approved text (tasks, start condition).
+- **Spot retries (later the same day).** After the Kiro review of PR #13, Ahmad chose that only an interrupted Spot task is tried on Spot again. Every other Spot failure, the deadline (exit 7) included, goes straight to the one on-demand attempt (R5.3, P12).
 
-These approvals settle OQ-1 (a), OQ-2, OQ-3, OQ-5, OQ-19 and OQ-21. The other open questions ship their defaults until answered.
+These approvals settle OQ-1 (a), OQ-2, OQ-3, OQ-5, OQ-11, OQ-19 and OQ-21. The other open questions ship their defaults until answered.
 
 ## Open questions
 
@@ -169,7 +172,7 @@ These approvals settle OQ-1 (a), OQ-2, OQ-3, OQ-5, OQ-19 and OQ-21. The other op
 | OQ-8 | **Extra delay to background traffic.** FS: "extra delay to background traffic against the no-delivery baseline". | Sum of `time_loss` over non-delivery `tripinfo` rows, minus the same sum in the baseline run with the same condition, closures and seed. Until M5b every row counts as background. When that baseline is invalid or missing, the run's extra delay is null, with the reason, and left out of the medians. |
 | OQ-9 | **Render picks.** `render: {best: 2, worst: 2}`: best and worst by which KPI? | By the plan's worst-case extra delay (OQ-8) across conditions, valid runs only; ties broken by plan id. M7 consumes the picks. |
 | OQ-10 | **Alert email.** | `budget.email` from config, through a new `alerts.email` that defaults to it. |
-| OQ-11 | **What "Spot still fails" covers.** FS: two Spot retries, then once on-demand. Two cases are open:<br>(1) A run that fails deterministically (exit 1, 2, 3, 5; M2 §11) fails again on every attempt, and Step Functions' `Retry` cannot tell exit codes apart. Each attempt starts a task and pulls the 351,597,079-byte image (M2 docs/50); the time and cost per attempt are not measured.<br>(2) A run that hits the 2-hour timeout would take 2 more hours per retry. | Follow FS. A Spot failure is retried twice, then tried once on-demand. A Spot timeout is not retried on Spot, and goes straight to the one on-demand attempt. The post-merge redrive check records the time per failed attempt. |
+| OQ-11 | **What "Spot still fails" covers.** FS: two Spot retries, then once on-demand. Two cases are open:<br>(1) A run that fails deterministically (exit 1, 2, 3, 5; M2 §11) fails again on every attempt, and Step Functions' `Retry` cannot tell exit codes apart. Each attempt starts a task and pulls the 351,597,079-byte image (M2 docs/50); the time and cost per attempt are not measured.<br>(2) A run that hits the 2-hour timeout would take 2 more hours per retry. | Answered (P12, Ahmad, 4 Dec 2026). Only a Spot interruption is retried on Spot, at most twice. Every other Spot failure, including a deterministic failure, the deadline (exit 7) and a timeout, gets the one on-demand attempt and no Spot retry. A deterministic failure now costs 2 attempts, not 4. The post-merge redrive check records the time per failed attempt. |
 | OQ-12 | (Withdrawn after the review: the map now writes its results to S3, as FS says; D5.) | — |
 | OQ-13 | **Partitions without a crawler.** Two points are not confirmed without AWS: whether Athena reads partitions created by `BatchCreatePartition` with the table's storage descriptor copied (D4), and whether registering again reports `AlreadyExistsException` per partition. | D4. The first study confirms both. The fallback is `ALTER TABLE … ADD PARTITION` through Athena (`.sync`), still no Lambda. |
 | OQ-14 | **Changing a spec.** Is "a changed spec needs a new study id" (R7.2) right, including for typo fixes before any run started? | Yes: any change needs a new id. |
@@ -194,9 +197,10 @@ These approvals settle OQ-1 (a), OQ-2, OQ-3, OQ-5, OQ-19 and OQ-21. The other op
 - **P8** aws.md › CDK: a name may begin with a path that AWS requires (`/aws/vendedlogs/states/`) before the project prefix. M1's `app.test.ts` accepts that one path (OQ-21).
 - **P9** aws.md › Cost guards: a stage may cap `MaxConcurrency` in config (`workflow.maxConcurrency`) below the quota-derived figure, because the account's Fargate quota is shared with other POCs (OQ-19).
 - **P10** aws.md › CDK: a log group's name may start with `/sumo-sim/<stage>/` (the prefix after CloudWatch's leading slash) (R8.6).
-- **P11** FS › How a study runs, step 2: `MaxConcurrency` = min(Spot vCPU quota, on-demand vCPU quota) ÷ task vCPU while Spot is on, so every on-demand fallback fits the on-demand quota (R5.2).
+- **P11** FS › How a study runs, step 2: `MaxConcurrency` = min(Spot vCPU quota, on-demand vCPU quota) ÷ task vCPU while Spot is on, so one study's on-demand attempts fit the on-demand quota (R5.2).
+- **P12** FS › How a study runs, step 2 and aws.md › Workflows ("two retries … then one attempt on FARGATE"): the two Spot retries are for Spot interruptions only. Any other Spot failure, a run's own error, its deadline, a failed start, and a Spot timeout, goes straight to the one on-demand attempt (R5.3, OQ-11).
 
-All of P1–P11 were approved by Ahmad on 4 Dec 2026 ("Ahmad's decisions").
+All of P1–P12 were approved by Ahmad on 4 Dec 2026 ("Ahmad's decisions").
 
 ## Changes after the review
 
@@ -205,7 +209,7 @@ The Kiro review of PR #11 found errors in the merged spec. This revision:
 - **Whole-study audit:** the audit and summary always use the whole study (R6.1, D3), so a re-run of failed variants cannot skew `summary.json`.
 - **Map results:** the map writes its results list to S3, as FS step 2 says (R5.1, D5).
 - **Spot timeout:** a timed-out Spot run gets the one on-demand attempt (R5.3).
-- **`MaxConcurrency`:** uses FS's formula, plus an optional ceiling (R5.2, OQ-19).
+- **`MaxConcurrency`:** uses FS's formula, plus an optional ceiling (R5.2, OQ-19). Superseded by P11: the smaller of the two quotas.
 - **`--all` dropped:** "a repeated run changes nothing" is now checked by a twin study and a duplicate start (R7.5).
 - **Spec errors fail early:** expand refuses them before building runs, including oversized specs (R2.3, R4.2).
 - **Log group names:** settled (R8.6, OQ-21, P8).
@@ -213,3 +217,17 @@ The Kiro review of PR #11 found errors in the merged spec. This revision:
 - **Undefined extra delay:** a run whose baseline is invalid or missing is left out of the KPIs (R6.5, OQ-8).
 - **Citations:** every requirement now cites a full-spec section or says "FS silent".
 - **Proposals:** P7 (boto3 in the CLI) and P8 (the log group path) are added.
+
+## Changes after the review of PR #13
+
+The Kiro review of PR #13 found errors in the merged spec. This revision:
+- **The deadline comes from the task definition:** the session container's `SIMKIT_DEADLINE_S`, not a command argument, so the task still receives only the two ids (R3.5, R5.5, AGENTS §4).
+- **A bounded stop:** M2's runner waits for SUMO with no limit. simkit now sends SIGTERM, then SIGKILL after 20 s (R3.6).
+- **The deadline covers SUMO only:** once SUMO has exited, the uploads go ahead, so a finished simulation is not thrown away for a late upload (R3.5).
+- **Tables without a record:** the KPI query takes its rows from `runs`, so tables left by a run stopped during its uploads never reach the KPIs (design §7.2).
+- **Spot retries:** only an interrupted Spot task is tried on Spot again; the deadline and every other failure go straight to on-demand (R5.3, OQ-11, P12).
+- **Overstated guarantees:** the on-demand quota fits one study, not the shared account (R5.2, P11). The state timeout can still let the on-demand attempt start while the Spot task stops (R5.3).
+- **Stale text:** the `workflow.test.ts` row now asserts P11's formula; "uses FS's formula" is marked superseded.
+- **Config range:** `childTimeoutSeconds` starts at 120, so a valid margin always exists.
+- **Two starts at once:** the spec upload is a conditional write (R7.1).
+- **`summary.json` labels:** an enum in the schema (design §7.3).
