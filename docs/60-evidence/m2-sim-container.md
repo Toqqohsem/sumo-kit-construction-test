@@ -1195,11 +1195,47 @@ FAILED tests/golden/test_golden.py::test_vehicle_skipped_by_real_sumo_is_exit_5
 
 ## Follow-up after M1: run records on one line
 
-Commands ran from the repository root in Git Bash on the same laptop, Docker Desktop engine 29.9.3. `sim/tools/host_checks.sh` runs CI's host-side steps in `python:3.12-slim` at the image base digest.
+Final run for PR #10, after the Kiro review asked for a complete transcript. One script ran every step from the repository root in Git Bash (Docker Desktop engine 29.9.3), and echoed each command, shell-quoted, before running it. `sim/tools/host_checks.sh` runs CI's host-side steps in `python:3.12-slim` at the image base digest. The mutation puts the old `indent=2` back with `sed`, runs the record tests, then restores the committed file with `git checkout`; the blob hashes before and after match the committed one. Lines longer than 300 characters (pytest's repr of the indented record) are cut.
 
-### CI host step (install, ruff, unit tests)
+### The script
+
+```bash
+#!/usr/bin/env bash
+# Evidence for PR #10, every command echoed (shell-quoted) before it runs. Run from the repository root.
+set -uo pipefail
+show() { printf '$'; printf ' %q' "$@"; printf '\n'; "$@"; local rc=$?; echo "exit $rc"; return 0; }
+section() { printf '\n##### %s\n' "$1"; }
+section "commit under test"
+show git rev-parse --short HEAD
+section "CI host step"
+show bash sim/tools/host_checks.sh
+section "run-record tests by name"
+show bash sim/tools/host_checks.sh sim/tests/unit/test_record.py -vv
+section "mutation: the old indented form"
+show git hash-object sim/simkit/record.py
+show git rev-parse HEAD:sim/simkit/record.py
+show sed -i 's/record.model_dump_json() + /record.model_dump_json(indent=2) + /' sim/simkit/record.py
+show grep -n 'model_dump_json' sim/simkit/record.py
+show bash sim/tools/host_checks.sh sim/tests/unit/test_record.py -vv
+show git checkout -- sim/simkit/record.py
+show git diff --exit-code sim/simkit/record.py
+show git hash-object sim/simkit/record.py
+section "CI golden step"
+show docker build -q -t simkit:ci sim
+show docker run --rm --network none simkit:ci pytest -m golden -v
+section "nothing deployed: every deploy-dev run so far"
+show gh run list --workflow deploy-dev --limit 50 --json createdAt,headSha,conclusion --jq '.[] | "\(.createdAt) \(.headSha[0:7]) \(.conclusion)"'
+```
+
+### Its output
 
 ```
+##### commit under test
+$ git rev-parse --short HEAD
+6a7e043
+exit 0
+
+##### CI host step
 $ bash sim/tools/host_checks.sh
 
 [notice] A new release of pip is available: 25.0.1 -> 26.3
@@ -1208,14 +1244,11 @@ All checks passed!
 ........................................................................ [ 36%]
 ........................................................................ [ 73%]
 ...................................................                      [100%]
-195 passed, 9 deselected in 18.88s
+195 passed, 9 deselected in 17.74s
 exit 0
-```
 
-### The run-record tests by name
-
-```
-$ bash sim/tools/host_checks.sh sim/tests/unit/test_record.py -vv   # the script passes -q, so -vv lists the tests
+##### run-record tests by name
+$ bash sim/tools/host_checks.sh sim/tests/unit/test_record.py -vv
 
 [notice] A new release of pip is available: 25.0.1 -> 26.3
 [notice] To update, run: pip install --upgrade pip
@@ -1232,19 +1265,21 @@ sim/tests/unit/test_record.py::test_record_contents PASSED               [ 50%]
 sim/tests/unit/test_record.py::test_record_is_one_json_object_on_one_line PASSED [ 75%]
 sim/tests/unit/test_record.py::test_override_config_is_marked PASSED     [100%]
 
-============================== 4 passed in 1.42s ===============================
+============================== 4 passed in 1.40s ===============================
 exit 0
-```
 
-### The new test fails when the fix is undone
-
-The old `indent=2` was put back with `sed`, the record tests were run, and the saved copy was restored; the SHA-256 before and after match. Long assertion lines are cut at 300 characters.
-
-```
-$ sha256sum sim/simkit/record.py
-44003681fd3939ad324362dc47e9903cdb27310416fd8b7e310a921c044e716a *sim/simkit/record.py
-$ sed -i 's/record.model_dump_json() + /record.model_dump_json(indent=2) + /' sim/simkit/record.py   # mutation: the old indented form
+##### mutation: the old indented form
+$ git hash-object sim/simkit/record.py
+78f5a4d60ce560aca1bf2c11eb1c53a793ca87f6
+exit 0
+$ git rev-parse HEAD:sim/simkit/record.py
+78f5a4d60ce560aca1bf2c11eb1c53a793ca87f6
+exit 0
+$ sed -i s/record.model_dump_json\(\)\ +\ /record.model_dump_json\(indent=2\)\ +\ / sim/simkit/record.py
+exit 0
+$ grep -n model_dump_json sim/simkit/record.py
 112:    return (record.model_dump_json(indent=2) + "\n").encode("utf-8")
+exit 0
 $ bash sim/tools/host_checks.sh sim/tests/unit/test_record.py -vv
 
 [notice] A new release of pip is available: 25.0.1 -> 26.3
@@ -1266,36 +1301,40 @@ sim/tests/unit/test_record.py::test_override_config_is_marked PASSED     [100%]
 __________________ test_record_is_one_json_object_on_one_line __________________
 
 tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_record_is_one_json_object0')
-fake_sumo = <function fake_sumo.<locals>.use at 0x7d8242cb4fe0>
+fake_sumo = <function fake_sumo.<locals>.use at 0x79493dea8fe0>
 
     def test_record_is_one_json_object_on_one_line(tmp_path, fake_sumo):
         """M1's `runs` table reads records with the OpenX JSON SerDe: one object per line."""
         root, vid, rec = run_once(tmp_path, "line", fake_sumo)
         raw = (root / f"runs/study_id=golden/{vid}.json").read_bytes()
->       assert raw.endswith(b"\n") and raw.count(b"\n") == 1
+>       assert raw.endswith(b"\n") and raw.count(b"\n") == 1 and b"\r" not in raw
 E       assert (True and 188 == 1)
-E        +  where True = <built-in method endswith of bytes object at 0x616b803dc250>(b'\n')
-E        +    where <built-in method endswith of bytes object at 0x616b803dc250> = b'{\n  "schema_version": 1,\n  "status": "completed",\n  "study_id": "golden",\n  "variant_id": "fe241ffbd111",\n  "seed": 1,\n  "variant": {\n    "study_id": "golden",\n    "variant_id": "fe241ffbd111",\n    "seed":  …[line cut at 300 characters]
-E        +  and   188 = <built-in method count of bytes object at 0x616b803dc250>(b'\n')
-E        +    where <built-in method count of bytes object at 0x616b803dc250> = b'{\n  "schema_version": 1,\n  "status": "completed",\n  "study_id": "golden",\n  "variant_id": "fe241ffbd111",\n  "seed": 1,\n  "variant": {\n    "study_id": "golden",\n    "variant_id": "fe241ffbd111",\n    "seed": 1,\ …[line cut at 300 characters]
+E        +  where True = <built-in method endswith of bytes object at 0x5ae59643dad0>(b'\n')
+E        +    where <built-in method endswith of bytes object at 0x5ae59643dad0> = b'{\n  "schema_version": 1,\n  "status": "completed",\n  "study_id": "golden",\n  "variant_id": "fe241ffbd111",\n  "seed": 1,\n  "variant": {\n    "study_id": "golden",\n    "variant_id": "fe241ffbd111",\n    "seed":  …[line cut at 300 characters]
+E        +  and   188 = <built-in method count of bytes object at 0x5ae59643dad0>(b'\n')
+E        +    where <built-in method count of bytes object at 0x5ae59643dad0> = b'{\n  "schema_version": 1,\n  "status": "completed",\n  "study_id": "golden",\n  "variant_id": "fe241ffbd111",\n  "seed": 1,\n  "variant": {\n    "study_id": "golden",\n    "variant_id": "fe241ffbd111",\n    "seed": 1,\ …[line cut at 300 characters]
 
 sim/tests/unit/test_record.py:64: AssertionError
 ----------------------------- Captured stdout call -----------------------------
-{"ts":"2026-12-04T02:07:12.757Z","level":"info","event":"run_started","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","simkit_version":"0.1.0","sumo_version":"1.28.0","begin_s":79200,"end_s":80100,"run_config_source":"packaged","output_path":"xml"}
-{"ts":"2026-12-04T02:07:12.826Z","level":"info","event":"run_completed","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","valid":true,"failed_checks":[],"counts":{"loaded":113,"inserted":113,"running":8,"waiting":0,"teleports":0,"collisions":0,"sumo_warnings":0,"teleport_warnin …[line cut at 300 characters]
+{"ts":"2026-12-04T02:24:39.931Z","level":"info","event":"run_started","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","simkit_version":"0.1.0","sumo_version":"1.28.0","begin_s":79200,"end_s":80100,"run_config_source":"packaged","output_path":"xml"}
+{"ts":"2026-12-04T02:24:40.001Z","level":"info","event":"run_completed","study_id":"golden","variant_id":"fe241ffbd111","image_digest":"local","valid":true,"failed_checks":[],"counts":{"loaded":113,"inserted":113,"running":8,"waiting":0,"teleports":0,"collisions":0,"sumo_warnings":0,"teleport_warnin …[line cut at 300 characters]
 =========================== short test summary info ============================
 FAILED sim/tests/unit/test_record.py::test_record_is_one_json_object_on_one_line
-========================= 1 failed, 3 passed in 1.54s ==========================
+========================= 1 failed, 3 passed in 1.51s ==========================
 exit 1
-$ cp <saved copy> sim/simkit/record.py && sha256sum sim/simkit/record.py   # restored
-44003681fd3939ad324362dc47e9903cdb27310416fd8b7e310a921c044e716a *sim/simkit/record.py
-```
+$ git checkout -- sim/simkit/record.py
+exit 0
+$ git diff --exit-code sim/simkit/record.py
+exit 0
+$ git hash-object sim/simkit/record.py
+78f5a4d60ce560aca1bf2c11eb1c53a793ca87f6
+exit 0
 
-### CI golden step (in the image, no network)
-
-```
-$ docker build -q -t simkit:ci sim && docker run --rm --network none simkit:ci pytest -m golden -v
-sha256:f31b131beb26e85883e90c73d9f7a8655c0d8bf7646163cb7c499906e0342dd3
+##### CI golden step
+$ docker build -q -t simkit:ci sim
+sha256:d62944e269ef4143d1f05523736c354dcf362d4d192abf7501c01f5d075f7725
+exit 0
+$ docker run --rm --network none simkit:ci pytest -m golden -v
 ============================= test session starts ==============================
 platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
 rootdir: /opt/simkit
@@ -1315,6 +1354,20 @@ tests/golden/test_golden.py::test_meso_routes_load_as_session_routes PASSED [ 77
 tests/golden/test_golden.py::test_vehicle_skipped_by_real_sumo_is_exit_5 PASSED [ 88%]
 tests/golden/test_golden.py::test_ssm_conflicts_table PASSED             [100%]
 
-====================== 9 passed, 195 deselected in 7.04s =======================
+====================== 9 passed, 195 deselected in 6.90s =======================
+exit 0
+
+##### nothing deployed: every deploy-dev run so far
+$ gh run list --workflow deploy-dev --limit 50 --json createdAt\,headSha\,conclusion --jq .\[\]\ \|\ \"\\\(.createdAt\)\ \\\(.headSha\[0:7\]\)\ \\\(.conclusion\)\"
+2026-12-04T01:55:59Z 8b5cfd0 skipped
+2026-12-03T13:12:50Z 52aa634 skipped
+2026-12-03T09:15:39Z 3371eda skipped
+2026-12-03T08:30:50Z b2a6cbc skipped
+2026-12-03T06:08:03Z 35d3adf skipped
+2026-12-03T06:07:50Z b8bbd02 skipped
+2026-12-03T06:07:39Z fae4eb3 skipped
+2026-12-03T06:07:26Z 7b86a09 skipped
+2026-12-03T05:19:20Z 13978f8 skipped
+2026-12-03T02:32:31Z 75ad9a0 skipped
 exit 0
 ```

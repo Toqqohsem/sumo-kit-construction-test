@@ -228,11 +228,23 @@ Needs attention (AGENTS §6.3). These are Ahmad's calls; nothing below was chang
 
 M1 (PR #9) defines the Glue table `runs` over `runs/study_id=<id>/<variant_id>.json`, read with the OpenX JSON SerDe, as Ahmad decided for OQ-6. That SerDe reads one JSON object per line, but `record.to_json` wrote the record indented (`model_dump_json(indent=2)`), across 188 lines for the golden run. Athena queries on `runs` would therefore fail. Ahmad chose to keep OpenX and fix M2 (M1 docs/50, Needs attention 1).
 
-- **Change.** `record.to_json` now writes the record compactly, on one line, followed by a newline (`model_dump_json()`). The content, the key order, the schema (`schema_version: 1`) and the S3 key are unchanged. JSON escapes newlines inside string values, so a record always takes exactly one line.
+- **Change.** `record.to_json` now writes the record compactly, on one line, followed by a newline (`model_dump_json()`). The content, the key order, the schema (`schema_version: 1`) and the S3 key are unchanged. JSON escapes line breaks inside string values, so a record always takes exactly one line.
+- **One writer.** `record.write` (called once, from `cli.py`) is the only code that writes a run record, and it goes through `to_json`.
 - **Not a deviation.** Design §8 sets the record's fields, not its formatting (its example is formatted for reading). Every reader in simkit and its tests parses the whole file with `json.loads`, so none depended on the indentation.
-- **Test.** `test_record_is_one_json_object_on_one_line`: a run's record file ends in its only newline and parses back to the same record. A record whose `integrity_warnings` holds a string with a newline still takes one line. With the old `indent=2` restored, the test fails (188 newlines); docs/60.
-- **Checks.** CI's host step (ruff and 195 unit tests) and its golden step (9 golden tests in the image, `--network none`) pass; docs/60.
-- **Records already written** by earlier builds keep the old format. None exist in S3: nothing has been deployed yet.
+- **Test.** `test_record_is_one_json_object_on_one_line`:
+  - a run's record file ends in its only newline, contains no carriage return, and parses back to the same record;
+  - a record whose `integrity_warnings` hold strings with LF, CR and CRLF still takes one line (a Hadoop line reader splits on all three).
+
+  With the old `indent=2` restored, the test fails (188 newlines). Output in docs/60.
+- **Checks.** CI's host step (ruff and 195 unit tests) and its golden step (9 golden tests in the image, `--network none`) pass. Output in docs/60.
+- **No records in the old format exist.** The bucket is created only by M1's data stack, which only `deploy-dev` deploys. Every `deploy-dev` run so far was skipped (docs/60). M1's smoke task, which Ahmad runs later, writes compact JSON as well (`json.dumps`).
+
+### Review of PR #10 (Kiro, Claude Opus 5.5)
+
+- **Fixed.**
+  - The mutation transcript was abridged: one command was not echoed, and the restore step showed a placeholder. docs/60 now holds the script and its complete output. The mutation restores with `git checkout` and compares blob hashes with the committed file.
+  - The test did not assert the absence of ``; it now does, with LF, CR and CRLF inside string values.
+- **Not verified here, and why.** Whether Athena's OpenX SerDe parses a record into M1's generated columns cannot be checked without AWS. That covers map keys such as `--seed` and `net.net.xml.gz`, a JSON `study_id` key that is also the partition column, and nested structs. A valid record that does not match a struct type may come back as NULL fields rather than an error. M4 registers the partitions and runs the first queries, and its spec should include a query on `runs` that checks a known record's fields.
 
 ## Deviations
 
