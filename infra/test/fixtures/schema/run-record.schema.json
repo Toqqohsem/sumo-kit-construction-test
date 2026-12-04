@@ -1,0 +1,21 @@
+{
+  "title": "FixtureRecord",
+  "type": "object",
+  "required": ["study_id", "variant_id"],
+  "properties": {
+    "schema_version": { "const": 1, "type": "integer" },
+    "status": { "const": "completed", "type": "string" },
+    "study_id": { "type": "string" },
+    "variant_id": { "type": "string" },
+    "ratio": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+    "counts": { "$ref": "#/$defs/Counts" },
+    "sha256": { "type": "object", "additionalProperties": { "type": "string" } },
+    "range_s": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
+    "checks": { "type": "array", "items": { "$ref": "#/$defs/Check" } },
+    "mode": { "enum": ["a", "b"], "type": "string" }
+  },
+  "$defs": {
+    "Counts": { "type": "object", "properties": { "loaded": { "type": "integer" }, "valid": { "type": "boolean" } } },
+    "Check": { "type": "object", "properties": { "name": { "type": "string" }, "value": { "anyOf": [{ "type": "number" }, { "type": "null" }] } } }
+  }
+}

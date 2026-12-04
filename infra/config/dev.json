@@ -1,0 +1,28 @@
+{
+  "stage": "dev",
+  "account": "614817374855",
+  "region": "ap-southeast-5",
+  "availabilityZones": ["ap-southeast-5a", "ap-southeast-5b"],
+  "vpcCidr": "10.0.0.0/16",
+  "network": { "s3PrefixListId": "pl-8fa045e6" },
+  "cdkQualifier": "sumosim",
+  "tags": { "owner": "ahmad" },
+  "github": {
+    "owner": "Toqqohsem",
+    "repo": "sumo-kit-construction-test",
+    "environment": "dev",
+    "oidcProvider": "create"
+  },
+  "fargateSpot": false,
+  "tasks": {
+    "architecture": "X86_64",
+    "session": { "cpu": 1024, "memoryMiB": 4096 },
+    "world": null,
+    "smoke": { "cpu": 256, "memoryMiB": 512 }
+  },
+  "quotas": { "fargateSpotVcpu": 200, "fargateOnDemandVcpu": 200 },
+  "logs": { "retentionDays": 14 },
+  "athena": { "bytesScannedCutoffGb": 10, "resultsExpiryDays": null },
+  "budget": { "enabled": true, "limitsUsd": [100, 200], "email": "hilman@pepperlabs.my", "region": "ap-southeast-1" },
+  "smoke": { "egressHost": "1.1.1.1", "egressPort": 443, "timeoutS": 5 }
+}

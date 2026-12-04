@@ -1,0 +1,5 @@
+{
+  "_comment": "Region facts the app needs outside any one stage (R1.2, R1.6, AGENTS §1). Kept here, not in lib/, so no Region literal appears in code (R1.3).",
+  "defaultRegion": "ap-southeast-5",
+  "wafOnlyRegion": "us-east-1"
+}

@@ -1,0 +1,26 @@
+{
+  "name": "sumo-sim-infra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "M1 Infra baseline: the CDK app for the SUMO site-access simulator",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "jest"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.278.0",
+    "constructs": "10.8.1"
+  },
+  "devDependencies": {
+    "@types/jest": "30.0.0",
+    "@types/node": "24.19.4",
+    "aws-cdk": "2.1149.0",
+    "jest": "30.5.2",
+    "ts-jest": "29.4.15",
+    "ts-node": "10.9.2",
+    "typescript": "6.0.3"
+  }
+}
