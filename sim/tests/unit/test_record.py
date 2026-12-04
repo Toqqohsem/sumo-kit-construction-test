@@ -61,12 +61,15 @@ def test_record_is_one_json_object_on_one_line(tmp_path, fake_sumo):
     """M1's `runs` table reads records with the OpenX JSON SerDe: one object per line."""
     root, vid, rec = run_once(tmp_path, "line", fake_sumo)
     raw = (root / f"runs/study_id=golden/{vid}.json").read_bytes()
-    assert raw.endswith(b"\n") and raw.count(b"\n") == 1
+    assert raw.endswith(b"\n") and raw.count(b"\n") == 1 and b"\r" not in raw
     assert RunRecord.model_validate_json(raw) == RunRecord.model_validate(rec)
-    # A newline inside a string value is escaped, so the record still takes one line.
-    tricky = RunRecord.model_validate({**rec, "integrity_warnings": ["first line\nsecond line"]})
+    # Line breaks inside string values (LF, CR and CRLF, all of which a Hadoop line reader splits on)
+    # are escaped, so the record still takes one line.
+    warnings = ["first\nsecond", "third\rfourth", "fifth\r\nsixth"]
+    tricky = RunRecord.model_validate({**rec, "integrity_warnings": warnings})
     out = record.to_json(tricky)
-    assert out.count(b"\n") == 1 and RunRecord.model_validate_json(out) == tricky
+    assert out.count(b"\n") == 1 and b"\r" not in out
+    assert RunRecord.model_validate_json(out) == tricky
 
 
 def test_override_config_is_marked(tmp_path, fake_sumo):
