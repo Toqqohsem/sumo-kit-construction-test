@@ -1,0 +1,3 @@
+# Keep LF line endings, whatever the checkout's core.autocrlf: these files build the Lambda images (CDK asset
+# hashes) and run in Linux containers (M4 design §5).
+* text=auto eol=lf

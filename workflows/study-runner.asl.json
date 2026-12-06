@@ -1,0 +1,543 @@
+{
+  "Comment": "sumo-sim study runner (M4 design §6). A template: the workflow stack fills its placeholders through DefinitionSubstitutions.",
+  "QueryLanguage": "JSONata",
+  "StartAt": "Mode",
+  "States": {
+    "Mode": {
+      "Type": "Choice",
+      "Comment": "D8, R7.7: the execution input and name. Rules in order; the first match wins.",
+      "Choices": [
+        {
+          "Condition": "{% $not($type($states.input.study_id) = 'string') %}",
+          "Next": "BadInput"
+        },
+        {
+          "Condition": "{% $not($contains($states.input.study_id, /^[a-z0-9][a-z0-9-]{0,63}$/)) or $contains($states.input.study_id, /-a[0-9]+$/) %}",
+          "Next": "BadInput"
+        },
+        {
+          "Condition": "{% $not($states.context.Execution.Name = $states.input.study_id or ($substring($states.context.Execution.Name, 0, $length($states.input.study_id)) = $states.input.study_id and $contains($substring($states.context.Execution.Name, $length($states.input.study_id)), /^-a([2-9]|[1-9][0-9]+)$/))) %}",
+          "Next": "BadInput"
+        },
+        {
+          "Condition": "{% $exists($states.input.publish_only) and ($states.input.publish_only != true or $exists($states.input.variants_key)) %}",
+          "Next": "BadInput"
+        },
+        {
+          "Condition": "{% $states.context.Execution.Name = $states.input.study_id and ($exists($states.input.variants_key) or $exists($states.input.publish_only)) %}",
+          "Next": "BadInput"
+        },
+        {
+          "Condition": "{% $states.context.Execution.Name != $states.input.study_id and $not($exists($states.input.variants_key) or $exists($states.input.publish_only)) %}",
+          "Next": "BadInput"
+        },
+        {
+          "Condition": "{% $exists($states.input.variants_key) and $states.input.variants_key != 'studies/' & $states.input.study_id & '/variants' & $substring($states.context.Execution.Name, $length($states.input.study_id)) & '.jsonl' %}",
+          "Next": "BadInput"
+        },
+        {
+          "Condition": "{% $exists($states.input.publish_only) and $states.input.publish_only = true %}",
+          "Next": "Audit"
+        },
+        {
+          "Condition": "{% $exists($states.input.variants_key) %}",
+          "Next": "RunVariants"
+        }
+      ],
+      "Default": "Expand"
+    },
+    "BadInput": {
+      "Type": "Fail",
+      "Error": "InvalidExecutionInput",
+      "Cause": "The study id breaks R1.3, or the execution name does not fit its input (design §6). Start studies with the sim command."
+    },
+    "Expand": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${ExpandFunction}",
+        "Payload": {
+          "study_id": "{% $states.context.Execution.Input.study_id %}"
+        }
+      },
+      "Output": "{% $states.result.Payload %}",
+      "TimeoutSeconds": 900,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.ClientExecutionTimeoutException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "RunVariants"
+    },
+    "RunVariants": {
+      "Type": "Map",
+      "Comment": "R5.1: every line of the variant list; the results list goes to S3 (D5). No Retry: a redrive reruns only the unsuccessful children.",
+      "ItemReader": {
+        "Resource": "arn:aws:states:::s3:getObject",
+        "ReaderConfig": {
+          "InputType": "JSONL"
+        },
+        "Arguments": {
+          "Bucket": "${Bucket}",
+          "Key": "{% $states.input.variants_key %}"
+        }
+      },
+      "ItemSelector": {
+        "study_id": "{% $states.context.Execution.Input.study_id %}",
+        "variant_id": "{% $states.context.Map.Item.Value.variant_id %}"
+      },
+      "MaxConcurrency": ${MaxConcurrency},
+      "ToleratedFailurePercentage": ${ToleratedFailurePercentage},
+      "ResultWriter": {
+        "Resource": "arn:aws:states:::s3:putObject",
+        "Arguments": {
+          "Bucket": "${Bucket}",
+          "Prefix": "{% 'studies/' & $states.context.Execution.Input.study_id & '/map-results' %}"
+        }
+      },
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "DISTRIBUTED",
+          "ExecutionType": "STANDARD"
+        },
+        "StartAt": "SpotOrOnDemand",
+        "States": {
+          "SpotOrOnDemand": {
+            "Type": "Choice",
+            "Comment": "R5.4: with Spot off, straight to the on-demand attempt.",
+            "Choices": [
+              {
+                "Condition": "{% ${SpotEnabled} %}",
+                "Next": "RunOnSpot"
+              }
+            ],
+            "Default": "RunOnDemand"
+          },
+          "RunOnSpot": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::ecs:runTask.sync",
+            "Arguments": {
+              "Cluster": "${Cluster}",
+              "TaskDefinition": "${SessionTaskDefinition}",
+              "CapacityProviderStrategy": [
+                {
+                  "CapacityProvider": "FARGATE_SPOT",
+                  "Weight": 1
+                }
+              ],
+              "NetworkConfiguration": {
+                "AwsvpcConfiguration": {
+                  "Subnets": ${Subnets},
+                  "SecurityGroups": [
+                    "${SecurityGroup}"
+                  ],
+                  "AssignPublicIp": "DISABLED"
+                }
+              },
+              "PropagateTags": "TASK_DEFINITION",
+              "Overrides": {
+                "ContainerOverrides": [
+                  {
+                    "Name": "sim",
+                    "Command": [
+                      "simkit",
+                      "run",
+                      "--store",
+                      "s3://${Bucket}",
+                      "--study-id",
+                      "{% $states.input.study_id %}",
+                      "--variant-id",
+                      "{% $states.input.variant_id %}"
+                    ]
+                  }
+                ]
+              }
+            },
+            "TimeoutSeconds": ${ChildTimeoutSeconds},
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "AmazonECS.Unknown",
+                  "ECS.AmazonECSException",
+                  "ECS.ServerException"
+                ],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 6,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "Output": "{% $merge([$states.input, {'spot_interrupted': $states.errorOutput.Error = 'States.TaskFailed' and $contains($states.errorOutput.Cause, /\"[Ss]topCode\"\\s*:\\s*\"SpotInterruption\"/)}]) %}",
+                "Next": "AfterSpotFailure"
+              }
+            ],
+            "Next": "Done"
+          },
+          "AfterSpotFailure": {
+            "Type": "Choice",
+            "Comment": "P12: only a Spot interruption goes back to Spot, at most SpotRetries times.",
+            "Choices": [
+              {
+                "Condition": "{% $states.input.spot_interrupted = true and ($exists($states.input.spot_attempt) ? $states.input.spot_attempt : 0) < ${SpotRetries} %}",
+                "Next": "WaitBeforeSpot"
+              }
+            ],
+            "Default": "RunOnDemand"
+          },
+          "WaitBeforeSpot": {
+            "Type": "Wait",
+            "Seconds": "{% 1 + $floor($random() * 30 * $power(2, ($exists($states.input.spot_attempt) ? $states.input.spot_attempt : 0))) %}",
+            "Output": "{% $merge([$states.input, {'spot_attempt': ($exists($states.input.spot_attempt) ? $states.input.spot_attempt : 0) + 1}]) %}",
+            "Next": "RunOnSpot"
+          },
+          "RunOnDemand": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::ecs:runTask.sync",
+            "Arguments": {
+              "Cluster": "${Cluster}",
+              "TaskDefinition": "${SessionTaskDefinition}",
+              "CapacityProviderStrategy": [
+                {
+                  "CapacityProvider": "FARGATE",
+                  "Weight": 1
+                }
+              ],
+              "NetworkConfiguration": {
+                "AwsvpcConfiguration": {
+                  "Subnets": ${Subnets},
+                  "SecurityGroups": [
+                    "${SecurityGroup}"
+                  ],
+                  "AssignPublicIp": "DISABLED"
+                }
+              },
+              "PropagateTags": "TASK_DEFINITION",
+              "Overrides": {
+                "ContainerOverrides": [
+                  {
+                    "Name": "sim",
+                    "Command": [
+                      "simkit",
+                      "run",
+                      "--store",
+                      "s3://${Bucket}",
+                      "--study-id",
+                      "{% $states.input.study_id %}",
+                      "--variant-id",
+                      "{% $states.input.variant_id %}"
+                    ]
+                  }
+                ]
+              }
+            },
+            "TimeoutSeconds": ${ChildTimeoutSeconds},
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "AmazonECS.Unknown",
+                  "ECS.AmazonECSException",
+                  "ECS.ServerException"
+                ],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 6,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Next": "Done"
+          },
+          "Done": {
+            "Type": "Pass",
+            "Output": {},
+            "End": true
+          }
+        }
+      },
+      "Output": {},
+      "Next": "Audit"
+    },
+    "Audit": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${SummaryFunction}",
+        "Payload": {
+          "action": "audit",
+          "study_id": "{% $states.context.Execution.Input.study_id %}"
+        }
+      },
+      "Assign": {
+        "audit": "{% $states.result.Payload %}"
+      },
+      "TimeoutSeconds": 900,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.ClientExecutionTimeoutException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "Refused?"
+    },
+    "Refused?": {
+      "Type": "Choice",
+      "Comment": "D3, R6.2: a refusal is final, so it ends in a Fail reached through a Choice, not a Catch.",
+      "Choices": [
+        {
+          "Condition": "{% $audit.refused %}",
+          "Next": "AnnounceRefused"
+        }
+      ],
+      "Default": "RegisterPartitions"
+    },
+    "AnnounceRefused": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::events:putEvents",
+      "Arguments": {
+        "Entries": [
+          {
+            "Source": "${EventSource}",
+            "DetailType": "study.completed",
+            "Detail": "{% {'study_id': $states.context.Execution.Input.study_id, 'execution': $states.context.Execution.Name, 'status': 'refused', 'valid_runs': $audit.valid, 'invalid_runs': $audit.invalid, 'failed_runs': $audit.failed, 'late_runs': 0} %}"
+          }
+        ]
+      },
+      "TimeoutSeconds": 60,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "EventBridge.InternalException",
+            "EventBridge.ThrottlingException",
+            "EventBridge.FailedEntry"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 5,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "StudyRefused"
+    },
+    "StudyRefused": {
+      "Type": "Fail",
+      "Error": "StudyRefused",
+      "Cause": "{% $audit.cause %}"
+    },
+    "RegisterPartitions": {
+      "Type": "Map",
+      "Comment": "R6.3, D4: one partition per table for this study, from the table's own storage descriptor. Starts no task (P5).",
+      "Items": ${Tables},
+      "MaxConcurrency": 1,
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "GetTable",
+        "States": {
+          "GetTable": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::aws-sdk:glue:getTable",
+            "Arguments": {
+              "DatabaseName": "${GlueDatabase}",
+              "Name": "{% $states.input %}"
+            },
+            "Output": "{% $states.result.Table %}",
+            "TimeoutSeconds": 60,
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Glue.ConcurrentModificationException",
+                  "Glue.InternalServiceException",
+                  "Glue.OperationTimeoutException"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 5,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Next": "CreatePartition"
+          },
+          "CreatePartition": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::aws-sdk:glue:batchCreatePartition",
+            "Arguments": {
+              "DatabaseName": "${GlueDatabase}",
+              "TableName": "{% $states.input.Name %}",
+              "PartitionInputList": [
+                {
+                  "Values": [
+                    "{% $states.context.Execution.Input.study_id %}"
+                  ],
+                  "StorageDescriptor": "{% $merge([$states.input.StorageDescriptor, {'Location': $states.input.StorageDescriptor.Location & 'study_id=' & $states.context.Execution.Input.study_id & '/'}]) %}"
+                }
+              ]
+            },
+            "Output": "{% $states.result %}",
+            "TimeoutSeconds": 60,
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Glue.ConcurrentModificationException",
+                  "Glue.InternalServiceException",
+                  "Glue.OperationTimeoutException"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 5,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "Glue.AlreadyExistsException"
+                ],
+                "Next": "PartitionExists"
+              }
+            ],
+            "Next": "PartitionErrors?"
+          },
+          "PartitionErrors?": {
+            "Type": "Choice",
+            "Comment": "Registering again reports AlreadyExistsException per partition, which is fine (R6.3); any other code fails.",
+            "Choices": [
+              {
+                "Condition": "{% $count($states.input.Errors[ErrorDetail.ErrorCode != 'AlreadyExistsException']) > 0 %}",
+                "Next": "PartitionNotCreated"
+              }
+            ],
+            "Default": "PartitionExists"
+          },
+          "PartitionNotCreated": {
+            "Type": "Fail",
+            "Error": "PartitionNotCreated",
+            "Cause": "{% $string($states.input.Errors) %}"
+          },
+          "PartitionExists": {
+            "Type": "Pass",
+            "Output": {},
+            "End": true
+          }
+        }
+      },
+      "Output": {},
+      "Next": "KpiQuery"
+    },
+    "KpiQuery": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::athena:startQueryExecution.sync",
+      "Arguments": {
+        "QueryString": ${KpiQuery},
+        "WorkGroup": "${WorkGroup}",
+        "QueryExecutionContext": {
+          "Catalog": "AwsDataCatalog",
+          "Database": "${GlueDatabase}"
+        },
+        "ExecutionParameters": "{% [$map([1..${KpiParameterCount}], function($i) { \"'\" & $states.context.Execution.Input.study_id & \"'\" })] %}"
+      },
+      "Assign": {
+        "queryExecutionId": "{% $states.result.QueryExecution.QueryExecutionId %}"
+      },
+      "TimeoutSeconds": 900,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Athena.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 5,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "Summarize"
+    },
+    "Summarize": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${SummaryFunction}",
+        "Payload": {
+          "action": "summarize",
+          "study_id": "{% $states.context.Execution.Input.study_id %}",
+          "query_execution_id": "{% $queryExecutionId %}"
+        }
+      },
+      "Assign": {
+        "summary": "{% $states.result.Payload %}"
+      },
+      "TimeoutSeconds": 900,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.ClientExecutionTimeoutException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "Announce"
+    },
+    "Announce": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::events:putEvents",
+      "Arguments": {
+        "Entries": [
+          {
+            "Source": "${EventSource}",
+            "DetailType": "study.completed",
+            "Detail": "{% {'study_id': $states.context.Execution.Input.study_id, 'execution': $states.context.Execution.Name, 'status': $summary.failed > 0 ? 'completed_with_failures' : 'completed', 'valid_runs': $summary.valid, 'invalid_runs': $summary.invalid, 'failed_runs': $summary.failed, 'late_runs': $summary.late} %}"
+          }
+        ]
+      },
+      "TimeoutSeconds": 60,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "EventBridge.InternalException",
+            "EventBridge.ThrottlingException",
+            "EventBridge.FailedEntry"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 5,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "Succeeded"
+    },
+    "Succeeded": {
+      "Type": "Succeed"
+    }
+  }
+}

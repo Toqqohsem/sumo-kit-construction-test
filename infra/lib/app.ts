@@ -5,6 +5,7 @@
  *   sumo-sim-<stage>-data       bucket, Glue database and tables, Athena workgroup
  *   sumo-sim-<stage>-compute    cluster, task log group, task role, execution role, task definitions
  *   sumo-sim-<stage>-capacity   capacity provider association (FARGATE, + FARGATE_SPOT when enabled)
+ *   sumo-sim-<stage>-workflow   study runner state machine, expand and summary Lambdas, alerts (M4)
  *   sumo-sim-<stage>-cost       budget, in budget.region (only when budget.enabled and an email is set)
  *   sumo-sim-<stage>-bootstrap  GitHub OIDC deploy role (only with -c bootstrap=true; Ahmad deploys it)
  */
@@ -18,6 +19,7 @@ import { DataStack } from './data-stack';
 import { applyTags } from './naming';
 import { NetworkStack } from './network-stack';
 import { projectStackProps } from './project-stack';
+import { WorkflowStack } from './workflow-stack';
 
 export interface BuildOptions {
   /** Add the bootstrap stack (R6.5). Only Ahmad's one-time deploy sets this. */
@@ -33,6 +35,7 @@ export interface SumoSimStacks {
   readonly data: DataStack;
   readonly compute: ComputeStack;
   readonly capacity: CapacityStack;
+  readonly workflow: WorkflowStack;
   readonly cost?: CostStack;
   readonly bootstrap?: BootstrapStack;
 }
@@ -54,6 +57,12 @@ export function buildApp(app: App, config: StageConfig, options: BuildOptions): 
     ...projectStackProps(config, 'capacity', 'cluster capacity providers'),
     compute,
   });
+  const workflow = new WorkflowStack(app, 'Workflow', {
+    ...projectStackProps(config, 'workflow', 'study runner state machine, expand and summary Lambdas, alerts'),
+    network,
+    data,
+    compute,
+  });
 
   let cost: CostStack | undefined;
   if (budgetWanted(config)) {
@@ -70,5 +79,5 @@ export function buildApp(app: App, config: StageConfig, options: BuildOptions): 
     : undefined;
 
   applyTags(app, config);
-  return { network, data, compute, capacity, cost, bootstrap };
+  return { network, data, compute, capacity, workflow, cost, bootstrap };
 }

@@ -9,5 +9,6 @@ hostpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else p
 base="$(sed -n 's/^FROM --platform=linux\/amd64 \(python:[^ ]*\).*/\1/p' "$root/sim/Dockerfile")"
 args=("$@")
 [ ${#args[@]} -eq 0 ] && args=(sim/tests -m "not golden")
-docker run --rm --platform linux/amd64 -v "$(hostpath "$root"):/w" -w /w "$base" \
+# A named volume keeps pip's download cache between runs (local runs only; CI has its own cache).
+docker run --rm --platform linux/amd64 -v simkit-pip-cache:/root/.cache/pip -v "$(hostpath "$root"):/w" -w /w "$base" \
   sh -c 'pip install -q --root-user-action=ignore -e "sim[dev]" && ruff check sim && pytest -q "$@"' sh "${args[@]}"

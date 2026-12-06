@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from simkit import models
+from simkit import models, study, summary
 from simkit.ids import variant_id_from_dict
 from simkit.outputs.schemas import TABLES
 
@@ -20,6 +20,8 @@ MODEL_FILES = {
     "network-manifest.schema.json": models.NetworkManifest,
     "world-manifest.schema.json": models.WorldManifest,
     "gates.schema.json": models.GateApproach,
+    "study-spec.schema.json": study.StudySpec,
+    "summary.schema.json": summary.Summary,
 }
 
 
