@@ -1,6 +1,6 @@
 # Module specs (stages 30 and 40)
 
-One folder per module, written by Kiro spec mode and merged by Ahmad before any build starts. The eleven modules and their dependencies come from the full spec, "Building it with Kiro agents".
+One folder per module, written by Claude Code and merged by Ahmad before any build starts. The eleven modules and their dependencies come from the full spec, "Building it with Kiro agents".
 
 | Folder | Module | Needs | Done when |
 | --- | --- | --- | --- |

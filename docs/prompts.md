@@ -1,8 +1,8 @@
-# Prompts for Kiro
+# Prompts
 
 Fill the bracketed parts. Each prompt produces one artifact and stops: that stop is the review gate.
 
-## Spec a module (Kiro Web, spec mode)
+## Spec a module (Claude Code)
 
 ```
 Read AGENTS.md, the steering files and docs/20-specs/full-spec.md.
@@ -16,24 +16,19 @@ Write the spec for module [M2 Simulation container] only, in .kiro/specs/[m2-sim
 3. tasks.md — numbered atomic tasks. Each: action, files touched, depends on, one verification command.
    Irreversible or hard-to-reverse decisions first. Flag any task you are not confident about.
 
+Before the PR, run independent reviewers on the whole spec, check it against the code of the modules it depends on, and fix what they find.
 Open one PR titled "spec([M2]): [module name]" containing only those three files, then stop.
 In the PR description, list the open questions and the tasks I should question.
 ```
 
-## Build a module (GitHub issue, label `kiro`)
-
-Use the "Kiro module" issue template. It carries the build prompt.
-
-## Fix loop (Kiro Web, default mode, on a build PR)
+## Build a module (Claude Code)
 
 ```
-Review found these issues on PR #[number]: [paste the reviewer findings you agree with].
-Write a fix plan in the same format as tasks.md (atomic steps, files, verification) as a comment on the PR.
-Do not change any code yet. Stop.
+Build module [M2 Simulation container] from .kiro/specs/[m2-sim-container]/tasks.md, in order, as AGENTS.md section 6 says.
+Run each task's verification before the next. Write docs/50 and docs/60 for the module.
+Before the PR, run independent reviewers on the whole build and fix what they find.
 ```
 
-After you approve the plan in a comment: "Execute the fix plan, update docs/50 and docs/60 for this module, push to the same PR, stop."
+## A Kiro worker task (GitHub issue, label `kiro`)
 
-## Adversarial review (runs automatically)
-
-`.github/kiro/review-prompt.md`, run by `.github/workflows/kiro-review.yml` on every PR with a pinned model different from the builder's.
+Claude Code writes the issue from the "Kiro worker task" template: data collection, a simulation run or a scenario run, with exact commands, pinned inputs and expected outputs. Kiro runs it and decides nothing (AGENTS §6).

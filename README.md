@@ -1,6 +1,6 @@
 # SUMO site-access simulator
 
-Simulates construction deliveries to any site, point to point, with Eclipse SUMO, starting with the Klang Valley. It sweeps delivery plans across seeds and named conditions on AWS, and replays the best and worst plans on a 3D web map. Built module by module by Kiro agents through pull requests; you approve every spec and merge every PR.
+Simulates construction deliveries to any site, point to point, with Eclipse SUMO, starting with the Klang Valley. It sweeps delivery plans across seeds and named conditions on AWS, and replays the best and worst plans on a 3D web map. Built module by module by Claude Code through pull requests, with Kiro running data and simulation tasks; you approve every spec and merge every PR.
 
 - Design (stage 20): `docs/20-specs/full-spec.md`
 - Rules for every agent: `AGENTS.md`, `.kiro/steering/`
@@ -22,12 +22,10 @@ Merging the PR that commits `docs/20-specs/full-spec.md` is the approval. That f
   - require the status check `ci`;
   - block force pushes and deletion.
   - Leave admin bypass on, so you can merge your own spec and rule changes.
-- **Secret** `KIRO_API_KEY`: generate it in your Kiro account settings (API keys). Headless mode needs a Pro, Pro+ or Power plan.
-- **Repository variable** `KIRO_REVIEW_MODEL`: a model id different from the one autonomous mode uses, so the reviewer is a second opinion. Leave it empty to use Kiro's default. For Claude Opus 5.5, use the id Kiro CLI shows for it; Kiro's docs list the model by display name only.
-- **Repository variable** `KIRO_REVIEW_EFFORT` (optional): the reviewer's reasoning effort, one of `low`, `medium`, `high`, `xhigh`, `max`. Empty means `max`. Higher effort uses more Kiro credits.
+- The Kiro review in CI was removed on 6 Dec 2026. The secret `KIRO_API_KEY` and the variables `KIRO_REVIEW_MODEL` and `KIRO_REVIEW_EFFORT` are no longer used; you can delete them.
 
 ### 4. Kiro Web
-Connect this repository to Kiro Web and turn on the autonomous agent. Issues labelled `kiro` start a task.
+Connect this repository to Kiro Web and turn on the autonomous agent. Issues labelled `kiro` start a worker task: data collection, a simulation run or a scenario run, written by Claude Code from the **Kiro worker task** template. Kiro decides nothing (AGENTS §6).
 
 ### 5. AWS: first deploy (testing-pmo account 614817374855)
 You run every step here from your own machine, with your own AWS credentials; agents never do. Run the `npx cdk` commands from `infra/` after `npm ci`. M1's build (`docs/50-implementations/m1-infra-baseline.md`) explains each choice.
@@ -67,7 +65,7 @@ You run every step here from your own machine, with your own AWS credentials; ag
 11. **Evidence.** Paste the output of steps 8–10 into `docs/60-evidence/m1-infra-baseline.md` through a follow-up PR.
 
 ### 6. First wave: specs for M1, M2 and M3 in parallel
-These three need only M0. For each one, run the spec prompt in `docs/prompts.md` in Kiro Web spec mode, then review and merge the spec PR. Then open a build issue from the **Kiro module build** template and add the `kiro` label.
+These three need only M0. For each one, Claude Code writes the spec with the spec prompt in `docs/prompts.md`; you review and merge the spec PR. Then Claude Code builds the module from its `tasks.md`.
 
 | Wave | Modules | Needs |
 | --- | --- | --- |
@@ -82,10 +80,10 @@ The waves follow the dependencies in `.kiro/specs/README.md`. M3 ends with your 
 Follow §5, steps 5 to 9: bootstrap, the bootstrap stack, the `dev` environment and the two repository variables, then the first deploy. After that, every merge to `main` deploys to the testing-pmo account.
 
 ### 8. After M2
-Add one Kiro Web scheduled task: weekly, check for a new SUMO release, bump the pin on a branch, run the golden test, open a PR only if something changed.
+Add one Kiro Web scheduled task: weekly, check for a new SUMO release and, if there is one, report it on an issue. Kiro changes nothing: AGENTS §3 pins SUMO 1.28.0 exactly, and Claude Code makes any version change through a PR.
 
 ## Review loop per PR
-1. Read the Kiro adversarial review comment first. It is advisory and changes nothing.
+1. Read the PR description first: it says what Claude's reviewers checked before the PR, and what they found. On a Kiro worker task PR, Claude Code's review is a PR comment, and the evidence is `docs/60-evidence/kiro-<issue-number>.md`.
 2. Check `docs/60-evidence/<module>.md` holds real command output for every task.
 3. Check every SUMO option change listed in the PR description.
-4. Merge, or send fixes back with the fix-loop prompt in `docs/prompts.md`.
+4. Merge, or comment the fixes you want on the PR; Claude Code makes them.
