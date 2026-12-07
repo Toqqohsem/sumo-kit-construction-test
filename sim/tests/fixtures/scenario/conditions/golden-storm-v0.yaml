@@ -1,0 +1,8 @@
+# INVENTED storm for M2's golden network (README). Not a real rain effect or time.
+id: golden-storm-v0
+approval: {by: golden fixture, date: "2026-12-07"}
+sources: []
+changes:
+  - kind: lane_speed_factor
+    window: {start: {value: "22:05", source: assumption}, end: {value: "22:10", source: assumption}}
+    factor: {value: 0.5, source: assumption}

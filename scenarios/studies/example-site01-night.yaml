@@ -1,4 +1,5 @@
-# Example study spec, copied from the full spec ("How a study runs"). The schema lives in scenarios/schema/.
+# Example study spec, copied from the full spec ("How a study runs"), with M5b's versioned library names
+# (M5b-P6). The schema lives in scenarios/schema/.
 # Expands to 2 gates x 3 departures x 2 headways x 2 closure settings x 10 seeds = 240 delivery runs
 # for each of the 2 conditions, 480 in all, plus 40 no-delivery baseline runs
 # (closure on and off, 10 seeds, for each condition).
@@ -15,11 +16,11 @@ scenario:
   # (M4 D7, R1.5). These ids are placeholders for the example.
   worlds:
     dry: klv-v1-world-dry
-    flash-flood-closure: klv-v1-world-flash-flood-closure
-personas: kl-mix-v0              # mapping table version (M5b)
-conditions: [dry, flash-flood-closure]   # swept, from the scenario library
+    flash-flood-closure-v0: klv-v1-world-flash-flood-closure
+personas: kl-mix-v0              # persona library (M5b; scenarios/personas/)
+conditions: [dry, flash-flood-closure-v0]   # swept, from scenarios/conditions/ (M5b)
 deliveries:
-  - fleet: concrete-mixer
+  - fleet: concrete-mixer-v0       # scenarios/fleets/ (M5b)
     count: 24
     origin: batching-plant-a
     gate: [north, south]                          # swept

@@ -1,0 +1,14 @@
+# Northeast Monsoon continuous rain, v0 (M5b design §3.5). A template for the first east-coast route (sumo.md ›
+# Scenario conditions). The heavy-rain change held for the whole study day: lower speed limits, and longer gaps and
+# gentler acceleration on every persona and fleet type (whole run only, D6). Every value waits for OQ-9.
+id: monsoon-continuous-rain-v0
+approval: {by: null, date: null}
+sources:
+  - {id: beijing-rain, citation: "Influence of rainfall on traffic flow characteristics of urban expressways in Beijing (International Journal of Intelligent Transportation Systems Research, s13177-018-0162-x)", url: "https://doi.org/10.1007/s13177-018-0162-x", where: "free-flow speed down 3-7% and capacity down 7-17% by rain intensity; the candidate basis FS names (OQ-9)"}
+changes:
+  - kind: lane_speed_factor
+    window: whole_run
+    factor: TODO(calibration)
+  - kind: vtype_factors
+    window: whole_run
+    factors: {tau: TODO(calibration), minGap: TODO(calibration), accel: TODO(calibration), decel: TODO(calibration)}

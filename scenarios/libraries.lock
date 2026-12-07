@@ -1,0 +1,4 @@
+# Approved library files and their SHA-256s (M5b R1.4, D14). One line per file: "<kind>/<id> <sha256>".
+# Approving a version means setting its `approval` and adding its line here, in one reviewed PR. A test fails when an
+# approved file is missing from this list, when its bytes differ from its line, or when a line names no file.
+# No library is approved yet.

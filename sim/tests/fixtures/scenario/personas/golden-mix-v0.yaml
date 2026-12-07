@@ -1,0 +1,31 @@
+# INVENTED persona library for M2's golden network (README). Not a real share or shift.
+id: golden-mix-v0
+approval: {by: golden fixture, date: "2026-12-07"}
+calibrated: false
+defaults: sumo-1.28
+sources: []
+styles:
+  careful:
+    share: {value: 0.3, source: assumption}
+    shift:
+      tau: {factor: {value: 1.3, source: assumption}}
+      minGap: {factor: {value: 1.4, source: assumption}}
+      speedFactor: {factor: {value: 0.9, source: assumption}}
+      lcAssertive: {factor: {value: 0.8, source: assumption}}
+  risky:
+    share: {value: 0.2, source: assumption}
+    shift:
+      tau: {factor: {value: 1.0, source: assumption}}
+      speedFactor: {factor: {value: 1.15, source: assumption}}
+      lcAssertive: {factor: {value: 1.5, source: assumption}}
+      lcPushy: {set: {value: 0.3, source: assumption}}
+      jmIgnoreFoeProb: {set: {value: 0.1, source: assumption}}
+  angry: {share: {value: 0.2, source: assumption}, shift: {}}
+  anxious: {share: {value: 0.15, source: assumption}, shift: {}}
+  dissociative: {share: {value: 0.15, source: assumption}, shift: {}}
+classes:
+  motorcycle: {shift: {minGapLat: {set: {value: 0.3, source: assumption}}}}
+  truck: {shift: {}}
+  trailer: {shift: {}}
+  bus: {shift: {}}
+urgency: null

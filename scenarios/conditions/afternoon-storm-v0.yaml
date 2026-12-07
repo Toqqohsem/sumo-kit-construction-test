@@ -1,0 +1,10 @@
+# A west-coast afternoon storm, v0 (M5b design §3.5; sumo.md › Scenario conditions). A template: the hours and the
+# speed factor wait for OQ-9. In a session a storm window lowers speed limits only (D6, OQ-10).
+id: afternoon-storm-v0
+approval: {by: null, date: null}
+sources:
+  - {id: beijing-rain, citation: "Influence of rainfall on traffic flow characteristics of urban expressways in Beijing (International Journal of Intelligent Transportation Systems Research, s13177-018-0162-x)", url: "https://doi.org/10.1007/s13177-018-0162-x", where: "free-flow speed down 3-7% and capacity down 7-17% by rain intensity; the candidate basis FS names (OQ-9)"}
+changes:
+  - kind: lane_speed_factor
+    window: {start: TODO(calibration), end: TODO(calibration)}   # "timing follows MET Malaysia patterns" (OQ-9)
+    factor: TODO(calibration)

@@ -1,0 +1,38 @@
+# The Klang Valley persona library, v0 (M5b design §3.3). A template: every number is TODO(calibration) until Ahmad
+# approves values with a published source or as `assumption` (OQ-2 shift sizes, OQ-3 shares, OQ-4 styles).
+# FS › How: SUMO settings gives directions only; no study maps MDSI styles to SUMO parameters (research doc, Gaps).
+# Base values are SUMO 1.28's own defaults (D4); a shift is {factor: N} (default x N) or {set: N}.
+id: kl-mix-v0
+approval: {by: null, date: null}
+calibrated: false
+defaults: sumo-1.28
+sources:
+  - {id: karjanto2017, citation: "Karjanto, J., Md. Yusof, N., Terken, J., Hassan, M. Z., Delbressine, F., Hooft van Huysduynen, H., & Rauterberg, M. (2017). The identification of Malaysian driving styles using the multidimensional driving style inventory. MATEC Web of Conferences, 90, 01004", url: "https://doi.org/10.1051/matecconf/20179001004", where: "factor analysis of 338 respondents: four styles"}
+  - {id: nasaruddin2024, citation: "Nasaruddin, S. A. M. R., Jawi, Z. M., Karjanto, J., Yusof, N. M., Rashid, A. A. A., Ariffin, A. H., & Kassim, K. A. A. (2024). Adaptation and validity of the multidimensional driving styles inventory for the Malaysian drivers. AIP Conference Proceedings, 2998(1)", url: "https://doi.org/10.1063/5.0188305", where: "abstract only so far; the version to use for shares (OQ-3)"}
+  - {id: kamaludin2025, citation: "Kamaludin, M. Z. A., Karjanto, J., Muhammad, N., Md Yusof, N., Hassan, M. Z., Baharom, M. Z., Mohd Jawi, Z., & Rauterberg, M. (2025). The correlation between self-assessment and observation in driving style classification: An on-road case study. Information, 16(2), 140", url: "https://doi.org/10.3390/info16020140", where: "careful, risky and dissociative showed in longitudinal acceleration; angry and anxious did not"}
+  - {id: schrader2023, citation: "Schrader, M., Al Abdraboh, M., & Bittle, J. (2023). Comparing measured driver behavior distributions to results from car-following models using SUMO and real-world vehicle trajectories from radar. SUMO Conference Proceedings, 4", url: "https://doi.org/10.52825/scp.v4i.214", where: "SUMO defaults approximate the mean of measured behaviour, not its spread"}
+styles:
+  careful:
+    share: TODO(calibration)
+    shift:
+      tau: {factor: TODO(calibration)}
+      minGap: {factor: TODO(calibration)}
+      speedFactor: {factor: TODO(calibration)}
+      lcAssertive: {factor: TODO(calibration)}
+  risky:
+    share: TODO(calibration)
+    shift:
+      tau: {factor: TODO(calibration)}             # at a 1 s step it cannot fall below 1.0 (OQ-17)
+      speedFactor: {factor: TODO(calibration)}
+      lcAssertive: {factor: TODO(calibration)}
+      lcPushy: {set: TODO(calibration)}            # inert without the sublane model (OQ-16)
+      jmIgnoreFoeProb: {set: TODO(calibration)}
+  angry: {share: TODO(calibration), shift: {}}          # no shift without a cited source (R2.4)
+  anxious: {share: TODO(calibration), shift: {}}
+  dissociative: {share: TODO(calibration), shift: {}}
+classes:
+  motorcycle: {shift: {minGapLat: {set: TODO(calibration)}}}   # FS: a small lateral gap; inert without sublane (OQ-16)
+  truck: {shift: {}}
+  trailer: {shift: {}}
+  bus: {shift: {}}
+urgency: null                                            # OQ-5

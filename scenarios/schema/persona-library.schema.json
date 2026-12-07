@@ -1,0 +1,277 @@
+{
+  "$defs": {
+    "Approval": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "By"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        }
+      },
+      "title": "Approval",
+      "type": "object"
+    },
+    "ClassSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "shift": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Shift"
+          },
+          "default": {},
+          "propertyNames": {
+            "enum": [
+              "jmDriveAfterRedTime",
+              "jmIgnoreFoeProb",
+              "lcAssertive",
+              "lcPushy",
+              "minGap",
+              "minGapLat",
+              "speedFactor",
+              "tau"
+            ]
+          },
+          "title": "Shift",
+          "type": "object"
+        }
+      },
+      "title": "ClassSpec",
+      "type": "object"
+    },
+    "Number": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "title": "Number",
+      "type": "object"
+    },
+    "Shift": {
+      "additionalProperties": false,
+      "properties": {
+        "factor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Number"
+            },
+            {
+              "const": "TODO(calibration)",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Factor"
+        },
+        "set": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Number"
+            },
+            {
+              "const": "TODO(calibration)",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Set"
+        }
+      },
+      "title": "Shift",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "citation": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Citation",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "where": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Where",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "citation",
+        "url",
+        "where"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "Style": {
+      "additionalProperties": false,
+      "properties": {
+        "share": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Number"
+            },
+            {
+              "const": "TODO(calibration)",
+              "type": "string"
+            }
+          ],
+          "title": "Share"
+        },
+        "shift": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Shift"
+          },
+          "default": {},
+          "propertyNames": {
+            "enum": [
+              "jmDriveAfterRedTime",
+              "jmIgnoreFoeProb",
+              "lcAssertive",
+              "lcPushy",
+              "minGap",
+              "minGapLat",
+              "speedFactor",
+              "tau"
+            ]
+          },
+          "title": "Shift",
+          "type": "object"
+        }
+      },
+      "required": [
+        "share"
+      ],
+      "title": "Style",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9.-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "approval": {
+      "$ref": "#/$defs/Approval"
+    },
+    "sources": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Source"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "calibrated": {
+      "title": "Calibrated",
+      "type": "boolean"
+    },
+    "defaults": {
+      "const": "sumo-1.28",
+      "title": "Defaults",
+      "type": "string"
+    },
+    "styles": {
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9.-]*$": {
+          "$ref": "#/$defs/Style"
+        }
+      },
+      "propertyNames": {
+        "maxLength": 128
+      },
+      "title": "Styles",
+      "type": "object"
+    },
+    "classes": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ClassSpec"
+      },
+      "default": {},
+      "propertyNames": {
+        "enum": [
+          "bus",
+          "motorcycle",
+          "trailer",
+          "truck"
+        ]
+      },
+      "title": "Classes",
+      "type": "object"
+    },
+    "urgency": {
+      "default": null,
+      "title": "Urgency",
+      "type": "null"
+    }
+  },
+  "required": [
+    "id",
+    "approval",
+    "calibrated",
+    "defaults",
+    "styles"
+  ],
+  "title": "PersonaLibrary",
+  "type": "object"
+}

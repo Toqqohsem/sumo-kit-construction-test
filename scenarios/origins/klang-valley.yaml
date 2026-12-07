@@ -1,0 +1,8 @@
+# Delivery origins in the Klang Valley (M5b design §3.6; D10). Empty until the golden site and its delivery origin
+# are chosen (CLAUDE.md; OQ-1). An origin names an edge of one pinned network version, with a departure position:
+#   - {id: batching-plant-a, edge: <edge id>, pos_m: {value: <m>, source: <source id> | assumption}}
+id: klang-valley
+approval: {by: null, date: null}
+sources: []
+network_version: null
+origins: []
