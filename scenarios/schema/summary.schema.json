@@ -1,0 +1,441 @@
+{
+  "$defs": {
+    "CannotTellApart": {
+      "additionalProperties": false,
+      "properties": {
+        "kpi": {
+          "enum": [
+            "extra_delay_s",
+            "max_gate_queue_m",
+            "delivery_median_duration_s",
+            "delivery_p90_duration_s",
+            "delivery_waiting_s"
+          ],
+          "title": "Kpi",
+          "type": "string"
+        },
+        "condition": {
+          "title": "Condition",
+          "type": "string"
+        },
+        "plans": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "title": "Plans",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kpi",
+        "condition",
+        "plans"
+      ],
+      "title": "CannotTellApart",
+      "type": "object"
+    },
+    "ConditionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "seeds": {
+          "minimum": 0,
+          "title": "Seeds",
+          "type": "integer"
+        },
+        "counts": {
+          "$ref": "#/$defs/PlanCounts"
+        },
+        "kpi": {
+          "additionalProperties": {
+            "$ref": "#/$defs/KpiStat"
+          },
+          "propertyNames": {
+            "enum": [
+              "extra_delay_s",
+              "max_gate_queue_m",
+              "delivery_median_duration_s",
+              "delivery_p90_duration_s",
+              "delivery_waiting_s"
+            ]
+          },
+          "title": "Kpi",
+          "type": "object"
+        }
+      },
+      "required": [
+        "seeds",
+        "counts",
+        "kpi"
+      ],
+      "title": "ConditionResult",
+      "type": "object"
+    },
+    "KpiStat": {
+      "additionalProperties": false,
+      "description": "A KPI across the valid runs' seeds. Null values carry a reason.",
+      "properties": {
+        "median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Min"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max"
+        },
+        "lower_bound": {
+          "default": false,
+          "title": "Lower Bound",
+          "type": "boolean"
+        },
+        "null_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "no valid run",
+                "no valid baseline",
+                "reference",
+                "not computed until M5b"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Null Reason"
+        }
+      },
+      "required": [
+        "median",
+        "min",
+        "max"
+      ],
+      "title": "KpiStat",
+      "type": "object"
+    },
+    "Plan": {
+      "additionalProperties": false,
+      "properties": {
+        "plan_id": {
+          "pattern": "^[0-9a-f]{12}$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "baseline": {
+          "title": "Baseline",
+          "type": "boolean"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "by_condition": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ConditionResult"
+          },
+          "title": "By Condition",
+          "type": "object"
+        },
+        "worst_case": {
+          "additionalProperties": {
+            "$ref": "#/$defs/WorstCase"
+          },
+          "propertyNames": {
+            "enum": [
+              "extra_delay_s",
+              "max_gate_queue_m",
+              "delivery_median_duration_s",
+              "delivery_p90_duration_s",
+              "delivery_waiting_s"
+            ]
+          },
+          "title": "Worst Case",
+          "type": "object"
+        }
+      },
+      "required": [
+        "plan_id",
+        "baseline",
+        "parameters",
+        "by_condition",
+        "worst_case"
+      ],
+      "title": "Plan",
+      "type": "object"
+    },
+    "PlanCounts": {
+      "additionalProperties": false,
+      "description": "One plan under one condition. valid + invalid + failed + late = planned.",
+      "properties": {
+        "planned": {
+          "minimum": 0,
+          "title": "Planned",
+          "type": "integer"
+        },
+        "valid": {
+          "minimum": 0,
+          "title": "Valid",
+          "type": "integer"
+        },
+        "invalid": {
+          "minimum": 0,
+          "title": "Invalid",
+          "type": "integer"
+        },
+        "failed": {
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "late": {
+          "minimum": 0,
+          "title": "Late",
+          "type": "integer"
+        },
+        "no_baseline": {
+          "minimum": 0,
+          "title": "No Baseline",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "planned",
+        "valid",
+        "invalid",
+        "failed",
+        "late",
+        "no_baseline"
+      ],
+      "title": "PlanCounts",
+      "type": "object"
+    },
+    "RenderPicks": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Best",
+          "type": "array"
+        },
+        "worst": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Worst",
+          "type": "array"
+        },
+        "by": {
+          "title": "By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "best",
+        "worst",
+        "by"
+      ],
+      "title": "RenderPicks",
+      "type": "object"
+    },
+    "StudyCounts": {
+      "additionalProperties": false,
+      "description": "Whole study. valid + invalid + late = completed (runs with a record); failed = planned - completed.",
+      "properties": {
+        "planned": {
+          "minimum": 0,
+          "title": "Planned",
+          "type": "integer"
+        },
+        "completed": {
+          "minimum": 0,
+          "title": "Completed",
+          "type": "integer"
+        },
+        "valid": {
+          "minimum": 0,
+          "title": "Valid",
+          "type": "integer"
+        },
+        "invalid": {
+          "minimum": 0,
+          "title": "Invalid",
+          "type": "integer"
+        },
+        "failed": {
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "late": {
+          "minimum": 0,
+          "title": "Late",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "planned",
+        "completed",
+        "valid",
+        "invalid",
+        "failed",
+        "late"
+      ],
+      "title": "StudyCounts",
+      "type": "object"
+    },
+    "WorstCase": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Condition"
+        }
+      },
+      "required": [
+        "value",
+        "condition"
+      ],
+      "title": "WorstCase",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "study_id": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Study Id",
+      "type": "string"
+    },
+    "image_digest": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Image Digest"
+    },
+    "counts": {
+      "$ref": "#/$defs/StudyCounts"
+    },
+    "kpis": {
+      "items": {
+        "enum": [
+          "extra_delay_s",
+          "max_gate_queue_m",
+          "delivery_median_duration_s",
+          "delivery_p90_duration_s",
+          "delivery_waiting_s"
+        ],
+        "type": "string"
+      },
+      "title": "Kpis",
+      "type": "array"
+    },
+    "plans": {
+      "items": {
+        "$ref": "#/$defs/Plan"
+      },
+      "title": "Plans",
+      "type": "array"
+    },
+    "cannot_tell_apart": {
+      "items": {
+        "$ref": "#/$defs/CannotTellApart"
+      },
+      "title": "Cannot Tell Apart",
+      "type": "array"
+    },
+    "not_computed": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Not Computed",
+      "type": "object"
+    },
+    "render": {
+      "$ref": "#/$defs/RenderPicks"
+    },
+    "labels": {
+      "items": {
+        "enum": [
+          "uncalibrated",
+          "worlds-shared-across-seeds"
+        ],
+        "type": "string"
+      },
+      "title": "Labels",
+      "type": "array"
+    }
+  },
+  "required": [
+    "study_id",
+    "image_digest",
+    "counts",
+    "kpis",
+    "plans",
+    "cannot_tell_apart",
+    "not_computed",
+    "render",
+    "labels"
+  ],
+  "title": "Summary",
+  "type": "object"
+}

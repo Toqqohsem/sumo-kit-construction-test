@@ -16,6 +16,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 import { assetPlatform } from './constructs/platform';
 import { SimTaskDefinition } from './constructs/sim-task-definition';
+import { runDeadlineSeconds } from './config';
 import { DataStack, REPO_ROOT } from './data-stack';
 import { resourceName } from './naming';
 import { NetworkStack } from './network-stack';
@@ -175,6 +176,8 @@ export class ComputeStack extends ProjectStack {
       };
       this.sessionTaskDefinition = new SimTaskDefinition(this, 'Session', {
         ...common,
+        // M4 design §4.1: every session task stops itself before the study runner's state times out (R3.5).
+        environment: { ...common.environment, SIMKIT_DEADLINE_S: String(runDeadlineSeconds(config)) },
         kind: 'session',
         family: resourceName(stage, 'session'),
         size: config.tasks.session,

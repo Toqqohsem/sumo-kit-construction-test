@@ -24,5 +24,14 @@
   "logs": { "retentionDays": 14 },
   "athena": { "bytesScannedCutoffGb": 10, "resultsExpiryDays": null },
   "budget": { "enabled": true, "limitsUsd": [100, 200], "email": "hilman@pepperlabs.my", "region": "ap-southeast-1" },
-  "smoke": { "egressHost": "1.1.1.1", "egressPort": 443, "timeoutS": 5 }
+  "smoke": { "egressHost": "1.1.1.1", "egressPort": 443, "timeoutS": 5 },
+  "workflow": {
+    "toleratedFailurePercentage": 5,
+    "childTimeoutSeconds": 7200,
+    "deadlineMarginSeconds": 300,
+    "spotRetries": 2,
+    "logRetentionDays": 14,
+    "maxConcurrency": null
+  },
+  "alerts": { "email": null }
 }

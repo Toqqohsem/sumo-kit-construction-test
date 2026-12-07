@@ -1,0 +1,169 @@
+"""Expand Lambda (M4 design §5.1, §12; R4) against an in-memory S3 that answers 403 for a missing key,
+as S3 does under the role's prefix-conditioned ListBucket. Recorded specs and M2's golden manifests."""
+
+import io
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+from botocore.exceptions import ClientError
+
+from simkit import study
+from simkit.errors import MissingInput
+from sumo_expand import handler
+
+GOLDEN = Path(__file__).resolve().parents[3] / "sim" / "tests" / "golden"
+BUCKET = "bucket"
+
+
+class FakeS3:
+    """list_objects_v2, get_object and put_object over a dict. A missing key on get_object answers 403."""
+
+    def __init__(self, objects: dict[str, bytes]):
+        self.objects = dict(objects)
+        self.puts: list[str] = []
+        self.gets: list[str] = []
+
+    def list_objects_v2(self, Bucket, Prefix, MaxKeys=1000):
+        assert Bucket == BUCKET
+        keys = sorted(k for k in self.objects if k.startswith(Prefix))[:MaxKeys]
+        return {"Contents": [{"Key": k} for k in keys], "KeyCount": len(keys)}
+
+    def get_object(self, Bucket, Key):
+        assert Bucket == BUCKET
+        self.gets.append(Key)
+        if Key not in self.objects:
+            raise ClientError({"Error": {"Code": "AccessDenied", "Message": "Access Denied"},
+                               "ResponseMetadata": {"HTTPStatusCode": 403}}, "GetObject")
+        return {"Body": io.BytesIO(self.objects[Key])}
+
+    def put_object(self, Bucket, Key, Body, **kwargs):
+        assert Bucket == BUCKET
+        self.objects[Key] = Body
+        self.puts.append(Key)
+        return {}
+
+
+def spec(**changes) -> dict:
+    data = {
+        "study_id": "golden-m4",
+        "scenario": {"region": "golden", "network_version": "v1", "population": "golden-synthetic",
+                     "site": "golden", "window": {"start": "22:00", "end": "22:15"},
+                     "worlds": {"dry": "golden-w1"}},
+        "conditions": ["dry"],
+        "seeds": 3,
+    }
+    data.update(changes)
+    return data
+
+
+def bucket(spec_data: dict | None = None, *, world: dict | None = None, net: dict | None = None,
+           drop: tuple[str, ...] = ()) -> FakeS3:
+    net_manifest = json.loads((GOLDEN / "net" / "manifest.json").read_text(encoding="utf-8"))
+    world_manifest = json.loads((GOLDEN / "worlds" / "w1" / "manifest.json").read_text(encoding="utf-8"))
+    net_manifest.update(net or {})
+    world_manifest.update(world or {})
+    objects = {
+        "studies/golden-m4/spec.yaml": yaml.safe_dump(spec_data or spec()).encode(),
+        "inputs/net/golden/v1/manifest.json": json.dumps(net_manifest).encode(),
+        "worlds/golden-w1/manifest.json": json.dumps(world_manifest).encode(),
+    }
+    for key in drop:
+        objects.pop(key)
+    return FakeS3(objects)
+
+
+def run(s3: FakeS3, study_id: str = "golden-m4") -> dict:
+    return handler.expand_study(s3, BUCKET, study_id)
+
+
+def test_valid_spec_writes_variants_and_returns_its_key_and_counts():
+    s3 = bucket()
+    out = run(s3)
+    assert out == {"variants_key": "studies/golden-m4/variants.jsonl", "runs": 3, "baselines": 3}
+    expected = study.to_jsonl(study.expand(study.StudySpec.model_validate(spec()))).encode()
+    assert s3.objects["studies/golden-m4/variants.jsonl"] == expected
+    assert s3.puts == ["studies/golden-m4/variants.jsonl"]
+
+
+def test_the_same_spec_again_writes_nothing():
+    s3 = bucket()
+    run(s3)
+    run(s3)  # a Lambda retry or a redrive
+    assert s3.puts == ["studies/golden-m4/variants.jsonl"]
+
+
+def test_a_changed_spec_under_the_same_id_fails_r7_2():
+    s3 = bucket()
+    run(s3)
+    s3.objects["studies/golden-m4/spec.yaml"] = yaml.safe_dump(spec(seeds=4)).encode()
+    with pytest.raises(handler.InvalidSpec, match="R7.2"):
+        run(s3)
+
+
+def test_invalid_field_names_the_field():
+    with pytest.raises(handler.InvalidSpec, match="seeds"):
+        run(bucket(spec(seeds="three")))
+
+
+def test_over_the_cap_is_refused_naming_the_count():
+    with pytest.raises(handler.InvalidSpec, match="6000 runs"):
+        run(bucket(spec(seeds=6000)))
+
+
+def test_spec_study_id_must_match_the_input():
+    with pytest.raises(handler.InvalidSpec, match="names study_id"):
+        run(bucket(spec(study_id="other")))
+
+
+def test_missing_spec_is_missing_input_naming_the_key():
+    with pytest.raises(MissingInput, match="studies/golden-m4/spec.yaml"):
+        run(bucket(drop=("studies/golden-m4/spec.yaml",)))
+
+
+@pytest.mark.parametrize("key", ["inputs/net/golden/v1/manifest.json", "worlds/golden-w1/manifest.json"])
+def test_missing_manifest_raises_missing_input_naming_the_key(key):
+    s3 = bucket(drop=(key,))
+    with pytest.raises(MissingInput, match=key):
+        run(s3)
+    assert key not in s3.gets  # listed first, so the 403 is never met
+    assert s3.puts == []
+
+
+def test_a_condition_without_a_world_manifest_is_missing_input():
+    data = spec(conditions=["dry", "storm"])
+    data["scenario"]["worlds"]["storm"] = "golden-storm"
+    with pytest.raises(MissingInput, match="worlds/golden-storm/manifest.json"):
+        run(bucket(data))
+
+
+@pytest.mark.parametrize("world, match", [
+    ({"world_id": "golden-w2"}, "world_id"),
+    ({"condition": "storm"}, "condition"),
+    ({"population_version": "other"}, "population_version"),
+    ({"network_version": "v2"}, "network_version"),
+    ({"depart_range_s": [79500.0, 80100.0]}, "depart_range_s"),
+    ({"depart_range_s": [79200.0, 79800.0]}, "depart_range_s"),
+])
+def test_a_world_that_does_not_fit_the_runs_is_refused(world, match):
+    s3 = bucket(world=world)
+    with pytest.raises(handler.InvalidSpec, match=match):
+        run(s3)
+    assert s3.puts == []
+
+
+def _other_site() -> dict:
+    hashes = json.loads((GOLDEN / "net" / "manifest.json").read_text(encoding="utf-8"))["sha256"]
+    return {"sites": ["other"], "sha256": {**hashes, "sites/other/gates.json": "0" * 64}}
+
+
+@pytest.mark.parametrize("net, match", [(_other_site(), "not in network"), ({"version": "v9"}, "names golden/v9")])
+def test_a_network_that_does_not_fit_is_refused(net, match):
+    with pytest.raises(handler.InvalidSpec, match=match):
+        run(bucket(net=net))
+
+
+def test_handle_refuses_an_input_without_a_study_id():
+    with pytest.raises(handler.InvalidSpec, match="study_id"):
+        handler.handle({"variants_key": "x"})

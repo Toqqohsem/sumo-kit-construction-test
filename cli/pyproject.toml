@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sumo-sim-cli"
+version = "0.1.0"
+description = "The sim command: start, watch, re-run and publish studies (M4 design §9)"
+requires-python = "==3.12.*"
+# simkit (sim/) is installed beside it, for the study spec model and expansion (D2).
+dependencies = [
+    "boto3==1.44.18",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[project.scripts]
+sim = "simcli.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["simcli*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

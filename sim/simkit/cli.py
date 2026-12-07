@@ -1,4 +1,4 @@
-"""Command line: `simkit run | assemble | schema | variant-id | version` (design §4.1).
+"""Command line: `simkit run | assemble | expand | schema | variant-id | version` (design §4.1; M4 R2.4, R3.5).
 
 There is no ENTRYPOINT in the image: CI runs `pytest -m golden` and ECS sets the full command.
 Every failure maps to the exit codes in design §11 (simkit.errors).
@@ -6,11 +6,31 @@ Every failure maps to the exit codes in design §11 (simkit.errors).
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 from simkit import __version__
-from simkit.errors import SimkitError, Unsupported
+from simkit.errors import InvalidInput, MissingInput, SimkitError, Unsupported
+
+DEADLINE_ENV = "SIMKIT_DEADLINE_S"  # set by the session task definition in AWS (M4 design §4.1)
+
+
+def resolve_deadline(flag: float | None, environ=os.environ) -> float | None:
+    """--deadline-s, or else SIMKIT_DEADLINE_S, or no deadline (M4 R3.5)."""
+    if flag is not None:
+        value, source = flag, "--deadline-s"
+    elif environ.get(DEADLINE_ENV, "").strip():
+        source = DEADLINE_ENV
+        try:
+            value = float(environ[DEADLINE_ENV])
+        except ValueError as exc:
+            raise InvalidInput(f"{DEADLINE_ENV} is not a number: {environ[DEADLINE_ENV]!r}") from exc
+    else:
+        return None
+    if not value > 0:
+        raise InvalidInput(f"{source} must be a positive number of seconds, not {value}")
+    return value
 
 
 def _cmd_schema(args: argparse.Namespace) -> int:
@@ -33,6 +53,33 @@ def _cmd_version(args: argparse.Namespace) -> int:
 
     print(f"simkit {__version__}")
     print(f"sumo {sumo_version()}")
+    return 0
+
+
+def _cmd_expand(args: argparse.Namespace) -> int:
+    """Validate and expand a study spec; print variants.jsonl (M4 R2.4, R10.1). Exit 2 names the bad field."""
+    import yaml
+    from pydantic import ValidationError
+
+    from simkit import study
+
+    path = Path(args.spec)
+    if not path.is_file():
+        raise MissingInput(f"study spec not found: {path}")
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise InvalidInput(f"study spec {path} is not valid YAML: {exc}") from exc
+    try:
+        spec = study.StudySpec.model_validate(data)
+    except ValidationError as exc:
+        fields = "; ".join(f"{'.'.join(map(str, e['loc'])) or '(top level)'}: {e['msg']}" for e in exc.errors())
+        raise InvalidInput(f"invalid study spec {path}: {fields}") from exc
+    text = study.to_jsonl(study.expand(spec))
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    else:
+        sys.stdout.write(text)
     return 0
 
 
@@ -63,8 +110,11 @@ def _cmd_assemble(args: argparse.Namespace) -> int:
 
 
 def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | None = None,
-                run_config: Path | None = None) -> int:
-    """One session run, design §1 steps 1-9. Returns the exit code; logs one summary or failure line."""
+                run_config: Path | None = None, deadline_s: float | None = None) -> int:
+    """One session run, design §1 steps 1-9. Returns the exit code; logs one summary or failure line.
+
+    With `deadline_s`, the clock starts here; SUMO is stopped if it has not exited by then (exit 7, M4 R3.5).
+    Once SUMO has exited, the deadline no longer applies: the tables and the record are uploaded."""
     import hashlib
     import shutil
     import tempfile
@@ -80,6 +130,7 @@ def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | 
     from simkit.outputs.writer import write_table
 
     started, t0 = datetime.now(UTC), time.monotonic()
+    deadline_at = t0 + deadline_s if deadline_s is not None else None
     log = JsonLogger(study_id, variant_id)
     work: Path | None = None
     try:
@@ -105,7 +156,7 @@ def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | 
         log.event("run_started", simkit_version=__version__, sumo_version=sumo_version, begin_s=inputs.begin_s,
                   end_s=inputs.end_s, run_config_source=loaded.source, output_path=assembled.output_path)
         # 5. simulate
-        sumo = runner.run_sumo(work, assembled.sumocfg.name, loaded.config.log_tail_lines)
+        sumo = runner.run_sumo(work, assembled.sumocfg.name, loaded.config.log_tail_lines, deadline_at=deadline_at)
         # 6. collect
         cfg = loaded.config
         tables = collect(assembled.outputs, assembled.output_path, variant_id, cfg.output_round_decimals,
@@ -167,6 +218,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         variant_id=args.variant_id,
         workdir=Path(args.workdir) if args.workdir else None,
         run_config=Path(args.run_config) if args.run_config else None,
+        deadline_s=resolve_deadline(args.deadline_s),
     )
 
 
@@ -176,12 +228,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
 
     p = sub.add_parser("run", help="run one session variant (design §1)")
-    p.add_argument("--store", required=True, help="store root, file:///path")
+    p.add_argument("--store", required=True, help="store root: file:///path or s3://<bucket>")
     p.add_argument("--study-id", required=True)
     p.add_argument("--variant-id", required=True)
     p.add_argument("--workdir", help="run directory (default: a fresh temporary folder)")
     p.add_argument("--run-config", help="override the packaged run config (tests only; D4)")
     p.add_argument("--model", choices=["micro", "meso"], default="micro")
+    p.add_argument("--deadline-s", type=float,
+                   help=f"stop SUMO after this many seconds (exit 7); default: ${DEADLINE_ENV}")
     p.set_defaults(func=_cmd_run)
 
     p = sub.add_parser("assemble", help="steps 1-4 only: write run.sumocfg (or world.sumocfg with --model meso)")
@@ -197,6 +251,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--workdir", required=True)
     p.add_argument("--run-config")
     p.set_defaults(func=_cmd_assemble)
+
+    p = sub.add_parser("expand", help="validate a study spec and print its variants.jsonl (M4)")
+    p.add_argument("--spec", required=True, help="study spec YAML")
+    p.add_argument("--out", help="write variants.jsonl here instead of stdout")
+    p.set_defaults(func=_cmd_expand)
 
     p = sub.add_parser("schema", help="regenerate scenarios/schema/")
     p.add_argument("--out", required=True)

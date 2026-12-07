@@ -1,7 +1,8 @@
 """Failure classes and their exit codes (design §11; R9.1).
 
-0 completed (valid or invalid) - 1 bug - 2 invalid input - 3 missing input - 4 SUMO error -
-5 inconsistent output - 6 store write failed - 143 terminated by signal.
+0 completed (valid or invalid) - 1 bug - 2 invalid input - 3 input not readable (missing, access
+denied, or unreadable after the store's retries) - 4 SUMO error - 5 inconsistent output - 6 store write
+failed - 7 deadline reached (M4 R3.5) - 143 terminated by signal.
 """
 
 
@@ -26,6 +27,20 @@ class MissingInput(SimkitError):
     error_class = "missing_input"
 
 
+class InputAccessDenied(SimkitError):
+    """The store refused a read: a permission fault, not a missing input (M4 R3.3)."""
+
+    exit_code = 3
+    error_class = "access_denied"
+
+
+class InputUnreadable(SimkitError):
+    """A read still failed after the store's retries, for a reason other than missing or denied."""
+
+    exit_code = 3
+    error_class = "input_unreadable"
+
+
 class SumoFailed(SimkitError):
     exit_code = 4
     error_class = "sumo_error"
@@ -39,6 +54,13 @@ class InconsistentOutput(SimkitError):
 class StoreWriteFailed(SimkitError):
     exit_code = 6
     error_class = "store_write_failed"
+
+
+class DeadlineReached(SimkitError):
+    """The run's deadline passed before SUMO exited (M4 R3.5). Retry helps: rarely."""
+
+    exit_code = 7
+    error_class = "deadline"
 
 
 class Terminated(SimkitError):

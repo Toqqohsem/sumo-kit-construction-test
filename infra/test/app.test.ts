@@ -42,7 +42,18 @@ const NAME_OF: Record<string, (p: any) => string | undefined> = {
   'AWS::Glue::Database': (p) => p.DatabaseInput?.Name,
   'AWS::Budgets::Budget': (p) => p.Budget?.BudgetName,
   'AWS::EC2::SecurityGroup': (p) => p.GroupName,
+  'AWS::StepFunctions::StateMachine': (p) => p.StateMachineName,
+  'AWS::SNS::Topic': (p) => p.TopicName,
+  'AWS::Events::Rule': (p) => p.Name,
 };
+
+/**
+ * A name starts with the project prefix. The one allowance (OQ-21, P8): aws.md › Workflows fixes the Step
+ * Functions log group path /aws/vendedlogs/states/, so the prefix may follow exactly that path.
+ */
+function hasProjectPrefix(name: string, stage: string): boolean {
+  return /^\/?sumo[-_]sim([-_/]|$)/.test(name) || name.startsWith(`/aws/vendedlogs/states/sumo-sim-${stage}-`);
+}
 
 describe('the dev app', () => {
   test('every stack synthesizes without the bootstrap context: network, data, compute, capacity, cost (R9.2)', () => {
@@ -51,6 +62,7 @@ describe('the dev app', () => {
       'sumo-sim-dev-data',
       'sumo-sim-dev-compute',
       'sumo-sim-dev-capacity',
+      'sumo-sim-dev-workflow',
       'sumo-sim-dev-cost',
     ]);
     const asm = withoutBootstrap.app.synth();
@@ -59,7 +71,7 @@ describe('the dev app', () => {
 
   test('with -c bootstrap=true the bootstrap stack is added, and only then (R6.5, R9.2)', () => {
     expect(withBootstrap.all.map((s) => s.stackName)).toContain('sumo-sim-dev-bootstrap');
-    expect(withBootstrap.all).toHaveLength(6);
+    expect(withBootstrap.all).toHaveLength(7);
     expect(withoutBootstrap.stacks.bootstrap).toBeUndefined();
   });
 
@@ -120,10 +132,18 @@ describe('the dev app', () => {
         const name = NAME_OF[r.Type]?.(r.Properties ?? {});
         if (name === undefined) continue; // CloudFormation names it after the stack, which carries the prefix
         const plain = typeof name === 'string' ? name : JSON.stringify(name);
-        if (!/^\/?sumo[-_]sim([-_/]|$)/.test(plain)) wrong.push(`${s.stackName}/${id}: ${plain}`);
+        if (!hasProjectPrefix(plain, 'dev')) wrong.push(`${s.stackName}/${id}: ${plain}`);
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  test('the prefix allowance accepts exactly the Step Functions log group path, and nothing else new (OQ-21, P8)', () => {
+    expect(hasProjectPrefix('/aws/vendedlogs/states/sumo-sim-dev-study-runner', 'dev')).toBe(true);
+    expect(hasProjectPrefix('/aws/vendedlogs/states/other-project', 'dev')).toBe(false);
+    expect(hasProjectPrefix('/aws/vendedlogs/states/sumo-sim-prod-x', 'dev')).toBe(false);
+    expect(hasProjectPrefix('/aws/lambda/sumo-sim-dev-expand', 'dev')).toBe(false);
+    expect(hasProjectPrefix('/sumo-sim/dev/lambda/expand', 'dev')).toBe(true);
   });
 
   test('the Glue tables are the five Parquet result tables plus runs, inside the sumo_sim database', () => {
@@ -165,7 +185,8 @@ describe('the dev app', () => {
       const stacks = Object.entries<any>(manifest.artifacts)
         .filter(([, a]) => a.type === 'aws:cloudformation:stack')
         .map(([, a]) => a.properties.stackName);
-      expect(stacks.sort()).toEqual(['sumo-sim-dev-capacity', 'sumo-sim-dev-compute', 'sumo-sim-dev-cost', 'sumo-sim-dev-data', 'sumo-sim-dev-network']);
+      expect(stacks.sort()).toEqual(['sumo-sim-dev-capacity', 'sumo-sim-dev-compute', 'sumo-sim-dev-cost', 'sumo-sim-dev-data',
+        'sumo-sim-dev-network', 'sumo-sim-dev-workflow']);
       let error: any;
       try {
         run({ stage: 'nostage' });

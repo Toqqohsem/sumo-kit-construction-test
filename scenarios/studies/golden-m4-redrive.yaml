@@ -1,0 +1,15 @@
+# M4 redrive check (design §13 step 6): 6 runs, 3 with the closure on. M2 refuses an enabled closure until M5b
+# (exit 2), so those runs fail on purpose and the Map Run fails.
+study_id: golden-m4-redrive
+scenario:
+  region: golden
+  network_version: v1            # M2's golden network (inputs/net/golden/v1/)
+  population: golden-synthetic
+  site: golden
+  window: {start: "22:00", end: "22:15"}   # the golden worlds' depart_range_s is 79,200-80,100 s
+  worlds: {dry: golden-w1}
+conditions: [dry]
+closures:
+  - id: golden-gate-lane   # any id: M2 refuses every enabled closure until M5b
+    enabled: [false, true]
+seeds: 3
