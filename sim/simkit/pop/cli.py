@@ -33,8 +33,10 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     if not path.is_file():
         raise MissingInput(f"{path} not found")
     out = sources.inspect(path, args.shape)
-    _print(out)
-    return 2 if "shape_error" in out else 0  # printed first, so the Kiro task can report the columns (R1.4)
+    _print(out)  # printed first, so the Kiro task can report the columns of a table that does not fit (R1.4)
+    if "shape_error" in out:
+        raise InvalidInput(f"{path.name} does not fit shape {args.shape}: {out['shape_error']}")
+    return 0
 
 
 def cmd_check_sources(args: argparse.Namespace) -> int:

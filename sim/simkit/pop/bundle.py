@@ -100,6 +100,7 @@ class TableWriter:
         import pyarrow.parquet as pq
 
         self.table = table
+        self.path = path
         self.schema = schema(table, lineage)
         self.rows = 0
         self.writer = pq.ParquetWriter(path, self.schema, compression="zstd")

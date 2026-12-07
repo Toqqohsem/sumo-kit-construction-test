@@ -166,14 +166,22 @@ def test_a_repeated_row_stops_the_build(tmp_path, sid):
 def test_nan_infinite_and_negative_figures_stop_the_build(tmp_path, value, message):
     path = popfix.region(tmp_path)
 
-    def plant(t):
-        col = t.column("poverty_relative").to_pylist()
-        col[0] = value
-        return t.set_column(t.column_names.index("poverty_relative"), "poverty_relative", pa.array(col, pa.float64()))
-
-    _repin(path, "hh_poverty_state", _parquet(plant))
-    with pytest.raises(InvalidInput, match=message):
+    _repin(path, "hh_poverty_state", _parquet(lambda t: _plant(t, "W.P. Beta Ridge", value)))  # a row the build reads
+    with pytest.raises(InvalidInput, match=f"poverty for Beta Ridge 2024: poverty_relative .*{message}"):
         _load(path)
+
+
+def test_a_bad_figure_in_a_row_the_build_never_reads_is_left_alone(tmp_path):
+    path = popfix.region(tmp_path)
+    _repin(path, "hh_poverty_state", _parquet(lambda t: _plant(t, "Synth State", float("nan"))))  # no district uses it
+    _, imp = _load(path)
+    assert imp.poverty["Beta Ridge"] == (Decimal("1.0"), Decimal("8.0"))
+
+
+def _plant(t, state, value):
+    col = t.column("poverty_relative").to_pylist()
+    col[t.column("state").to_pylist().index(state)] = value
+    return t.set_column(t.column_names.index("poverty_relative"), "poverty_relative", pa.array(col, pa.float64()))
 
 
 SHAPE_FILES = {"population_district": "population_district", "lfs_district": "lfs_district",

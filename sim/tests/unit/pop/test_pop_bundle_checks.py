@@ -229,6 +229,25 @@ def test_a_store_write_failure_exits_6_and_leaves_nothing(tmp_path, monkeypatch)
     assert not (folder / "syn-2024-v1").exists() and list(folder.iterdir()) == []  # the staged folder is gone
 
 
+def test_a_forbidden_column_in_a_written_file_fails_the_build(tmp_path, monkeypatch):
+    # The check reads the files as written, not the column list the code means to write.
+    path = popfix.region(tmp_path / "region")
+    close = bundle.TableWriter.close
+
+    def close_and_plant(self):
+        close(self)
+        if self.table == "persons":
+            t = pq.read_table(self.path)
+            pq.write_table(t.append_column("religion", pa.array([None] * t.num_rows, pa.string())), self.path)
+
+    monkeypatch.setattr(bundle.TableWriter, "close", close_and_plant)
+    with pytest.raises(PopulationChecksFailed, match="forbidden_columns"):
+        build(path, "syn-2024-v1", str(tmp_path / "store"), None, tmp_path / "work")
+    rep = json.loads((tmp_path / "work" / "checks.json").read_text(encoding="utf-8"))
+    forbidden = [c for c in rep["checks"] if c["name"] == "forbidden_columns"][0]
+    assert forbidden["passed"] is False and forbidden["measured"]["in_bundle"] == ["persons.religion"]
+
+
 def test_the_default_work_folder_is_kept_on_failure(tmp_path):
     path = popfix.region(tmp_path / "region", raise_total={"Alpha Vale": "5.0"})
     with pytest.raises(PopulationChecksFailed) as exc:

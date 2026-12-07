@@ -14,7 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from simkit.errors import InvalidInput, MissingInput
-from simkit.pop import AGE_BANDS, SEXES
+from simkit.pop import AGE_BANDS, LABOUR_STATUSES, SEXES
 from simkit.pop.config import Settings, SourceEntry, SourcesFile, check_against_sources
 
 FORBIDDEN_TOKENS = {"ethnic", "ethnicity", "race", "religion", "religious", "name", "names", "bangsa", "kaum", "etnik",
@@ -89,6 +89,9 @@ def year_of(value) -> int:
     return int(text[:4])
 
 
+LABOUR_KEYS = LABOUR_STATUSES  # lf_employed, lf_unemployed, lf_outside
+
+
 # ---------------------------------------------------------------- reading
 
 
@@ -160,9 +163,20 @@ def read_table(entry: SourceEntry, path: Path) -> Table:
                   "date": isinstance(v, (dt.date, dt.datetime)) or (isinstance(v, str) and re.match(r"^\d{4}-", v))}
             if not ok[kind]:
                 raise InvalidInput(f"source {entry.id}: column {name} holds {v!r}, not a {kind} (R1.4)")
-            if kind == "num" and decimal_of(v) < 0:
-                raise InvalidInput(f"source {entry.id}: column {name} holds {v!r}; published figures are not negative")
+    # NaN, infinite and negative figures are refused where a figure is used (`figure`), not table-wide: a gap in a
+    # district or year this build never reads must not stop it.
     return Table(entry.id, cols, dropped)
+
+
+def figure(row: dict, column: str, where: str) -> Decimal:
+    """A published figure the build uses: finite and not negative, or exit 2 naming the table and row."""
+    try:
+        d = decimal_of(row[column])
+    except InvalidInput as exc:
+        raise InvalidInput(f"{where}: {column} {exc}") from exc
+    if d < 0:
+        raise InvalidInput(f"{where}: {column} is {d}; a published count, share or income is not negative")
+    return d
 
 
 def _numeric_text(v) -> bool:
@@ -284,7 +298,7 @@ def load(settings: Settings, sources: SourcesFile, base: Path) -> Imported:
                 raise InvalidInput(f"{a.source}: {spelled} {a.year} has more than one row for sex {r['sex']} age "
                                    f"{r['age']}")
             seen.add(key)
-            v = decimal_of(r["population"])
+            v = figure(r, "population", f"{a.source} {spelled} {a.year} {r['sex']} {r['age']}")
             if v.as_tuple().exponent < -1:
                 raise InvalidInput(f"{a.source}: {spelled} {r['sex']} {r['age']} has more than one decimal: {v}")
             if r["sex"] in SEXES and r["age"] in AGE_BANDS:
@@ -305,8 +319,8 @@ def load(settings: Settings, sources: SourcesFile, base: Path) -> Imported:
         for r in sex_rows:
             if r["sex"] in by_sex:
                 raise InvalidInput(f"{a.state_source}: state {d.state!r} {a.year} has more than one {r['sex']} row")
-            by_sex[r["sex"]] = {"employed": decimal_of(r["lf_employed"]), "unemployed": decimal_of(r["lf_unemployed"]),
-                                "outside": decimal_of(r["lf_outside"])}
+            where = f"{a.state_source} {d.state} {a.year} {r['sex']}"
+            by_sex[r["sex"]] = {k: figure(r, f"lf_{k}", where) for k in LABOUR_KEYS}
         if not all(s in by_sex for s in SEXES):
             raise InvalidInput(f"{a.state_source}: state {d.state!r} lacks male and female rows for {a.year} (R1.4)")
         labour_sex[d.name] = {s: by_sex[s] for s in SEXES}
@@ -317,8 +331,7 @@ def load(settings: Settings, sources: SourcesFile, base: Path) -> Imported:
         else:
             spelled = d.spelling(a.source, a.year)
             r = _one(_filter(tables[a.source], district=spelled, year=a.year), f"{a.source} {spelled} {a.year}")
-            labour[d.name] = {"employed": decimal_of(r["lf_employed"]), "unemployed": decimal_of(r["lf_unemployed"]),
-                              "outside": decimal_of(r["lf_outside"])}
+            labour[d.name] = {k: figure(r, f"lf_{k}", f"{a.source} {spelled} {a.year}") for k in LABOUR_KEYS}
 
     # sector and occupation (D10): national, by sex
     a = A["sector"]
@@ -350,14 +363,15 @@ def load(settings: Settings, sources: SourcesFile, base: Path) -> Imported:
             else:
                 spelled = d.spelling(a.source, a.year)
                 r = _one(_filter(tables[a.source], district=spelled, year=a.year), f"{a.source} {spelled} {a.year}")
-            out[d.name] = (decimal_of(r[cols[0]]), decimal_of(r[cols[1]]))
+            where = f"{attr} for {d.name} {a.year}"
+            out[d.name] = (figure(r, cols[0], where), figure(r, cols[1], where))
         return out
 
     income = per_district("income", ("income_mean", "income_median"))
     poverty = per_district("poverty", ("poverty_absolute", "poverty_relative"))
     a = A["national_income"]
     r = _one(_filter(tables[a.source], year=a.year), f"{a.source} {a.year}")
-    national = (decimal_of(r["income_mean"]), decimal_of(r["income_median"]))
+    national = (figure(r, "income_mean", f"{a.source} {a.year}"), figure(r, "income_median", f"{a.source} {a.year}"))
 
     # transcribed: vehicles and household size
     def transcribed(attr: str, measure: str, unit: str) -> dict[str, Decimal]:
@@ -369,7 +383,7 @@ def load(settings: Settings, sources: SourcesFile, base: Path) -> Imported:
                      f"{a.source} {spelled} {measure}")
             if r["unit"] != unit:
                 raise InvalidInput(f"{a.source} {spelled} {measure}: unit {r['unit']!r}, expected {unit!r}")
-            out[d.name] = decimal_of(r["value"])
+            out[d.name] = figure(r, "value", f"{a.source} {spelled} {measure}")
         return out
 
     car = transcribed("vehicles", "households_owning_car", "percent_of_households")
@@ -395,7 +409,7 @@ def _unique(found: list[dict], key: str, value: str, what: str) -> dict[str, Dec
     for r in found:
         if r[key] in out:
             raise InvalidInput(f"{what}: more than one row for {key} {r[key]!r}")
-        out[r[key]] = decimal_of(r[value])
+        out[r[key]] = figure(r, value, f"{what} {r[key]}")
     return out
 
 

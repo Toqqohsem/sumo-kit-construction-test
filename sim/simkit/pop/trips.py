@@ -37,15 +37,16 @@ from simkit.rng import for_purpose
 def approved(path, environ=None) -> tuple[TripModel | None, list[str]]:
     """The typed model if it passes the gate, else None and every reason (R3.2).
 
-    A failed gate is not an error. A model that meets every gate rule but not the model's shape (a mistyped key, an
-    extra field) is: exit 2 (design §13), so an approved model with a typo never quietly yields no trips. A path that
-    does not exist exits 3, like any missing input."""
+    A failed gate is not an error. A model with a misspelt or extra key, or one that meets every gate rule but not
+    the model's shape, is: exit 2 (design §13), so an approved model with a typo never quietly yields no trips.
+    A path that does not exist exits 3, like any missing input."""
     if path is None:
         return None, ["no trip model given"]
     raw = load_trip_model(path)
     reasons = gate(raw, environ)
-    if reasons and all(r.startswith(SHAPE_REASON) for r in reasons):
-        raise InvalidInput(f"trip model {path} is invalid: {'; '.join(reasons)}")
+    shape = [r for r in reasons if r.startswith(SHAPE_REASON)]
+    if shape:
+        raise InvalidInput(f"trip model {path} is invalid: {'; '.join(shape)}")
     return (None, reasons) if reasons else (TripModel.model_validate(raw), [])
 
 

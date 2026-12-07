@@ -504,9 +504,15 @@ def gate(raw, environ=None) -> list[str]:
             return False  # already a reason; coverage is checked once the rule is known
         return who_selects(rule, bands, prof)
 
+    def rows_of(block: str) -> list:
+        """A keyed block's rows, or no rows when it is not a list (keyed() gives that reason)."""
+        rows = raw.get(block) or []
+        return rows if isinstance(rows, list) else []
+
     keyed("trips_per_day", raw.get("trips_per_day"), "distribution")
-    for i, row in enumerate(raw.get("trips_per_day") or []):
-        for k in (row.get("distribution") or {}) if isinstance(row, dict) else {}:
+    for i, row in enumerate(rows_of("trips_per_day")):
+        dist = row.get("distribution") if isinstance(row, dict) else None
+        for k in dist if isinstance(dist, dict) else {}:
             if not str(k).isdigit():
                 reasons.append(f"trips_per_day[{i}].distribution: {k!r} is not a trip count")
     keyed("purposes", raw.get("purposes"), "shares")
@@ -523,14 +529,14 @@ def gate(raw, environ=None) -> list[str]:
     for mode, vc in sorted(mv.items(), key=lambda kv: str(kv[0])):
         if vc not in ("passenger", "motorcycle", None):
             reasons.append(f"mode_vehicle.{mode}: {vc!r} is not passenger, motorcycle or null")
-    for i, row in enumerate(raw.get("modes") or []):
+    for i, row in enumerate(rows_of("modes")):
         shares = row.get("shares") if isinstance(row, dict) else None
         for mode in shares if isinstance(shares, dict) else {}:
             if mode not in mv:
                 reasons.append(f"modes[{i}]: mode {mode!r} has no entry in mode_vehicle")
 
     purposes = set()
-    for row in raw.get("purposes") or []:
+    for row in rows_of("purposes"):
         shares = row.get("shares") if isinstance(row, dict) else None
         if isinstance(shares, dict):
             purposes |= set(shares)
@@ -562,7 +568,9 @@ def gate(raw, environ=None) -> list[str]:
                 try:
                     lo = map_to_day(hhmm_seconds(str(b[0])), day_start)
                     hi = map_end_to_day(hhmm_seconds(str(b[1])), day_start)
-                    if hi <= lo:
+                    if str(b[0]) == str(b[1]):
+                        reasons.append(f"{name}.bins[{j}]: starts and ends at {b[0]}; a bin needs a width")
+                    elif hi <= lo:
                         reasons.append(f"{name}.bins[{j}]: ends before it starts once mapped by day_start "
                                        f"(it straddles day_start or midnight wrongly); split it")
                 except ValueError as exc:
@@ -583,12 +591,31 @@ def gate(raw, environ=None) -> list[str]:
             reasons.append(f"destination.rule {drule} takes no parameters; they would be ignored")
     check_source("destination", dest, personal=False)
 
+    reasons += [f"{SHAPE_REASON}{r}" for r in _unknown_keys(raw)]  # always: a misspelt key is an invalid model
     if not reasons:
         try:
             TripModel.model_validate(raw)
         except ValidationError as exc:
             reasons.append(f"{SHAPE_REASON}{exc}")
     return sorted(set(reasons))
+
+
+def _unknown_keys(raw: dict) -> list[str]:
+    """Keys the trip model's shape does not have, at the top and in each block: a misspelt key (design §13, exit 2)."""
+    def extra(where: str, block, model) -> list[str]:
+        if not isinstance(block, dict):
+            return []
+        return [f"unknown key {where}{k!r}" for k in sorted(set(block) - set(model.model_fields), key=str)]
+
+    out = extra("", raw, TripModel)
+    for name, model in (("approval", Approval), ("who_travels", WhoTravels), ("destination", Destination)):
+        out += extra(f"{name}.", raw.get(name), model)
+    for name, model in (("sources", TripSource), ("trips_per_day", KeyedDistribution), ("purposes", KeyedShares),
+                        ("modes", KeyedShares), ("depart_profiles", DepartProfile)):
+        rows = raw.get(name)
+        for i, row in enumerate(rows if isinstance(rows, list) else []):
+            out += extra(f"{name}[{i}].", row, model)
+    return out
 
 
 def _profiles() -> list[dict]:

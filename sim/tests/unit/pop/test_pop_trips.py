@@ -119,6 +119,11 @@ GATE_CASES = {
     "who a list": (_set(["who_travels"], ["every_person"]), "who_travels must be a mapping"),
     "destination a string": (_set(["destination"], "same_district"), "destination must be a mapping"),
     "profiles a mapping": (_set(["depart_profiles"], {"work": 1}), "depart_profiles must be a list"),
+    "trips_per_day an int": (_set(["trips_per_day"], 5), "trips_per_day: no rows"),
+    "purposes an int": (_set(["purposes"], 5), "purposes: no rows"),
+    "modes an int": (_set(["modes"], 5), "modes: no rows"),
+    "distribution an int": (_set(["trips_per_day", 0, "distribution"], 3), "distribution: empty"),
+    "zero-width bin": (_set(["depart_profiles", 0, "bins"], [["04:00", "04:00", 1.0]]), "a bin needs a width"),
 }
 
 
@@ -152,6 +157,29 @@ def test_a_model_with_a_shape_error_exits_2(tmp_path):
         trips.approved(path, ENV)
     with pytest.raises(MissingInput):
         trips.approved(tmp_path / "none.yaml", ENV)
+
+
+@pytest.mark.parametrize(("change", "unknown"), [
+    (lambda raw: raw.update(destinaton=raw.pop("destination")), "unknown key 'destinaton'"),
+    (lambda raw: raw.update(who_travel=raw.pop("who_travels")), "unknown key 'who_travel'"),
+    (lambda raw: raw["depart_profiles"][0].update(sourse=raw["depart_profiles"][0].pop("source")),
+     "unknown key depart_profiles[0].'sourse'"),
+    (lambda raw: raw["approval"].update(approved_by="x"), "unknown key approval.'approved_by'"),
+])
+def test_a_misspelt_key_exits_2_even_with_other_reasons(tmp_path, change, unknown):
+    raw = _raw()
+    change(raw)
+    path = tmp_path / "model.yaml"
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    assert any(unknown in r for r in config.gate(raw, ENV))
+    with pytest.raises(InvalidInput, match="is invalid"):
+        trips.approved(path, ENV)
+
+
+@needs_scenarios
+def test_the_template_has_no_unknown_keys():
+    reasons = config.gate(config.load_trip_model(KV / "trip-model.yaml"), environ=ENV)
+    assert not [r for r in reasons if r.startswith(config.SHAPE_REASON)]
 
 
 def test_a_cited_block_may_read_labour_status():

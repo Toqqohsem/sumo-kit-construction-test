@@ -59,7 +59,7 @@ done < <(sed -n '/^  "sha256": {$/,/^  }/p' "$dir/manifest.json" \
 
 # --- 4. nothing else in the folder: only regular files and folders, exactly the listed files
 cd "$dir"
-odd="$(find . ! -type f ! -type d -print | head -n 1)"
+odd="$(find . ! -type f ! -type d -print -quit)"  # -quit: no pipe, so no SIGPIPE under pipefail
 [ -z "$odd" ] || die "${odd#./} is not a regular file (a symlink or a special file); a bundle holds plain files only"
 files=()
 while IFS= read -r rel; do files+=("$rel"); done < <(find . -type f | sed 's|^\./||' | LC_ALL=C sort)

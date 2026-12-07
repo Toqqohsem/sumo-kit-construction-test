@@ -1,8 +1,8 @@
 """Checks (M5a R5; design §11) and `checks.json`.
 
 Each check says whether it is independent (it can catch a real problem) or by construction (exact unless the code is
-wrong). Three can fail the build: `match_cells`, `match_totals` and `forbidden_columns`. Everything else is report
-only (`passed` null).
+wrong). Three always can fail the build: `match_cells`, `match_totals` and `forbidden_columns`; `style_association`
+can too once `bias_fail_threshold` is set (OQ-13). Everything else is report only (`passed` null).
 """
 
 import bisect
