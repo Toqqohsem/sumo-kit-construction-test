@@ -68,9 +68,9 @@ def test_the_bias_guard():
     for path in sorted(SIMKIT.rglob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "write"
-                    and isinstance(node.func.value, ast.Name) and node.func.value.id == "personas"):
+                    and isinstance(node.func.value, ast.Name) and node.func.value.id in ("personas", "persona_types")):
                 calls.append(path.name)
-    assert set(calls) <= {"hooks.py"} and len(calls) <= 1  # task 8 wires the one call site
+    assert calls == ["hooks.py"]  # one call site: the personas hook
 
 
 def test_xml_constants_equal_assembles():

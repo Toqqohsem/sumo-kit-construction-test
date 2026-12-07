@@ -265,6 +265,21 @@ class Timing(Strict):
     peak_rss_mb: float | None
 
 
+class ScenarioInfo(Strict):
+    """What M5b's personas, deliveries, conditions and closures did in this run (M5b design §10; R2.7, R6.2)."""
+
+    libraries: dict[str, Sha256]  # "<kind>/<name>" -> sha256, as in the study's manifest
+    generated: dict[str, Sha256]  # personas.add.xml, deliveries.rou.xml, condition.add.xml, closures.add.xml
+    calibrated: bool  # false while any loaded library says calibrated: false (R2.7)
+    condition_window_s: list[int] | None  # after clipping; null when the condition changed nothing in this run
+    deliveries_planned: int
+    deliveries_due: int  # those written: begin <= t <= end - step (M5b R3.3)
+    closed_edge_crossings: int | None  # route-file vehicles crossing a soft-closed edge (OQ-11)
+    closed_lanes: list[str]
+    sublane_params_active: bool  # false while lateral_resolution_m is null: minGapLat and lcPushy are inert (OQ-16)
+    fleet_mass_unknown: list[str]  # fleets whose SUMO mass stayed the class default (D16)
+
+
 class RunRecord(Strict):
     schema_version: Literal[1] = 1
     status: Literal["completed"] = "completed"
@@ -280,3 +295,4 @@ class RunRecord(Strict):
     quality_gate: GateResult
     integrity_warnings: list[str]
     timing: Timing
+    scenario: ScenarioInfo | None = None  # M5b; None when the run loaded no library and enabled no closure

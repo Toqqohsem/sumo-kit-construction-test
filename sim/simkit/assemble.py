@@ -6,6 +6,7 @@ endings, no comments or timestamps, and paths relative to the run directory. Eve
 XML schema, because SUMO validates only files that do (deviation 7).
 """
 
+import dataclasses
 import hashlib
 import os
 import shutil
@@ -16,7 +17,8 @@ from xml.sax.saxutils import quoteattr
 from simkit import hooks, rng
 from simkit.bundles import Inputs
 from simkit.config import LoadedConfig
-from simkit.models import GateApproach, RunConfig
+from simkit.models import GateApproach, RunConfig, RunInput, ScenarioInfo
+from simkit.scenario import check, conditions, netread
 
 XSI = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
 SCHEMA = "http://sumo.dlr.de/xsd/{}"
@@ -59,6 +61,7 @@ class Assembled:
     output_path: str  # "xml" or "parquet"
     ssm_on: bool
     detector_gate: dict[str, str] = field(default_factory=dict)  # detector id -> gate
+    scenario: ScenarioInfo | None = None  # M5b design §10
 
 
 def _f(x: float) -> str:
@@ -144,8 +147,10 @@ def assemble_session(inputs: Inputs, loaded: LoadedConfig, workdir: Path) -> Ass
     ctx = hooks.RunContext(workdir, inputs, cfg, lambda purpose: rng.for_purpose(run.seed, purpose))
     hooks.render(run, ctx)
     net = hooks.session_network(run, ctx)
+    ctx = dataclasses.replace(ctx, session_net=net)  # the hooks see the session's network (M5b design §10)
     route_files = hooks.cut(run, ctx, net) + hooks.deliveries(run, ctx)
     extra_additional = hooks.personas(run, ctx) + hooks.closures(run, ctx) + hooks.condition(run, ctx)
+    scenario = _scenario(run, inputs, cfg, ctx, net, route_files, extra_additional)
 
     fmt = cfg.sumo_output_format
     _write(workdir / "edgedata.add.xml", render_edgedata(cfg.edgedata_period_s, fmt))
@@ -191,6 +196,38 @@ def assemble_session(inputs: Inputs, loaded: LoadedConfig, workdir: Path) -> Ass
         output_path=fmt,
         ssm_on=ssm_on,
         detector_gate={detector_id(g): g.gate for g in inputs.gates},
+        scenario=scenario,
+    )
+
+
+def _scenario(run: RunInput, inputs: Inputs, cfg: RunConfig, ctx, net: Path, route_files: list[Path],
+              extra_additional: list[Path]) -> ScenarioInfo | None:
+    """M5b's checks on the files the hooks wrote, before SUMO starts, and the run record's `scenario` (design §5.4,
+    §8-§10). None, and no check, when the run loaded no library and enabled no closure (every M2 and M4 run)."""
+    libs = inputs.libraries
+    closures_on = any(c.enabled for c in run.closures)
+    if libs is None and not closures_on:
+        return None
+    rep = ctx.report
+    factors = conditions.factors(libs.condition if libs else None)
+    check.types(route_files, extra_additional, factors_active=bool(factors))
+    if rep.closed_lanes:
+        check.closures(route_files, rep.closed_lanes, netread.read(net, connections=True).connections)
+    crossings = None
+    if rep.closed_edges and rep.closed_window_s:
+        crossings = check.closed_edges(route_files, rep.closed_edges, until=rep.closed_window_s[1])
+    loaded = [libs.personas, *libs.fleets.values(), libs.condition] if libs else []
+    return ScenarioInfo(
+        libraries=dict(libs.shas) if libs else {},
+        generated=dict(sorted(rep.generated.items())),
+        calibrated=all(getattr(lib, "calibrated", True) for lib in loaded if lib is not None),
+        condition_window_s=rep.condition_window_s,
+        deliveries_planned=rep.deliveries_planned,
+        deliveries_due=rep.deliveries_due,
+        closed_edge_crossings=crossings,
+        closed_lanes=list(rep.closed_lanes),
+        sublane_params_active=cfg.lateral_resolution_m is not None,
+        fleet_mass_unknown=list(rep.fleet_mass_unknown),
     )
 
 

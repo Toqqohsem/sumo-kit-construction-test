@@ -469,6 +469,97 @@
       "title": "Scenario",
       "type": "object"
     },
+    "ScenarioInfo": {
+      "additionalProperties": false,
+      "description": "What M5b's personas, deliveries, conditions and closures did in this run (M5b design §10; R2.7, R6.2).",
+      "properties": {
+        "libraries": {
+          "additionalProperties": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "title": "Libraries",
+          "type": "object"
+        },
+        "generated": {
+          "additionalProperties": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "title": "Generated",
+          "type": "object"
+        },
+        "calibrated": {
+          "title": "Calibrated",
+          "type": "boolean"
+        },
+        "condition_window_s": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Condition Window S"
+        },
+        "deliveries_planned": {
+          "title": "Deliveries Planned",
+          "type": "integer"
+        },
+        "deliveries_due": {
+          "title": "Deliveries Due",
+          "type": "integer"
+        },
+        "closed_edge_crossings": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Closed Edge Crossings"
+        },
+        "closed_lanes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Closed Lanes",
+          "type": "array"
+        },
+        "sublane_params_active": {
+          "title": "Sublane Params Active",
+          "type": "boolean"
+        },
+        "fleet_mass_unknown": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Fleet Mass Unknown",
+          "type": "array"
+        }
+      },
+      "required": [
+        "libraries",
+        "generated",
+        "calibrated",
+        "condition_window_s",
+        "deliveries_planned",
+        "deliveries_due",
+        "closed_edge_crossings",
+        "closed_lanes",
+        "sublane_params_active",
+        "fleet_mass_unknown"
+      ],
+      "title": "ScenarioInfo",
+      "type": "object"
+    },
     "SsmConfig": {
       "additionalProperties": false,
       "properties": {
@@ -861,6 +952,17 @@
     },
     "timing": {
       "$ref": "#/$defs/Timing"
+    },
+    "scenario": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScenarioInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [
