@@ -61,6 +61,24 @@ def test_windows():
     assert ws(w, "22:00", "22:15", *GOLDEN) is None  # an afternoon storm misses a night run
 
 
+@pytest.mark.parametrize(("a", "b", "study", "run", "want"), [
+    # A study across midnight (22:00-04:00): a storm that began before the study start covers its first hours
+    ("21:00", "23:00", ("22:00", "04:00"), (79200, 100800), (79200, 82800)),
+    ("18:00", "06:00", ("22:00", "04:00"), (79200, 100800), (79200, 100800)),
+    ("20:00", "02:00", ("22:00", "04:00"), (79200, 100800), (79200, 93600)),
+    ("19:30", "20:30", ("20:00", "02:00"), (72000, 93600), (72000, 73800)),
+    ("23:00", "01:00", ("22:00", "04:00"), (79200, 100800), (82800, 90000)),
+    ("00:30", "02:00", ("22:00", "04:00"), (79200, 100800), (88200, 93600)),  # after midnight: the next day
+    ("03:00", "05:00", ("22:00", "04:00"), (79200, 100800), (97200, 100800)),
+    ("04:00", "05:00", ("22:00", "04:00"), (79200, 100800), None),  # starts as the study ends
+    ("05:00", "07:00", ("22:00", "04:00"), (79200, 100800), None),
+    ("21:00", "23:00", ("22:00", "23:00"), (79200, 82800), (79200, 82800)),  # no midnight in the study
+])
+def test_windows_around_midnight(a, b, study, run, want):
+    w = condition({"kind": "lane_speed_factor", "window": win(a, b), "factor": n(0.5)}).changes[0].window
+    assert conditions.window_s(w, *study, *run) == want
+
+
 def test_factors_multiply():
     c = condition({"kind": "vtype_factors", "window": "whole_run", "factors": {"tau": n(1.1), "accel": n(0.9)}},
                   {"kind": "vtype_factors", "window": "whole_run", "factors": {"tau": n(1.2)}})
@@ -89,7 +107,7 @@ def test_one_sign_per_original_limit_with_explicit_restore(speeds_net, tmp_path)
         "cond.vss.0.1": ("E_1 F_0", [("79500", "6.945"), ("79800", "13.89")]),
         "cond.vss.0.2": ("E_2", [("79500", "10"), ("79800", "20")]),
     }
-    assert res.window_s == [79500, 79800] and res.lanes_changed == 4
+    assert res.window_s == [79500, 79800] and res.lanes_changed == 4 and res.sign_groups == 3
     assert 'xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/additional_file.xsd"' in res.path.read_text()
 
 
@@ -100,6 +118,13 @@ def test_whole_run_has_no_restore_and_a_missed_window_changes_nothing(speeds_net
     c = condition({"kind": "lane_speed_factor", "window": win("15:00", "17:00"), "factor": n(0.9)})
     res = conditions.write(c, speeds_net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "b.add.xml")
     assert signs(res.path) == {} and res.window_s is None and res.lanes_changed == 0
+
+
+def test_a_factors_only_condition_records_the_whole_run(speeds_net, tmp_path):
+    """Review: vtype_factors change every type for the whole run, so the record must not say nothing changed."""
+    c = condition({"kind": "vtype_factors", "window": "whole_run", "factors": {"tau": n(1.1)}})
+    res = conditions.write(c, speeds_net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "f.add.xml")
+    assert signs(res.path) == {} and res.window_s == list(GOLDEN)
 
 
 # ---------------------------------------------------------------- closed edges
@@ -132,6 +157,10 @@ def test_closed_edges_refusals(tmp_path):
         conditions.write(closed(version="v0"), net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "c.add.xml")
     with pytest.raises(InvalidInput, match=r"closed edges \['XX'\] are not in the session network"):
         conditions.write(closed(edges=("XX",)), net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "c.add.xml")
+    missed = condition({"kind": "closed_edges", "window": win("15:00", "16:00"), "network_version": "v0",
+                        "edges": {"value": ["BC"], "source": "assumption"}})
+    with pytest.raises(InvalidInput, match="belong to network 'v0'"):  # checked even when the window misses the run
+        conditions.write(missed, net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "c.add.xml")
 
 
 def _routes(tmp_path: Path, body: str, name="r.rou.xml") -> Path:
@@ -145,8 +174,12 @@ def test_closed_edge_crossings_are_counted(tmp_path):
                 '<vehicle id="a" depart="79300"><route edges="ZA AB BC CD"/></vehicle>'
                 '<vehicle id="b" depart="79400" route="r1"/>'
                 '<vehicle id="c" depart="79900"><route edges="ZA AB BC CD"/></vehicle>'
-                '<vehicle id="d" depart="79300"><route edges="ZA AB"/></vehicle>')
-    assert check.closed_edges([r], ["BC"], until=79800) == 2  # a and b; c departs after; d never uses BC
+                '<vehicle id="d" depart="79300"><route edges="ZA AB"/></vehicle>'
+                '<flow id="f" begin="79500" end="80000" period="100"><route edges="WB BC CD"/></flow>')
+    # a and b; c departs after; d never uses BC; the flow's 79500, 79600 and 79700 vehicles (review: flows count)
+    assert check.closed_edges([r], ["BC"], until=79800) == 5
+    p = _routes(tmp_path, '<flow id="p" begin="0" end="9" probability="0.5"><route edges="BC"/></flow>', "p.rou.xml")
+    assert check.closed_edges([p], ["BC"], until=79800) is None  # a probability flow cannot be counted
 
 
 # ---------------------------------------------------------------- lane closures
@@ -182,6 +215,16 @@ def test_kerb_lane_closure_keeps_the_fleets_classes(tmp_path):
     assert "allow" not in lane.attrib  # no fleets: closed to every class; never an empty allow
 
 
+def test_a_closure_that_would_shut_an_edge_to_a_class_is_refused(tmp_path):
+    """Review: an edge whose only other lane is a bus lane is, for cars, a one-lane edge (D9)."""
+    gates = [GateApproach(id="east.a1", gate="east", lanes=["WJB_1"], pos=1.0, end_pos=200.0)]
+    kerb = {"id": "kerb-east", "approaches": ["east.a1"], "source": "assumption"}
+    with pytest.raises(InvalidInput, match=r"no other lane of edge 'WJB' allows \['delivery', 'motorcycle', "
+                                           r"'passenger', 'trailer'\]"):
+        closures.write(closure_file(kerb), ["kerb-east"], "site", gates, ["bus", "truck"],
+                       _net(tmp_path, *BUS_LANE), *GOLDEN, tmp_path / "c.add.xml")
+
+
 @pytest.mark.parametrize(("file", "enabled", "message"), [
     (None, ["golden-gate-lane"], "closure golden-gate-lane is not defined for site site"),
     (closure_file(KERB), ["other"], "closure other is not defined for site site"),
@@ -195,21 +238,59 @@ def test_closure_refusals(tmp_path, file, enabled, message):
                        tmp_path / "c.add.xml")
 
 
+TYPES = '<vType id="car" vClass="passenger"/><vType id="lorry" vClass="truck"/>'
+
+
+def lane_check(tmp_path, body, kept=("truck",), net_parts=JUNCTION):
+    net = netread.read(_net(tmp_path, *net_parts), connections=True)
+    check.closures([_routes(tmp_path, TYPES + body)], [], ["WJ_0"], net, kept)
+
+
 @pytest.mark.parametrize(("body", "message"), [
     ('<vehicle id="side" depart="1"><route edges="XW WJ JE"/></vehicle>', "uses XW -> WJ"),
     ('<vehicle id="left" depart="1"><route edges="WJ JN"/></vehicle>', "uses WJ -> JN"),
     ('<route id="r" edges="WJ JN"/><vehicle id="left2" depart="1" route="r"/>', "uses WJ -> JN"),
     ('<vehicle id="kerb" depart="1" departLane="0"><route edges="WJ JE"/></vehicle>', "departs on the closed lane"),
+    # trips and flows (review): a trip whose every route needs the closed lane, a flow with a fixed route
+    ('<trip id="t" type="car" depart="3" from="XW" to="JE"/>', "trip t \\(passenger\\) has no route from XW to JE"),
+    ('<flow id="f" type="car" begin="0" end="10" period="5"><route edges="XW WJ JE"/></flow>', "f .* uses XW -> WJ"),
+    ('<flow id="g" type="car" begin="0" end="10" period="5" from="WJ" to="JN"/>', "trip g .* no route from WJ"),
 ])
 def test_cut_connections_refused(tmp_path, body, message):
-    net = netread.read(_net(tmp_path, *JUNCTION), connections=True)
     with pytest.raises(InvalidInput, match=message):
-        check.closures([_routes(tmp_path, body)], ["WJ_0"], net.connections)
+        lane_check(tmp_path, body)
 
 
 def test_uncut_routes_pass(tmp_path):
+    lane_check(tmp_path, '<vehicle id="a" depart="1"><route edges="AW WJ JE"/></vehicle>'
+               '<vehicle id="b" depart="2" departLane="1"><route edges="WJ JE"/></vehicle>'
+               '<trip id="t" type="car" depart="3" from="AW" to="JE"/>')
+
+
+def test_the_fleets_classes_keep_the_kerb_lane(tmp_path):
+    """Trucks pass the closure (`allow`), so a truck may still turn off, enter or depart on the kerb lane."""
+    lane_check(tmp_path, '<vehicle id="a" type="lorry" depart="1"><route edges="XW WJ JN"/></vehicle>'
+               '<vehicle id="b" type="lorry" depart="2" departLane="0"><route edges="WJ JE"/></vehicle>'
+               '<trip id="t" type="lorry" depart="3" from="XW" to="JN"/>')
+    with pytest.raises(InvalidInput, match="uses WJ -> JN"):  # with no fleet, trucks lose it too
+        lane_check(tmp_path, '<vehicle id="a" type="lorry" depart="1"><route edges="WJ JN"/></vehicle>', kept=())
+
+
+BUS_LANE = (_lanes("WJ", 13.89) + '<edge id="WJB"><lane id="WJB_0" index="0" speed="13.89"/>'
+            '<lane id="WJB_1" index="1" speed="13.89" allow="bus"/></edge>' + _lanes("JE", 13.89),
+            _con("WJ", "WJB", 0, 0) + _con("WJ", "WJB", 0, 1) + _con("WJB", "JE", 0, 0) + _con("WJB", "JE", 1, 0))
+
+
+def test_other_lanes_permissions_count(tmp_path):
+    """Review: when the other lane is a bus lane, closing the kerb lane cuts the edge for cars."""
+    net = netread.read(_net(tmp_path, *BUS_LANE), connections=True)
+    r = _routes(tmp_path, TYPES + '<vehicle id="c" type="car" depart="1"><route edges="WJ WJB JE"/></vehicle>')
+    with pytest.raises(InvalidInput, match="uses WJ -> WJB"):
+        check.closures([r], [], ["WJB_0"], net, ("truck",))
+
+
+def test_vehicle_classes_come_from_the_additional_files_too(tmp_path):
     net = netread.read(_net(tmp_path, *JUNCTION), connections=True)
-    ok = _routes(tmp_path, '<vehicle id="a" depart="1"><route edges="AW WJ JE"/></vehicle>'
-                 '<vehicle id="b" depart="2" departLane="1"><route edges="WJ JE"/></vehicle>'
-                 '<trip id="t" depart="3" from="XW" to="JE"/>')
-    check.closures([ok], ["WJ_0"], net.connections)
+    add = _routes(tmp_path, '<vType id="persona.truck" vClass="truck"/>', name="p.add.xml")
+    r = _routes(tmp_path, '<vehicle id="a" type="persona.truck" depart="1"><route edges="WJ JN"/></vehicle>')
+    check.closures([r], [add], ["WJ_0"], net, ("truck",))

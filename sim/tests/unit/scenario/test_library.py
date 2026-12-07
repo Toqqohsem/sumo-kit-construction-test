@@ -4,6 +4,7 @@ The libraries built here are invented, approved by `synthetic fixture`, and acce
 """
 
 import copy
+import datetime
 import shutil
 from pathlib import Path
 
@@ -111,6 +112,35 @@ def test_each_valid_invented_library_passes(kind):
     ("closures", lambda r: r["closures"].append(copy.deepcopy(r["closures"][0])), "ids repeat"),
     ("origins", lambda r: r.update(network_version=None), "origins name edges of one network version"),
     ("origins", lambda r: r["origins"][0].update(pos_m=n(-1)), "must not be negative"),
+    # review fixes: values SUMO would refuse at run time or run silently, and the shape of the file
+    ("personas", lambda r: r["sources"].append(copy.deepcopy(r["sources"][0])), "source ids repeat"),
+    ("personas", lambda r: (r["styles"]["careful"].update(share=n(-0.1)),
+                            r["styles"]["risky"].update(share=n(0.9))), "a share is negative"),
+    ("personas", lambda r: r["styles"]["careful"].update(share=n(float("nan"))), "shape"),
+    ("personas", lambda r: r["styles"]["careful"]["shift"].update(tau={"factor": n(float("inf"))}), "shape"),
+    ("personas", lambda r: r["styles"]["careful"]["shift"].update(lcAssertive={"factor": n(0.0)}),
+     "a factor must be positive"),
+    ("personas", lambda r: r["styles"]["risky"]["shift"].update(jmIgnoreFoeProb={"set": n(5.0)}),
+     "is a probability, in [0, 1]"),
+    ("personas", lambda r: r["styles"]["risky"]["shift"].update(lcPushy={"set": n(1.5)}), "is a probability"),
+    ("personas", lambda r: r["styles"]["careful"]["shift"].update(speedFactor={"factor": n(-1.0)}),
+     "a factor must be positive"),
+    ("personas", lambda r: r["classes"]["motorcycle"]["shift"].update(minGap={"set": n(-3.0)}),
+     "SUMO needs a minGap of at least 0"),
+    ("personas", lambda r: r["classes"]["motorcycle"]["shift"].update(jmDriveAfterRedTime={"set": n(-2.0)}),
+     "or -1 (off)"),
+    ("personas", lambda r: r["styles"]["risky"]["shift"].update(lcPushy={"set": n(-0.1)}), "is a probability"),
+    ("personas", lambda r: r["styles"]["risky"]["shift"].update(lcPushy={"set": n(-0.1)}), "risky must be at least"),
+    ("personas", lambda r: r["styles"]["risky"]["shift"].update(jmIgnoreFoeProb={"set": n(-0.1)}),
+     "risky must be at least"),
+    ("personas", lambda r: r["styles"].update(mix=r["styles"].pop("angry")), "not one of FS's five styles"),
+    ("personas", lambda r: r["styles"].update(aggressive=r["styles"].pop("angry")), "not one of FS's five styles"),
+    ("personas", lambda r: r.update(calibrated=True), "a v0 library is uncalibrated"),
+    ("personas", lambda r: r["approval"].update(by="golden fixture "), "looks like a fixture approver"),
+    ("fleets", lambda r: r.update(gvw_kg=n(0)), "gvw_kg: must be positive"),
+    ("fleets", lambda r: r.update(mass_kg=n(float("nan"))), "shape"),
+    ("conditions", lambda r: r["changes"].append(copy.deepcopy(r["changes"][0])),
+     "more than one lane_speed_factor"),
 ])
 def test_each_gate_rule(kind, change, reason):
     reasons = changed(kind, change)
@@ -203,3 +233,11 @@ def test_the_lock(tmp_path):
     assert any("changed after approval" in r for r in library.check_lock(root))
     path.unlink()
     assert library.check_lock(root) == ["libraries.lock names fleets/concrete-mixer-v0, which is not a file"]
+
+
+def test_every_shape_error_is_listed():
+    def change(r):
+        r["approval"]["date"] = datetime.date(2026, 12, 8)  # YAML's unquoted date
+        r["styles"]["careful"]["shift"]["accel"] = {"factor": n(1.1)}
+    reasons = changed("personas", change)
+    assert any("('approval', 'date')" in r for r in reasons) and any("'accel'" in r for r in reasons), reasons

@@ -7,7 +7,9 @@ statistic output. Exit non-zero if a hash differs or SUMO fails.
 
 A world whose vehicles name persona types (M5b's w2 worlds) runs with the golden persona file, which
 `personas.write` makes from golden-mix-v0 in the scenario fixtures (`<golden>/../fixtures/scenario` by default),
-as a session's personas hook would.
+as a session's personas hook would. M2's command mounts only the golden folder; then those worlds' hashes are still
+checked, their SUMO run is skipped with a SKIP line, and the full check needs `sim/tests` mounted:
+    docker run --rm --network none -v "$PWD/sim/tests:/s:ro" -v "$PWD/sim/tools:/t:ro" simkit:dev         python /t/check_bundles.py /s/golden
 """
 
 import gzip
@@ -52,6 +54,10 @@ def main(golden: Path, scenarios: Path) -> int:
             cmd = ["sumo", "-n", str(net), "-r", str(routes), "--begin", str(begin),
                    "--end", str(end), "--seed", "1", "--no-step-log", "true", "--statistic-output", str(stats)]
             if names_personas(routes):
+                if not (scenarios / "personas").is_dir():
+                    print(f"{world.name}: SKIP the SUMO run: its vehicles name persona types, and the scenario "
+                          f"fixtures are not at {scenarios} (mount sim/tests; see the docstring)")
+                    continue
                 lib = library.load("personas", PERSONA_LIBRARY, scenarios, "golden")
                 cmd += ["-a", str(personas.write(lib, defaults.load(), {}, Path(tmp) / "personas.add.xml"))]
             res = subprocess.run(cmd, capture_output=True, text=True)

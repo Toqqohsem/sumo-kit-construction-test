@@ -496,3 +496,81 @@ def test_ban_and_not_due_warnings_are_printed(stubs, tmp_path, monkeypatch):
 def test_the_scenarios_option_reaches_start():
     args = cli.build_parser().parse_args(["--stage", "test", "study", "start", "s.yaml", "--scenarios", "lib"])
     assert args.scenarios == Path("lib")
+
+
+def test_an_origin_not_in_the_origin_file_is_refused_before_any_call(stubs, tmp_path):
+    c, s3, sfn = stubs
+    path, _ = spec_file(tmp_path, deliveries=[{**DELIVERY, "origin": "far-yard"}])
+    with pytest.raises(ops.Refused, match=r"origins \['far-yard'\] are not in origins/golden"):
+        ops.start(c, path, out=lambda *_: None, scenarios=FIXTURES)
+
+
+def test_an_origin_file_of_another_network_version_is_refused(stubs, tmp_path):
+    c, s3, sfn = stubs
+    path, _ = spec_file(tmp_path, scenario={
+        "region": "golden", "network_version": "v2", "population": "golden-synthetic", "site": "golden",
+        "window": {"start": "22:00", "end": "22:15"}, "worlds": {"dry": "golden-w1"}}, deliveries=[DELIVERY])
+    with pytest.raises(ops.Refused, match="origins/golden name edges of network 'v1', not the study's 'v2'"):
+        ops.start(c, path, out=lambda *_: None, scenarios=FIXTURES)
+
+
+def test_a_library_that_is_not_yaml_is_refused_not_a_traceback(stubs, tmp_path):
+    c, s3, sfn = stubs
+    scen = tmp_path / "scenarios"
+    (scen / "personas").mkdir(parents=True)
+    (scen / "personas" / "bad-v0.yaml").write_bytes(b"id: [unclosed\n\xff")
+    path, _ = spec_file(tmp_path, personas="bad-v0")
+    with pytest.raises(ops.Refused, match="personas/bad-v0: .* is not a UTF-8 YAML file"):
+        ops.start(c, path, out=lambda *_: None, scenarios=scen)
+
+
+def test_library_uploads_are_once_only(stubs):
+    """M5b R6.2 on the CLI side: the same bytes already there are fine; other bytes refuse the start."""
+    c, s3, sfn = stubs
+    data = (FIXTURES / "personas" / "golden-mix-v0.yaml").read_bytes()
+    s3.add_response("get_object", {"Body": body(data)}, {"Bucket": BUCKET, "Key": f"{LIB}personas/golden-mix-v0.yaml"})
+    s3.add_response("get_object", {"Body": body(b"{}")}, {"Bucket": BUCKET, "Key": f"{LIB}manifest.json"})
+    with pytest.raises(ops.Refused, match="manifest.json already holds other bytes: the study's libraries changed"):
+        ops.upload_libraries(c, "golden-m4", {"personas/golden-mix-v0": data})
+    s3.add_response("get_object", {"Body": body(data + b"# edited\n")},
+                    {"Bucket": BUCKET, "Key": f"{LIB}personas/golden-mix-v0.yaml"})
+    with pytest.raises(ops.Refused, match="already holds other bytes: a changed library needs a new version"):
+        ops.upload_libraries(c, "golden-m4", {"personas/golden-mix-v0": data})
+
+
+def test_the_golden_m5b_study_collects_its_four_libraries(stubs):
+    """The post-merge study's path in the CLI: a non-dry condition is collected, the golden fixtures pass in region
+    golden, and nothing is warned (no ban region; every departure due)."""
+    c, s3, sfn = stubs
+    spec, _ = ops.validate_spec(ROOT / "scenarios" / "studies" / "golden-m5b.yaml")
+    assert ops.library_names(spec) == [("personas", "golden-mix-v0"), ("fleets", "golden-mixer-v0"),
+                                       ("conditions", "golden-storm-v0"), ("origins", "golden")]
+    s3.add_response("get_object", {"Body": body(json.dumps(GOLDEN_GATES).encode())}, GATES_KEY)
+    files, warnings = ops.collect_libraries(c, spec, FIXTURES)
+    assert sorted(files) == ["conditions/golden-storm-v0", "fleets/golden-mixer-v0", "origins/golden",
+                             "personas/golden-mix-v0"]
+    assert warnings == []
+
+
+def test_a_closure_file_is_uploaded_and_an_id_it_lacks_is_a_warning(stubs, tmp_path):
+    """Review C5: the closure path at start: the site's file goes up with the others; an id it does not define is a
+    warning, and its runs exit 2 (M5b R5.6)."""
+    from simkit.scenario import transfer
+
+    c, s3, sfn = stubs
+    scen = tmp_path / "scenarios"
+    (scen / "closures").mkdir(parents=True)
+    closure = (b"id: golden\napproval: {by: golden fixture, date: '2026-12-07'}\nsources: []\n"
+               b"closures:\n  - {id: kerb, approaches: [east.a1], source: assumption}\n")
+    (scen / "closures" / "golden.yaml").write_bytes(closure)
+    path, data = spec_file(tmp_path, closures=[{"id": "kerb", "enabled": [False, True]},
+                                               {"id": "other", "enabled": [True]}])
+    uploaded(s3, "studies/golden-m4/spec.yaml", data, "application/yaml")
+    uploaded(s3, f"{LIB}closures/golden.yaml", closure, "application/yaml")
+    uploaded(s3, f"{LIB}manifest.json", transfer.manifest_bytes({"closures/golden": closure}), "application/json")
+    no_execution(sfn)
+    started(sfn, "golden-m4", {"study_id": "golden-m4"})
+    lines = []
+    assert ops.start(c, path, out=lines.append, scenarios=scen) == 0
+    assert lines[0] == "warning: closure other is not defined for site golden: its runs will exit 2 (R5.6)"
+    assert f"{LIB}closures/golden.yaml: uploaded" in lines

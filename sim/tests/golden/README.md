@@ -37,6 +37,17 @@ Every world covers 22:00–22:15 Malaysia time, which is SUMO 79,200–80,100 s 
 
 ## Tools
 
-- `sim/tools/build_golden.py`: rebuilds `net/` and `worlds/` from `src/` (and, for the w2 worlds, the persona fixture).
-- `sim/tools/check_bundles.py`: checks every manifest hash and runs SUMO over each world (task 5), with the golden persona file for the w2 worlds.
+- `sim/tools/build_golden.py`: rebuilds `net/` and `worlds/` from `src/` (and, for the w2 worlds, the persona fixture):
+
+  ```
+  docker run --rm --network none -v "$PWD/sim/tests:/s" -v "$PWD/sim/tools:/t:ro" simkit:dev python /t/build_golden.py /s/golden
+  ```
+- `sim/tools/check_bundles.py`: checks every manifest hash and runs SUMO over each world (task 5), with the golden persona file for the w2 worlds. The w2 worlds need the scenario fixtures, so mount `sim/tests`:
+
+  ```
+  docker run --rm --network none -v "$PWD/sim/tests:/s:ro" -v "$PWD/sim/tools:/t:ro" simkit:dev python /t/check_bundles.py /s/golden
+  ```
+
+  M2's task 5 command, which mounts only this folder, still checks every hash and skips the w2 worlds' SUMO run with a SKIP line.
+- `src/w2.personas.sha256`: the SHA-256 of the persona fixture the w2 worlds were drawn from, written by `build_golden.py`. A host test fails if the fixture changes without a rebuild.
 - `expected.yaml`: expected probe KPIs, with tolerances and derivations (task 17).

@@ -169,7 +169,7 @@ def test_handle_refuses_an_input_without_a_study_id():
         handler.handle({"variants_key": "x"})
 
 
-# ---------------------------------------------------------------- M5b: the lorry-ban warning (M5b R4.1, R4.3)
+# ---------------------------------------------------------------- M5b: the lorry-ban warning (M5b R4.1, R4.2)
 
 
 def _ban_bucket(gvw) -> FakeS3:
@@ -195,19 +195,98 @@ def _kv_spec(first="07:00") -> study.StudySpec:
 
 
 def test_ban_warnings_from_the_uploaded_fleet():
-    out = handler.ban_warnings(_ban_bucket({"value": 25000, "source": "assumption"}), BUCKET, _kv_spec())
-    assert len(out) == 1 and "07:00, 07:10" in out[0] and "not checked (OQ-8)" in out[0]
-    assert handler.ban_warnings(_ban_bucket({"value": 7000, "source": "assumption"}), BUCKET, _kv_spec()) == []
-    assert "may be over 7.5 t" in handler.ban_warnings(_ban_bucket("unknown"), BUCKET, _kv_spec())[0]
+    out, unchecked = handler.ban_warnings(_ban_bucket({"value": 25000, "source": "assumption"}), BUCKET, _kv_spec())
+    assert unchecked is None and len(out) == 1 and "07:00, 07:10" in out[0] and "not checked (OQ-8)" in out[0]
+    assert handler.ban_warnings(_ban_bucket({"value": 7000, "source": "assumption"}), BUCKET, _kv_spec()) == ([], None)
+    assert "may be over 7.5 t" in handler.ban_warnings(_ban_bucket("unknown"), BUCKET, _kv_spec())[0][0]
 
 
-def test_ban_warnings_read_nothing_without_deliveries_or_outside_a_ban_region():
+def test_ban_warnings_read_nothing_without_deliveries():
     s3 = FakeS3({})
-    assert handler.ban_warnings(s3, BUCKET, study.StudySpec.model_validate(spec())) == []
-    assert s3.gets == []  # a golden study reads no library
+    assert handler.ban_warnings(s3, BUCKET, study.StudySpec.model_validate(spec())) == ([], None)
+    assert s3.gets == [] and not s3.puts  # an M4 golden study reads no library
 
 
-def test_the_expanded_line_counts_ban_warnings(capsys):
+def test_ban_warnings_read_nothing_outside_a_ban_region():
+    """golden-m5b's case: deliveries of a fleet over 7.5 t, in region golden, which has no ban."""
+    s3 = _ban_bucket({"value": 25000, "source": "assumption"})
+    golden = _kv_spec().model_copy(update={"scenario": _kv_spec().scenario.model_copy(update={"region": "golden"})})
+    assert handler.ban_warnings(s3, BUCKET, golden) == ([], None)
+    assert s3.gets == []
+
+
+def _broken(case: str) -> FakeS3:
+    s3 = _ban_bucket({"value": 25000, "source": "assumption"})
+    pre = "studies/kv-1/libraries/"
+    if case == "no manifest":
+        s3.objects.pop(pre + "manifest.json")
+    elif case == "manifest not JSON":
+        s3.objects[pre + "manifest.json"] = b"{not json"
+    elif case == "fleet not listed":
+        s3.objects[pre + "manifest.json"] = b"{}"
+    elif case == "fleet object gone":
+        s3.objects.pop(pre + "fleets/mixer-v0.yaml")
+    elif case == "fleet bytes changed":
+        s3.objects[pre + "fleets/mixer-v0.yaml"] += b"# edited"
+    elif case == "fleet fails its gate":
+        from simkit.scenario import transfer
+
+        bad = s3.objects[pre + "fleets/mixer-v0.yaml"].replace(b"Ahmad", b"''")
+        s3.objects[pre + "fleets/mixer-v0.yaml"] = bad
+        s3.objects[pre + "manifest.json"] = transfer.manifest_bytes({"fleets/mixer-v0": bad})
+    return s3
+
+
+@pytest.mark.parametrize(("case", "reason"), [
+    ("no manifest", "no studies/kv-1/libraries/manifest.json"),
+    ("manifest not JSON", "JSONDecodeError"),
+    ("fleet not listed", "the manifest lists no fleets/mixer-v0"),
+    ("fleet object gone", "MissingInput"),
+    ("fleet bytes changed", "does not match its manifest sha256"),
+    ("fleet fails its gate", "fails its gate"),
+])
+def test_ban_warnings_never_refuse(case, reason):
+    """Review: R4.1 says the warning never refuses the study, whatever is wrong with the uploaded files."""
+    warnings, unchecked = handler.ban_warnings(_broken(case), BUCKET, _kv_spec())
+    assert warnings == [] and reason in unchecked
+
+
+def _kv_bucket(spec_data: dict, *, broken: str | None = None) -> FakeS3:
+    s3 = _broken(broken) if broken else _ban_bucket({"value": 25000, "source": "assumption"})
+    net = json.loads((GOLDEN / "net" / "manifest.json").read_text(encoding="utf-8"))
+    net.update(region="klang-valley", sites=["s"])
+    net["sha256"]["sites/s/gates.json"] = net["sha256"].pop("sites/golden/gates.json")
+    world = json.loads((GOLDEN / "worlds" / "w1" / "manifest.json").read_text(encoding="utf-8"))
+    world.update(world_id="w", region="klang-valley", population_version="p", depart_range_s=[0.0, 86400.0])
+    s3.objects.update({"studies/kv-1/spec.yaml": yaml.safe_dump(spec_data).encode(),
+                       "inputs/net/klang-valley/v1/manifest.json": json.dumps(net).encode(),
+                       "worlds/w/manifest.json": json.dumps(world).encode()})
+    return s3
+
+
+def _kv_data() -> dict:
+    data = _kv_spec().model_dump(mode="json", exclude_defaults=True)
+    data["deliveries"][0]["first_departure"] = ["07:00", "17:00"]  # two plans, each inside a ban window
+    return data
+
+
+def test_the_expanded_line_counts_ban_warnings_one_line_each(capsys):
+    result = handler.expand_study(_kv_bucket(_kv_data()), BUCKET, "kv-1")
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    warned = [x for x in lines if x["event"] == "ban_warning"]
+    expanded = [x for x in lines if x["event"] == "expanded"][-1]
+    assert len(warned) == expanded["ban_warnings"] == 2
+    assert {"07:00" in w["warning"] for w in warned} == {True, False}  # one per plan
+    assert result == {"variants_key": "studies/kv-1/variants.jsonl", "runs": 3, "baselines": 1}  # unchanged shape
     run(bucket())
     line = json.loads([x for x in capsys.readouterr().out.splitlines() if '"expanded"' in x][-1])
-    assert line["ban_warnings"] == 0 and "ban_warnings" not in run(bucket())
+    assert line["ban_warnings"] == 0
+
+
+def test_a_broken_library_upload_still_expands(capsys):
+    """Review B1: the execution must not fail on the warn-only path; the runs refuse the library themselves."""
+    result = handler.expand_study(_kv_bucket(_kv_data(), broken="fleet object gone"), BUCKET, "kv-1")
+    assert result["runs"] == 3
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    assert [x["event"] for x in lines] == ["ban_warnings_unchecked", "expanded"]
+    assert "MissingInput" in lines[0]["reason"] and lines[1]["ban_warnings"] == 0

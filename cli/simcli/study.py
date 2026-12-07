@@ -247,7 +247,11 @@ def collect_libraries(c: Clients, spec: simstudy.StudySpec, scenarios: Path | No
             reasons.append(f"{kind}/{name}: no file at {path}")
             continue
         data = path.read_bytes()
-        raw = yaml.safe_load(data.decode("utf-8"))
+        try:
+            raw = yaml.safe_load(data.decode("utf-8"))
+        except (UnicodeDecodeError, yaml.YAMLError) as exc:
+            reasons.append(f"{kind}/{name}: {path} is not a UTF-8 YAML file: {exc}")
+            continue
         problems = library.gate(kind, raw, name, region)
         if problems:
             reasons += problems
@@ -306,8 +310,10 @@ def upload_libraries(c: Clients, study_id: str, files: dict[str, bytes]) -> list
     out = [f"{pre}{k}.yaml: {upload_once(c, f'{pre}{k}.yaml', data, 'application/yaml', changed)}"
            for k, data in sorted(files.items())]
     manifest = transfer.manifest_bytes(files)
+    reason = ("the study's libraries changed since its first start (a file added, removed or edited); a changed "
+              "study needs a new study id (M4 R7.2, M5b R6.2)")
     out.append(f"{pre}{transfer.MANIFEST}: "
-               f"{upload_once(c, pre + transfer.MANIFEST, manifest, 'application/json', changed)}")
+               f"{upload_once(c, pre + transfer.MANIFEST, manifest, 'application/json', reason)}")
     return out
 
 

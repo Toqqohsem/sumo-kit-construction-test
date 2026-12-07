@@ -9,7 +9,8 @@ M2's synthetic golden network.
 - `personas/golden-mix-v0.yaml`: five styles with invented shares. Careful and risky have invented shifts in FS's
   directions. Risky `tau` stays at its default, because a 1 s step allows no lower value (OQ-17). Angry, anxious and
   dissociative have no shift (R2.4).
-- `fleets/golden-mixer-v0.yaml`: an invented truck fleet, over 7.5 t, so the ban warning has a case.
+- `fleets/golden-mixer-v0.yaml`: an invented truck fleet, over 7.5 t. Region `golden` has no lorry ban, so it never
+  warns: the post-merge study shows that a fleet over the limit outside a ban region starts with no warning.
 - `conditions/golden-storm-v0.yaml`: speed limits halved from 22:05 to 22:10, inside the golden window
   (22:00-22:15), so the test sees a slower stretch and normal stretches around it.
 - `origins/golden.yaml`: edge `WC` of the golden network `v1`.

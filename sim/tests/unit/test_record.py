@@ -82,7 +82,7 @@ def test_override_config_is_marked(tmp_path, fake_sumo):
     assert "conflicts" in rec["tables"] and rec["tables"]["conflicts"]["rows"] > 0
 
 
-def test_m5b_record_carries_the_scenario(tmp_path, fake_sumo):
+def test_m5b_record_carries_the_scenario(tmp_path, fake_sumo, capsys):
     """M5b design §10: what the hooks generated and loaded, by SHA-256. SUMO's outputs are the replayed w1 ones; only
     the record's `scenario` is under test here (the image's golden test runs the real thing)."""
     fake_sumo("w1-xml")
@@ -101,3 +101,17 @@ def test_m5b_record_carries_the_scenario(tmp_path, fake_sumo):
     assert (sc["deliveries_planned"], sc["deliveries_due"]) == (3, 3)
     assert sc["closed_lanes"] == [] and sc["closed_edge_crossings"] is None and sc["fleet_mass_unknown"] == []
     assert sc["sublane_params_active"] is False  # lateral_resolution_m is null (OQ-16)
+    # design §8: one `scenario` log line, before run_started, with what the hooks changed as counts
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+    names = [e["event"] for e in events]
+    assert names.index("scenario") < names.index("run_started")
+    line = events[names.index("scenario")]
+    assert {k: line[k] for k in ("condition_window_s", "speed_sign_groups", "lanes_slowed", "edges_closed",
+                                 "kerb_lanes_closed", "deliveries_planned", "deliveries_due")} == {
+        "condition_window_s": [79500, 79800], "speed_sign_groups": 1, "lanes_slowed": 12, "edges_closed": 0,
+        "kerb_lanes_closed": 0, "deliveries_planned": 3, "deliveries_due": 3}
+
+
+def test_an_m2_run_logs_no_scenario_line(tmp_path, fake_sumo, capsys):
+    run_once(tmp_path, "m2", fake_sumo)
+    assert '"event":"scenario"' not in capsys.readouterr().out

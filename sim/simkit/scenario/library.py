@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from simkit.errors import InvalidInput, MissingInput
 from simkit.scenario import defaults as sumo_defaults
-from simkit.scenario.models import KINDS, TODO, VERSIONED, Library, Number
+from simkit.scenario.models import KINDS, STYLES, TODO, VERSIONED, Library, Number
 from simkit.scenario.schedule import STEP_S
 
 SYNTHETIC = "synthetic fixture"  # unit tests only (R1.5)
@@ -33,6 +33,13 @@ DIRECTIONS = {
               ("jmIgnoreFoeProb", "ge")),
 }
 FLEET_PARAMS = {"length_m": "length", "width_m": "width", "accel": "accel", "decel": "decel", "mass_kg": "mass"}
+# The value ranges SUMO 1.28 accepts for a vType parameter: its XSD (data/xsd/types/route.xsd: positiveFloatType,
+# nonNegativeFloatType, jmDriveAfterRedTime's -1), and, for the two probabilities, SUMO's vType documentation
+# ([0, 1]). A value outside them either fails the XSD at run time, after the start succeeded, or runs silently.
+POSITIVE = ("accel", "decel", "length", "mass", "maxSpeed", "speedFactor", "tau", "width")
+NON_NEGATIVE = ("jmIgnoreFoeProb", "lcAssertive", "minGap", "minGapLat", "speedDev")
+PROBABILITY = ("jmIgnoreFoeProb", "lcPushy")
+MULTI_ONCE = ("lane_speed_factor", "closed_edges")  # one of each per condition file (see _conditions)
 
 
 def path_for(base: Path, kind: str, name: str) -> Path:
@@ -95,6 +102,9 @@ def gate(kind: str, raw, name: str, region: str | None, environ=None, step: floa
     by = approval.get("by")
     if not by or not approval.get("date"):
         reasons.append(f"{kind}/{name}: approval missing: approval.by and approval.date must be set (R1.3)")
+    elif "fixture" in str(by).lower() and by not in (SYNTHETIC, GOLDEN):
+        reasons.append(f"{kind}/{name}: approval.by {by!r} looks like a fixture approver but is not exactly "
+                       f"'{SYNTHETIC}' or '{GOLDEN}' (R1.5, D15)")
     elif by == SYNTHETIC and environ.get(SYNTHETIC_ENV) != "1":
         reasons.append(f"{kind}/{name}: approved by '{SYNTHETIC}', a test fixture, refused outside tests (R1.5)")
     elif by == GOLDEN and region != GOLDEN_REGION:
@@ -113,8 +123,8 @@ def gate(kind: str, raw, name: str, region: str | None, environ=None, step: floa
 
     try:
         model = KINDS[kind].model_validate(raw)
-    except ValidationError as exc:
-        reasons.append(f"{kind}/{name}: shape: {exc.errors()[0]['loc']}: {exc.errors()[0]['msg']}")
+    except ValidationError as exc:  # every shape error; the kind rules need the model, so they wait for a valid shape
+        reasons += [f"{kind}/{name}: shape: {e['loc']}: {e['msg']}" for e in exc.errors()]
         return sorted(set(reasons))
     rules = {"personas": _personas, "fleets": _fleets, "conditions": _conditions, "closures": _closures,
              "origins": _origins}[kind]
@@ -134,6 +144,19 @@ def load(kind: str, name: str, base: Path, region: str | None, environ=None) -> 
 # ---------------------------------------------------------------- kind rules
 
 
+def range_reasons(where: str, param: str, value: float) -> list[str]:
+    """A parameter value outside what SUMO 1.28 accepts (POSITIVE, NON_NEGATIVE, PROBABILITY)."""
+    if param in POSITIVE and value <= 0:
+        return [f"{where}: SUMO needs a positive {param}, not {value}"]
+    if param in NON_NEGATIVE and value < 0:
+        return [f"{where}: SUMO needs a {param} of at least 0, not {value}"]
+    if param in PROBABILITY and not 0 <= value <= 1:
+        return [f"{where}: {param} is a probability, in [0, 1], not {value}"]
+    if param == "jmDriveAfterRedTime" and value < 0 and value != -1:
+        return [f"{where}: SUMO needs a jmDriveAfterRedTime of at least 0, or -1 (off), not {value}"]
+    return []
+
+
 def _shift_reasons(where: str, shifts: dict, defaults: dict, style: str | None, step: float) -> list[str]:
     out = []
     for param, sh in sorted(shifts.items()):
@@ -142,6 +165,9 @@ def _shift_reasons(where: str, shifts: dict, defaults: dict, style: str | None, 
             f = _num(sh.factor)
             if d <= 0:
                 out.append(f"{where}.{param}: factor on a default of {d} cannot shift it; use set")
+                continue
+            if f is not None and f <= 0:
+                out.append(f"{where}.{param}: a factor must be positive, not {f}; use set for a fixed value")
                 continue
             value = None if f is None else d * f
         else:
@@ -152,6 +178,7 @@ def _shift_reasons(where: str, shifts: dict, defaults: dict, style: str | None, 
                 out.append(f"{where}.{param}: {style} may shift only with a published source, not assumption (R2.4)")
         if value is None:
             continue
+        out += range_reasons(f"{where}.{param}", param, value)
         for p, op in DIRECTIONS.get(style or "", ()):
             if p == param and ((op == "ge" and value < d) or (op == "le" and value > d)):
                 word = "at least" if op == "ge" else "at most"
@@ -170,6 +197,11 @@ def _personas(m, step: float) -> list[str]:
             out.append("styles: a share is negative")
         if abs(sum(shares) - 1.0) > 1e-9:
             out.append(f"styles: shares sum to {sum(shares)}, not 1")
+    for style in sorted(set(m.styles) - set(STYLES)):
+        out.append(f"styles.{style}: not one of FS's five styles {list(STYLES)} (OQ-4); FS's direction rules and "
+                   "R2.4 name only these")
+    if m.calibrated and m.id.endswith("-v0"):
+        out.append("calibrated: a v0 library is uncalibrated (R2.7)")
     for style, s in sorted(m.styles.items()):
         out += _shift_reasons(f"styles.{style}.shift", s.shift, d["passenger"], style, step)
     for cls, spec in sorted(m.classes.items()):
@@ -206,6 +238,11 @@ def _window_reasons(where: str, window) -> list[str]:
 
 def _conditions(m, step: float) -> list[str]:
     out = []
+    for kind in MULTI_ONCE:
+        if sum(1 for c in m.changes if c.kind == kind) > 1:
+            # Two speed changes would put two signs on the same lanes, and the first one's restore would end the
+            # second early; the run record keeps one closed window. So one of each kind per file.
+            out.append(f"changes: more than one {kind}; a condition file holds at most one of each")
     for i, c in enumerate(m.changes):
         where = f"changes[{i}]"
         out += _window_reasons(f"{where}.window", c.window)

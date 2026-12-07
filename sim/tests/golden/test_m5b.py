@@ -24,6 +24,7 @@ pytestmark = pytest.mark.golden
 DRY, STORM = "dry", "golden-storm-v0"
 STORM_S = (79500, 79800)  # 22:05-22:10 MYT in SUMO seconds: golden-storm-v0's invented window
 BEFORE_S = (79200, 79500)  # the edgeData interval before it (run-config edgedata_period_s: 300)
+AFTER_S = (79800, 80100)  # and the one after it
 DELIVERY_TYPE = deliveries.type_id(M5B_DELIVERY["fleet"])
 MEMBERS = {f"persona.passenger.{s}" for s in ("angry", "anxious", "careful", "dissociative", "risky")}
 
@@ -107,7 +108,7 @@ def test_due_deliveries_appear_in_tripinfo(runs):
             assert rows[vid]["depart"] >= t and rows[vid]["finished"], (condition, rows[vid])
 
 
-# 4. The baselines hold no delivery (R3.6)
+# 4. The baselines hold no delivery (R5.7; M4 R2.2)
 def test_baselines_hold_no_delivery(runs):
     for condition in (DRY, STORM):
         _, rec, tables = runs[(condition, True)]
@@ -125,6 +126,10 @@ def test_storm_speeds_drop_inside_its_window(runs, capsys):
         assert both, baseline
         for edge in both:
             assert s[edge] < d[edge], (baseline, edge, d[edge], s[edge])
+        # and the signs restore the limits at 22:10: every edge speeds up again in the storm run (review C10)
+        after = speeds(storm, AFTER_S)
+        for edge in sorted(set(after) & set(s)):
+            assert after[edge] > s[edge], (baseline, edge, s[edge], after[edge])
         with capsys.disabled():
             print(f"\n[m5b golden] baseline={baseline} 22:05-22:10 mean speed (m/s), dry -> storm: "
                   + ", ".join(f"{e} {d[e]:.2f} -> {s[e]:.2f}" for e in both))

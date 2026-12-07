@@ -8,8 +8,9 @@ In M2:
 
 M5b (design §5-§9) implements personas, deliveries, closures and conditions from the study's library files, which
 `bundles.fetch` loaded and checked (`ctx.inputs.libraries`). Each hook writes one file into the run's folder and
-records what it did in `ctx.report`, which `assemble` turns into the run record's `scenario` (design §10). A variant
-that asks for a feature whose library the study does not hold still exits 2.
+records what it did in `ctx.report`, which `assemble` turns into the run record's `scenario` and the run's `scenario`
+log line (design §8, §10). A variant whose library the study's manifest lacks has already exited 3 in
+`bundles.fetch`; the hooks' own refusal (exit 2) guards a context built without it.
 """
 
 import hashlib
@@ -39,6 +40,8 @@ class ScenarioReport:
     deliveries_due: int = 0
     fleet_mass_unknown: list[str] = field(default_factory=list)
     condition_window_s: list[int] | None = None
+    sign_groups: int = 0  # speed signs the condition wrote, one per original limit
+    lanes_changed: int = 0
     closed_edges: list[str] = field(default_factory=list)
     closed_window_s: list[int] | None = None
     closed_lanes: list[str] = field(default_factory=list)
@@ -133,6 +136,7 @@ def condition(run: RunInput, ctx: RunContext) -> list[Path]:
     res = conditions.write(libs.condition, _net(ctx), run.scenario.network_version, w.start, w.end,
                            ctx.inputs.begin_s, ctx.inputs.end_s, ctx.workdir / "condition.add.xml")
     ctx.report.condition_window_s = res.window_s
+    ctx.report.sign_groups, ctx.report.lanes_changed = res.sign_groups, res.lanes_changed
     ctx.report.closed_edges, ctx.report.closed_window_s = res.closed_edges, res.closed_window_s
     _record(ctx, res.path)
     return [res.path]

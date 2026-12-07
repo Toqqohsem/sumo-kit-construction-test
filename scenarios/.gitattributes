@@ -1,0 +1,10 @@
+# M5b: library files, their lock and study specs keep LF on every checkout, whatever core.autocrlf says.
+# `sim study start` uploads them byte for byte and pins their SHA-256 (the libraries' manifest, the lock, M4's
+# once-only spec upload), so a CRLF checkout would pin other hashes for the same approved version (D14, M5b-P5).
+personas/** text eol=lf
+fleets/** text eol=lf
+conditions/** text eol=lf
+closures/** text eol=lf
+origins/** text eol=lf
+studies/** text eol=lf
+libraries.lock text eol=lf

@@ -20,6 +20,7 @@ class Lane:
     speed: float
     allow: tuple[str, ...] | None  # None: the attribute is absent
     disallow: tuple[str, ...] | None
+    length: float | None = None  # metres; None when the file gives none (hand-written test networks)
 
     def allows(self, vclass: str) -> bool:
         if self.allow is not None:
@@ -50,8 +51,10 @@ def read(path: Path, edges: set[str] | None = None, connections: bool = False) -
                 eid = el.get("id")
                 if el.get("function") != "internal" and (edges is None or eid in edges):
                     for lane in el.iter("lane"):
+                        length = lane.get("length")
                         ln = Lane(lane.get("id"), eid, int(lane.get("index")), float(lane.get("speed")),
-                                  _classes(lane.get("allow")), _classes(lane.get("disallow")))
+                                  _classes(lane.get("allow")), _classes(lane.get("disallow")),
+                                  float(length) if length is not None else None)
                         net.lanes[ln.id] = ln
                         net.edges.setdefault(eid, []).append(ln.id)
                 el.clear()

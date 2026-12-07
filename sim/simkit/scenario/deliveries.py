@@ -87,6 +87,11 @@ def write(run: RunInput, fleets: dict[str, Fleet], origins: OriginFile, gates: l
         if not any(net.lanes[lane].allows(fleet.vclass) for lane in lanes):
             raise InvalidInput(f"origin {origin.id}: no lane of edge {origin.edge!r} allows class {fleet.vclass!r} "
                                f"(fleet {fleet.id}; OQ-7)")
+        length = net.lanes[lanes[0]].length
+        if length is not None and origin.pos_m.value > length:
+            # SUMO would insert at the edge's end with only a warning, and shorten every origin-to-gate time
+            raise InvalidInput(f"origin {origin.id}: pos_m {origin.pos_m.value} is past the end of edge "
+                               f"{origin.edge!r} ({length} m)")
         for lane in approach.lanes:
             if lane not in net.lanes:
                 raise InvalidInput(f"gate {d.gate}: lane {lane!r} is not in the session network")
@@ -103,7 +108,9 @@ def write(run: RunInput, fleets: dict[str, Fleet], origins: OriginFile, gates: l
             if not known:
                 result.fleet_mass_unknown.append(fleet.id)
         edges = [_edge(lane) for lane in approach.lanes]
-        via = [e for e in edges[:-1] if e != origin.edge]
+        if origin.edge in edges:  # an origin on the approach: only the edges after it lie ahead
+            edges = edges[edges.index(origin.edge):]
+        via = edges[1:-1] if edges[0] == origin.edge else edges[:-1]
         planned = schedule.departures(d.first_departure, d.headway_min, d.count, w.start, w.end)
         result.planned += len(planned)
         for n, t in enumerate(planned, start=1):

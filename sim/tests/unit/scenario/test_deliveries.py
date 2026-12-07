@@ -158,3 +158,45 @@ def test_permissions(tmp_path):
         _perm_case(tmp_path, ab0=' disallow="truck trailer"')
     with pytest.raises(InvalidInput, match="lane 'XY_0' is not in the session network"):
         _perm_case(tmp_path, lanes=("XY_0",))
+
+
+# ---------------------------------------------------------------- M3's fixture network (task 6; design §14)
+
+M3_NET = TESTS / "fixtures" / "net" / "clean.net.xml"  # M3's synthetic network: two-lane primaries, service road 3001
+M3_GATES = [GateApproach(id="west.a1", gate="west", lanes=["1001_0", "1002_0"], pos=10.0, end_pos=154.96)]
+
+
+def _m3_case(tmp_path, edge, pos=10.0, vclass="truck", gates=M3_GATES):
+    n = {"value": 2.5, "source": "assumption"}
+    fleet = Fleet.model_validate({"id": "f-v0", "approval": {"by": "x", "date": "y"}, "vclass": vclass,
+                                  "length_m": n, "width_m": n, "accel": n, "decel": n, "mass_kg": n, "gvw_kg": n})
+    origins = OriginFile.model_validate({"id": "r", "approval": {"by": "x", "date": "y"}, "network_version": "v1",
+                                         "origins": [{"id": "golden-yard", "edge": edge,
+                                                      "pos_m": {"value": pos, "source": "assumption"}}]})
+    res = deliveries.write(run(fleet="f-v0", gate="west"), {"f-v0": fleet}, origins, gates, M3_NET, defaults.load(),
+                           {}, BEGIN, END, tmp_path / "d.rou.xml")
+    return trips(res.path)[1][0]
+
+
+def test_m3_a_two_edge_approach_goes_via_its_first_edge(tmp_path):
+    t = _m3_case(tmp_path, "-1001")  # upstream of the approach: via every approach edge but the last
+    assert (t["from"], t.get("via"), t["to"], t["arrivalPos"]) == ("-1001", "1001", "1002", "154.96")
+
+
+@pytest.mark.parametrize(("edge", "via"), [("1001", None), ("1002", None)])
+def test_m3_an_origin_on_the_approach_only_looks_ahead(tmp_path, edge, via):
+    """Review: an origin on a later approach edge must not route back over the edges before it."""
+    t = _m3_case(tmp_path, edge)
+    assert (t["from"], t.get("via"), t["to"]) == (edge, via, "1002")
+
+
+def test_m3_service_road_is_closed_to_trucks_open_to_delivery(tmp_path):
+    with pytest.raises(InvalidInput, match="no lane of edge '3001' allows class 'truck'.*OQ-7"):
+        _m3_case(tmp_path, "3001")
+    assert _m3_case(tmp_path, "3001", vclass="delivery")["from"] == "3001"
+
+
+def test_m3_an_origin_past_the_end_of_its_edge_is_refused(tmp_path):
+    """Review: SUMO would insert at the edge's end with only a warning, shortening every trip."""
+    with pytest.raises(InvalidInput, match=r"pos_m 800.0 is past the end of edge '-1001' \(771.45 m\)"):
+        _m3_case(tmp_path, "-1001", pos=800.0)

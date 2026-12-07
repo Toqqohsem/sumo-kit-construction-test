@@ -92,7 +92,12 @@ def fetch(store, run: RunInput, workdir: Path, environ=None) -> Libraries | None
         if need:
             raise MissingInput(f"{mkey} not found: the study names libraries the CLI did not upload")
         return Libraries()  # closures only: the closures hook exits 2 (R5.6)
-    manifest = json.loads(store.read_bytes(mkey).decode("utf-8"))
+    try:
+        manifest = json.loads(store.read_bytes(mkey).decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise InvalidInput(f"{mkey} is not a JSON manifest: {exc}") from exc
+    if not isinstance(manifest, dict) or not all(isinstance(v, str) for v in manifest.values()):
+        raise InvalidInput(f"{mkey} is not a manifest of '<kind>/<name>': sha256")
     region = run.scenario.region
     loaded: dict[tuple[str, str], object] = {}
     shas: dict[str, str] = {}
@@ -101,16 +106,22 @@ def fetch(store, run: RunInput, workdir: Path, environ=None) -> Libraries | None
                                                             workdir, environ)
     closure_file = None
     classes: tuple[str, ...] = ()
-    if closures_on:
+    if closures_on:  # whatever is missing here exits 2, never 3 (R5.6; design §4)
         site_key = key("closures", run.scenario.site)
         if site_key in manifest:
-            closure_file, shas[site_key] = _load(store, run.study_id, manifest, "closures", run.scenario.site,
-                                                 region, workdir, environ)
+            try:
+                closure_file, shas[site_key] = _load(store, run.study_id, manifest, "closures", run.scenario.site,
+                                                     region, workdir, environ)
+            except MissingInput:
+                closure_file = None  # the closures hook then exits 2, naming the closure
         study_fleets = sorted(k.split("/", 1)[1] for k in manifest if k.startswith("fleets/"))
         for name in study_fleets:  # every fleet of the study, so a baseline closes what its variants close (D9)
             if ("fleets", name) not in loaded:
-                loaded[("fleets", name)], shas[key("fleets", name)] = _load(store, run.study_id, manifest, "fleets",
-                                                                            name, region, workdir, environ)
+                try:
+                    loaded[("fleets", name)], shas[key("fleets", name)] = _load(
+                        store, run.study_id, manifest, "fleets", name, region, workdir, environ)
+                except MissingInput as exc:
+                    raise InvalidInput(f"a closure needs the study's fleet classes, and {exc}") from exc
         classes = tuple(sorted({loaded[("fleets", n)].vclass for n in study_fleets}))
     return Libraries(
         personas=loaded.get(("personas", run.personas)) if run.personas else None,

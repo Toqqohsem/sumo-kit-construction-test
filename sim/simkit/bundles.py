@@ -132,7 +132,7 @@ class Departures:
     before_begin: int | None  # departures SUMO drops without a warning; None if a flow cannot be expanded
 
 
-def _flow_times(el: ET.Element, routes_name: str) -> list[float] | None:
+def flow_times(el: ET.Element, routes_name: str) -> list[float] | None:
     """Departure times of a flow, or None for a probability flow (random, not countable)."""
     try:
         b = float(el.get("begin", "0"))
@@ -177,7 +177,7 @@ def departure_stats(routes_path: Path, begin: float) -> Departures:
                                    "vehicles with only a warning")
             previous = start
             if el.tag == "flow":
-                times = _flow_times(el, routes_path.name)
+                times = flow_times(el, routes_path.name)
                 stop = float(el.get("end")) if el.get("end") else start
                 lo, hi = min(lo, start), max(hi, stop)
                 if times is None:

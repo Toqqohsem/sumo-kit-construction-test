@@ -1,11 +1,12 @@
 """The post-merge golden studies (M4 design §13, task 13; M5b design §11): each expands as the checklist expects."""
 
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 import yaml
-from conftest import M5B_LIBRARIES, SCENARIO_FIXTURES, m5b_variants
+from conftest import GOLDEN, M5B_LIBRARIES, SCENARIO_FIXTURES, m5b_variants
 
 from simkit import cli
 from simkit.scenario import library
@@ -76,3 +77,11 @@ def test_golden_m5b_names_the_golden_fixtures_and_they_pass_their_gates():
     for k in sorted(named):
         kind, name = k.split("/")
         library.load(kind, name, SCENARIO_FIXTURES, "golden", environ={})
+
+
+def test_the_w2_worlds_were_drawn_from_the_current_persona_fixture():
+    """The committed w2 worlds hold the members golden-mix-v0 drew (design §11). If the fixture changes, rebuild them
+    with sim/tools/build_golden.py, which rewrites this pin (review C11)."""
+    pin = (GOLDEN / "src" / "w2.personas.sha256").read_text(encoding="utf-8").split()
+    lib = SCENARIO_FIXTURES / pin[1]
+    assert hashlib.sha256(lib.read_bytes()).hexdigest() == pin[0], f"{lib} changed: rebuild the w2 worlds"

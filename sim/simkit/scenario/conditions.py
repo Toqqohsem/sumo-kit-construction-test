@@ -8,7 +8,10 @@
   still cross a closed edge.
 - `vtype_factors`: applied by the persona and fleet types, not here, so no type is defined twice.
 
-A window is clipped to the run's [begin, end); a window that misses the run changes nothing, and says so.
+A window is placed on the study's day, then clipped to the run's [begin, end); a window that misses the run changes
+nothing, and says so. Placing it: a start inside the study's after-midnight part is on the next day (M4's rule for
+departures); any other start is on the study's first day, so a storm that began before the study start still covers
+its first hours. The end follows the start, on the next day when it is not after it.
 """
 
 from dataclasses import dataclass, field
@@ -16,7 +19,7 @@ from pathlib import Path
 
 from simkit import timewin
 from simkit.errors import InvalidInput
-from simkit.scenario import netread, schedule
+from simkit.scenario import netread
 from simkit.scenario.models import Condition
 from simkit.scenario.sumoxml import fmt, open_root
 
@@ -26,18 +29,19 @@ class ConditionResult:
     path: Path
     window_s: list[int] | None = None  # the clipped window of the condition's first timed change, in SUMO seconds
     lanes_changed: int = 0
+    sign_groups: int = 0  # one speed sign per original speed limit
     closed_edges: list[str] = field(default_factory=list)
     closed_window_s: list[int] | None = None
 
 
 def window_s(window, study_start: str, study_end: str, begin: int, end: int) -> tuple[int, int] | None:
-    """A condition window in SUMO seconds, clipped to [begin, end); None when it misses the run."""
+    """A condition window in SUMO seconds, clipped to [begin, end); None when it misses the run (module docstring)."""
     if window == "whole_run":
         return begin, end
-    lo = schedule.first_seconds(window.start.value, study_start, study_end)
-    hi = schedule.first_seconds(window.end.value, study_start, study_end)
-    if hi <= lo:
-        hi += timewin.DAY_S  # the condition window itself crosses midnight
+    s0, s1 = timewin.hhmm_to_seconds(study_start), timewin.hhmm_to_seconds(study_end)
+    a, b = timewin.hhmm_to_seconds(window.start.value), timewin.hhmm_to_seconds(window.end.value)
+    lo = a + (timewin.DAY_S if s1 < s0 and a < s1 else 0)  # inside the study's after-midnight part: the next day
+    hi = lo - a + b + (timewin.DAY_S if b <= a else 0)  # the condition window itself crosses midnight
     lo, hi = max(lo, begin), min(hi, end)
     return (lo, hi) if lo < hi else None
 
@@ -58,8 +62,18 @@ def write(condition: Condition, session_net: Path, network_version: str, study_s
     timed = [c for c in condition.changes if c.kind in ("lane_speed_factor", "closed_edges")]
     net = netread.read(session_net, connections=any(c.kind == "closed_edges" for c in timed))
     body = []
+    for c in condition.changes:  # the file's own checks first, whether or not its window reaches this run
+        if c.kind == "closed_edges":
+            if c.network_version != network_version:
+                raise InvalidInput(f"condition {condition.id}: its closed edges belong to network "
+                                   f"{c.network_version!r}, not the run's {network_version!r} (D10)")
+            missing = [e for e in sorted(c.edges.value) if e not in net.edges]
+            if missing:
+                raise InvalidInput(f"condition {condition.id}: closed edges {missing} are not in the session network")
     for ci, c in enumerate(condition.changes):
         if c.kind == "vtype_factors":
+            if result.window_s is None:
+                result.window_s = [begin, end]  # whole run (D6): every type changed, so the record must not say none
             continue
         win = window_s(c.window, study_start, study_end, begin, end)
         if result.window_s is None and win is not None:
@@ -78,14 +92,9 @@ def write(condition: Condition, session_net: Path, network_version: str, study_s
                 body.append(f'    <variableSpeedSign id="cond.vss.{ci}.{k}" lanes="{" ".join(lanes)}">'
                             f'<step time="{fmt(lo)}" speed="{fmt(speed * factor)}"/>{restore}</variableSpeedSign>\n')
                 result.lanes_changed += len(lanes)
-        else:  # closed_edges
-            if c.network_version != network_version:
-                raise InvalidInput(f"condition {condition.id}: its closed edges belong to network "
-                                   f"{c.network_version!r}, not the run's {network_version!r} (D10)")
+                result.sign_groups += 1
+        else:  # closed_edges, checked above
             closed = sorted(c.edges.value)
-            missing = [e for e in closed if e not in net.edges]
-            if missing:
-                raise InvalidInput(f"condition {condition.id}: closed edges {missing} are not in the session network")
             into = sorted({frm for frm, to, _, _ in net.connections if to in closed and frm not in closed})
             trigger = into or closed
             closings = "".join(f'<closingReroute id="{e}"/>' for e in closed)

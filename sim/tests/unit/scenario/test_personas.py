@@ -62,15 +62,52 @@ def test_the_whole_run_factors_and_identical_bytes(lib, tmp_path):
     assert t["persona.truck"]["accel"] == "1.17" and t["persona.truck"]["tau"] == "1.1"
 
 
+def _persona_write_calls(tree: ast.AST) -> int:
+    """Calls of `simkit.scenario.personas.write` in a module, under whatever name the module imported it."""
+    modules, functions = set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            source = node.module or ""
+            for alias in node.names:
+                if alias.name == "personas" and (source.endswith("scenario") or (node.level and not source)):
+                    modules.add(alias.asname or alias.name)
+                if alias.name == "write" and source.endswith("personas"):
+                    functions.add(alias.asname or alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "simkit.scenario.personas" and alias.asname:
+                    modules.add(alias.asname)
+    n = 0
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        f = node.func
+        if isinstance(f, ast.Attribute) and f.attr == "write":
+            if isinstance(f.value, ast.Name) and f.value.id in modules:
+                n += 1
+            elif ast.unparse(f.value) == "simkit.scenario.personas":
+                n += 1
+        elif isinstance(f, ast.Name) and f.id in functions:
+            n += 1
+    return n
+
+
 def test_the_bias_guard():
     assert list(inspect.signature(personas.write).parameters) == ["library", "defaults", "factors", "path"]
-    calls = []
-    for path in sorted(SIMKIT.rglob("*.py")):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "write"
-                    and isinstance(node.func.value, ast.Name) and node.func.value.id in ("personas", "persona_types")):
-                calls.append(path.name)
+    calls = [p.name for p in sorted(SIMKIT.rglob("*.py"))
+             for _ in range(_persona_write_calls(ast.parse(p.read_text(encoding="utf-8"))))]
     assert calls == ["hooks.py"]  # one call site: the personas hook
+
+
+@pytest.mark.parametrize("source", [
+    "from simkit.scenario import personas as p\np.write(lib, d, f, out)",
+    "from simkit.scenario.personas import write as w\nw(lib, d, f, out)",
+    "import simkit.scenario.personas as pm\npm.write(lib, d, f, out)",
+    "import simkit.scenario.personas\nsimkit.scenario.personas.write(lib, d, f, out)",
+    "from . import personas\npersonas.write(lib, d, f, out)",
+])
+def test_the_bias_guard_sees_every_alias(source):
+    assert _persona_write_calls(ast.parse(source)) == 1
 
 
 def test_xml_constants_equal_assembles():
@@ -98,9 +135,9 @@ def add(lib, tmp_path):
 
 
 def test_type_check_passes_member_types(add, tmp_path):
-    r = _routes(tmp_path, "w.rou.xml", '<vehicle id="a" type="persona.passenger.careful" depart="0">'
-                '<route edges="A"/></vehicle><vehicle id="b" type="persona.truck" depart="1"><route edges="A"/>'
-                '</vehicle>', gz=True)
+    r = _routes(tmp_path, "w.rou.xml", '<vehicle id="a" type="persona.passenger.careful" depart="0" '
+                'speedFactor="0.93"><route edges="A"/></vehicle><vehicle id="b" type="persona.truck" depart="1" '
+                'speedFactor="1.02"><route edges="A"/></vehicle>', gz=True)
     d = _routes(tmp_path, "d.rou.xml", '<vType id="delivery.m-v0" vClass="truck"/>'
                 '<trip id="delivery.m-v0.0-1" type="delivery.m-v0" depart="2" from="A" to="B"/>')
     check.types([r, d], [add], factors_active=True)
@@ -123,6 +160,22 @@ def test_type_check_refusals(add, tmp_path, body, factors, reason):
     with pytest.raises(InvalidInput, match=reason.replace("[", r"\[").replace("]", r"\]").replace("(", r"\(")
                        .replace(")", r"\)").replace(".", r"\.")):
         check.types([r], [add], factors_active=factors)
+
+
+def test_a_persona_vehicle_without_its_drawn_speed_factor_is_refused(add, tmp_path):
+    """R2.5: a background vehicle of a persona type must carry the speed factor its world drew."""
+    r = _routes(tmp_path, "r.rou.xml", '<vehicle id="a" type="persona.passenger.careful" depart="0">'
+                '<route edges="A"/></vehicle><flow id="f" type="persona.truck" begin="0" end="10" period="5">'
+                '<route edges="A"/></flow>')
+    with pytest.raises(InvalidInput, match=r"no speedFactor .*\['a', 'f'\]"):
+        check.types([r], [add], factors_active=False)
+
+
+def test_a_persona_type_with_no_speed_deviation_needs_no_speed_factor(tmp_path):
+    add = _routes(tmp_path, "p.add.xml", '<vType id="persona.passenger.fixed" speedDev="0"/>')
+    r = _routes(tmp_path, "r.rou.xml", '<vehicle id="a" type="persona.passenger.fixed" depart="0">'
+                '<route edges="A"/></vehicle>')
+    check.types([r], [add], factors_active=False)
 
 
 def test_a_vehicle_with_no_type_is_fine_without_factors(add, tmp_path):

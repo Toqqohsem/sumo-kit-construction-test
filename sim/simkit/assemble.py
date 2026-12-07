@@ -62,6 +62,7 @@ class Assembled:
     ssm_on: bool
     detector_gate: dict[str, str] = field(default_factory=dict)  # detector id -> gate
     scenario: ScenarioInfo | None = None  # M5b design §10
+    scenario_log: dict | None = None  # M5b design §8: what the hooks changed, as counts, for the run's log
 
 
 def _f(x: float) -> str:
@@ -150,7 +151,7 @@ def assemble_session(inputs: Inputs, loaded: LoadedConfig, workdir: Path) -> Ass
     ctx = dataclasses.replace(ctx, session_net=net)  # the hooks see the session's network (M5b design §10)
     route_files = hooks.cut(run, ctx, net) + hooks.deliveries(run, ctx)
     extra_additional = hooks.personas(run, ctx) + hooks.closures(run, ctx) + hooks.condition(run, ctx)
-    scenario = _scenario(run, inputs, cfg, ctx, net, route_files, extra_additional)
+    scenario, scenario_log = _scenario(run, inputs, cfg, ctx, net, route_files, extra_additional)
 
     fmt = cfg.sumo_output_format
     _write(workdir / "edgedata.add.xml", render_edgedata(cfg.edgedata_period_s, fmt))
@@ -197,30 +198,39 @@ def assemble_session(inputs: Inputs, loaded: LoadedConfig, workdir: Path) -> Ass
         ssm_on=ssm_on,
         detector_gate={detector_id(g): g.gate for g in inputs.gates},
         scenario=scenario,
+        scenario_log=scenario_log,
     )
 
 
 def _scenario(run: RunInput, inputs: Inputs, cfg: RunConfig, ctx, net: Path, route_files: list[Path],
-              extra_additional: list[Path]) -> ScenarioInfo | None:
-    """M5b's checks on the files the hooks wrote, before SUMO starts, and the run record's `scenario` (design §5.4,
-    §8-§10). None, and no check, when the run loaded no library and enabled no closure (every M2 and M4 run)."""
+              extra_additional: list[Path]) -> tuple[ScenarioInfo | None, dict | None]:
+    """M5b's checks on the files a session loads, before SUMO starts, and the run record's `scenario` with its log
+    counts (design §5.4, §8-§10). The type check runs on every session (R2.6); the rest, and the record's
+    `scenario`, only when the run loaded a library or enabled a closure (not on M2's and M4's runs)."""
     libs = inputs.libraries
-    closures_on = any(c.enabled for c in run.closures)
-    if libs is None and not closures_on:
-        return None
-    rep = ctx.report
     factors = conditions.factors(libs.condition if libs else None)
     check.types(route_files, extra_additional, factors_active=bool(factors))
+    if libs is None and not any(c.enabled for c in run.closures):
+        return None, None
+    rep = ctx.report
     if rep.closed_lanes:
-        check.closures(route_files, rep.closed_lanes, netread.read(net, connections=True).connections)
+        check.closures(route_files, extra_additional, rep.closed_lanes, netread.read(net, connections=True),
+                       libs.fleet_classes if libs else ())
     crossings = None
     if rep.closed_edges and rep.closed_window_s:
         crossings = check.closed_edges(route_files, rep.closed_edges, until=rep.closed_window_s[1])
     loaded = [libs.personas, *libs.fleets.values(), libs.condition] if libs else []
+    # Only a persona library says whether it is calibrated (R2.7). A run with none to say so is labelled uncalibrated,
+    # never calibrated by default (FS: "every result is labelled uncalibrated" until calibration).
+    flags = [lib.calibrated for lib in loaded if lib is not None and hasattr(lib, "calibrated")]
+    log = {"condition_window_s": rep.condition_window_s, "speed_sign_groups": rep.sign_groups,
+           "lanes_slowed": rep.lanes_changed, "edges_closed": len(rep.closed_edges),
+           "kerb_lanes_closed": len(rep.closed_lanes), "deliveries_planned": rep.deliveries_planned,
+           "deliveries_due": rep.deliveries_due}
     return ScenarioInfo(
         libraries=dict(libs.shas) if libs else {},
         generated=dict(sorted(rep.generated.items())),
-        calibrated=all(getattr(lib, "calibrated", True) for lib in loaded if lib is not None),
+        calibrated=bool(flags) and all(flags),
         condition_window_s=rep.condition_window_s,
         deliveries_planned=rep.deliveries_planned,
         deliveries_due=rep.deliveries_due,
@@ -228,7 +238,7 @@ def _scenario(run: RunInput, inputs: Inputs, cfg: RunConfig, ctx, net: Path, rou
         closed_lanes=list(rep.closed_lanes),
         sublane_params_active=cfg.lateral_resolution_m is not None,
         fleet_mass_unknown=list(rep.fleet_mass_unknown),
-    )
+    ), log
 
 
 def assemble_world(net: Path, routes: Path, begin: int, end: int, seed: int, cfg: RunConfig, workdir: Path) -> Path:

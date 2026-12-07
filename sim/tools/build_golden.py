@@ -41,6 +41,7 @@ WORLDS = {"w1": "w1.rou.xml", "w1-overload": "w1-overload.rou.xml"}
 PERSONA_LIBRARY = "golden-mix-v0"
 SIM_WORLDS = {"w2-dry": ("w2.rou.xml", "dry"), "w2-storm": ("w2.rou.xml", "golden-storm-v0")}
 WORLD_SEED = 1
+PERSONA_PIN = "w2.personas.sha256"  # in src/: the persona fixture the w2 worlds were drawn from
 VEHICLE = re.compile(r"    <vehicle .*?</vehicle>\n", re.S)
 
 NETCONVERT = [
@@ -192,6 +193,10 @@ def main(golden: Path, scenarios: Path) -> int:
         if src not in runs:
             runs[src] = run_world(golden, src, scenarios)
         build_world(golden, name, runs[src], sumo_version, condition)
+    # Pin the persona fixture the w2 worlds were drawn from: a host test fails when it changes without a rebuild.
+    lib = library.path_for(scenarios, "personas", PERSONA_LIBRARY)
+    pin = f"{sha256(lib)}  personas/{PERSONA_LIBRARY}.yaml\n"
+    (golden / "src" / PERSONA_PIN).write_text(pin, encoding="utf-8", newline="\n")
     return 0
 
 

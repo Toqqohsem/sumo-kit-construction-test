@@ -118,7 +118,10 @@ def expand_study(s3, bucket: str, study_id: str) -> dict:
         s3.put_object(Bucket=bucket, Key=key, Body=body, ContentType="application/x-ndjson")
         written = True
     result = {"variants_key": key, "runs": len(runs), "baselines": sum(1 for r in runs if r.baseline)}
-    warnings = ban_warnings(s3, bucket, spec)
+    warnings, unchecked = ban_warnings(s3, bucket, spec)
+    if unchecked:
+        print(json.dumps({"event": "ban_warnings_unchecked", "study_id": study_id, "reason": unchecked}),
+              file=sys.stdout)
     for w in warnings:
         print(json.dumps({"event": "ban_warning", "study_id": study_id, "warning": w}), file=sys.stdout)
     print(json.dumps({"event": "expanded", "study_id": study_id, "written": written, **result,
@@ -126,30 +129,36 @@ def expand_study(s3, bucket: str, study_id: str) -> dict:
     return result
 
 
-def ban_warnings(s3, bucket: str, spec: study.StudySpec) -> list[str]:
-    """The DBKL lorry-ban warnings (M5b R4.1; design §7), from the fleets the CLI uploaded. A warning never refuses:
-    a study with no deliveries, outside a ban region, or with no manifest reads nothing and warns about nothing."""
+def ban_warnings(s3, bucket: str, spec: study.StudySpec) -> tuple[list[str], str | None]:
+    """The DBKL lorry-ban warnings (M5b R4.1; design §7), from the fleets the CLI uploaded, and why they could not be
+    checked, if so. A warning never refuses (R4.1): a study with no deliveries or outside a ban region reads nothing,
+    and a missing or unreadable manifest or fleet is logged as unchecked, never raised. The runs refuse a bad library
+    themselves (exit 2 or 3), and `sim study start` printed the same warnings before the upload."""
     from simkit.scenario import ban, library, transfer
 
     if not spec.deliveries or spec.scenario.region not in ban.BAN_REGIONS:
-        return []
+        return [], None
     pre = transfer.prefix(spec.study_id)
-    if not _exists(s3, bucket, pre + transfer.MANIFEST):
-        return []
-    manifest = json.loads(_read(s3, bucket, pre + transfer.MANIFEST).decode("utf-8"))
-    fleets = {}
-    for name in sorted({d.fleet for d in spec.deliveries}):
-        k = f"fleets/{name}"
-        if k not in manifest:
-            return []
-        data = _read(s3, bucket, f"{pre}{k}.yaml")
-        if transfer.sha256(data) != manifest[k]:
-            return []  # the runs refuse it (exit 2); expansion only warns
-        raw = yaml.safe_load(data.decode("utf-8"))
-        if library.gate("fleets", raw, name, spec.scenario.region):
-            return []
-        fleets[name] = library.KINDS["fleets"].model_validate(raw)
-    return [w.text() for w in ban.warnings(spec, fleets)]
+    try:
+        if not _exists(s3, bucket, pre + transfer.MANIFEST):
+            return [], f"no {pre}{transfer.MANIFEST}"
+        manifest = json.loads(_read(s3, bucket, pre + transfer.MANIFEST).decode("utf-8"))
+        fleets = {}
+        for name in sorted({d.fleet for d in spec.deliveries}):
+            k = f"fleets/{name}"
+            if not isinstance(manifest, dict) or k not in manifest:
+                return [], f"the manifest lists no {k}"
+            data = _read(s3, bucket, f"{pre}{k}.yaml")
+            if transfer.sha256(data) != manifest[k]:
+                return [], f"{pre}{k}.yaml does not match its manifest sha256"
+            raw = yaml.safe_load(data.decode("utf-8"))
+            reasons = library.gate("fleets", raw, name, spec.scenario.region)
+            if reasons:
+                return [], f"{k} fails its gate: {'; '.join(reasons)}"
+            fleets[name] = library.KINDS["fleets"].model_validate(raw)
+        return [w.text() for w in ban.warnings(spec, fleets)], None
+    except Exception as exc:  # noqa: BLE001 - warn-only (R4.1): an S3 or parse error must not fail the study
+        return [], f"{type(exc).__name__}: {exc}"
 
 
 def handle(event, context=None) -> dict:

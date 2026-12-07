@@ -24,6 +24,7 @@ ShiftParam = Literal["jmDriveAfterRedTime", "jmIgnoreFoeProb", "lcAssertive", "l
                      "speedFactor", "tau"]
 OTHER_CLASSES = ("bus", "motorcycle", "trailer", "truck")  # one type each (R2.1)
 FLEET_CLASSES = ("bus", "delivery", "trailer", "truck")
+STYLES = ("angry", "anxious", "careful", "dissociative", "risky")  # FS's five (OQ-4: until answered, these names)
 VTYPE_FACTOR_PARAMS = ("accel", "decel", "minGap", "tau")  # FS rain row: longer gaps, gentler acceleration
 
 
@@ -40,7 +41,7 @@ class Approval(Strict):
 
 
 class Number(Strict):
-    value: float
+    value: Annotated[float, Field(allow_inf_nan=False)]  # NaN and infinity reach SUMO as text it may accept
     source: Name
 
 

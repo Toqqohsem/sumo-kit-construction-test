@@ -84,6 +84,65 @@ def test_a_closure_only_baseline_loads_the_study_wide_fleet_classes(tmp_path):
     assert transfer.fetch(LocalStore(root), run, tmp_path / "w2") == transfer.Libraries()
 
 
+CLOSURES = (b"id: golden\napproval: {by: golden fixture, date: '2026-12-07'}\nsources: []\n"
+            b"closures:\n  - {id: kerb, approaches: [east.a1], source: assumption}\n")
+
+
+def closure_store(tmp_path: Path, variant: dict, drop: tuple[str, ...] = ()) -> tuple[Path, RunInput]:
+    """The golden store with the golden libraries and an invented closure file for site golden, in the manifest."""
+    root, run = store_with(tmp_path, variant)
+    lib = root / "studies" / variant["study_id"] / "libraries"
+    (lib / "closures").mkdir()
+    (lib / "closures" / "golden.yaml").write_bytes(CLOSURES)
+    files = {k: (lib / f"{k}.yaml").read_bytes() for k in (*GOLDEN_FILES, "closures/golden")}
+    (lib / transfer.MANIFEST).write_bytes(transfer.manifest_bytes(files))
+    for k in drop:
+        (lib / f"{k}.yaml").unlink()
+    return root, run
+
+
+def test_a_closure_only_baseline_fetches_the_closure_file_and_the_study_fleets(tmp_path):
+    """Task 8 (review): a baseline closes what its variants close, so it loads the same file and classes."""
+    on = [{"id": "kerb", "enabled": True}]
+    root, base = closure_store(tmp_path / "b", golden_variant(closures=on, baseline=True))
+    libs = transfer.fetch(LocalStore(root), base, tmp_path / "wb")
+    assert [c.id for c in libs.closures.closures] == ["kerb"] and libs.fleet_classes == ("truck",)
+    assert set(libs.shas) == {"closures/golden", "fleets/golden-mixer-v0"}
+    root, var = closure_store(tmp_path / "v", golden_variant(closures=on, deliveries=[DELIVERY]))
+    vlibs = transfer.fetch(LocalStore(root), var, tmp_path / "wv")
+    assert vlibs.closures == libs.closures and vlibs.fleet_classes == libs.fleet_classes
+
+
+def test_the_closure_hook_gets_the_fetched_file(tmp_path):
+    """The fetched closure reaches closures.write: on the golden network every edge has one lane, so it exits 2."""
+    root, run = closure_store(tmp_path, golden_variant(closures=[{"id": "kerb", "enabled": True}]))
+    s = LocalStore(root)
+    inputs = bundles.fetch(s, bundles.load_variant(s, "golden", run.variant_id), tmp_path / "w")
+    with pytest.raises(InvalidInput, match="edge 'CG' has one lane") as exc:
+        assemble.assemble_session(inputs, config.load(), tmp_path / "w")
+    assert exc.value.exit_code == 2
+
+
+def test_closure_side_files_missing_exit_2_never_3(tmp_path):
+    """Design §4: for an enabled closure, a missing manifest, file or id exits 2 (review B6)."""
+    on = [{"id": "kerb", "enabled": True}]
+    root, run = closure_store(tmp_path / "a", golden_variant(closures=on), drop=("closures/golden",))
+    libs = transfer.fetch(LocalStore(root), run, tmp_path / "wa")
+    assert libs.closures is None  # the closures hook then exits 2 naming the closure
+    root, run = closure_store(tmp_path / "b", golden_variant(closures=on), drop=("fleets/golden-mixer-v0",))
+    with pytest.raises(InvalidInput, match="needs the study's fleet classes") as exc:
+        transfer.fetch(LocalStore(root), run, tmp_path / "wb")
+    assert exc.value.exit_code == 2
+
+
+def test_a_manifest_that_is_not_json_exits_2(tmp_path):
+    root, run = store_with(tmp_path, golden_variant(personas="golden-mix-v0"))
+    (root / "studies" / "golden" / "libraries" / transfer.MANIFEST).write_bytes(b"{not json")
+    with pytest.raises(InvalidInput, match="is not a JSON manifest") as exc:
+        transfer.fetch(LocalStore(root), run, tmp_path / "w")
+    assert exc.value.exit_code == 2
+
+
 def test_golden_gate_lane_stays_undefined():
     # M4's redrive and Spot checks enable it and rely on exit 2 (M4 design §13 step 6; R5.6)
     for folder in (SCEN / "closures", FIX / "closures"):
@@ -114,6 +173,15 @@ def test_personas_and_deliveries_in_a_session(tmp_path):
 
 def test_no_library_no_scenario(tmp_path):
     assert assembled(tmp_path).scenario is None
+
+
+def test_the_type_check_runs_on_every_session(tmp_path):
+    """R2.6 (review B2): a persona-typed world without its persona library exits 2 naming the types, before SUMO
+    (which would exit 1, reported as exit 4)."""
+    match = r"vehicle types named but not defined: \['persona\.passenger\.angry'"
+    with pytest.raises(InvalidInput, match=match) as exc:
+        assembled(tmp_path, world="w2-dry")
+    assert exc.value.exit_code == 2
 
 
 def test_the_record_carries_the_scenario():
