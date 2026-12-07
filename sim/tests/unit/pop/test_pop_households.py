@@ -194,6 +194,33 @@ def test_band_index_at_vertices_band_edges_and_the_bounding_box():
             assert star.contains(x, y) == star.contains_plain(x, y), (x, y)
 
 
+def test_m5a_reads_the_region_geojson_m3_writes(tmp_path):
+    # M3 writes region.geojson with simkit.net.cli.region_geojson (M3 R1.4); M5a must read exactly that, and agree
+    # with M3's own point-in-polygon on every point.
+    from types import SimpleNamespace
+
+    from simkit.net import cli as net_cli
+    from simkit.net import polygon as net_polygon
+
+    fixture = popfix.polygons()
+    matches, polys = [], {}
+    for i, f in enumerate(fixture["features"], start=1):
+        matches.append(SimpleNamespace(district=f["properties"]["district"], relation=i, osm_name=f"name {i}",
+                                       admin_level=6))
+        polys[i] = net_polygon.from_geojson(f["geometry"])
+    written = net_cli.region_geojson("synthland", matches, polys, "ab" * 32)
+    path = tmp_path / "region.geojson"
+    path.write_text(json.dumps(written, separators=(",", ":")), encoding="utf-8")
+    areas, extract = polygons.load(path, sha256_file(path), ["Alpha Vale", "Beta Ridge"])
+    assert extract == "ab" * 32
+    rng = for_purpose(7, "m3-agreement")
+    for i, name in enumerate(["Alpha Vale", "Beta Ridge"], start=1):
+        minx, miny, maxx, maxy = areas[name].bbox
+        for _ in range(5000):
+            x, y = round(rng.uniform(minx, maxx), 6), round(rng.uniform(miny, maxy), 6)
+            assert areas[name].contains(x, y) == net_polygon.contains(polys[i], x, y), (name, x, y)
+
+
 def test_the_polygons_file_needs_its_extract_hash(tmp_path):
     names = ["Alpha Vale", "Beta Ridge"]
     for value in (None, "", "abc", "F" * 64):

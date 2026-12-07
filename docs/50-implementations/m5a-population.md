@@ -6,7 +6,7 @@ Built by Claude Code from `.kiro/specs/m5a-population/tasks.md`, tasks 1–10 in
 
 - The M5a spec is merged (PR #24), and M2 is merged (D1). M3 is needed only from task 13 on.
 - **Three deliveries** (tasks.md). This build PR carries tasks 1–10, proven on the synthetic region. Tasks 11 and 13 are Kiro worker tasks, written after this PR merges. Tasks 12 and 14 are Claude Code PRs. Trips wait for OQ-9 to OQ-11 in any case: until a trip model is approved, every build writes households and persons only.
-- **M3's build PR (#25) is open.** Both PRs add a subcommand to `sim/simkit/cli.py`, an exit code to `sim/simkit/errors.py` and schemas to `sim/simkit/schema_export.py`, at the same lines. Whichever merges second has a small textual conflict in those three files: keep both sides. M5a reads M3's `region.geojson` only from task 13 on.
+- **M3's build (PR #25) merged while this was built.** This branch was rebased onto it. Both modules add a subcommand to `sim/simkit/cli.py`, an exit code to `sim/simkit/errors.py` (8 and 9) and schemas to `sim/simkit/schema_export.py`; the conflicts were resolved by keeping both, and the CLI's failure line names a subcommand generically (`net build`, `pop build`). A test now builds a `region.geojson` with M3's own `region_geojson` and checks that M5a loads it and agrees with M3's point-in-polygon on every point. M5a reads the real Klang Valley file only from task 13 on.
 
 ## What was built, by task
 
@@ -86,4 +86,4 @@ Every open question in requirements.md ships its default, as the spec states: OQ
   - design §5.3: the extra forbidden tokens of deviation 3;
   - design §7: the gate rules of deviations 5–7;
   - design §9: widen `code_sha256` to the other simkit code that shapes the bundle: `simkit/outputs/rowhash.py` (its `_clean` is part of the row hash), `simkit/models.py`, `simkit/errors.py` and `simkit/__init__.py`. Today a change there would alter `row_hashes` or behaviour without changing `code_sha256`. The manifest would still differ, so D14's check holds; only the diagnosis is weaker.
-- **For M3 (PR #25, not this PR):** `sim/tools/upload_network.sh` has the weakness deviation 15 fixes here: a listed file that is a symlink passes its hash check but is never uploaded, while the manifest still goes up last.
+- **For M3 (merged in PR #25; a fix belongs in its own PR):** `sim/tools/upload_network.sh` has the weakness deviation 15 fixes here: a listed file that is a symlink passes its hash check but is never uploaded, while the manifest still goes up last.
