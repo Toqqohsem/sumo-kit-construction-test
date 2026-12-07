@@ -1,0 +1,188 @@
+# M5b Personas and deliveries: tasks
+
+Stage 40 (plan, part 2). Execute in order, and run each task's verification before starting the next (AGENTS §6). Each verification uses only what this task and earlier ones built. Paste every verification's real output into `docs/60-evidence/m5b-personas-deliveries.md`. Record deviations, with reasons, in `docs/50-implementations/m5b-personas-deliveries.md`.
+
+Conventions:
+- **Start condition.** This spec's PR is merged, and M2, M3 and M4 are merged. M5a is not needed (D12).
+- **Commands.** They run from the repository root in a POSIX shell. A verification is one command line; `&&` chains are allowed.
+  - Host tests run in `sim/tools/host_checks.sh`'s container.
+  - Lambda and CLI tests run in `lambdas/checks.sh`'s container.
+  - CDK runs in `infra/scripts/ci-local.sh`'s, with no network.
+  - Golden runs use `--network none`, as M3 and M4 do.
+  - In Git Bash, `docker run` needs `MSYS_NO_PATHCONV=1` and `$(pwd -W)` for `$PWD` (M2 deviation 3).
+- **No AWS.** No task calls AWS. The CLI and Lambda tests use stubs, as M4's do. Ahmad runs the upload script.
+- **Flagged** tasks are the ones this plan is least sure of. Stop and ask whenever reality departs from `design.md`.
+- **Invented values only.** No real figure enters the repository:
+  - the `scenarios/` templates hold `TODO(calibration)` wherever OQ-2–OQ-12 and OQ-17 are open;
+  - the tests use the invented fixtures (R1.5).
+
+---
+
+- [ ] 1. **Check SUMO's behaviour in the image** — *flagged: every later task relies on these answers*
+  - Action: a golden test file that runs SUMO 1.28 in the image on tiny invented inputs. It asserts each *(measured)* behaviour of the design:
+    1. **Persona types:**
+       - a `vTypeDistribution` (`vTypes`, `probabilities`) in an additional file serves route-file vehicles;
+       - `tripinfo` `vType` and vehroute `type` hold the member id;
+       - the same seed gives the same members;
+       - an added route file changes the members and the speed factors;
+       - `--vehroute-output.speedfactor` records each vehicle's drawn speed factor, and a route file carrying it keeps it;
+       - a type defined twice, or not at all, exits 1.
+    2. **Fractional departures:** they enter at the next step, with the fraction in `departDelay`. A departure before `begin` is dropped; one after `end` − step is never inserted.
+    3. **Speed signs:** a speed sign lowers its lanes; an explicit limit restores them; `speed="-1"` resets to the first lane's limit; a step at or before `begin` applies from `begin`.
+    4. **Closings:**
+       - a rerouter without `edges` exits 1;
+       - a soft `closingReroute` reroutes only vehicles passing a rerouter edge;
+       - `closingLaneReroute` closes a lane for the interval: with `allow="truck"` trucks pass, with no attribute nothing passes, and `allow=""` leaves the lane open;
+       - a fixed route through a side road whose only connection enters the closed lane exits 1, as does an outgoing turn reached only from it, and a vehicle departing on it.
+    5. **Delivery trips:**
+       - dots and hyphens in ids work;
+       - `arrivalPos` on a trip works;
+       - a `truck` trip whose origin or `via` edge is open to `delivery` only exits 1, and one with no path exits 1;
+       - a `delivery`-class trip runs.
+    6. **TraCI from `$SUMO_HOME/tools`:** it imports, and reports SUMO 1.28.0.
+
+    Record any difference from the design in docs/50.
+  - Files: `sim/tests/golden/test_m5b_sumo.py`, `sim/tests/golden/m5b/*` (tiny networks and inputs, invented)
+  - Depends on: spec merged
+  - Verify: `docker build -q -t simkit:dev sim && docker run --rm --network none simkit:dev pytest -m golden -k m5b_sumo -v`
+  - Flag: any failed check is a spec change. Stop and ask.
+  - Requirements: R2.5, R2.6, R3.2, R3.4, R5.2, R5.5
+
+- [ ] 2. **SUMO's defaults, packaged**
+  - Action:
+    - `simkit/scenario/defaults.py`, which imports TraCI lazily (design §3.2);
+    - its output committed as `simkit/scenario/data/sumo-1.28-defaults.yaml`, package data in `sim/pyproject.toml`;
+    - a golden test that re-reads every `read` value in the image and compares.
+  - Files: `sim/simkit/scenario/{__init__,defaults}.py`, `sim/simkit/scenario/data/sumo-1.28-defaults.yaml`, `sim/pyproject.toml`, `sim/tests/golden/test_m5b_defaults.py`
+  - Depends on: 1
+  - Verify: `docker build -q -t simkit:dev sim && docker run --rm --network none simkit:dev pytest -m golden -k m5b_defaults -v` (the committed file is regenerated with `python -m simkit.scenario.defaults --out /out/sumo-1.28-defaults.yaml` on a writable mount)
+  - Requirements: R2.2
+
+- [ ] 3. **Library models, the gate, the lock, schemas, templates and fixtures** (the file shapes and ids are hard to change once studies name them)
+  - Action:
+    - `models.py` and `library.py` (design §3);
+    - the lock `scenarios/libraries.lock`, empty, because no file is approved yet;
+    - the five schemas, generated by `simkit schema`;
+    - the templates (design §2);
+    - the invented fixtures (design §11), with a README.
+    - Host tests:
+      - each gate rule, one failing case each (design §14);
+      - the templates fail with every reason listed;
+      - both fixture approvers;
+      - the lock rules;
+      - `sumo-1.28-defaults` values in the fleet template equal the packaged file.
+  - Files: `sim/simkit/scenario/{models,library}.py`, `sim/simkit/schema_export.py`, `scenarios/schema/{persona-library,fleet,condition,closures,origins}.schema.json`, `scenarios/libraries.lock`, `scenarios/{personas,fleets,conditions,closures,origins}/*`, `scenarios/studies/example-site01-night.yaml` (versioned names, M5b-P6), `sim/tests/fixtures/scenario/*`, `sim/tests/unit/scenario/test_library.py`
+  - Depends on: 2
+  - Verify: `bash sim/tools/host_checks.sh sim/tests/unit/scenario/test_library.py sim/tests/unit/test_schema_export.py`
+  - Requirements: R1.1–R1.5, R2.2–R2.4, R3.1, R5.2, R5.3
+
+- [ ] 4. **Schedule and the lorry-ban warning; M4's count of deliveries due**
+  - Action:
+    - `schedule.py` and `ban.py` (design §6.1, §7);
+    - the light-import test extended to `simkit.scenario.{models,library,schedule,ban}`;
+    - `kpi.deliveries_due` calls the schedule and uses `schedule.STEP_S` in place of its own `DEFAULT_STEP_S`.
+    - Host tests: design §14's schedule and ban cases.
+    - Lambda tests: M4's counts unchanged on its fixtures.
+  - Files: `sim/simkit/scenario/{schedule,ban}.py`, `sim/tests/unit/scenario/test_schedule_ban.py`, `sim/tests/unit/test_import_light.py`, `lambdas/summary/sumo_summary/kpi.py`, `lambdas/summary/tests/test_kpi.py`
+  - Depends on: 3
+  - Verify: `bash sim/tools/host_checks.sh sim/tests/unit/scenario/test_schedule_ban.py sim/tests/unit/test_import_light.py && bash lambdas/checks.sh lambdas/summary`
+  - Requirements: R3.2, R3.3, R4.1, R4.2
+
+- [ ] 5. **Network reading, personas and the type check**
+  - Action: `netread.py`, `personas.py` (design §5.1, §5.3) and `check.types` (design §5.4). Host tests: design §14's persona and type-check cases.
+  - Files: `sim/simkit/scenario/{netread,personas,check}.py`, `sim/tests/unit/scenario/test_personas.py`
+  - Depends on: 3
+  - Verify: `bash sim/tools/host_checks.sh sim/tests/unit/scenario/test_personas.py`
+  - Requirements: R2.1–R2.6, R5.4
+
+- [ ] 6. **Deliveries** — *flagged: tested only on M2's golden and M3's fixture networks until OQ-1*
+  - Action: `deliveries.py` (design §6.2, §6.3). Host tests on both networks:
+    - origin and approach permissions, naming the edge;
+    - another `network_version`;
+    - only due departures written, with the planned and due counts;
+    - the file sorted, with XSD and ids `delivery.<fleet>.<i>-<n>`;
+    - `mass` omitted when `unknown`.
+  - Files: `sim/simkit/scenario/deliveries.py`, `sim/tests/unit/scenario/test_deliveries.py`
+  - Depends on: 4, 5
+  - Verify: `bash sim/tools/host_checks.sh sim/tests/unit/scenario/test_deliveries.py`
+  - Requirements: R3.1–R3.5
+
+- [ ] 7. **Conditions and closures**
+  - Action: `conditions.py` (design §8), `closures.py` (design §9), `check.closed_edges` and `check.closures`. Host tests: design §14's condition and closure cases, including a network with a side road into lane 0, a left turn reached only from lane 0, and a vehicle departing on lane 0.
+  - Files: `sim/simkit/scenario/{conditions,closures,check}.py`, `sim/tests/unit/scenario/test_conditions_closures.py`, `sim/tests/fixtures/scenario/nets/*` (invented)
+  - Depends on: 6
+  - Verify: `bash sim/tools/host_checks.sh sim/tests/unit/scenario/test_conditions_closures.py`
+  - Requirements: R5.1–R5.6
+
+- [ ] 8. **The run side: fetch, hooks, context, run record**
+  - Action:
+    - `transfer.py`'s fetch;
+    - `bundles.fetch` of the libraries after M2's checks;
+    - `Inputs.libraries`, `RunContext.session_net`, `RunContext.report` and `Assembled.scenario`;
+    - the manifest read when a closure is enabled, as well as when a library is needed;
+    - the four hook bodies and the `check` calls in `assemble`;
+    - `RunRecord.scenario`, with the run-record schema regenerated.
+    - Updated: `test_hooks.py`, `test_assemble.py`, `test_bundles.py`, `test_record.py`.
+    - Host tests:
+      - fetch with a tampered file (exit 2) and a missing key (exit 3);
+      - an enabled undefined closure exits 2 with no manifest;
+      - a closure-only baseline (no persona library, condition `dry`) fetches its closure file and closes the same lanes as its variants;
+      - `golden-gate-lane` is defined nowhere;
+      - the variant-id vectors are unchanged;
+      - `simkit.bundles` and `simkit.scenario.transfer` import light.
+    - The infra tests pass with the regenerated run-record schema (the Glue `runs` table).
+  - Files: `sim/simkit/scenario/transfer.py`, `sim/simkit/{hooks,assemble,bundles,models,record}.py`, `scenarios/schema/run-record.schema.json`, `sim/tests/unit/{test_hooks,test_assemble,test_bundles,test_record,test_import_light}.py`, `sim/tests/unit/scenario/test_transfer.py`
+  - Depends on: 7
+  - Verify: `bash sim/tools/host_checks.sh && bash infra/scripts/ci-local.sh`
+  - Requirements: R2.6, R2.7, R5.6, R6.2
+
+- [ ] 9. **The start side: the CLI, the expand Lambda and its IAM**
+  - Action:
+    - `sim study start` steps 2–4, and `--scenarios` defaulting to `simcli.config.repo_root()/scenarios` (design §1, §4);
+    - the expand handler's ban warnings (design §7);
+    - the expand role's read on `studies/*/libraries/*`, with `workflow.test.ts`.
+    - CLI tests:
+      - a failed gate and a missing file are refused;
+      - a missing closure gives a warning;
+      - a gate with two approaches is refused;
+      - the ban and not-due warnings are printed;
+      - each upload happens once, with the manifest last;
+      - a study with no library writes no manifest.
+    - Lambda tests: the log line's `ban_warnings`; one line per warning.
+  - Files: `cli/simcli/{study,__main__}.py`, `cli/tests/test_study.py`, `lambdas/expand/sumo_expand/handler.py`, `lambdas/expand/tests/test_handler.py`, `infra/lib/workflow-stack.ts`, `infra/test/workflow.test.ts`
+  - Depends on: 8
+  - Verify: `bash lambdas/checks.sh cli lambdas/expand && bash infra/scripts/ci-local.sh`
+  - Requirements: R1.3, R4.1, R4.2, R6.1, R6.2
+
+- [ ] 10. **The golden runs: two conditions, the persona mix, deliveries** — *flagged: the done-when*
+  - Action:
+    - the w2 worlds and their source (design §11);
+    - `check_bundles.py`, `golden_store.sh` and `conftest.py` for them;
+    - `sim/tests/golden/test_m5b.py`;
+    - `scenarios/studies/golden-m5b.yaml`;
+    - `upload-golden-inputs.sh`, for the w2 worlds (Ahmad runs it).
+  - Files: `sim/tests/golden/src/w2.rou.xml`, `sim/tools/build_golden.py`, `sim/tests/golden/worlds/{w2-dry,w2-storm}/*`, `sim/tools/{check_bundles.py,golden_store.sh}`, `sim/tests/conftest.py`, `sim/tests/golden/test_m5b.py`, `scenarios/studies/golden-m5b.yaml`, `sim/tests/unit/test_golden_studies.py`, `infra/scripts/upload-golden-inputs.sh`
+  - Depends on: 9
+  - Verify: `bash -n infra/scripts/upload-golden-inputs.sh && bash sim/tools/host_checks.sh sim/tests/unit/test_golden_studies.py && docker build -q -t simkit:dev sim && docker run --rm --network none simkit:dev pytest -m golden -v`
+  - Flag: if the storm window gives no measurable speed drop on the golden network, lengthen the invented window, not the method.
+  - Requirements: R5.7, R7.2, R7.3
+
+- [ ] 11. **CI-equivalent run, completion report, evidence, build PR**
+  - Action:
+    - Run CI's steps.
+    - Finish docs/50 and docs/60.
+    - Open the build PR. It lists:
+      - the open questions that keep the Klang Valley libraries at `TODO(calibration)`;
+      - the SUMO elements added: vTypes, the distribution, speed signs, rerouters, trips (no change to `run-config.yaml`);
+      - the change to M4's expand IAM and to M1's Glue `runs` table;
+      - M5b-P1 to P5.
+  - Files: `docs/50-implementations/m5b-personas-deliveries.md`, `docs/60-evidence/m5b-personas-deliveries.md`
+  - Depends on: 1–10
+  - Verify: `bash sim/tools/host_checks.sh && bash lambdas/checks.sh lambdas/expand lambdas/summary cli && bash infra/scripts/ci-local.sh && docker build -t simkit:ci sim && docker run --rm simkit:ci pytest -m golden`
+  - Requirements: all; AGENTS §12
+
+**After merge (Ahmad):**
+1. Run `infra/scripts/upload-golden-inputs.sh` for the w2 worlds.
+2. Start `golden-m5b` with `--scenarios sim/tests/fixtures/scenario`.
+3. Query `tripinfo` by `vtype` per condition in Athena (D11).
+4. Run `check_golden_m4.sh`, which should still pass.
