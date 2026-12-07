@@ -63,7 +63,7 @@ describe('guardrails', () => {
     buildApp(app, loadConfig('dev'), { bootstrap: true });
     const asm = app.synth();
     const stacks = app.node.children.filter((c): c is Stack => Stack.isStack(c));
-    expect(stacks).toHaveLength(6);
+    expect(stacks).toHaveLength(7); // M1's six plus M4's workflow stack
     for (const s of stacks) expect(checkTemplate(asm.getStackByName(s.stackName).template)).toEqual([]);
   });
 

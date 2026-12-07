@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { ConfigError, loadConfig, validate } from '../lib/config';
+import { alertEmail, ConfigError, loadConfig, maxConcurrency, runDeadlineSeconds, validate } from '../lib/config';
 import { fixtureConfig, rawFixture } from './helpers';
 
 /** Run validate on a broken copy of the fixture and return the error lines. */
@@ -104,6 +104,7 @@ describe('stage config', () => {
       r.account = null;
       r.tasks.world = null;
       r.budget.email = null;
+      r.alerts.email = 'alerts@example.com'; // M4: some address must take the alerts (design §8)
       r.athena.resultsExpiryDays = null;
     });
     expect(c.account).toBeNull();
@@ -141,5 +142,52 @@ describe('stage config', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the study runner config (M4 design §8)', () => {
+  test('dev carries the workflow defaults and no separate alert address', () => {
+    const c = loadConfig('dev');
+    expect(c.workflow).toEqual({ toleratedFailurePercentage: 5, childTimeoutSeconds: 7200, deadlineMarginSeconds: 300,
+      spotRetries: 2, logRetentionDays: 14, maxConcurrency: null });
+    expect(c.alerts.email).toBeNull();
+    expect(alertEmail(c)).toBe(c.budget.email);
+    expect(runDeadlineSeconds(c)).toBe(6900);
+  });
+
+  test('childTimeoutSeconds 119 is refused; 120 accepts a margin of 60', () => {
+    expect(problemsFor((r) => { r.workflow.childTimeoutSeconds = 119; r.workflow.deadlineMarginSeconds = 60; }).join('\n'))
+      .toContain('workflow.childTimeoutSeconds');
+    const c = fixtureConfig((r) => { r.workflow.childTimeoutSeconds = 120; r.workflow.deadlineMarginSeconds = 60; });
+    expect(runDeadlineSeconds(c)).toBe(60);
+  });
+
+  test.each([
+    ['a margin under 60 s', (r: any) => { r.workflow.deadlineMarginSeconds = 59; }, 'workflow.deadlineMarginSeconds'],
+    ['a margin over half the timeout', (r: any) => { r.workflow.deadlineMarginSeconds = 3601; }, 'workflow.deadlineMarginSeconds'],
+    ['a tolerance over 100', (r: any) => { r.workflow.toleratedFailurePercentage = 101; }, 'workflow.toleratedFailurePercentage'],
+    ['six Spot retries', (r: any) => { r.workflow.spotRetries = 6; }, 'workflow.spotRetries'],
+    ['a retention CloudWatch lacks', (r: any) => { r.workflow.logRetentionDays = 10; }, 'workflow.logRetentionDays'],
+    ['a zero cap', (r: any) => { r.workflow.maxConcurrency = 0; }, 'workflow.maxConcurrency'],
+    ['an unknown workflow field', (r: any) => { r.workflow.extra = 1; }, 'workflow.extra'],
+    ['no workflow block', (r: any) => { delete r.workflow; }, 'workflow'],
+    ['a bad alert address', (r: any) => { r.alerts.email = 'not-an-address'; }, 'alerts.email'],
+  ])('refuses %s', (_case, change, field) => {
+    expect(problemsFor(change).join('\n')).toContain(`config/test.json: ${field}`);
+  });
+
+  test('alerts.email and budget.email both null are refused: no one would get the alerts', () => {
+    const problems = problemsFor((r) => { r.alerts.email = null; r.budget.email = null; });
+    expect(problems.join('\n')).toContain('alerts.email: is null and so is budget.email');
+    expect(alertEmail(fixtureConfig((r) => { r.alerts.email = 'ops@example.com'; }))).toBe('ops@example.com');
+  });
+
+  test('MaxConcurrency: the smaller quota while Spot is on, the on-demand quota while off, ÷ task vCPU, capped (R5.2)', () => {
+    const at = (change: (r: any) => void) => maxConcurrency(fixtureConfig(change));
+    expect(at((r) => { r.fargateSpot = true; r.quotas = { fargateSpotVcpu: 300, fargateOnDemandVcpu: 120 }; })).toBe(120);
+    expect(at((r) => { r.fargateSpot = false; r.quotas = { fargateSpotVcpu: 30, fargateOnDemandVcpu: 120 }; })).toBe(120);
+    expect(at((r) => { r.tasks.session = { cpu: 2048, memoryMiB: 4096 }; r.quotas = { fargateSpotVcpu: 200, fargateOnDemandVcpu: 200 }; })).toBe(100);
+    expect(at((r) => { r.workflow.maxConcurrency = 25; })).toBe(25);
+    expect(at((r) => { r.quotas = { fargateSpotVcpu: 1, fargateOnDemandVcpu: 1 }; r.tasks.session = { cpu: 2048, memoryMiB: 4096 }; })).toBe(1);
   });
 });

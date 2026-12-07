@@ -1,0 +1,11 @@
+# Build context of the Lambda images (M4 design §5): `docker build -f lambdas/<name>/Dockerfile .` and
+# the CDK DockerImageFunction (ignore mode DOCKER) both see only these paths.
+*
+!sim/simkit
+!sim/pyproject.toml
+!lambdas
+!scenarios/schema
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/*.egg-info

@@ -11,6 +11,11 @@ scenario:
   population: klv-2024-v1        # synthetic population version (M5a)
   site: site01                   # gate area cut from the cached world (M4b)
   window: {start: "22:00", end: "04:00"}
+  # One cached world per condition, until M4b replaces this with the world-id hash and cache lookup
+  # (M4 D7, R1.5). These ids are placeholders for the example.
+  worlds:
+    dry: klv-v1-world-dry
+    flash-flood-closure: klv-v1-world-flash-flood-closure
 personas: kl-mix-v0              # mapping table version (M5b)
 conditions: [dry, flash-flood-closure]   # swept, from the scenario library
 deliveries:

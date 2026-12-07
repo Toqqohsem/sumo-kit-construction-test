@@ -65,6 +65,22 @@ export interface StageConfig {
     readonly region: string;
   };
   readonly smoke: { readonly egressHost: string; readonly egressPort: number; readonly timeoutS: number };
+  /** The study runner (M4 design §8). */
+  readonly workflow: {
+    /** Failed runs the Distributed Map tolerates, 0–100 % (R5.1). */
+    readonly toleratedFailurePercentage: number;
+    /** The child's 2-hour Task timeout (R5.3), 120–86,400 s. */
+    readonly childTimeoutSeconds: number;
+    /** SIMKIT_DEADLINE_S = childTimeoutSeconds - this (design §4.1), from 60 s to half the timeout. */
+    readonly deadlineMarginSeconds: number;
+    /** Spot retries after an interruption (P12), 0–5. */
+    readonly spotRetries: number;
+    readonly logRetentionDays: number;
+    /** A cap below the quota-derived MaxConcurrency (OQ-19, P9); null means no cap. */
+    readonly maxConcurrency: number | null;
+  };
+  /** Alerts (R9). A null email means budget.email (OQ-10). */
+  readonly alerts: { readonly email: string | null };
 }
 
 export class ConfigError extends Error {
@@ -119,7 +135,7 @@ function fargateMemoryFor(cpu: number): number[] {
 const FIELDS: Record<string, readonly string[]> = {
   '': [
     'stage', 'account', 'region', 'availabilityZones', 'vpcCidr', 'network', 'cdkQualifier', 'tags', 'github',
-    'fargateSpot', 'tasks', 'quotas', 'logs', 'athena', 'budget', 'smoke',
+    'fargateSpot', 'tasks', 'quotas', 'logs', 'athena', 'budget', 'smoke', 'workflow', 'alerts',
   ],
   network: ['s3PrefixListId'],
   tags: ['owner'],
@@ -130,6 +146,8 @@ const FIELDS: Record<string, readonly string[]> = {
   athena: ['bytesScannedCutoffGb', 'resultsExpiryDays'],
   budget: ['enabled', 'limitsUsd', 'email', 'region'],
   smoke: ['egressHost', 'egressPort', 'timeoutS'],
+  workflow: ['toleratedFailurePercentage', 'childTimeoutSeconds', 'deadlineMarginSeconds', 'spotRetries', 'logRetentionDays', 'maxConcurrency'],
+  alerts: ['email'],
 };
 
 type Json = unknown;
@@ -325,6 +343,34 @@ export function validate(raw: Json, stage: string): StageConfig {
   const timeoutS = smoke.timeoutS;
   if (typeof timeoutS !== 'number' || !(timeoutS > 0)) fail('smoke.timeoutS', 'must be a positive number of seconds');
 
+  // study runner (M4 design §8)
+  const workflow = section('workflow');
+  const intIn = (v: Json, lo: number, hi: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+  const tolerated = workflow.toleratedFailurePercentage;
+  if (typeof tolerated !== 'number' || tolerated < 0 || tolerated > 100)
+    fail('workflow.toleratedFailurePercentage', 'must be a number from 0 to 100');
+  const childTimeout = workflow.childTimeoutSeconds;
+  const childOk = intIn(childTimeout, 120, 86400);
+  if (!childOk) fail('workflow.childTimeoutSeconds', 'must be a whole number of seconds from 120 to 86400');
+  const margin = workflow.deadlineMarginSeconds;
+  if (!Number.isInteger(margin) || (margin as number) < 60 || (childOk && (margin as number) > (childTimeout as number) / 2))
+    fail('workflow.deadlineMarginSeconds', 'must be a whole number of seconds from 60 to half of workflow.childTimeoutSeconds');
+  if (!intIn(workflow.spotRetries, 0, 5)) fail('workflow.spotRetries', 'must be a whole number from 0 to 5');
+  if (!LOG_RETENTION_DAYS.has(workflow.logRetentionDays as number))
+    fail('workflow.logRetentionDays', 'must be a CloudWatch Logs retention period (1, 3, 5, 7, 14, 30, …)');
+  const cap = workflow.maxConcurrency;
+  if (cap === undefined) fail('workflow.maxConcurrency', 'required (a positive integer, or null for no cap)');
+  else if (cap !== null && !isPositiveInt(cap)) fail('workflow.maxConcurrency', 'must be a positive integer or null');
+
+  // alerts (R9, OQ-10)
+  const alerts = section('alerts');
+  const alertEmail = alerts.email;
+  if (alertEmail === undefined) fail('alerts.email', 'required (an address, or null to use budget.email)');
+  else if (alertEmail !== null && (typeof alertEmail !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(alertEmail)))
+    fail('alerts.email', 'must be an email address or null');
+  else if (alertEmail === null && email === null)
+    fail('alerts.email', 'is null and so is budget.email: the alerts topic would have no subscriber, and every alert would be lost');
+
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -344,7 +390,41 @@ export function validate(raw: Json, stage: string): StageConfig {
     athena: { bytesScannedCutoffGb: cutoff as number, resultsExpiryDays: expiry as number | null },
     budget: { enabled: budgetEnabled, limitsUsd: limits as number[], email: email as string | null, region: budgetRegion },
     smoke: { egressHost, egressPort: port as number, timeoutS: timeoutS as number },
+    workflow: {
+      toleratedFailurePercentage: tolerated as number,
+      childTimeoutSeconds: childTimeout as number,
+      deadlineMarginSeconds: margin as number,
+      spotRetries: workflow.spotRetries as number,
+      logRetentionDays: workflow.logRetentionDays as number,
+      maxConcurrency: cap as number | null,
+    },
+    alerts: { email: alertEmail as string | null },
   };
+}
+
+/** The run deadline every session task gets as SIMKIT_DEADLINE_S (M4 design §4.1, R3.5). */
+export function runDeadlineSeconds(config: StageConfig): number {
+  return config.workflow.childTimeoutSeconds - config.workflow.deadlineMarginSeconds;
+}
+
+/** The address the alerts topic emails: alerts.email, or else budget.email (OQ-10). */
+export function alertEmail(config: StageConfig): string {
+  const email = config.alerts.email ?? config.budget.email;
+  if (email === null) throw new Error('validate() refuses a config with no alert address');
+  return email;
+}
+
+/**
+ * The Distributed Map's MaxConcurrency (R5.2, P11, P9): the vCPU quota ÷ the session task's vCPU, at least 1.
+ * The quota is min(Spot, on-demand) while Spot is on, so one study's on-demand attempts fit the on-demand
+ * quota, and the on-demand quota while it is off. workflow.maxConcurrency caps it.
+ */
+export function maxConcurrency(config: StageConfig): number {
+  const quota = config.fargateSpot
+    ? Math.min(config.quotas.fargateSpotVcpu, config.quotas.fargateOnDemandVcpu)
+    : config.quotas.fargateOnDemandVcpu;
+  const fromQuota = Math.max(1, Math.floor(quota / (config.tasks.session.cpu / 1024)));
+  return config.workflow.maxConcurrency === null ? fromQuota : Math.min(fromQuota, config.workflow.maxConcurrency);
 }
 
 /** Load and validate infra/config/<stage>.json (R1.1). */

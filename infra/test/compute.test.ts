@@ -175,6 +175,21 @@ describe('compute stack', () => {
     }
   });
 
+  test("M4: the session container's SIMKIT_DEADLINE_S is childTimeoutSeconds - deadlineMarginSeconds; the world's has none (R3.5)", () => {
+    const envOf = (template: Template, family: string) =>
+      Object.fromEntries(taskDef(template, family).Properties.ContainerDefinitions[0].Environment.map((e: any) => [e.Name, e.Value]));
+    const session = envOf(t, 'sumo-sim-test-session');
+    expect(session.SIMKIT_DEADLINE_S).toBe('6900');
+    expect(Number(session.SIMKIT_DEADLINE_S)).toBeLessThan(7200);
+    const { t: t2 } = synth(fixtureConfig((r) => {
+      r.tasks.world = { cpu: 4096, memoryMiB: 30720 };
+      r.workflow.childTimeoutSeconds = 600;
+      r.workflow.deadlineMarginSeconds = 120;
+    }));
+    expect(envOf(t2, 'sumo-sim-test-session').SIMKIT_DEADLINE_S).toBe('480');
+    expect(envOf(t2, 'sumo-sim-test-world').SIMKIT_DEADLINE_S).toBeUndefined();
+  });
+
   test('outputs give the cluster, log group and task definitions', () => {
     for (const name of ['ClusterName', 'TaskLogGroupName', 'SmokeTaskDefinitionArn', 'SessionTaskDefinitionArn']) t.hasOutput(name, {});
     expect(t.findOutputs('WorldTaskDefinitionArn')).toEqual({});

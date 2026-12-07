@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sumo-summary"
+version = "0.1.0"
+description = "Summary Lambda: audit, KPI summary and summary.json (M4 design §5.2)"
+requires-python = "==3.12.*"
+# simkit (sim/) is installed beside it: in the image with --no-deps, in CI by its own step.
+# Its models need pydantic and PyYAML, pinned as simkit pins them; boto3 comes with the Lambda runtime.
+dependencies = [
+    "pydantic==2.14.4",
+    "pyyaml==6.0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[tool.setuptools.packages.find]
+include = ["sumo_summary*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

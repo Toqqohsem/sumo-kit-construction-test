@@ -50,9 +50,9 @@ describe('cost stack', () => {
 
   test('no cost stack is wanted when the email is null or the budget is disabled (design §9)', () => {
     expect(budgetWanted(fixtureConfig())).toBe(true);
-    expect(budgetWanted(fixtureConfig((r) => (r.budget.email = null)))).toBe(false);
+    expect(budgetWanted(fixtureConfig((r) => { r.budget.email = null; r.alerts.email = 'alerts@example.com'; }))).toBe(false);
     expect(budgetWanted(fixtureConfig((r) => (r.budget.enabled = false)))).toBe(false);
-    expect(() => new CostStack(new App(), 'Cost', projectStackProps(fixtureConfig((r) => (r.budget.email = null)), 'cost', 'cost'))).toThrow(
+    expect(() => new CostStack(new App(), 'Cost', projectStackProps(fixtureConfig((r) => { r.budget.email = null; r.alerts.email = 'alerts@example.com'; }), 'cost', 'cost'))).toThrow(
       /needs budget\.email/,
     );
   });

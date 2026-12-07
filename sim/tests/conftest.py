@@ -79,6 +79,9 @@ if "--version" in args:
     print("Eclipse SUMO sumo 1.28.0")
     print(" Build features: fake replay of recorded outputs")
     sys.exit(0)
+if os.environ.get("FAKE_SUMO_IGNORE_TERM"):
+    import signal
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)  # M4 task 5: a SUMO that only SIGKILL stops
 if os.environ.get("FAKE_SUMO_SLEEP"):
     time.sleep(float(os.environ["FAKE_SUMO_SLEEP"]))
 cfg = Path(args[args.index("-c") + 1]).resolve()
