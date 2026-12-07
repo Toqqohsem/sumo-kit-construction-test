@@ -1,0 +1,246 @@
+{
+  "$defs": {
+    "CheckSettings": {
+      "additionalProperties": false,
+      "description": "Thresholds and scopes of the automated checks (R4.9; OQ-4 to OQ-7, OQ-16).",
+      "properties": {
+        "main_road_classes": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Main Road Classes",
+          "type": "array"
+        },
+        "dead_end_scope": {
+          "enum": [
+            "main",
+            "all"
+          ],
+          "title": "Dead End Scope",
+          "type": "string"
+        },
+        "island_min_length_m": {
+          "minimum": 0,
+          "title": "Island Min Length M",
+          "type": "number"
+        },
+        "test_run": {
+          "$ref": "#/$defs/EmptyNetRun"
+        },
+        "geo_tolerance_m": {
+          "exclusiveMinimum": 0,
+          "title": "Geo Tolerance M",
+          "type": "number"
+        },
+        "geo_sample_junctions": {
+          "exclusiveMinimum": 0,
+          "title": "Geo Sample Junctions",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "main_road_classes",
+        "dead_end_scope",
+        "island_min_length_m",
+        "test_run",
+        "geo_tolerance_m",
+        "geo_sample_junctions"
+      ],
+      "title": "CheckSettings",
+      "type": "object"
+    },
+    "District": {
+      "additionalProperties": false,
+      "description": "One district; `osm_*` and `admin_level` are filled from the extract by `check-region` (D2).",
+      "properties": {
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "osm_relation": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Osm Relation"
+        },
+        "osm_name": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Osm Name"
+        },
+        "admin_level": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Admin Level"
+        },
+        "aliases": {
+          "default": [],
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "District",
+      "type": "object"
+    },
+    "EmptyNetRun": {
+      "additionalProperties": false,
+      "description": "Settings of the empty-network test run (R4.5; D7; OQ-7): a test load, not traffic data.",
+      "properties": {
+        "period_s": {
+          "exclusiveMinimum": 0,
+          "title": "Period S",
+          "type": "number"
+        },
+        "duration_s": {
+          "exclusiveMinimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "end_extra_s": {
+          "minimum": 0,
+          "title": "End Extra S",
+          "type": "number"
+        },
+        "seed": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "period_s",
+        "duration_s",
+        "end_extra_s",
+        "seed"
+      ],
+      "title": "EmptyNetRun",
+      "type": "object"
+    },
+    "Extract": {
+      "additionalProperties": false,
+      "description": "The pinned OSM extract (R2.1; OQ-2). All three are null until the first lookup.",
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "osm_timestamp": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Osm Timestamp"
+        }
+      },
+      "title": "Extract",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "region": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Region",
+      "type": "string"
+    },
+    "source": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Source",
+      "type": "string"
+    },
+    "districts": {
+      "items": {
+        "$ref": "#/$defs/District"
+      },
+      "minItems": 1,
+      "title": "Districts",
+      "type": "array"
+    },
+    "extract": {
+      "$ref": "#/$defs/Extract"
+    },
+    "checks": {
+      "$ref": "#/$defs/CheckSettings"
+    }
+  },
+  "required": [
+    "region",
+    "source",
+    "districts",
+    "extract",
+    "checks"
+  ],
+  "title": "Region",
+  "type": "object"
+}

@@ -1,0 +1,15 @@
+# Synthetic region for M3's golden test (design §2). Not a real place. The ids and the extract pin stay
+# null here: the golden test fills them with `simkit net check-region --write`, as task 9 does for real.
+region: fixture
+source: "M3 golden fixture (synthetic)"
+districts:
+  - {name: "Fixture District", osm_relation: null, osm_name: null, admin_level: null}
+extract: {url: null, sha256: null, osm_timestamp: null}
+checks:
+  main_road_classes: [motorway, motorway_link, trunk, trunk_link, primary, primary_link,
+                      secondary, secondary_link, tertiary, tertiary_link]
+  dead_end_scope: main
+  island_min_length_m: 0
+  test_run: {period_s: 10, duration_s: 3600, end_extra_s: 3600, seed: 42}
+  geo_tolerance_m: 1.0
+  geo_sample_junctions: 50

@@ -11,6 +11,8 @@ from typing import Any
 
 from simkit import models, study, summary
 from simkit.ids import variant_id_from_dict
+from simkit.net import region as net_region
+from simkit.net import sites as net_sites
 from simkit.outputs.schemas import TABLES
 
 MODEL_FILES = {
@@ -22,6 +24,8 @@ MODEL_FILES = {
     "gates.schema.json": models.GateApproach,
     "study-spec.schema.json": study.StudySpec,
     "summary.schema.json": summary.Summary,
+    "region.schema.json": net_region.Region,  # M3 R1.2, R4.9
+    "site.schema.json": net_sites.SiteSpec,  # M3 R6.1
 }
 
 

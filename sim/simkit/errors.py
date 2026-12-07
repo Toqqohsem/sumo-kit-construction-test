@@ -2,7 +2,8 @@
 
 0 completed (valid or invalid) - 1 bug - 2 invalid input - 3 input not readable (missing, access
 denied, or unreadable after the store's retries) - 4 SUMO error - 5 inconsistent output - 6 store write
-failed - 7 deadline reached (M4 R3.5) - 143 terminated by signal.
+failed - 7 deadline reached (M4 R3.5) - 8 network checks failed (M3 R4.8, network build only) - 143 terminated
+by signal.
 """
 
 
@@ -46,6 +47,12 @@ class SumoFailed(SimkitError):
     error_class = "sumo_error"
 
 
+class ToolFailed(SumoFailed):
+    """netconvert, osmium or randomTrips.py failed (M3 design §10): exit 4, like a SUMO error."""
+
+    error_class = "tool_error"
+
+
 class InconsistentOutput(SimkitError):
     exit_code = 5
     error_class = "inconsistent_output"
@@ -61,6 +68,13 @@ class DeadlineReached(SimkitError):
 
     exit_code = 7
     error_class = "deadline"
+
+
+class NetworkChecksFailed(SimkitError):
+    """`simkit net build`: an automated check failed, so no bundle was written (M3 R4.8)."""
+
+    exit_code = 8
+    error_class = "network_checks_failed"
 
 
 class Terminated(SimkitError):

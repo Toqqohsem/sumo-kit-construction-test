@@ -1,0 +1,3 @@
+# Keep LF line endings for region files, whatever the checkout's core.autocrlf (M3 D9): a network build
+# records the region file's SHA-256 in build.json, so a CRLF checkout would record a different hash.
+* text=auto eol=lf

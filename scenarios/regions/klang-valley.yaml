@@ -1,0 +1,29 @@
+# Klang Valley region (M3 design §3). The single source for the region's polygon (R1.4).
+# District names exactly as the full spec gives them (FS › Scale › The first world).
+# osm_relation, osm_name and admin_level are filled from the extract by `simkit net check-region --write`
+# (M3 task 9, a Kiro worker task; D2, D9). Never type a relation id from memory.
+region: klang-valley
+source: "FS › Scale › The first world"
+districts:
+  - {name: "Kuala Lumpur", osm_relation: null, osm_name: null, admin_level: null}
+  - {name: "Putrajaya", osm_relation: null, osm_name: null, admin_level: null}
+  - {name: "Petaling", osm_relation: null, osm_name: null, admin_level: null}
+  - {name: "Klang", osm_relation: null, osm_name: null, admin_level: null}
+  - {name: "Gombak", osm_relation: null, osm_name: null, admin_level: null}
+  # FS writes "Hulu Langat" in its text and "Ulu Langat" in its DOSM source line.
+  - {name: "Hulu Langat", osm_relation: null, osm_name: null, admin_level: null, aliases: ["Ulu Langat"]}
+  - {name: "Sepang", osm_relation: null, osm_name: null, admin_level: null}
+  - {name: "Kuala Langat", osm_relation: null, osm_name: null, admin_level: null}
+extract: # OQ-2: not chosen yet
+  url: null
+  sha256: null
+  osm_timestamp: null
+checks:
+  # OQ-4: OSM highway values; netconvert's typemap turns them into edge types highway.<value>.
+  main_road_classes: [motorway, motorway_link, trunk, trunk_link, primary, primary_link,
+                      secondary, secondary_link, tertiary, tertiary_link]
+  dead_end_scope: main # main | all (OQ-5)
+  island_min_length_m: 0 # OQ-6
+  test_run: {period_s: 10, duration_s: 3600, end_extra_s: 3600, seed: 42} # OQ-7: a test load, not traffic data
+  geo_tolerance_m: 1.0 # OQ-16: a test tolerance
+  geo_sample_junctions: 50 # OQ-16
