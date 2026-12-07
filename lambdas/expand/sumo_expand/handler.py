@@ -118,8 +118,38 @@ def expand_study(s3, bucket: str, study_id: str) -> dict:
         s3.put_object(Bucket=bucket, Key=key, Body=body, ContentType="application/x-ndjson")
         written = True
     result = {"variants_key": key, "runs": len(runs), "baselines": sum(1 for r in runs if r.baseline)}
-    print(json.dumps({"event": "expanded", "study_id": study_id, "written": written, **result}), file=sys.stdout)
+    warnings = ban_warnings(s3, bucket, spec)
+    for w in warnings:
+        print(json.dumps({"event": "ban_warning", "study_id": study_id, "warning": w}), file=sys.stdout)
+    print(json.dumps({"event": "expanded", "study_id": study_id, "written": written, **result,
+                      "ban_warnings": len(warnings)}), file=sys.stdout)
     return result
+
+
+def ban_warnings(s3, bucket: str, spec: study.StudySpec) -> list[str]:
+    """The DBKL lorry-ban warnings (M5b R4.1; design §7), from the fleets the CLI uploaded. A warning never refuses:
+    a study with no deliveries, outside a ban region, or with no manifest reads nothing and warns about nothing."""
+    from simkit.scenario import ban, library, transfer
+
+    if not spec.deliveries or spec.scenario.region not in ban.BAN_REGIONS:
+        return []
+    pre = transfer.prefix(spec.study_id)
+    if not _exists(s3, bucket, pre + transfer.MANIFEST):
+        return []
+    manifest = json.loads(_read(s3, bucket, pre + transfer.MANIFEST).decode("utf-8"))
+    fleets = {}
+    for name in sorted({d.fleet for d in spec.deliveries}):
+        k = f"fleets/{name}"
+        if k not in manifest:
+            return []
+        data = _read(s3, bucket, f"{pre}{k}.yaml")
+        if transfer.sha256(data) != manifest[k]:
+            return []  # the runs refuse it (exit 2); expansion only warns
+        raw = yaml.safe_load(data.decode("utf-8"))
+        if library.gate("fleets", raw, name, spec.scenario.region):
+            return []
+        fleets[name] = library.KINDS["fleets"].model_validate(raw)
+    return [w.text() for w in ban.warnings(spec, fleets)]
 
 
 def handle(event, context=None) -> dict:

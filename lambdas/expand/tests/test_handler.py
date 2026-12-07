@@ -167,3 +167,47 @@ def test_a_network_that_does_not_fit_is_refused(net, match):
 def test_handle_refuses_an_input_without_a_study_id():
     with pytest.raises(handler.InvalidSpec, match="study_id"):
         handler.handle({"variants_key": "x"})
+
+
+# ---------------------------------------------------------------- M5b: the lorry-ban warning (M5b R4.1, R4.3)
+
+
+def _ban_bucket(gvw) -> FakeS3:
+    from simkit.scenario import transfer
+
+    n = {"value": 1.0, "source": "assumption"}
+    fleet = yaml.safe_dump({"id": "mixer-v0", "approval": {"by": "Ahmad", "date": "2026-12-07"}, "vclass": "truck",
+                            "length_m": n, "width_m": n, "accel": n, "decel": n, "mass_kg": "unknown",
+                            "gvw_kg": gvw}).encode()
+    s3 = FakeS3({"studies/kv-1/libraries/fleets/mixer-v0.yaml": fleet,
+                 "studies/kv-1/libraries/manifest.json": transfer.manifest_bytes({"fleets/mixer-v0": fleet})})
+    return s3
+
+
+def _kv_spec(first="07:00") -> study.StudySpec:
+    return study.StudySpec.model_validate({
+        "study_id": "kv-1",
+        "scenario": {"region": "klang-valley", "network_version": "v1", "population": "p", "site": "s",
+                     "window": {"start": "06:00", "end": "09:00"}, "worlds": {"dry": "w"}},
+        "conditions": ["dry"], "seeds": 1,
+        "deliveries": [{"fleet": "mixer-v0", "count": 2, "origin": "yard", "gate": "north",
+                        "first_departure": first, "headway_min": 10}]})
+
+
+def test_ban_warnings_from_the_uploaded_fleet():
+    out = handler.ban_warnings(_ban_bucket({"value": 25000, "source": "assumption"}), BUCKET, _kv_spec())
+    assert len(out) == 1 and "07:00, 07:10" in out[0] and "not checked (OQ-8)" in out[0]
+    assert handler.ban_warnings(_ban_bucket({"value": 7000, "source": "assumption"}), BUCKET, _kv_spec()) == []
+    assert "may be over 7.5 t" in handler.ban_warnings(_ban_bucket("unknown"), BUCKET, _kv_spec())[0]
+
+
+def test_ban_warnings_read_nothing_without_deliveries_or_outside_a_ban_region():
+    s3 = FakeS3({})
+    assert handler.ban_warnings(s3, BUCKET, study.StudySpec.model_validate(spec())) == []
+    assert s3.gets == []  # a golden study reads no library
+
+
+def test_the_expanded_line_counts_ban_warnings(capsys):
+    run(bucket())
+    line = json.loads([x for x in capsys.readouterr().out.splitlines() if '"expanded"' in x][-1])
+    assert line["ban_warnings"] == 0 and "ban_warnings" not in run(bucket())

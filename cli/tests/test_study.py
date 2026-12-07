@@ -380,3 +380,119 @@ def test_status_hints_for_records_the_summary_did_not_count(stubs):
     lines = []
     ops.status(c, "golden-m4", out=lines.append)
     assert lines[-1] == "publish again: the summary leaves out 1 run records it did not count. Run: sim study publish golden-m4"
+
+
+# ---------------------------------------------------------------- M5b: libraries at start (M5b design §1, §4, §7)
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "sim" / "tests" / "fixtures" / "scenario"
+DELIVERY = {"fleet": "golden-mixer-v0", "count": 3, "origin": "golden-yard", "gate": "east",
+            "first_departure": "22:01", "headway_min": 2}
+GATES_KEY = {"Bucket": BUCKET, "Key": "inputs/net/golden/v1/sites/golden/gates.json"}
+GOLDEN_GATES = [{"id": "east.a1", "gate": "east", "lanes": ["CG_0"], "pos": 315.6, "end_pos": 435.6}]
+LIB = "studies/golden-m4/libraries/"
+
+
+def uploaded(stub, key: str, data: bytes, content_type: str):
+    missing(stub)
+    stub.add_response("put_object", {}, {"Bucket": BUCKET, "Key": key, "Body": data, "IfNoneMatch": "*",
+                                         "ContentType": content_type})
+
+
+def test_start_refuses_a_library_that_fails_its_gate_before_any_call(stubs, tmp_path):
+    c, s3, sfn = stubs
+    path, _ = spec_file(tmp_path, personas="kl-mix-v0")
+    with pytest.raises(ops.Refused, match="approval missing"):
+        ops.start(c, path, out=lambda *_: None, scenarios=ROOT / "scenarios")  # the template: all TODO
+
+
+def test_start_refuses_a_missing_fleet(stubs, tmp_path):
+    c, s3, sfn = stubs
+    path, _ = spec_file(tmp_path, deliveries=[{**DELIVERY, "fleet": "nope-v0"}])
+    with pytest.raises(ops.Refused, match="fleets/nope-v0: no file"):
+        ops.start(c, path, out=lambda *_: None, scenarios=FIXTURES)
+
+
+def test_start_uploads_each_library_once_with_the_manifest_last(stubs, tmp_path):
+    from simkit.scenario import transfer
+
+    c, s3, sfn = stubs
+    path, data = spec_file(tmp_path, personas="golden-mix-v0", deliveries=[DELIVERY])
+    s3.add_response("get_object", {"Body": body(json.dumps(GOLDEN_GATES).encode())}, GATES_KEY)
+    uploaded(s3, "studies/golden-m4/spec.yaml", data, "application/yaml")
+    files = {k: (FIXTURES / f"{k}.yaml").read_bytes()
+             for k in ("fleets/golden-mixer-v0", "origins/golden", "personas/golden-mix-v0")}
+    for k in sorted(files):
+        uploaded(s3, f"{LIB}{k}.yaml", files[k], "application/yaml")
+    uploaded(s3, f"{LIB}manifest.json", transfer.manifest_bytes(files), "application/json")
+    no_execution(sfn)
+    started(sfn, "golden-m4", {"study_id": "golden-m4"})
+    lines = []
+    assert ops.start(c, path, out=lines.append, scenarios=FIXTURES) == 0
+    assert not [line for line in lines if line.startswith("warning")]  # golden: no ban region; every departure due
+    assert lines[-2].startswith(f"{LIB}manifest.json: uploaded")
+
+
+def test_a_missing_closure_is_a_warning_not_a_refusal(stubs, tmp_path):
+    c, s3, sfn = stubs
+    path, data = spec_file(tmp_path, closures=[{"id": "golden-gate-lane", "enabled": [False, True]}])
+    uploaded(s3, "studies/golden-m4/spec.yaml", data, "application/yaml")
+    no_execution(sfn)
+    started(sfn, "golden-m4", {"study_id": "golden-m4"})
+    lines = []
+    assert ops.start(c, path, out=lines.append, scenarios=FIXTURES) == 0
+    assert lines[0].startswith("warning: no closure file for site golden") and "exit 2" in lines[0]
+    assert not any(LIB in line for line in lines)  # no library, no manifest
+
+
+def test_a_gate_with_two_approaches_is_refused(stubs, tmp_path):
+    c, s3, sfn = stubs
+    path, _ = spec_file(tmp_path, deliveries=[DELIVERY])
+    two = GOLDEN_GATES + [{**GOLDEN_GATES[0], "id": "east.a2"}]
+    s3.add_response("get_object", {"Body": body(json.dumps(two).encode())}, GATES_KEY)
+    with pytest.raises(ops.Refused, match="gate 'east' has 2 approaches"):
+        ops.start(c, path, out=lambda *_: None, scenarios=FIXTURES)
+
+
+def test_ban_and_not_due_warnings_are_printed(stubs, tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMKIT_ALLOW_SYNTHETIC_LIBRARIES", "1")
+    c, s3, sfn = stubs
+    scen = tmp_path / "scenarios"
+    n = {"value": 1.0, "source": "assumption"}
+    approved = {"by": "synthetic fixture", "date": "2026-12-07"}
+    (scen / "fleets").mkdir(parents=True)
+    (scen / "origins").mkdir()
+    (scen / "fleets" / "mixer-v0.yaml").write_text(yaml.safe_dump({
+        "id": "mixer-v0", "approval": approved, "vclass": "truck", "length_m": n, "width_m": n, "accel": n,
+        "decel": n, "mass_kg": "unknown", "gvw_kg": {"value": 25000, "source": "assumption"}}), encoding="utf-8")
+    (scen / "origins" / "klang-valley.yaml").write_text(yaml.safe_dump({
+        "id": "klang-valley", "approval": approved, "network_version": "v1",
+        "origins": [{"id": "yard", "edge": "E1", "pos_m": n}]}), encoding="utf-8")
+    path, data = spec_file(tmp_path, scenario={
+        "region": "klang-valley", "network_version": "v1", "population": "p", "site": "site01",
+        "window": {"start": "06:00", "end": "07:00"}, "worlds": {"dry": "w"}},
+        deliveries=[{"fleet": "mixer-v0", "count": 3, "origin": "yard", "gate": "north", "first_departure": "06:40",
+                     "headway_min": 15}])
+    s3.add_response("get_object", {"Body": body(json.dumps([{**GOLDEN_GATES[0], "gate": "north"}]).encode())},
+                    {"Bucket": BUCKET, "Key": "inputs/net/klang-valley/v1/sites/site01/gates.json"})
+    uploaded(s3, "studies/golden-m4/spec.yaml", data, "application/yaml")
+    files = {"fleets/mixer-v0": (scen / "fleets" / "mixer-v0.yaml").read_bytes(),
+             "origins/klang-valley": (scen / "origins" / "klang-valley.yaml").read_bytes()}
+    for k in sorted(files):
+        uploaded(s3, f"{LIB}{k}.yaml", files[k], "application/yaml")
+    from simkit.scenario import transfer
+
+    uploaded(s3, f"{LIB}manifest.json", transfer.manifest_bytes(files), "application/json")
+    no_execution(sfn)
+    started(sfn, "golden-m4", {"study_id": "golden-m4"})
+    lines = []
+    assert ops.start(c, path, out=lines.append, scenarios=scen) == 0
+    warnings = [line for line in lines if line.startswith("warning")]
+    assert "lorry ban: fleet mixer-v0 (registered weight 25000 kg)" in warnings[0]
+    assert "06:40, 06:55" in warnings[0] and "not checked (OQ-8)" in warnings[0]
+    assert "1 of 3 departures fall outside the run 06:00-07:00" in warnings[1]
+
+
+def test_the_scenarios_option_reaches_start():
+    args = cli.build_parser().parse_args(["--stage", "test", "study", "start", "s.yaml", "--scenarios", "lib"])
+    assert args.scenarios == Path("lib")
