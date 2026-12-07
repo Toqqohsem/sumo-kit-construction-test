@@ -1,0 +1,155 @@
+"""M5b task 6: the delivery scheduler's route file (R3.1-R3.5; design §6). Host-only.
+
+On M2's golden network with the invented golden fixtures, and on tiny hand-written networks for permissions.
+"""
+
+import json
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+from simkit import study
+from simkit.errors import InvalidInput
+from simkit.models import GateApproach
+from simkit.scenario import defaults, deliveries, library
+from simkit.scenario.models import Fleet, OriginFile
+
+ROOT = Path(__file__).resolve().parents[4]
+FIX = ROOT / "sim" / "tests" / "fixtures" / "scenario"
+GOLDEN = ROOT / "sim" / "tests" / "golden" / "net"
+NET = GOLDEN / "net.net.xml.gz"
+GATES = [GateApproach.model_validate(g)
+         for g in json.loads((GOLDEN / "sites" / "golden" / "gates.json").read_text(encoding="utf-8"))]
+BEGIN, END = 79200, 80100  # the golden window 22:00-22:15
+
+
+def run(count=3, headway=2.0, first="22:01", gate="east", origin="golden-yard", fleet="golden-mixer-v0",
+        network="v1", extra=()):
+    base = study.expand(study.StudySpec.model_validate({
+        "study_id": "g", "scenario": {"region": "golden", "network_version": network, "population": "p",
+                                      "site": "golden", "window": {"start": "22:00", "end": "22:15"},
+                                      "worlds": {"dry": "golden-w1"}},
+        "conditions": ["dry"], "seeds": 1,
+        "deliveries": [{"fleet": fleet, "count": count, "origin": origin, "gate": gate, "first_departure": first,
+                        "headway_min": headway}, *extra]}))
+    return next(r for r in base if r.deliveries)
+
+
+@pytest.fixture(scope="module")
+def libs():
+    return ({"golden-mixer-v0": library.load("fleets", "golden-mixer-v0", FIX, "golden", {})},
+            library.load("origins", "golden", FIX, "golden", {}), defaults.load())
+
+
+def trips(path: Path):
+    root = ET.parse(path).getroot()
+    return {e.get("id"): dict(e.attrib) for e in root.iter("vType")}, [dict(e.attrib) for e in root.iter("trip")]
+
+
+def test_the_golden_delivery_file(libs, tmp_path):
+    fleets, origins, d = libs
+    res = deliveries.write(run(), fleets, origins, GATES, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
+    assert (res.planned, res.due, res.fleet_mass_unknown) == (3, 3, [])
+    text = res.path.read_text(encoding="utf-8")
+    assert 'xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd"' in text
+    types, ts = trips(res.path)
+    assert types == {"delivery.golden-mixer-v0": {"id": "delivery.golden-mixer-v0", "vClass": "truck",
+                                                  "length": "8", "width": "2.5", "accel": "1", "decel": "4",
+                                                  "tau": "1", "minGap": "2.5", "mass": "20000"}}
+    assert [t["id"] for t in ts] == ["delivery.golden-mixer-v0.0-1", "delivery.golden-mixer-v0.0-2",
+                                     "delivery.golden-mixer-v0.0-3"]
+    assert [t["depart"] for t in ts] == ["79260", "79380", "79500"]
+    want = {"from": "WC", "to": "CG", "departLane": "best", "departSpeed": "0", "departPos": "10",
+            "arrivalPos": "435.6", "type": "delivery.golden-mixer-v0"}
+    assert {k: ts[0][k] for k in want} == want
+    assert "via" not in ts[0] and "arrivalLane" not in ts[0]  # one approach edge; no arrival lane (D17)
+
+
+def test_only_due_departures_are_written(libs, tmp_path):
+    fleets, origins, d = libs
+    res = deliveries.write(run(count=3, headway=10.0, first="22:00"), fleets, origins, GATES, NET, d, {}, BEGIN, END,
+                           tmp_path / "d.rou.xml")
+    _, ts = trips(res.path)
+    assert (res.planned, res.due) == (3, 2) and [t["depart"] for t in ts] == ["79200", "79800"]
+    assert ts[-1]["id"].endswith("-2")  # ids keep the planned index
+
+
+def test_factors_identical_bytes_and_unknown_mass(libs, tmp_path):
+    fleets, origins, d = libs
+    a = deliveries.write(run(), fleets, origins, GATES, NET, d, {"tau": 1.1, "accel": 0.9}, BEGIN, END,
+                         tmp_path / "a.rou.xml")
+    b = deliveries.write(run(), fleets, origins, GATES, NET, d, {"tau": 1.1, "accel": 0.9}, BEGIN, END,
+                         tmp_path / "b.rou.xml")
+    assert a.path.read_bytes() == b.path.read_bytes()
+    types, _ = trips(a.path)
+    assert (types["delivery.golden-mixer-v0"]["tau"], types["delivery.golden-mixer-v0"]["accel"]) == ("1.1", "0.9")
+    unknown = {"golden-mixer-v0": fleets["golden-mixer-v0"].model_copy(update={"mass_kg": "unknown"})}
+    res = deliveries.write(run(), unknown, origins, GATES, NET, d, {}, BEGIN, END, tmp_path / "u.rou.xml")
+    types, _ = trips(res.path)
+    assert "mass" not in types["delivery.golden-mixer-v0"] and res.fleet_mass_unknown == ["golden-mixer-v0"]
+
+
+def test_trips_sorted_across_deliveries(libs, tmp_path):
+    fleets, origins, d = libs
+    second = {"fleet": "golden-mixer-v0", "count": 2, "origin": "golden-yard", "gate": "east",
+              "first_departure": "22:00", "headway_min": 3.0}
+    res = deliveries.write(run(extra=[second]), fleets, origins, GATES, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
+    _, ts = trips(res.path)
+    assert [(t["depart"], t["id"].rsplit(".", 1)[1]) for t in ts] == [
+        ("79200", "1-1"), ("79260", "0-1"), ("79380", "0-2"), ("79380", "1-2"), ("79500", "0-3")]
+
+
+@pytest.mark.parametrize(("kwargs", "message"), [
+    ({"network": "v2"}, "name edges of network 'v1', not the run's 'v2'"),
+    ({"gate": "north"}, "gate 'north' is not in the site's gates.json"),
+    ({"origin": "elsewhere"}, "origin 'elsewhere' is not in origins golden"),
+    ({"fleet": "other-v0"}, "fleet 'other-v0' is not among the study's libraries"),
+])
+def test_refusals(libs, tmp_path, kwargs, message):
+    fleets, origins, d = libs
+    with pytest.raises(InvalidInput, match=message.replace("(", r"\(").replace(")", r"\)")):
+        deliveries.write(run(**kwargs), fleets, origins, GATES, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
+
+
+def test_a_gate_with_two_approaches(libs, tmp_path):
+    fleets, origins, d = libs
+    two = GATES + [GATES[0].model_copy(update={"id": "east.a2"})]
+    with pytest.raises(InvalidInput, match="has 2 approaches.*OQ-18"):
+        deliveries.write(run(), fleets, origins, two, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
+
+
+# ---------------------------------------------------------------- permissions on a hand-written network
+
+
+def _net(tmp_path: Path, oa: str, ab0: str, ab1: str) -> Path:
+    path = tmp_path / "n.net.xml"
+    path.write_text(f"""<net>
+  <edge id=":J_0" function="internal"><lane id=":J_0_0" index="0" speed="5"/></edge>
+  <edge id="OA" from="O" to="A"><lane id="OA_0" index="0" speed="13.89"{oa}/></edge>
+  <edge id="AB" from="A" to="B"><lane id="AB_0" index="0" speed="13.89"{ab0}/>
+    <lane id="AB_1" index="1" speed="13.89"{ab1}/></edge>
+</net>""", encoding="utf-8")
+    return path
+
+
+def _perm_case(tmp_path, oa="", ab0="", ab1="", lanes=("AB_0",)):
+    n = {"value": 1.0, "source": "assumption"}
+    fleet = Fleet.model_validate({"id": "f-v0", "approval": {"by": "x", "date": "y"}, "vclass": "truck",
+                                  "length_m": n, "width_m": n, "accel": n, "decel": n, "mass_kg": n, "gvw_kg": n})
+    origins = OriginFile.model_validate({"id": "r", "approval": {"by": "x", "date": "y"}, "network_version": "v1",
+                                         "origins": [{"id": "golden-yard", "edge": "OA", "pos_m": n}]})
+    gates = [GateApproach(id="east.a1", gate="east", lanes=list(lanes), pos=1.0, end_pos=50.0)]
+    return deliveries.write(run(fleet="f-v0"), {"f-v0": fleet}, origins, gates, _net(tmp_path, oa, ab0, ab1),
+                            defaults.load(), {}, BEGIN, END, tmp_path / "d.rou.xml")
+
+
+def test_permissions(tmp_path):
+    assert _perm_case(tmp_path).due == 3
+    _perm_case(tmp_path, ab1=' allow="delivery"')  # another lane of the approach edge (a bus lane) does not matter
+    with pytest.raises(InvalidInput, match="no lane of edge 'OA' allows class 'truck'"):
+        _perm_case(tmp_path, oa=' allow="delivery pedestrian bicycle"')
+    with pytest.raises(InvalidInput, match="lane 'AB_0' does not allow class 'truck'"):
+        _perm_case(tmp_path, ab0=' disallow="truck trailer"')
+    with pytest.raises(InvalidInput, match="lane 'XY_0' is not in the session network"):
+        _perm_case(tmp_path, lanes=("XY_0",))
