@@ -1,6 +1,6 @@
 # M5a Population generator: evidence (stage 60)
 
-Real output of every task's verification command from `.kiro/specs/m5a-population/tasks.md`, tasks 1–10, run in order on 7 Dec 2026 on the build branch at commit `549b90d`, on Windows 11 with Git Bash and Docker Desktop. Each block starts with the command as run and ends with its exit code. The pytest commands are tasks.md's with `-vv` added, so every test is named. Only pip upgrade notices and blank lines are removed.
+Real output of every task's verification command from `.kiro/specs/m5a-population/tasks.md`, tasks 1–10, run in order on 7 Dec 2026 on the build branch at commit `b665bfc`, on Windows 11 with Git Bash and Docker Desktop. Each block starts with the command as run and ends with its exit code. The pytest commands are tasks.md's with `-vv` added, so every test is named. Only pip upgrade notices and blank lines are removed.
 
 Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only in its test, in a container, against a stub `aws` first on `PATH` with the environment sealed. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read.
 
@@ -39,7 +39,7 @@ sim/tests/unit/test_schema_export.py::test_column_types_are_m1_types PASSED [ 87
 sim/tests/unit/test_schema_export.py::test_no_reserved_or_duplicate_column_names PASSED [ 91%]
 sim/tests/unit/test_schema_export.py::test_sort_keys_are_columns PASSED  [ 95%]
 sim/tests/unit/test_schema_export.py::test_every_table_has_variant_id_and_units_on_numbers PASSED [100%]
-============================== 24 passed in 1.75s ==============================
+============================== 24 passed in 1.83s ==============================
 [exit 0]
 ```
 
@@ -138,7 +138,7 @@ sim/tests/unit/pop/test_pop_sources.py::test_csv_reading PASSED          [ 96%]
 sim/tests/unit/pop/test_pop_sources.py::test_both_vehicle_shares_are_range_checked PASSED [ 97%]
 sim/tests/unit/pop/test_pop_sources.py::test_a_transcription_needs_its_document_hash PASSED [ 98%]
 sim/tests/unit/pop/test_pop_sources.py::test_inspect_prints_the_columns_of_a_table_that_does_not_fit PASSED [100%]
-============================== 84 passed in 5.09s ==============================
+============================== 84 passed in 4.99s ==============================
 [exit 0]
 ```
 
@@ -161,7 +161,7 @@ sim/tests/unit/pop/test_pop_persons.py::test_persons_match_their_cells_and_repea
 sim/tests/unit/pop/test_pop_persons.py::test_the_district_code_keeps_draws_apart PASSED [ 75%]
 sim/tests/unit/pop/test_pop_persons.py::test_ids PASSED                  [ 87%]
 sim/tests/unit/pop/test_pop_persons.py::test_ids_are_unique_sortable_and_usable_in_sumo PASSED [100%]
-============================== 8 passed in 0.79s ===============================
+============================== 8 passed in 0.77s ===============================
 [exit 0]
 ```
 
@@ -175,31 +175,32 @@ platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/p
 cachedir: .pytest_cache
 rootdir: /w/sim
 configfile: pyproject.toml
-collecting ... collected 23 items
+collecting ... collected 24 items
 sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[1.01] PASSED [  4%]
 sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[1.5] PASSED [  8%]
-sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[2.2] PASSED [ 13%]
-sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[3.2] PASSED [ 17%]
-sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[3.6] PASSED [ 21%]
-sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[4.7] PASSED [ 26%]
-sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[9.0] PASSED [ 30%]
-sim/tests/unit/pop/test_pop_households.py::test_lambda_stops_at_or_below_one[1.0] PASSED [ 34%]
-sim/tests/unit/pop/test_pop_households.py::test_lambda_stops_at_or_below_one[0.9] PASSED [ 39%]
-sim/tests/unit/pop/test_pop_households.py::test_lambda_stops_at_or_below_one[0.0] PASSED [ 43%]
-sim/tests/unit/pop/test_pop_households.py::test_inversion_draws_are_zero_truncated PASSED [ 47%]
-sim/tests/unit/pop/test_pop_households.py::test_sizes_reach_the_persons_exactly PASSED [ 52%]
-sim/tests/unit/pop/test_pop_households.py::test_every_person_in_one_household_with_an_adult_head PASSED [ 56%]
-sim/tests/unit/pop/test_pop_households.py::test_too_few_heads_stops PASSED [ 60%]
-sim/tests/unit/pop/test_pop_households.py::test_households_repeat_with_the_seed PASSED [ 65%]
-sim/tests/unit/pop/test_pop_households.py::test_the_lognormal_fit PASSED [ 69%]
-sim/tests/unit/pop/test_pop_households.py::test_bands_and_poverty_line PASSED [ 73%]
-sim/tests/unit/pop/test_pop_households.py::test_exact_vehicle_counts PASSED [ 78%]
-sim/tests/unit/pop/test_pop_households.py::test_band_index_agrees_with_a_plain_ray_cast PASSED [ 82%]
-sim/tests/unit/pop/test_pop_households.py::test_band_index_at_vertices_band_edges_and_the_bounding_box PASSED [ 86%]
+sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[2.2] PASSED [ 12%]
+sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[3.2] PASSED [ 16%]
+sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[3.6] PASSED [ 20%]
+sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[4.7] PASSED [ 25%]
+sim/tests/unit/pop/test_pop_households.py::test_lambda_hits_the_mean[9.0] PASSED [ 29%]
+sim/tests/unit/pop/test_pop_households.py::test_lambda_stops_at_or_below_one[1.0] PASSED [ 33%]
+sim/tests/unit/pop/test_pop_households.py::test_lambda_stops_at_or_below_one[0.9] PASSED [ 37%]
+sim/tests/unit/pop/test_pop_households.py::test_lambda_stops_at_or_below_one[0.0] PASSED [ 41%]
+sim/tests/unit/pop/test_pop_households.py::test_inversion_draws_are_zero_truncated PASSED [ 45%]
+sim/tests/unit/pop/test_pop_households.py::test_sizes_reach_the_persons_exactly PASSED [ 50%]
+sim/tests/unit/pop/test_pop_households.py::test_every_person_in_one_household_with_an_adult_head PASSED [ 54%]
+sim/tests/unit/pop/test_pop_households.py::test_too_few_heads_stops PASSED [ 58%]
+sim/tests/unit/pop/test_pop_households.py::test_households_repeat_with_the_seed PASSED [ 62%]
+sim/tests/unit/pop/test_pop_households.py::test_the_lognormal_fit PASSED [ 66%]
+sim/tests/unit/pop/test_pop_households.py::test_bands_and_poverty_line PASSED [ 70%]
+sim/tests/unit/pop/test_pop_households.py::test_exact_vehicle_counts PASSED [ 75%]
+sim/tests/unit/pop/test_pop_households.py::test_band_index_agrees_with_a_plain_ray_cast PASSED [ 79%]
+sim/tests/unit/pop/test_pop_households.py::test_band_index_at_vertices_band_edges_and_the_bounding_box PASSED [ 83%]
+sim/tests/unit/pop/test_pop_households.py::test_m5a_reads_the_region_geojson_m3_writes PASSED [ 87%]
 sim/tests/unit/pop/test_pop_households.py::test_the_polygons_file_needs_its_extract_hash PASSED [ 91%]
 sim/tests/unit/pop/test_pop_households.py::test_every_home_lies_inside_its_district PASSED [ 95%]
 sim/tests/unit/pop/test_pop_households.py::test_the_polygons_file_is_checked PASSED [100%]
-============================= 23 passed in 12.44s ==============================
+============================= 24 passed in 12.55s ==============================
 [exit 0]
 ```
 
@@ -223,7 +224,7 @@ sim/tests/unit/pop/test_pop_labour_style.py::test_categories_draw_in_sorted_orde
 sim/tests/unit/pop/test_pop_labour_style.py::test_style_is_null_without_shares_and_drawn_from_shares_alone PASSED [ 77%]
 sim/tests/unit/pop/test_pop_labour_style.py::test_style_draw_has_a_single_call_site PASSED [ 88%]
 sim/tests/unit/pop/test_pop_labour_style.py::test_route_familiarity_is_null PASSED [100%]
-============================== 9 passed in 0.95s ===============================
+============================== 9 passed in 1.02s ===============================
 [exit 0]
 ```
 
@@ -288,7 +289,7 @@ sim/tests/unit/pop/test_pop_trips.py::test_a_cited_block_may_read_labour_status 
 sim/tests/unit/pop/test_pop_trips.py::test_the_synthetic_model_needs_the_test_switch PASSED [ 96%]
 sim/tests/unit/pop/test_pop_trips.py::test_trips_from_the_synthetic_model PASSED [ 98%]
 sim/tests/unit/pop/test_pop_trips.py::test_uniform_in_region_and_employed_only PASSED [100%]
-============================== 50 passed in 2.66s ==============================
+============================== 50 passed in 2.56s ==============================
 [exit 0]
 ```
 
@@ -328,7 +329,7 @@ sim/tests/unit/pop/test_pop_bundle_checks.py::test_inspect_needs_no_sources_file
 sim/tests/unit/pop/test_pop_bundle_checks.py::test_inspect_prints_a_mismatched_table_then_exits_2 PASSED [ 92%]
 sim/tests/unit/pop/test_pop_bundle_checks.py::test_check_sources PASSED  [ 96%]
 sim/tests/unit/pop/test_pop_bundle_checks.py::test_build_command_refuses_a_bad_version PASSED [100%]
-============================== 25 passed in 3.94s ==============================
+============================== 25 passed in 4.21s ==============================
 [exit 0]
 ```
 
@@ -347,7 +348,7 @@ sim/tests/unit/pop/test_pop_end_to_end.py::test_two_builds_in_separate_processes
 sim/tests/unit/pop/test_pop_end_to_end.py::test_the_template_trip_model_gives_no_trips PASSED [ 50%]
 sim/tests/unit/pop/test_pop_end_to_end.py::test_the_synthetic_model_outside_tests_gives_no_trips PASSED [ 75%]
 sim/tests/unit/pop/test_pop_end_to_end.py::test_a_total_raised_by_5000_fails_and_by_1000_builds PASSED [100%]
-============================== 4 passed in 5.60s ===============================
+============================== 4 passed in 6.47s ===============================
 [exit 0]
 ```
 
@@ -394,7 +395,7 @@ sim/tests/unit/pop/test_pop_upload.py::test_a_refused_conditional_put_stops_befo
 sim/tests/unit/pop/test_pop_upload.py::test_an_existing_version_stops_before_any_upload PASSED [ 92%]
 sim/tests/unit/pop/test_pop_upload.py::test_a_403_is_not_taken_as_absent PASSED [ 96%]
 sim/tests/unit/pop/test_pop_upload.py::test_header_says_agents_never_run_it PASSED [100%]
-============================== 25 passed in 1.74s ==============================
+============================== 25 passed in 1.96s ==============================
 [exit 0]
 ```
 
@@ -403,15 +404,16 @@ sim/tests/unit/pop/test_pop_upload.py::test_header_says_agents_never_run_it PASS
 ```
 $ bash sim/tools/host_checks.sh
 All checks passed!
-........................................................................ [ 13%]
-........................................................................ [ 26%]
-........................................................................ [ 40%]
-........................................................................ [ 53%]
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 45%]
+........................................................................ [ 56%]
 ........................................................................ [ 67%]
-........................................................................ [ 80%]
-........................................................................ [ 94%]
-...............................                                          [100%]
-535 passed, 9 deselected in 65.71s (0:01:05)
+........................................................................ [ 78%]
+........................................................................ [ 90%]
+..............................................................           [100%]
+638 passed, 26 deselected in 70.32s (0:01:10)
 [exit 0]
 ```
 
@@ -419,17 +421,18 @@ All checks passed!
 
 ```
 $ bash -c docker\ build\ -q\ -t\ simkit:ci\ sim\ \&\&\ docker\ run\ --rm\ simkit:ci\ pytest\ -m\ golden
-sha256:f22e695377e2e85b8e0ed85dee178c4e89b389f312875a6d3506bb6c3b6191d2
+sha256:4517fdee7936ebe2dfbe0780bd8bee334b017135a8d40ca94ac41225c6264301
 ============================= test session starts ==============================
 platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
 rootdir: /opt/simkit
 configfile: pyproject.toml
 testpaths: tests
-collected 544 items / 535 deselected / 9 selected
+collected 664 items / 638 deselected / 26 selected
+tests/golden/net_build/test_net_build.py .................               [ 65%]
 tests/golden/test_golden.py ..
 [golden 3] XML vs Parquet: 4 differing values [('edgedata', 'distance', 2436.09, 2436.08), ('gate_queue', 'max_jam_length_in_meters', 49.5, 49.51), ('gate_queue', 'jam_length_in_meters_sum', 9563.45, 9563.46), ('gate_queue', 'max_jam_length_in_meters', 50.8, 50.81)]
 .......                                    [100%]
-====================== 9 passed, 535 deselected in 11.73s ======================
+===================== 26 passed, 638 deselected in 36.66s ======================
 [exit 0]
 ```
 
@@ -439,13 +442,13 @@ tests/golden/test_golden.py ..
 $ bash lambdas/checks.sh lambdas/expand lambdas/summary cli
 == lambdas/expand
 ...................                                                      [100%]
-19 passed in 0.42s
+19 passed in 0.52s
 == lambdas/summary
 ..................................................                       [100%]
-50 passed in 0.41s
+50 passed in 0.63s
 == cli
 ..............................                                           [100%]
-30 passed in 0.67s
+30 passed in 0.93s
 [exit 0]
 ```
 
@@ -456,13 +459,13 @@ $ bash infra/scripts/ci-local.sh
 $ docker pull -q node:24-bookworm-slim
 docker.io/library/node:24-bookworm-slim
 image digest: node@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
-$ docker run --rm -v F:\Testing-construction\sumo-sim-kit:/src:ro -v sumo-sim-ci-local-600:/w node:24-bookworm-slim sh -ec
+$ docker run --rm -v F:\Testing-construction\sumo-sim-kit:/src:ro -v sumo-sim-ci-local-785:/w node:24-bookworm-slim sh -ec
   cd /src
   tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - . | (cd /w && tar -xf -)
   cd /w/infra
   npm ci --no-audit --no-fund
 npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
-added 313 packages in 15s
+added 313 packages in 10s
 npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
 npm warn install-scripts   @parcel/watcher@2.6.0 (install: node scripts/build-from-source.js)
 npm warn install-scripts
@@ -472,7 +475,7 @@ npm notice New major version of npm available! 11.21.3 -> 12.2.3
 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
 npm notice To update run: npm install -g npm@12.2.3
 npm notice
-$ docker run --rm --network none -e CDK_DISABLE_CLI_TELEMETRY=true -e NO_COLOR=1 -v sumo-sim-ci-local-600:/w -w /w/infra node:24-bookworm-slim sh -exc
+$ docker run --rm --network none -e CDK_DISABLE_CLI_TELEMETRY=true -e NO_COLOR=1 -v sumo-sim-ci-local-785:/w -w /w/infra node:24-bookworm-slim sh -exc
   node --version
   npm --version
   env | grep -c "^AWS_" || true
@@ -499,155 +502,155 @@ PASS test/config.test.ts
     ✓ the fixture validates (4 ms)
     ✓ the committed dev config validates and carries the answers from the spec review (1 ms)
     ✓ budget.region defaults to the stage Region, and may not be us-east-1 (OQ-10, AGENTS §1) (1 ms)
-    ✓ Region defaults to ap-southeast-5 when omitted (R1.2)
+    ✓ Region defaults to ap-southeast-5 when omitted (R1.2) (1 ms)
     ✓ us-east-1 is refused (R1.6) (1 ms)
     ✓ account: a wrong or missing value fails with the field named (case 0)
-    ✓ account: a wrong or missing value fails with the field named (case 1) (3 ms)
-    ✓ availabilityZones: a wrong or missing value fails with the field named (case 2)
-    ✓ availabilityZones[1]: a wrong or missing value fails with the field named (case 3) (1 ms)
+    ✓ account: a wrong or missing value fails with the field named (case 1)
+    ✓ availabilityZones: a wrong or missing value fails with the field named (case 2) (1 ms)
+    ✓ availabilityZones[1]: a wrong or missing value fails with the field named (case 3)
     ✓ vpcCidr: a wrong or missing value fails with the field named (case 4)
     ✓ vpcCidr: a wrong or missing value fails with the field named (case 5)
-    ✓ vpcCidr: a wrong or missing value fails with the field named (case 6) (1 ms)
+    ✓ vpcCidr: a wrong or missing value fails with the field named (case 6)
     ✓ network.s3PrefixListId: a wrong or missing value fails with the field named (case 7)
-    ✓ cdkQualifier: a wrong or missing value fails with the field named (case 8)
+    ✓ cdkQualifier: a wrong or missing value fails with the field named (case 8) (1 ms)
     ✓ tags.owner: a wrong or missing value fails with the field named (case 9)
     ✓ github.oidcProvider: a wrong or missing value fails with the field named (case 10)
     ✓ github.oidcProvider: a wrong or missing value fails with the field named (case 11) (1 ms)
     ✓ fargateSpot: a wrong or missing value fails with the field named (case 12)
-    ✓ tasks.architecture: a wrong or missing value fails with the field named (case 13) (1 ms)
-    ✓ tasks.session: a wrong or missing value fails with the field named (case 14)
+    ✓ tasks.architecture: a wrong or missing value fails with the field named (case 13)
+    ✓ tasks.session: a wrong or missing value fails with the field named (case 14) (1 ms)
     ✓ tasks.session.cpu: a wrong or missing value fails with the field named (case 15)
-    ✓ tasks.world: a wrong or missing value fails with the field named (case 16)
-    ✓ tasks.smoke: a wrong or missing value fails with the field named (case 17) (1 ms)
+    ✓ tasks.world: a wrong or missing value fails with the field named (case 16) (1 ms)
+    ✓ tasks.smoke: a wrong or missing value fails with the field named (case 17)
     ✓ quotas.fargateSpotVcpu: a wrong or missing value fails with the field named (case 18)
     ✓ logs.retentionDays: a wrong or missing value fails with the field named (case 19)
     ✓ athena.bytesScannedCutoffGb: a wrong or missing value fails with the field named (case 20)
     ✓ athena.resultsExpiryDays: a wrong or missing value fails with the field named (case 21)
-    ✓ budget.limitsUsd: a wrong or missing value fails with the field named (case 22)
+    ✓ budget.limitsUsd: a wrong or missing value fails with the field named (case 22) (1 ms)
     ✓ budget.email: a wrong or missing value fails with the field named (case 23)
     ✓ smoke.egressPort: a wrong or missing value fails with the field named (case 24)
     ✓ an unknown field: a wrong or missing value fails with the field named (case 25) (1 ms)
     ✓ an unknown nested field: a wrong or missing value fails with the field named (case 26)
     ✓ a missing S3 prefix-list id fails and names the README §5 lookup command (OQ-17) (1 ms)
-    ✓ null is allowed for account, world size, budget email and Athena expiry (1 ms)
+    ✓ null is allowed for account, world size, budget email and Athena expiry
     ✓ every valid Fargate size used by the spec is accepted, including the 32 vCPU sizes (1 ms)
     ✓ every problem is reported at once, not only the first
-    ✓ loadConfig refuses a file whose stage field differs from its name (10 ms)
+    ✓ loadConfig refuses a file whose stage field differs from its name (11 ms)
   the study runner config (M4 design §8)
     ✓ dev carries the workflow defaults and no separate alert address (1 ms)
-    ✓ childTimeoutSeconds 119 is refused; 120 accepts a margin of 60
-    ✓ refuses a margin under 60 s (1 ms)
-    ✓ refuses a margin over half the timeout
+    ✓ childTimeoutSeconds 119 is refused; 120 accepts a margin of 60 (1 ms)
+    ✓ refuses a margin under 60 s
+    ✓ refuses a margin over half the timeout (1 ms)
     ✓ refuses a tolerance over 100
     ✓ refuses six Spot retries (1 ms)
     ✓ refuses a retention CloudWatch lacks
     ✓ refuses a zero cap (1 ms)
     ✓ refuses an unknown workflow field
-    ✓ refuses no workflow block
-    ✓ refuses a bad alert address (1 ms)
-    ✓ alerts.email and budget.email both null are refused: no one would get the alerts
+    ✓ refuses no workflow block (1 ms)
+    ✓ refuses a bad alert address
+    ✓ alerts.email and budget.email both null are refused: no one would get the alerts (1 ms)
     ✓ MaxConcurrency: the smaller quota while Spot is on, the on-demand quota while off, ÷ task vCPU, capped (R5.2) (1 ms)
 PASS test/jsonata.test.ts
   the Spot path (P12)
-    ✓ Catch output: StopCode SpotInterruption (6 ms)
-    ✓ Catch output: stopCode SpotInterruption (2 ms)
+    ✓ Catch output: StopCode SpotInterruption (5 ms)
+    ✓ Catch output: stopCode SpotInterruption (1 ms)
     ✓ Catch output: EssentialContainerExited (exit 7) (2 ms)
     ✓ Catch output: States.Timeout (1 ms)
     ✓ Catch output: AmazonECS.Unknown with no Cause (1 ms)
-    ✓ Catch output: a Cause that is not JSON
+    ✓ Catch output: a Cause that is not JSON (1 ms)
     ✓ the Catch keeps spot_attempt from the input (1 ms)
     ✓ AfterSpotFailure sends work back to Spot until SpotRetries (2) (2 ms)
-    ✓ WaitBeforeSpot gives whole seconds in [1, 0] (471 ms)
-    ✓ WaitBeforeSpot gives whole seconds in [1, 1] (618 ms)
-    ✓ WaitBeforeSpot raises spot_attempt by one
-    ✓ under repeated interruptions a child goes Spot, Spot, then on-demand (1 ms)
-    ✓ the first child state follows SpotEnabled (1 ms)
+    ✓ WaitBeforeSpot gives whole seconds in [1, 0] (484 ms)
+    ✓ WaitBeforeSpot gives whole seconds in [1, 1] (572 ms)
+    ✓ WaitBeforeSpot raises spot_attempt by one (1 ms)
+    ✓ under repeated interruptions a child goes Spot, Spot, then on-demand (2 ms)
+    ✓ the first child state follows SpotEnabled
   Mode (D8, R1.3, R7.7)
-    ✓ start (2 ms)
-    ✓ rerun -a2 (2 ms)
-    ✓ rerun -a12 (3 ms)
-    ✓ publish -a3 (6 ms)
-    ✓ publish -a10 (1 ms)
-    ✓ id ending in -a with no digits (2 ms)
-    ✓ 64-character id (3 ms)
+    ✓ start (5 ms)
+    ✓ rerun -a2 (3 ms)
+    ✓ rerun -a12 (6 ms)
+    ✓ publish -a3 (1 ms)
+    ✓ publish -a10 (3 ms)
+    ✓ id ending in -a with no digits (1 ms)
+    ✓ 64-character id (2 ms)
     ✓ missing id
     ✓ null id (1 ms)
     ✓ numeric id
     ✓ id ending in -a2 (1 ms)
     ✓ id with a quote
-    ✓ upper-case id
-    ✓ 65-character id (1 ms)
+    ✓ upper-case id (1 ms)
+    ✓ 65-character id
     ✓ another name (1 ms)
-    ✓ name <id>-a
+    ✓ name <id>-a (4 ms)
     ✓ name <id>-a2x (1 ms)
-    ✓ name of a longer id (1 ms)
-    ✓ name shorter than the id
+    ✓ name of a longer id
+    ✓ name shorter than the id (1 ms)
     ✓ name <id>-a0 (1 ms)
     ✓ name <id>-a1
-    ✓ name <id>-a01 (1 ms)
+    ✓ name <id>-a01 (3 ms)
     ✓ publish_only "true" (1 ms)
-    ✓ publish_only false
+    ✓ publish_only false (1 ms)
     ✓ publish_only with variants_key (1 ms)
     ✓ bare name with variants_key (1 ms)
-    ✓ bare name with publish_only
-    ✓ -a7 with a start input (1 ms)
+    ✓ bare name with publish_only (1 ms)
+    ✓ -a7 with a start input (2 ms)
     ✓ -a2 with the -a3 list (4 ms)
     ✓ -a2 with the full list (1 ms)
     ✓ -a2 with another study's list (1 ms)
     ✓ -a2 with a null variants_key (2 ms)
-    ✓ -a2 with a numeric variants_key (1 ms)
+    ✓ -a2 with a numeric variants_key (2 ms)
   KpiQuery, the partitions and the events
-    ✓ ExecutionParameters are N quoted copies of the study id, taken from the execution context (1 ms)
-    ✓ the map reads the execution study id and writes its results under studies/<id>/map-results (1 ms)
-    ✓ a partition takes the table's storage descriptor with Location + study_id=<id>/ (D4) (4 ms)
+    ✓ ExecutionParameters are N quoted copies of the study id, taken from the execution context (2 ms)
+    ✓ the map reads the execution study id and writes its results under studies/<id>/map-results
+    ✓ a partition takes the table's storage descriptor with Location + study_id=<id>/ (D4) (1 ms)
     ✓ PartitionErrors?: no Errors
     ✓ PartitionErrors?: empty Errors (1 ms)
     ✓ PartitionErrors?: AlreadyExists only
     ✓ PartitionErrors?: another code (1 ms)
     ✓ PartitionErrors?: both
     ✓ Announce turns $summary into the event detail with numeric counts and the right status (2 ms)
-    ✓ AnnounceRefused turns $audit into the same detail with status refused and no late runs (3 ms)
+    ✓ AnnounceRefused turns $audit into the same detail with status refused and no late runs (1 ms)
 PASS test/compute.test.ts
   compute stack
-    ✓ every guardrail passes: the task role writes only under its four prefixes (R9.1) (2 ms)
-    ✓ one cluster named sumo-sim-<stage>-cluster with Container Insights off (R5.1) (3 ms)
-    ✓ the task log group keeps 14 days (R5.1) (3 ms)
+    ✓ every guardrail passes: the task role writes only under its four prefixes (R9.1) (8 ms)
+    ✓ one cluster named sumo-sim-<stage>-cluster with Container Insights off (R5.1) (8 ms)
+    ✓ the task log group keeps 14 days (R5.1)
     ✓ only this account’s ECS tasks may assume the task and execution roles
-    ✓ the task role has exactly the three statements of design §7, and nothing else (R6.1)
-    ✓ the execution role can only pull this qualifier’s asset images and write the task log group (R6.2)
+    ✓ the task role has exactly the three statements of design §7, and nothing else (R6.1) (1 ms)
+    ✓ the execution role can only pull this qualifier’s asset images and write the task log group (R6.2) (1 ms)
     ✓ no other IAM policy is attached anywhere in the stack (no construct added its own grant)
-    ✓ the smoke task definition: smallest size, x86_64, both roles, logs to the task log group, its settings in env (R5.7, R5.8) (1 ms)
-    ✓ session and world are absent while sim/Dockerfile does not exist (D5) (159 ms)
-    ✓ with sim/Dockerfile, the session task runs the sim image at the session size, with no command (R5.4, R5.6)
-    ✓ the world task is absent while tasks.world is null (R5.5, OQ-9) (1 ms)
-    ✓ with a world size, the world task exists, is tagged launch=on-demand and uses that size (R5.5) (218 ms)
-    ✓ ARM64 in config makes every task definition ARM64 (R5.8) (163 ms)
-    ✓ M4: the session container's SIMKIT_DEADLINE_S is childTimeoutSeconds - deadlineMarginSeconds; the world's has none (R3.5) (177 ms)
+    ✓ the smoke task definition: smallest size, x86_64, both roles, logs to the task log group, its settings in env (R5.7, R5.8) (4 ms)
+    ✓ session and world are absent while sim/Dockerfile does not exist (D5) (187 ms)
+    ✓ with sim/Dockerfile, the session task runs the sim image at the session size, with no command (R5.4, R5.6) (1 ms)
+    ✓ the world task is absent while tasks.world is null (R5.5, OQ-9)
+    ✓ with a world size, the world task exists, is tagged launch=on-demand and uses that size (R5.5) (209 ms)
+    ✓ ARM64 in config makes every task definition ARM64 (R5.8) (236 ms)
+    ✓ M4: the session container's SIMKIT_DEADLINE_S is childTimeoutSeconds - deadlineMarginSeconds; the world's has none (R3.5) (194 ms)
     ✓ outputs give the cluster, log group and task definitions (1 ms)
   console.log
-    lambdas/expand/Dockerfile: 83 files, 453143 bytes staged
+    lambdas/expand/Dockerfile: 104 files, 567681 bytes staged
       at Object.<anonymous> (test/workflow.test.ts:292:17)
   console.log
-    lambdas/summary/Dockerfile: 83 files, 453143 bytes staged
+    lambdas/summary/Dockerfile: 104 files, 567681 bytes staged
       at Object.<anonymous> (test/workflow.test.ts:292:17)
 PASS test/workflow.test.ts
   the workflow stack
-    ✓ DefinitionSubstitutions supply exactly the template placeholders (12 ms)
-    ✓ child timeout, Spot settings, tolerance and KpiParameterCount come from config and kpi.sql (6 ms)
-    ✓ the values design §6 takes from config follow config, away from their defaults (376 ms)
-    ✓ MaxConcurrency follows R5.2: the smaller quota while Spot is on, the on-demand quota off, ÷ task vCPU, capped (845 ms)
+    ✓ DefinitionSubstitutions supply exactly the template placeholders (11 ms)
+    ✓ child timeout, Spot settings, tolerance and KpiParameterCount come from config and kpi.sql (5 ms)
+    ✓ the values design §6 takes from config follow config, away from their defaults (421 ms)
+    ✓ MaxConcurrency follows R5.2: the smaller quota while Spot is on, the on-demand quota off, ÷ task vCPU, capped (1064 ms)
     ✓ names start with the project prefix (R8.6) (1 ms)
-    ✓ log groups: the state machine at ERROR without execution data; each Lambda its own (R8.3, R8.6, OQ-21)
-    ✓ the state machine role holds exactly the statements of design §8 (R8.4, P13)
-    ✓ every state machine role statement has exactly the actions and resources of design §8 (10 ms)
-    ✓ every Lambda role statement has exactly the actions and resources of design §8 (R8.5) (6 ms)
-    ✓ each rule targets the alerts topic, and the topic policy names exactly those three rules (1 ms)
-    ✓ the Lambda roles reach only the keys their Lambdas read and write (R8.5) (4 ms)
+    ✓ log groups: the state machine at ERROR without execution data; each Lambda its own (R8.3, R8.6, OQ-21) (3 ms)
+    ✓ the state machine role holds exactly the statements of design §8 (R8.4, P13) (1 ms)
+    ✓ every state machine role statement has exactly the actions and resources of design §8 (7 ms)
+    ✓ every Lambda role statement has exactly the actions and resources of design §8 (R8.5) (2 ms)
+    ✓ each rule targets the alerts topic, and the topic policy names exactly those three rules
+    ✓ the Lambda roles reach only the keys their Lambdas read and write (R8.5) (8 ms)
     ✓ the three rules: failed executions of this state machine, zero valid runs with none late, late runs (R9) (1 ms)
     ✓ the topic emails the alert address, and only the three rules may publish to it
     ✓ M1's guardrails pass on the workflow stack, and every resource carries the project tags (1 ms)
-    ✓ each Lambda image asset stages only the paths the root .dockerignore keeps (design §5, task 11) (369 ms)
-    ✓ the outputs the sim command reads (1 ms)
+    ✓ each Lambda image asset stages only the paths the root .dockerignore keeps (design §5, task 11) (405 ms)
+    ✓ the outputs the sim command reads
   console.log
     schema_version: bigint
     status: string
@@ -665,84 +668,98 @@ PASS test/workflow.test.ts
       at Object.<anonymous> (test/glue-table.test.ts:162:13)
 PASS test/glue-table.test.ts
   Glue tables from schema files
-    ✓ the fixture schema becomes a Parquet table partitioned by study_id, with every type mapped (R4.5) (1120 ms)
-    ✓ an unknown type fails synthesis with the file and the column named (9 ms)
-    ✓ a table file must be partitioned by study_id only, and may not carry study_id as a column (3 ms)
-    ✓ no schema files and no run-record schema → no tables (17 ms)
+    ✓ the fixture schema becomes a Parquet table partitioned by study_id, with every type mapped (R4.5) (1125 ms)
+    ✓ an unknown type fails synthesis with the file and the column named (35 ms)
+    ✓ a table file must be partitioned by study_id only, and may not carry study_id as a column (2 ms)
+    ✓ no schema files and no run-record schema → no tables (19 ms)
     ✓ the runs table reads JSON run records under runs/ with the OpenX JSON SerDe (OQ-6) (18 ms)
     ✓ a schema construct with no obvious Glue type fails with its path named: two non-null alternatives (1 ms)
     ✓ a schema construct with no obvious Glue type fails with its path named: a free-form object (1 ms)
     ✓ a schema construct with no obvious Glue type fails with its path named: a tuple of mixed types
     ✓ a schema construct with no obvious Glue type fails with its path named: an array without items (1 ms)
     ✓ a schema construct with no obvious Glue type fails with its path named: a missing $ref
-    ✓ a schema construct with no obvious Glue type fails with its path named: allOf
+    ✓ a schema construct with no obvious Glue type fails with its path named: allOf (1 ms)
     ✓ a schema construct with no obvious Glue type fails with its path named: null alone
     ✓ a recursive $ref fails instead of looping
     ✓ the repository's own schemas give the five Parquet tables plus runs, generated from M2's files (3 ms)
-    ✓ every runs column type in the real run record, printed for review (13 ms)
+    ✓ every runs column type in the real run record, printed for review (12 ms)
 PASS test/asl.test.ts
   the study-runner template
-    ✓ every placeholder has a test value, and the substituted file parses with QueryLanguage JSONata (1 ms)
-    ✓ AGENTS §7: every Task has TimeoutSeconds and a full-jitter Retry; every Map has MaxConcurrency (1 ms)
+    ✓ every placeholder has a test value, and the substituted file parses with QueryLanguage JSONata (2 ms)
+    ✓ AGENTS §7: every Task has TimeoutSeconds and a full-jitter Retry; every Map has MaxConcurrency (6 ms)
     ✓ the Distributed Map: tolerated failures, results to S3, STANDARD children, no Retry (R5.1) (1 ms)
-    ✓ only two states have a Catch: the Spot task (States.ALL) and batchCreatePartition (AlreadyExists only)
+    ✓ only two states have a Catch: the Spot task (States.ALL) and batchCreatePartition (AlreadyExists only) (2 ms)
     ✓ Mode: seven BadInput rules first, then publish to Audit, a variants_key to RunVariants, else Expand (D8, R7.7)
-    ✓ no top-level state after Mode reads $states.input.study_id
-    ✓ Refused? sends $audit.refused to AnnounceRefused and then a Fail; anything else to RegisterPartitions (1 ms)
-    ✓ both Announce states write the counts the alert rules read (R6.6)
+    ✓ no top-level state after Mode reads $states.input.study_id (1 ms)
+    ✓ Refused? sends $audit.refused to AnnounceRefused and then a Fail; anything else to RegisterPartitions
+    ✓ both Announce states write the counts the alert rules read (R6.6) (1 ms)
     ✓ KpiQuery binds ${KpiParameterCount} copies of the quoted study id, in the database context (R6.8) (1 ms)
     ✓ both RunTask states propagate tags, pass only the two ids, and never retry States.TaskFailed (1 ms)
     ✓ the only way back to Spot tests spot_interrupted and spot_attempt, through WaitBeforeSpot (P12)
-    ✓ the child holds no variable, so a redrive has nothing to restore beyond state data (1 ms)
-    ✓ the file holds no account id, Region or account-bearing ARN
+    ✓ the child holds no variable, so a redrive has nothing to restore beyond state data
+    ✓ the file holds no account id, Region or account-bearing ARN (2 ms)
 PASS test/network.test.ts
   network stack
     ✓ every guardrail passes; the task group has no ingress and no default allow-all egress (R9.1) (2 ms)
     ✓ no NAT gateway, internet gateway, gateway attachment or egress-only gateway (R3.2)
-    ✓ one VPC with the configured CIDR and two isolated subnets in the configured zones (R3.1) (2 ms)
+    ✓ one VPC with the configured CIDR and two isolated subnets in the configured zones (R3.1) (7 ms)
     ✓ no route anywhere, so nothing reaches 0.0.0.0/0 or ::/0 (R3.2)
     ✓ the S3 gateway endpoint is on every route table (R3.3) (1 ms)
-    ✓ three interface endpoints with private DNS: ecr.api, ecr.dkr and logs (R3.3) (1 ms)
-    ✓ the task security group has no ingress and exactly two egress rules: 443 to the endpoints and to S3 (R3.4)
-    ✓ the endpoint security group allows only 443 from the task security group (R3.5) (1 ms)
+    ✓ three interface endpoints with private DNS: ecr.api, ecr.dkr and logs (R3.3)
+    ✓ the task security group has no ingress and exactly two egress rules: 443 to the endpoints and to S3 (R3.4) (1 ms)
+    ✓ the endpoint security group allows only 443 from the task security group (R3.5)
     ✓ the default security group loses its rules (restrictDefaultSecurityGroup)
-    ✓ outputs give the subnet ids and the task security group for RunTask
-    ✓ nothing in the stack needs a context lookup (R1.5) (88 ms)
+    ✓ outputs give the subnet ids and the task security group for RunTask (1 ms)
+    ✓ nothing in the stack needs a context lookup (R1.5) (92 ms)
 PASS test/guardrails.test.ts
   guardrails
-    ✓ every template of the dev app passes every guard (with the bootstrap stack too) (1685 ms)
+    ✓ every template of the dev app passes every guard (with the bootstrap stack too) (1702 ms)
     ✓ a NAT gateway is caught (1 ms)
     ✓ an internet gateway, its attachment and an egress-only gateway are caught
-    ✓ a public subnet is caught
+    ✓ a public subnet is caught (1 ms)
     ✓ a default route, IPv4 or IPv6, is caught
     ✓ a bucket with a Block Public Access flag off, a public ACL, or an open Allow is caught (1 ms)
-    ✓ a bucket whose policy does not deny non-TLS requests is caught
+    ✓ a bucket whose policy does not deny non-TLS requests is caught (1 ms)
     ✓ a task role that can write to inputs/* is caught, and so is s3:* or a write on the whole bucket (1 ms)
     ✓ ingress into the task security group is caught, inline or as its own resource
-    ✓ endpoint ingress other than 443 from a security group is caught
-    ✓ a security group with no inline egress (AWS default allow-all stays) is caught (1 ms)
+    ✓ endpoint ingress other than 443 from a security group is caught (1 ms)
+    ✓ a security group with no inline egress (AWS default allow-all stays) is caught
     ✓ egress to 0.0.0.0/0 or ::/0 is caught
-    ✓ a Glue crawler is caught
+    ✓ a Glue crawler is caught (1 ms)
     ✓ checkTemplate runs every guard and labels each violation
 PASS test/bootstrap.test.ts
   bootstrap stack
-    ✓ "create" makes the GitHub OIDC provider for sts.amazonaws.com, with no thumbprint (R6.6, OQ-3) (981 ms)
-    ✓ "import" creates no provider and trusts the one in the deploying account, with no ARN in config (OQ-3) (16 ms)
-    ✓ the deploy role trusts exactly aud = sts.amazonaws.com and sub = repo:<owner>/<repo>:environment:dev (R6.3) (10 ms)
-    ✓ the deploy role may only assume this qualifier’s CDK roles in this account (R6.4) (11 ms)
-    ✓ the stack holds only the provider and the role, and outputs the role ARN (10 ms)
+    ✓ "create" makes the GitHub OIDC provider for sts.amazonaws.com, with no thumbprint (R6.6, OQ-3) (1105 ms)
+    ✓ "import" creates no provider and trusts the one in the deploying account, with no ARN in config (OQ-3) (24 ms)
+    ✓ the deploy role trusts exactly aud = sts.amazonaws.com and sub = repo:<owner>/<repo>:environment:dev (R6.3) (13 ms)
+    ✓ the deploy role may only assume this qualifier’s CDK roles in this account (R6.4) (25 ms)
+    ✓ the stack holds only the provider and the role, and outputs the role ARN (8 ms)
 PASS test/data.test.ts
   data stack
     ✓ every guardrail passes: no public bucket, TLS enforced, no crawler (R9.1) (2 ms)
     ✓ the bucket is named sumo-sim-<account>-<region> (R4.1) (2 ms)
-    ✓ with no account in config, the bucket name takes the deploying account (83 ms)
+    ✓ with no account in config, the bucket name takes the deploying account (87 ms)
     ✓ versioning on, all four public access blocks on, SSE-S3, owner-enforced objects (R4.1) (1 ms)
     ✓ the bucket policy denies every request that is not TLS (R4.1) (1 ms)
-    ✓ noncurrent versions expire after 30 days, and no other expiry unless configured (R4.1, OQ-5) (46 ms)
+    ✓ noncurrent versions expire after 30 days, and no other expiry unless configured (R4.1, OQ-5) (53 ms)
     ✓ the bucket is kept when the stack is deleted, and nothing empties it (R4.2, D3)
-    ✓ the Glue database is sumo_sim, and there is no crawler (R4.3) (1 ms)
-    ✓ the Athena workgroup enforces its settings, writes results under athena-results/, and cuts off at 10 GB (R4.4)
-    ✓ outputs name the bucket, database and workgroup (1 ms)
+    ✓ the Glue database is sumo_sim, and there is no crawler (R4.3)
+    ✓ the Athena workgroup enforces its settings, writes results under athena-results/, and cuts off at 10 GB (R4.4) (1 ms)
+    ✓ outputs name the bucket, database and workgroup
+PASS test/app.test.ts (6.702 s)
+  the dev app
+    ✓ every stack synthesizes without the bootstrap context: network, data, compute, capacity, cost (R9.2) (207 ms)
+    ✓ with -c bootstrap=true the bootstrap stack is added, and only then (R6.5, R9.2) (1 ms)
+    ✓ every stack passes every guardrail (R9.1) (3 ms)
+    ✓ no stack needs a context lookup (R1.5)
+    ✓ every stack uses the project qualifier sumosim (OQ-2)
+    ✓ every stack is in the stage Region except the cost stack, which is in budget.region; none in us-east-1 (R1.6, OQ-10) (2 ms)
+    ✓ every taggable resource carries project, stage and owner, raw CfnResources included (R2.2) (1 ms)
+    ✓ every stack name, and every physical name M1 sets, starts with the sumo-sim prefix (R2.1) (1 ms)
+    ✓ the prefix allowance accepts exactly the Step Functions log group path, and nothing else new (OQ-21, P8) (12 ms)
+    ✓ the Glue tables are the five Parquet result tables plus runs, inside the sumo_sim database (1 ms)
+    ✓ no account id, ARN or Region literal in lib/ or bin/ (R1.3) (3 ms)
+    ✓ bin/sumo-sim.ts synthesizes the dev app as cdk synth runs it, and a bad stage fails with the file named (R1.4) (4094 ms)
 PASS test/cost.test.ts
   cost stack
     ✓ the cost stack deploys to budget.region, the nearest Region that has AWS::Budgets::Budget (OQ-10) (1 ms)
@@ -751,38 +768,24 @@ PASS test/cost.test.ts
     ✓ two ACTUAL notifications, at USD 100 and 200, to the configured email (R7.1) (1 ms)
     ✓ the budget is the only resource in its stack (R7.2, D4)
     ✓ no cost stack is wanted when the email is null or the budget is disabled (design §9) (5 ms)
-PASS test/app.test.ts (6.069 s)
-  the dev app
-    ✓ every stack synthesizes without the bootstrap context: network, data, compute, capacity, cost (R9.2) (376 ms)
-    ✓ with -c bootstrap=true the bootstrap stack is added, and only then (R6.5, R9.2) (5 ms)
-    ✓ every stack passes every guardrail (R9.1) (2 ms)
-    ✓ no stack needs a context lookup (R1.5)
-    ✓ every stack uses the project qualifier sumosim (OQ-2)
-    ✓ every stack is in the stage Region except the cost stack, which is in budget.region; none in us-east-1 (R1.6, OQ-10) (1 ms)
-    ✓ every taggable resource carries project, stage and owner, raw CfnResources included (R2.2) (5 ms)
-    ✓ every stack name, and every physical name M1 sets, starts with the sumo-sim prefix (R2.1) (4 ms)
-    ✓ the prefix allowance accepts exactly the Step Functions log group path, and nothing else new (OQ-21, P8)
-    ✓ the Glue tables are the five Parquet result tables plus runs, inside the sumo_sim database
-    ✓ no account id, ARN or Region literal in lib/ or bin/ (R1.3) (2 ms)
-    ✓ bin/sumo-sim.ts synthesizes the dev app as cdk synth runs it, and a bad stage fails with the file named (R1.4) (3302 ms)
 PASS test/naming.test.ts
   names and tags
     ✓ prefixes follow sumo-sim-<stage> (1 ms)
-    ✓ a name part with upper case, spaces or underscores is refused (2 ms)
+    ✓ a name part with upper case, spaces or underscores is refused (11 ms)
     ✓ the Glue database uses an underscore, because Glue forbids hyphens
-    ✓ the bucket name is sumo-sim-<account>-<region>
+    ✓ the bucket name is sumo-sim-<account>-<region> (1 ms)
     ✓ project tags carry project, stage and owner from config (1 ms)
-    ✓ applyTags reaches a resource deep in the tree (576 ms)
+    ✓ applyTags reaches a resource deep in the tree (655 ms)
 PASS test/capacity.test.ts
   capacity stack
-    ✓ fargateSpot: true associates FARGATE and FARGATE_SPOT (R5.2) (932 ms)
-    ✓ fargateSpot: false associates FARGATE only (R5.2, OQ-14) (191 ms)
-    ✓ the default strategy is empty, so every RunTask must name its capacity (design §8) (73 ms)
-    ✓ the association is the only resource in its stack, so a Spot failure rolls back nothing else (R5.3, D4) (72 ms)
+    ✓ fargateSpot: true associates FARGATE and FARGATE_SPOT (R5.2) (945 ms)
+    ✓ fargateSpot: false associates FARGATE only (R5.2, OQ-14) (146 ms)
+    ✓ the default strategy is empty, so every RunTask must name its capacity (design §8) (76 ms)
+    ✓ the association is the only resource in its stack, so a Spot failure rolls back nothing else (R5.3, D4) (75 ms)
 Test Suites: 14 passed, 14 total
 Tests:       233 passed, 233 total
 Snapshots:   0 total
-Time:        8.864 s
+Time:        9.546 s
 Ran all test suites.
 + npx cdk synth --quiet -c stage=dev
 WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference-strength) (Construct Annotations)
@@ -813,8 +816,8 @@ sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
 $ docker run --rm simkit:ci pytest tests/unit/pop -q -p no:cacheprovider
 .............s...........ss..................s.......................... [ 29%]
 ........................................................................ [ 58%]
-............................s........................................... [ 87%]
-.s....sssssssssssssssssssssssss                                          [100%]
-216 passed, 31 skipped in 21.45s
+.............................s.......................................... [ 87%]
+..s....sssssssssssssssssssssssss                                         [100%]
+217 passed, 31 skipped in 22.26s
 [exit 0]
 ```
