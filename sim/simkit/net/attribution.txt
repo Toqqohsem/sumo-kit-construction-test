@@ -1,0 +1,8 @@
+Map data © OpenStreetMap contributors.
+
+This network bundle is derived from OpenStreetMap data. OpenStreetMap data is available under the
+Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+Attribution and licence details: https://www.openstreetmap.org/copyright
+
+The clipped extract in source/ is OpenStreetMap data under the same licence. The network file was
+produced from it by Eclipse SUMO's netconvert, with the options recorded in build.json.

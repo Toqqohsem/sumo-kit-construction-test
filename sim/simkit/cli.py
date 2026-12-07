@@ -1,4 +1,5 @@
-"""Command line: `simkit run | assemble | expand | schema | variant-id | version` (design §4.1; M4 R2.4, R3.5).
+"""Command line: `simkit run | assemble | expand | net | schema | variant-id | version` (design §4.1; M4 R2.4, R3.5;
+M3 design §1).
 
 There is no ENTRYPOINT in the image: CI runs `pytest -m golden` and ECS sets the full command.
 Every failure maps to the exit codes in design §11 (simkit.errors).
@@ -257,6 +258,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="write variants.jsonl here instead of stdout")
     p.set_defaults(func=_cmd_expand)
 
+    from simkit.net.cli import add_parser as add_net_parser
+
+    add_net_parser(sub)
+
     p = sub.add_parser("schema", help="regenerate scenarios/schema/")
     p.add_argument("--out", required=True)
     p.set_defaults(func=_cmd_schema)
@@ -278,7 +283,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args)
     except SimkitError as exc:
-        line = {"event": "command_failed", "command": args.command, "exit_code": exc.exit_code,
+        command = f"net {args.net_command}" if args.command == "net" else args.command
+        line = {"event": "command_failed", "command": command, "exit_code": exc.exit_code,
                 "class": exc.error_class, "reason": str(exc)}
         print(json.dumps(line), file=sys.stderr)
         return exc.exit_code

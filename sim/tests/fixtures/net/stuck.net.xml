@@ -1,0 +1,989 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<net version="1.20" junctionCornerDetail="5" lefthand="true" limitTurnSpeed="5.50" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+
+    <location netOffset="-799559.29,-343251.00" convBoundary="0.00,-0.00,2224.73,665.65" origBoundary="101.695000,3.102000,101.715000,3.108000" projParameter="+proj=utm +zone=47 +ellps=WGS84 +datum=WGS84 +units=m +no_defs"/>
+
+    <type id="highway.primary" priority="12" numLanes="2" speed="27.78" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" oneway="0"/>
+    <type id="highway.residential" priority="3" numLanes="1" speed="13.89" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" oneway="0"/>
+    <type id="highway.secondary" priority="11" numLanes="1" speed="27.78" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" oneway="0"/>
+    <type id="highway.service" priority="1" numLanes="1" speed="5.56" allow="pedestrian delivery bicycle" oneway="0"/>
+    <type id="highway.tertiary" priority="10" numLanes="1" speed="22.22" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" oneway="0"/>
+
+    <edge id=":101_0" function="internal">
+        <lane id=":101_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.08" length="7.74" shape="782.70,-1.59 780.60,-1.30 779.10,-0.40 778.20,1.10 777.89,3.20"/>
+    </edge>
+    <edge id=":101_1" function="internal">
+        <lane id=":101_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.90" length="2.58" shape="781.09,3.20 781.19,2.50 781.49,2.01 782.00,1.71 782.70,1.61"/>
+    </edge>
+    <edge id=":102_0" function="internal">
+        <lane id=":102_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="14.40" shape="1120.41,-0.73 1106.01,-0.77"/>
+    </edge>
+    <edge id=":102_1" function="internal">
+        <lane id=":102_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.00" length="14.19" shape="1120.41,-0.73 1116.56,-0.19 1113.81,1.45 1112.15,4.20 1111.59,8.05"/>
+    </edge>
+    <edge id=":102_2" function="internal">
+        <lane id=":102_2_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="1120.41,-0.73 1119.21,0.07 1118.81,0.86 1119.21,1.67 1120.41,2.47"/>
+    </edge>
+    <edge id=":102_3" function="internal">
+        <lane id=":102_3_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1114.79,8.05 1115.15,5.61 1116.20,3.86 1117.96,2.81 1120.41,2.47"/>
+    </edge>
+    <edge id=":102_4" function="internal">
+        <lane id=":102_4_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.00" length="14.19" shape="1114.79,8.05 1114.25,4.20 1112.61,1.45 1109.86,-0.21 1106.01,-0.77"/>
+    </edge>
+    <edge id=":102_5" function="internal">
+        <lane id=":102_5_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="1114.79,8.05 1113.99,6.85 1113.20,6.45 1112.39,6.85 1111.59,8.05"/>
+    </edge>
+    <edge id=":102_6" function="internal">
+        <lane id=":102_6_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1106.01,2.43 1108.46,2.79 1110.20,3.84 1111.25,5.60 1111.59,8.05"/>
+    </edge>
+    <edge id=":102_7" function="internal">
+        <lane id=":102_7_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="14.40" shape="1106.01,2.43 1120.41,2.47"/>
+    </edge>
+    <edge id=":102_8" function="internal">
+        <lane id=":102_8_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="1106.01,2.43 1107.21,1.63 1107.61,0.84 1107.21,0.03 1106.01,-0.77"/>
+    </edge>
+    <edge id=":103_0" function="internal">
+        <lane id=":103_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.08" length="7.74" shape="1448.51,4.91 1448.22,2.81 1447.32,1.31 1445.82,0.41 1443.72,0.10"/>
+    </edge>
+    <edge id=":103_1" function="internal">
+        <lane id=":103_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.90" length="2.58" shape="1443.72,3.30 1444.42,3.40 1444.91,3.70 1445.21,4.21 1445.31,4.91"/>
+    </edge>
+    <edge id=":104_0" function="internal">
+        <lane id=":104_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1444.50,323.28 1444.14,325.72 1443.09,327.47 1441.33,328.52 1438.88,328.86"/>
+    </edge>
+    <edge id=":104_1" function="internal">
+        <lane id=":104_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="20.80" shape="1444.50,323.28 1444.44,344.08"/>
+    </edge>
+    <edge id=":104_2" function="internal">
+        <lane id=":104_2_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="16.85" shape="1444.50,323.28 1445.03,328.53 1446.67,332.28 1449.42,334.54 1453.27,335.30"/>
+    </edge>
+    <edge id=":104_3" function="internal">
+        <lane id=":104_3_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="1444.50,323.28 1445.29,324.48 1446.09,324.88 1446.89,324.48 1447.70,323.28"/>
+    </edge>
+    <edge id=":104_4" function="internal">
+        <lane id=":104_4_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1453.28,328.90 1450.83,328.54 1449.09,327.49 1448.04,325.73 1447.70,323.28"/>
+    </edge>
+    <edge id=":104_5" function="internal">
+        <lane id=":104_5_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.37" length="14.40" shape="1453.28,328.90 1438.88,328.86"/>
+        <lane id=":104_5_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.37" length="14.40" shape="1453.27,332.10 1438.87,332.06"/>
+    </edge>
+    <edge id=":104_7" function="internal">
+        <lane id=":104_7_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="3.71" shape="1453.27,332.10 1449.63,332.80"/>
+    </edge>
+    <edge id=":104_8" function="internal">
+        <lane id=":104_8_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="0.06" length="1.44" shape="1453.27,332.10 1452.07,332.90"/>
+    </edge>
+    <edge id=":104_18" function="internal">
+        <lane id=":104_18_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="13.14" shape="1449.63,332.80 1449.42,332.84 1446.67,335.08 1445.01,338.83 1444.44,344.08"/>
+    </edge>
+    <edge id=":104_19" function="internal">
+        <lane id=":104_19_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="0.06" length="3.23" shape="1452.07,332.90 1451.67,333.69 1452.07,334.50 1453.27,335.30"/>
+    </edge>
+    <edge id=":104_9" function="internal">
+        <lane id=":104_9_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1447.64,344.08 1448.00,341.63 1449.05,339.89 1450.81,338.84 1453.26,338.50"/>
+    </edge>
+    <edge id=":104_10" function="internal">
+        <lane id=":104_10_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="20.80" shape="1447.64,344.08 1447.70,323.28"/>
+    </edge>
+    <edge id=":104_11" function="internal">
+        <lane id=":104_11_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="16.85" shape="1447.64,344.08 1447.11,338.83 1445.47,335.08 1442.72,332.82 1438.87,332.06"/>
+    </edge>
+    <edge id=":104_12" function="internal">
+        <lane id=":104_12_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="1447.64,344.08 1446.85,342.88 1446.05,342.48 1445.25,342.88 1444.44,344.08"/>
+    </edge>
+    <edge id=":104_13" function="internal">
+        <lane id=":104_13_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1438.86,338.46 1441.31,338.82 1443.05,339.87 1444.10,341.62 1444.44,344.08"/>
+    </edge>
+    <edge id=":104_14" function="internal">
+        <lane id=":104_14_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.37" length="14.40" shape="1438.86,338.46 1453.26,338.50"/>
+        <lane id=":104_14_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.37" length="14.40" shape="1438.87,335.26 1453.27,335.30"/>
+    </edge>
+    <edge id=":104_16" function="internal">
+        <lane id=":104_16_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="3.71" shape="1438.87,335.26 1442.51,334.56"/>
+    </edge>
+    <edge id=":104_17" function="internal">
+        <lane id=":104_17_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="1438.87,335.26 1440.07,334.46"/>
+    </edge>
+    <edge id=":104_20" function="internal">
+        <lane id=":104_20_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="13.14" shape="1442.51,334.56 1442.72,334.52 1445.47,332.28 1447.13,328.53 1447.70,323.28"/>
+    </edge>
+    <edge id=":104_21" function="internal">
+        <lane id=":104_21_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="1440.07,334.46 1440.47,333.67 1440.07,332.86 1438.87,332.06"/>
+    </edge>
+    <edge id=":105_0" function="internal">
+        <lane id=":105_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.90" length="2.58" shape="1443.63,662.45 1443.53,663.15 1443.23,663.64 1442.72,663.94 1442.02,664.04"/>
+    </edge>
+    <edge id=":105_1" function="internal">
+        <lane id=":105_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.08" length="7.74" shape="1442.02,667.24 1444.12,666.95 1445.62,666.05 1446.52,664.55 1446.83,662.45"/>
+    </edge>
+    <edge id=":106_0" function="internal">
+        <lane id=":106_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1109.93,657.59 1109.57,660.04 1108.52,661.78 1106.77,662.83 1104.31,663.17"/>
+    </edge>
+    <edge id=":106_1" function="internal">
+        <lane id=":106_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.00" length="14.19" shape="1109.93,657.59 1110.47,661.44 1112.11,664.19 1114.86,665.85 1118.71,666.41"/>
+    </edge>
+    <edge id=":106_2" function="internal">
+        <lane id=":106_2_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="1109.93,657.59 1110.73,658.79 1111.52,659.19 1112.33,658.79 1113.13,657.59"/>
+    </edge>
+    <edge id=":106_3" function="internal">
+        <lane id=":106_3_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1118.71,663.21 1116.27,662.85 1114.52,661.80 1113.47,660.05 1113.13,657.59"/>
+    </edge>
+    <edge id=":106_4" function="internal">
+        <lane id=":106_4_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="14.40" shape="1118.71,663.21 1104.31,663.17"/>
+    </edge>
+    <edge id=":106_5" function="internal">
+        <lane id=":106_5_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="1118.71,663.21 1117.51,664.01 1117.11,664.80 1117.51,665.61 1118.71,666.41"/>
+    </edge>
+    <edge id=":106_6" function="internal">
+        <lane id=":106_6_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="14.40" shape="1104.31,666.37 1118.71,666.41"/>
+    </edge>
+    <edge id=":106_7" function="internal">
+        <lane id=":106_7_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.00" length="14.19" shape="1104.31,666.37 1108.16,665.83 1110.91,664.19 1112.57,661.44 1113.13,657.59"/>
+    </edge>
+    <edge id=":106_8" function="internal">
+        <lane id=":106_8_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="1104.31,666.37 1105.51,665.57 1105.91,664.78 1105.51,663.97 1104.31,663.17"/>
+    </edge>
+    <edge id=":107_0" function="internal">
+        <lane id=":107_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="894.64,662.63 892.20,662.28 890.45,661.22 889.40,659.47 889.06,657.02"/>
+    </edge>
+    <edge id=":107_1" function="internal">
+        <lane id=":107_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="11.20" shape="894.64,662.63 883.44,662.61"/>
+    </edge>
+    <edge id=":107_2" function="internal">
+        <lane id=":107_2_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="894.64,662.63 893.44,663.43"/>
+    </edge>
+    <edge id=":107_6" function="internal">
+        <lane id=":107_6_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="893.44,663.43 893.04,664.23 893.44,665.03 894.64,665.83"/>
+    </edge>
+    <edge id=":107_3" function="internal">
+        <lane id=":107_3_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="11.20" shape="883.44,665.81 894.64,665.83"/>
+    </edge>
+    <edge id=":107_4" function="internal">
+        <lane id=":107_4_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="7.33" length="2.51" shape="883.44,665.81 885.89,665.26"/>
+    </edge>
+    <edge id=":107_5" function="internal">
+        <lane id=":107_5_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="883.44,665.81 884.64,665.01"/>
+    </edge>
+    <edge id=":107_7" function="internal">
+        <lane id=":107_7_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="7.33" length="9.21" shape="885.89,665.26 887.64,663.62 888.70,660.87 889.06,657.02"/>
+    </edge>
+    <edge id=":107_8" function="internal">
+        <lane id=":107_8_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="884.64,665.01 885.04,664.21 884.64,663.41 883.44,662.61"/>
+    </edge>
+    <edge id=":108_0" function="internal">
+        <lane id=":108_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.08" length="7.74" shape="776.21,660.74 776.50,662.84 777.40,664.34 778.90,665.24 781.00,665.55"/>
+    </edge>
+    <edge id=":108_1" function="internal">
+        <lane id=":108_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.90" length="2.58" shape="781.00,662.35 780.30,662.25 779.81,661.95 779.51,661.44 779.41,660.74"/>
+    </edge>
+    <edge id=":109_0" function="internal">
+        <lane id=":109_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="777.08,321.57 776.72,324.02 775.67,325.76 773.91,326.81 771.46,327.15"/>
+    </edge>
+    <edge id=":109_1" function="internal">
+        <lane id=":109_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="20.80" shape="777.08,321.57 777.02,342.37"/>
+    </edge>
+    <edge id=":109_2" function="internal">
+        <lane id=":109_2_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="16.85" shape="777.08,321.57 777.61,326.82 779.25,330.57 782.00,332.83 785.85,333.59"/>
+    </edge>
+    <edge id=":109_3" function="internal">
+        <lane id=":109_3_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="777.08,321.57 777.87,322.77 778.67,323.17 779.47,322.77 780.28,321.57"/>
+    </edge>
+    <edge id=":109_4" function="internal">
+        <lane id=":109_4_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="785.86,327.19 783.41,326.83 781.67,325.78 780.62,324.03 780.28,321.57"/>
+    </edge>
+    <edge id=":109_5" function="internal">
+        <lane id=":109_5_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="14.40" shape="785.86,327.19 771.46,327.15"/>
+        <lane id=":109_5_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="14.40" shape="785.85,330.39 771.45,330.35"/>
+    </edge>
+    <edge id=":109_7" function="internal">
+        <lane id=":109_7_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="3.71" shape="785.85,330.39 782.21,331.09"/>
+    </edge>
+    <edge id=":109_8" function="internal">
+        <lane id=":109_8_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="785.85,330.39 784.65,331.19"/>
+    </edge>
+    <edge id=":109_18" function="internal">
+        <lane id=":109_18_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="13.14" shape="782.21,331.09 782.00,331.13 779.25,333.37 777.59,337.12 777.02,342.37"/>
+    </edge>
+    <edge id=":109_19" function="internal">
+        <lane id=":109_19_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="784.65,331.19 784.25,331.98 784.65,332.79 785.85,333.59"/>
+    </edge>
+    <edge id=":109_9" function="internal">
+        <lane id=":109_9_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="780.22,342.37 780.58,339.93 781.63,338.18 783.39,337.13 785.84,336.79"/>
+    </edge>
+    <edge id=":109_10" function="internal">
+        <lane id=":109_10_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="20.80" shape="780.22,342.37 780.28,321.57"/>
+    </edge>
+    <edge id=":109_11" function="internal">
+        <lane id=":109_11_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="16.85" shape="780.22,342.37 779.69,337.12 778.05,333.37 775.30,331.11 771.45,330.35"/>
+    </edge>
+    <edge id=":109_12" function="internal">
+        <lane id=":109_12_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="780.22,342.37 779.43,341.17 778.63,340.77 777.83,341.17 777.02,342.37"/>
+    </edge>
+    <edge id=":109_13" function="internal">
+        <lane id=":109_13_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="771.44,336.75 773.89,337.11 775.63,338.16 776.68,339.92 777.02,342.37"/>
+    </edge>
+    <edge id=":109_14" function="internal">
+        <lane id=":109_14_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="14.40" shape="771.44,336.75 785.84,336.79"/>
+        <lane id=":109_14_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="14.40" shape="771.45,333.55 785.85,333.59"/>
+    </edge>
+    <edge id=":109_16" function="internal">
+        <lane id=":109_16_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="3.71" shape="771.45,333.55 775.09,332.85"/>
+    </edge>
+    <edge id=":109_17" function="internal">
+        <lane id=":109_17_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="771.45,333.55 772.65,332.75"/>
+    </edge>
+    <edge id=":109_20" function="internal">
+        <lane id=":109_20_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="13.14" shape="775.09,332.85 775.30,332.81 778.05,330.57 779.71,326.82 780.28,321.57"/>
+    </edge>
+    <edge id=":109_21" function="internal">
+        <lane id=":109_21_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="772.65,332.75 773.05,331.96 772.65,331.15 771.45,330.35"/>
+    </edge>
+    <edge id=":201_0" function="internal">
+        <lane id=":201_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="4.67" shape="0.00,328.38 -1.20,329.18 -1.60,329.98 -1.20,330.78 -0.00,331.58"/>
+    </edge>
+    <edge id=":202_0" function="internal">
+        <lane id=":202_0_0" index="0" allow="pedestrian delivery bicycle" speed="5.04" length="5.00" shape="943.93,324.50 943.73,325.85 943.15,326.82 942.18,327.40 940.82,327.59"/>
+    </edge>
+    <edge id=":202_1" function="internal">
+        <lane id=":202_1_0" index="0" allow="pedestrian delivery bicycle" speed="7.64" length="12.84" shape="943.93,324.50 944.31,328.65 945.49,331.62 947.45,333.41 950.21,334.01"/>
+    </edge>
+    <edge id=":202_2" function="internal">
+        <lane id=":202_2_0" index="0" allow="pedestrian delivery bicycle" speed="3.65" length="4.67" shape="943.93,324.50 944.73,325.70 945.53,326.10 946.33,325.70 947.13,324.50"/>
+    </edge>
+    <edge id=":202_3" function="internal">
+        <lane id=":202_3_0" index="0" allow="pedestrian delivery bicycle" speed="5.04" length="5.00" shape="950.22,327.61 948.87,327.41 947.90,326.83 947.32,325.86 947.13,324.50"/>
+    </edge>
+    <edge id=":202_4" function="internal">
+        <lane id=":202_4_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="9.40" shape="950.22,327.61 940.82,327.59"/>
+        <lane id=":202_4_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="9.40" shape="950.21,330.81 940.81,330.79"/>
+    </edge>
+    <edge id=":202_6" function="internal">
+        <lane id=":202_6_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="9.40" shape="940.80,337.19 950.20,337.21"/>
+        <lane id=":202_6_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="9.40" shape="940.81,333.99 950.21,334.01"/>
+    </edge>
+    <edge id=":202_8" function="internal">
+        <lane id=":202_8_0" index="0" allow="pedestrian delivery bicycle" speed="7.64" length="2.82" shape="940.81,333.99 943.56,333.40"/>
+    </edge>
+    <edge id=":202_9" function="internal">
+        <lane id=":202_9_0" index="0" allow="pedestrian delivery bicycle" speed="7.64" length="10.03" shape="943.56,333.40 945.54,331.63 946.73,328.66 947.13,324.50"/>
+    </edge>
+    <edge id=":203_0" function="internal">
+        <lane id=":203_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1110.79,322.42 1110.43,324.87 1109.38,326.61 1107.62,327.66 1105.17,328.00"/>
+    </edge>
+    <edge id=":203_1" function="internal">
+        <lane id=":203_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="20.80" shape="1110.79,322.42 1110.73,343.22"/>
+    </edge>
+    <edge id=":203_2" function="internal">
+        <lane id=":203_2_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="5.56" shape="1110.79,322.42 1111.32,327.67 1111.44,327.92"/>
+    </edge>
+    <edge id=":203_3" function="internal">
+        <lane id=":203_3_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="1110.79,322.42 1111.58,323.62"/>
+    </edge>
+    <edge id=":203_18" function="internal">
+        <lane id=":203_18_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="11.29" shape="1111.44,327.92 1112.96,331.42 1115.71,333.68 1119.56,334.44"/>
+    </edge>
+    <edge id=":203_19" function="internal">
+        <lane id=":203_19_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="1111.58,323.62 1112.38,324.02 1113.18,323.62 1113.99,322.42"/>
+    </edge>
+    <edge id=":203_4" function="internal">
+        <lane id=":203_4_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1119.57,328.04 1117.12,327.68 1115.38,326.63 1114.33,324.88 1113.99,322.42"/>
+    </edge>
+    <edge id=":203_5" function="internal">
+        <lane id=":203_5_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="14.40" shape="1119.57,328.04 1105.17,328.00"/>
+        <lane id=":203_5_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="14.40" shape="1119.56,331.24 1105.16,331.20"/>
+    </edge>
+    <edge id=":203_7" function="internal">
+        <lane id=":203_7_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="3.71" shape="1119.56,331.24 1115.92,331.94"/>
+    </edge>
+    <edge id=":203_8" function="internal">
+        <lane id=":203_8_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="1119.56,331.24 1118.36,332.04"/>
+    </edge>
+    <edge id=":203_20" function="internal">
+        <lane id=":203_20_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="13.14" shape="1115.92,331.94 1115.71,331.98 1112.96,334.22 1111.30,337.97 1110.73,343.22"/>
+    </edge>
+    <edge id=":203_21" function="internal">
+        <lane id=":203_21_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="1118.36,332.04 1117.96,332.83 1118.36,333.64 1119.56,334.44"/>
+    </edge>
+    <edge id=":203_9" function="internal">
+        <lane id=":203_9_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1113.93,343.22 1114.29,340.78 1115.34,339.03 1117.10,337.98 1119.55,337.64"/>
+    </edge>
+    <edge id=":203_10" function="internal">
+        <lane id=":203_10_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="20.80" shape="1113.93,343.22 1113.99,322.42"/>
+    </edge>
+    <edge id=":203_11" function="internal">
+        <lane id=":203_11_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="5.56" shape="1113.93,343.22 1113.40,337.97 1113.28,337.72"/>
+    </edge>
+    <edge id=":203_12" function="internal">
+        <lane id=":203_12_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="1113.93,343.22 1113.14,342.02"/>
+    </edge>
+    <edge id=":203_22" function="internal">
+        <lane id=":203_22_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="11.29" shape="1113.28,337.72 1111.76,334.22 1109.01,331.96 1105.16,331.20"/>
+    </edge>
+    <edge id=":203_23" function="internal">
+        <lane id=":203_23_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="1113.14,342.02 1112.34,341.62 1111.54,342.02 1110.73,343.22"/>
+    </edge>
+    <edge id=":203_13" function="internal">
+        <lane id=":203_13_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1105.15,337.60 1107.60,337.96 1109.34,339.01 1110.39,340.77 1110.73,343.22"/>
+    </edge>
+    <edge id=":203_14" function="internal">
+        <lane id=":203_14_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="14.40" shape="1105.15,337.60 1119.55,337.64"/>
+        <lane id=":203_14_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="14.40" shape="1105.16,334.40 1119.56,334.44"/>
+    </edge>
+    <edge id=":203_16" function="internal">
+        <lane id=":203_16_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="3.71" shape="1105.16,334.40 1108.80,333.70"/>
+    </edge>
+    <edge id=":203_17" function="internal">
+        <lane id=":203_17_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="1105.16,334.40 1106.36,333.60"/>
+    </edge>
+    <edge id=":203_24" function="internal">
+        <lane id=":203_24_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="8.67" length="13.14" shape="1108.80,333.70 1109.01,333.66 1111.76,331.42 1113.42,327.67 1113.99,322.42"/>
+    </edge>
+    <edge id=":203_25" function="internal">
+        <lane id=":203_25_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="1106.36,333.60 1106.76,332.81 1106.36,332.00 1105.16,331.20"/>
+    </edge>
+    <edge id=":204_0" function="internal">
+        <lane id=":204_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="0.06" length="4.67" shape="2224.73,337.27 2225.93,336.47 2226.33,335.67 2225.93,334.87 2224.73,334.07"/>
+    </edge>
+    <edge id=":301_0" function="internal">
+        <lane id=":301_0_0" index="0" allow="pedestrian delivery bicycle" speed="3.65" length="4.67" shape="947.53,166.41 946.73,165.21 945.93,164.81 945.13,165.21 944.33,166.41"/>
+    </edge>
+    <edge id=":403_0" function="internal">
+        <lane id=":403_0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="11.20" shape="1110.49,437.88 1110.47,449.08"/>
+    </edge>
+    <edge id=":403_1" function="internal">
+        <lane id=":403_1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="1110.49,437.88 1111.29,439.08"/>
+    </edge>
+    <edge id=":403_6" function="internal">
+        <lane id=":403_6_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="1111.29,439.08 1112.09,439.48 1112.89,439.08 1113.69,437.88"/>
+    </edge>
+    <edge id=":403_2" function="internal">
+        <lane id=":403_2_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="11.20" shape="1113.67,449.08 1113.69,437.88"/>
+    </edge>
+    <edge id=":403_3" function="internal">
+        <lane id=":403_3_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="1.44" shape="1113.67,449.08 1112.87,447.88"/>
+    </edge>
+    <edge id=":403_7" function="internal">
+        <lane id=":403_7_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="3.65" length="3.23" shape="1112.87,447.88 1112.07,447.48 1111.27,447.88 1110.47,449.08"/>
+    </edge>
+    <edge id=":403_4" function="internal">
+        <lane id=":403_4_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="6.51" length="9.03" shape="1104.88,443.46 1107.33,443.82 1109.08,444.87 1110.12,446.63 1110.47,449.08"/>
+    </edge>
+    <edge id=":403_5" function="internal">
+        <lane id=":403_5_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="7.33" length="11.73" shape="1104.88,443.46 1108.73,443.12 1111.48,442.08 1113.14,440.33 1113.69,437.88"/>
+    </edge>
+
+    <edge id="-1001" from="109" to="201" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="-1001_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="771.45" shape="771.46,327.15 0.01,325.18">
+            <param key="origId" value="1001"/>
+        </lane>
+        <lane id="-1001_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="771.45" shape="771.45,330.35 0.00,328.38">
+            <param key="origId" value="1001"/>
+        </lane>
+    </edge>
+    <edge id="-1002" from="202" to="109" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="-1002_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="154.96" shape="940.82,327.59 785.86,327.19">
+            <param key="origId" value="1002"/>
+        </lane>
+        <lane id="-1002_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="154.96" shape="940.81,330.79 785.85,330.39">
+            <param key="origId" value="1002"/>
+        </lane>
+    </edge>
+    <edge id="-1003" from="203" to="202" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="-1003_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="154.95" shape="1105.17,328.00 950.22,327.61">
+            <param key="origId" value="1003"/>
+        </lane>
+        <lane id="-1003_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="154.95" shape="1105.16,331.20 950.21,330.81">
+            <param key="origId" value="1003"/>
+        </lane>
+    </edge>
+    <edge id="-1004" from="104" to="203" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="-1004_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="319.31" shape="1438.88,328.86 1119.57,328.04">
+            <param key="origId" value="1004"/>
+        </lane>
+        <lane id="-1004_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="319.31" shape="1438.87,332.06 1119.56,331.24">
+            <param key="origId" value="1004"/>
+        </lane>
+    </edge>
+    <edge id="-1005" from="204" to="104" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="-1005_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="0.06" length="771.46" shape="2224.74,330.87 1453.28,328.90">
+            <param key="origId" value="1005"/>
+        </lane>
+        <lane id="-1005_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="0.06" length="771.46" shape="2224.73,334.07 1453.27,332.10">
+            <param key="origId" value="1005"/>
+        </lane>
+    </edge>
+    <edge id="-1101" from="203" to="102" name="Fixture Road B" priority="11" type="highway.secondary">
+        <lane id="-1101_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="314.37" shape="1113.99,322.42 1114.79,8.05">
+            <param key="origId" value="1101"/>
+        </lane>
+    </edge>
+    <edge id="-1102#0" from="403" to="203" name="Fixture Road B" priority="11" type="highway.secondary">
+        <lane id="-1102#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="94.66" shape="1113.69,437.88 1113.93,343.22">
+            <param key="origId" value="1102"/>
+        </lane>
+    </edge>
+    <edge id="-1102#1" from="106" to="403" name="Fixture Road B" priority="11" type="highway.secondary">
+        <lane id="-1102#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="208.51" shape="1113.13,657.59 1113.67,449.08">
+            <param key="origId" value="1102"/>
+        </lane>
+    </edge>
+    <edge id="-2001#0" from="102" to="101" name="Fixture Ring South" priority="10" type="highway.tertiary">
+        <lane id="-2001#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="323.31" shape="1106.01,-0.77 782.70,-1.59">
+            <param key="origId" value="2001"/>
+        </lane>
+    </edge>
+    <edge id="-2001#1" from="103" to="102" name="Fixture Ring South" priority="10" type="highway.tertiary">
+        <lane id="-2001#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="323.31" shape="1443.72,0.10 1120.41,-0.73">
+            <param key="origId" value="2001"/>
+        </lane>
+    </edge>
+    <edge id="-2002#0" from="104" to="103" name="Fixture Ring East" priority="10" type="highway.tertiary">
+        <lane id="-2002#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="318.37" shape="1447.70,323.28 1448.51,4.91">
+            <param key="origId" value="2002"/>
+        </lane>
+    </edge>
+    <edge id="-2002#1" from="105" to="104" name="Fixture Ring East" priority="10" type="highway.tertiary">
+        <lane id="-2002#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="318.37" shape="1446.83,662.45 1447.64,344.08">
+            <param key="origId" value="2002"/>
+        </lane>
+    </edge>
+    <edge id="-2003#0" from="106" to="105" name="Fixture Ring North" priority="10" type="highway.tertiary">
+        <lane id="-2003#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="323.31" shape="1118.71,666.41 1442.02,667.24">
+            <param key="origId" value="2003"/>
+        </lane>
+    </edge>
+    <edge id="-2003#1" from="107" to="106" name="Fixture Ring North" priority="10" type="highway.tertiary">
+        <lane id="-2003#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="209.67" shape="894.64,665.83 1104.31,666.37">
+            <param key="origId" value="2003"/>
+        </lane>
+    </edge>
+    <edge id="-2003#2" from="108" to="107" name="Fixture Ring North" priority="10" type="highway.tertiary">
+        <lane id="-2003#2_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="102.44" shape="781.00,665.55 883.44,665.81">
+            <param key="origId" value="2003"/>
+        </lane>
+    </edge>
+    <edge id="-2004#0" from="109" to="108" name="Fixture Ring West" priority="10" type="highway.tertiary">
+        <lane id="-2004#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="318.37" shape="777.02,342.37 776.21,660.74">
+            <param key="origId" value="2004"/>
+        </lane>
+    </edge>
+    <edge id="-2004#1" from="101" to="109" name="Fixture Ring West" priority="10" type="highway.tertiary">
+        <lane id="-2004#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="318.37" shape="777.89,3.20 777.08,321.57">
+            <param key="origId" value="2004"/>
+        </lane>
+    </edge>
+    <edge id="-3001" from="301" to="202" name="Fixture Site Access" priority="1" type="highway.service">
+        <lane id="-3001_0" index="0" allow="pedestrian delivery bicycle" speed="5.56" length="158.09" shape="944.33,166.41 943.93,324.50">
+            <param key="origId" value="3001"/>
+        </lane>
+    </edge>
+    <edge id="1001" from="201" to="109" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="1001_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="771.45" shape="-0.01,334.78 771.44,336.75">
+            <param key="origId" value="1001"/>
+        </lane>
+        <lane id="1001_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="771.45" shape="-0.00,331.58 771.45,333.55">
+            <param key="origId" value="1001"/>
+        </lane>
+    </edge>
+    <edge id="1002" from="109" to="202" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="1002_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="154.96" shape="785.84,336.79 940.80,337.19">
+            <param key="origId" value="1002"/>
+        </lane>
+        <lane id="1002_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="154.96" shape="785.85,333.59 940.81,333.99">
+            <param key="origId" value="1002"/>
+        </lane>
+    </edge>
+    <edge id="1003" from="202" to="203" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="1003_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="154.95" shape="950.20,337.21 1105.15,337.60">
+            <param key="origId" value="1003"/>
+        </lane>
+        <lane id="1003_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="154.95" shape="950.21,334.01 1105.16,334.40">
+            <param key="origId" value="1003"/>
+        </lane>
+    </edge>
+    <edge id="1004" from="203" to="104" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="1004_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="319.31" shape="1119.55,337.64 1438.86,338.46">
+            <param key="origId" value="1004"/>
+        </lane>
+        <lane id="1004_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="16.67" length="319.31" shape="1119.56,334.44 1438.87,335.26">
+            <param key="origId" value="1004"/>
+        </lane>
+    </edge>
+    <edge id="1005" from="104" to="204" name="Fixture Road A" priority="12" type="highway.primary">
+        <lane id="1005_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="0.06" length="771.46" shape="1453.26,338.50 2224.72,340.47">
+            <param key="origId" value="1005"/>
+        </lane>
+        <lane id="1005_1" index="1" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="0.06" length="771.46" shape="1453.27,335.30 2224.73,337.27">
+            <param key="origId" value="1005"/>
+        </lane>
+    </edge>
+    <edge id="1101" from="102" to="203" name="Fixture Road B" priority="11" type="highway.secondary">
+        <lane id="1101_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="314.37" shape="1111.59,8.05 1110.79,322.42">
+            <param key="origId" value="1101"/>
+        </lane>
+    </edge>
+    <edge id="1102#0" from="203" to="403" name="Fixture Road B" priority="11" type="highway.secondary">
+        <lane id="1102#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="94.66" shape="1110.73,343.22 1110.49,437.88">
+            <param key="origId" value="1102"/>
+        </lane>
+    </edge>
+    <edge id="1102#1" from="403" to="106" name="Fixture Road B" priority="11" type="highway.secondary">
+        <lane id="1102#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="27.78" length="208.51" shape="1110.47,449.08 1109.93,657.59">
+            <param key="origId" value="1102"/>
+        </lane>
+    </edge>
+    <edge id="2001#0" from="101" to="102" name="Fixture Ring South" priority="10" type="highway.tertiary">
+        <lane id="2001#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="323.31" shape="782.70,1.61 1106.01,2.43">
+            <param key="origId" value="2001"/>
+        </lane>
+    </edge>
+    <edge id="2001#1" from="102" to="103" name="Fixture Ring South" priority="10" type="highway.tertiary">
+        <lane id="2001#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="323.31" shape="1120.41,2.47 1443.72,3.30">
+            <param key="origId" value="2001"/>
+        </lane>
+    </edge>
+    <edge id="2002#0" from="103" to="104" name="Fixture Ring East" priority="10" type="highway.tertiary">
+        <lane id="2002#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="318.37" shape="1445.31,4.91 1444.50,323.28">
+            <param key="origId" value="2002"/>
+        </lane>
+    </edge>
+    <edge id="2002#1" from="104" to="105" name="Fixture Ring East" priority="10" type="highway.tertiary">
+        <lane id="2002#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="318.37" shape="1444.44,344.08 1443.63,662.45">
+            <param key="origId" value="2002"/>
+        </lane>
+    </edge>
+    <edge id="2003#0" from="105" to="106" name="Fixture Ring North" priority="10" type="highway.tertiary">
+        <lane id="2003#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="323.31" shape="1442.02,664.04 1118.71,663.21">
+            <param key="origId" value="2003"/>
+        </lane>
+    </edge>
+    <edge id="2003#1" from="106" to="107" name="Fixture Ring North" priority="10" type="highway.tertiary">
+        <lane id="2003#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="209.67" shape="1104.31,663.17 894.64,662.63">
+            <param key="origId" value="2003"/>
+        </lane>
+    </edge>
+    <edge id="2003#2" from="107" to="108" name="Fixture Ring North" priority="10" type="highway.tertiary">
+        <lane id="2003#2_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="102.44" shape="883.44,662.61 781.00,662.35">
+            <param key="origId" value="2003"/>
+        </lane>
+    </edge>
+    <edge id="2004#0" from="108" to="109" name="Fixture Ring West" priority="10" type="highway.tertiary">
+        <lane id="2004#0_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="318.37" shape="779.41,660.74 780.22,342.37">
+            <param key="origId" value="2004"/>
+        </lane>
+    </edge>
+    <edge id="2004#1" from="109" to="101" name="Fixture Ring West" priority="10" type="highway.tertiary">
+        <lane id="2004#1_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="22.22" length="318.37" shape="780.28,321.57 781.09,3.20">
+            <param key="origId" value="2004"/>
+        </lane>
+    </edge>
+    <edge id="3001" from="202" to="301" name="Fixture Site Access" priority="1" type="highway.service">
+        <lane id="3001_0" index="0" allow="pedestrian delivery bicycle" speed="5.56" length="158.09" shape="947.13,324.50 947.53,166.41">
+            <param key="origId" value="3001"/>
+        </lane>
+    </edge>
+    <edge id="4001" from="107" to="403" name="Fixture Lane" priority="3" type="highway.residential" spreadType="center" shape="889.04,664.22 889.61,442.91 1112.08,443.48">
+        <lane id="4001_0" index="0" disallow="tram rail_urban rail rail_electric rail_fast ship container cable_car subway aircraft wheelchair scooter drone" speed="13.89" length="429.38" shape="889.06,657.02 889.61,442.91 1104.88,443.46">
+            <param key="origId" value="4001"/>
+        </lane>
+    </edge>
+
+    <tlLogic id="203" type="static" programID="0" offset="0">
+        <phase duration="39" state="rrrrGGGggrrrrGGGgg"/>
+        <phase duration="6"  state="rrrryyyyyrrrryyyyy"/>
+        <phase duration="39" state="GGggrrrrrGGggrrrrr"/>
+        <phase duration="6"  state="yyyyrrrrryyyyrrrrr"/>
+    </tlLogic>
+
+    <junction id="101" type="priority" x="779.50" y="-0.00" incLanes="-2001#0_0 2004#1_0" intLanes=":101_0_0 :101_1_0" shape="782.71,-3.19 782.69,3.21 776.29,3.19 777.01,-0.36 777.90,-1.60 779.15,-2.49 780.75,-3.02">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="102" type="priority" x="1113.21" y="0.85" incLanes="-2001#1_0 -1101_0 2001#0_0" intLanes=":102_0_0 :102_1_0 :102_2_0 :102_3_0 :102_4_0 :102_5_0 :102_6_0 :102_7_0 :102_8_0" shape="1120.42,-2.33 1120.40,4.07 1118.18,4.51 1117.40,5.06 1116.84,5.84 1116.51,6.84 1116.39,8.06 1109.99,8.04 1109.55,5.82 1109.00,5.04 1108.22,4.48 1107.22,4.15 1106.00,4.03 1106.02,-2.37">
+        <request index="0" response="000010000" foes="100010000" cont="0"/>
+        <request index="1" response="011010000" foes="011110000" cont="0"/>
+        <request index="2" response="010001000" foes="010001000" cont="0"/>
+        <request index="3" response="000000000" foes="010000100" cont="0"/>
+        <request index="4" response="000000000" foes="110000011" cont="0"/>
+        <request index="5" response="001000010" foes="001000010" cont="0"/>
+        <request index="6" response="000000000" foes="000100010" cont="0"/>
+        <request index="7" response="000011000" foes="000011110" cont="0"/>
+        <request index="8" response="000010001" foes="000010001" cont="0"/>
+    </junction>
+    <junction id="103" type="priority" x="1446.92" y="1.71" incLanes="-2002#0_0 2001#1_0" intLanes=":103_0_0 :103_1_0" shape="1450.11,4.92 1443.71,4.90 1443.73,-1.50 1447.28,-0.78 1448.52,0.11 1449.41,1.36 1449.94,2.96">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="104" type="priority" x="1446.07" y="333.68" incLanes="2002#0_0 -1005_0 -1005_1 -2002#1_0 1004_0 1004_1" intLanes=":104_0_0 :104_1_0 :104_2_0 :104_3_0 :104_4_0 :104_5_0 :104_5_1 :104_18_0 :104_19_0 :104_9_0 :104_10_0 :104_11_0 :104_12_0 :104_13_0 :104_14_0 :104_14_1 :104_20_0 :104_21_0" shape="1442.90,323.27 1449.30,323.29 1449.74,325.51 1450.29,326.29 1451.07,326.85 1452.06,327.18 1453.29,327.30 1453.25,340.10 1451.03,340.54 1450.25,341.09 1449.69,341.87 1449.36,342.87 1449.24,344.09 1442.84,344.07 1442.40,341.85 1441.85,341.07 1441.07,340.51 1440.08,340.18 1438.85,340.06 1438.89,327.26 1441.11,326.82 1441.89,326.27 1442.45,325.49 1442.78,324.49">
+        <request index="0"  response="000000000001100000" foes="000000000001100000" cont="0"/>
+        <request index="1"  response="011110000011100000" foes="011111100011100000" cont="0"/>
+        <request index="2"  response="011100010011100000" foes="011100010111100000" cont="0"/>
+        <request index="3"  response="010000010000010000" foes="010000010000010000" cont="0"/>
+        <request index="4"  response="000000000000000000" foes="010000010000001000" cont="0"/>
+        <request index="5"  response="000000000000000000" foes="110000110000000111" cont="0"/>
+        <request index="6"  response="000000000000000000" foes="110000110000000111" cont="0"/>
+        <request index="7"  response="001110000000000000" foes="001111110000000110" cont="1"/>
+        <request index="8"  response="001100000000000100" foes="001100000000000100" cont="1"/>
+        <request index="9"  response="001100000000000000" foes="001100000000000000" cont="0"/>
+        <request index="10" response="011100000011110000" foes="011100000011111100" cont="0"/>
+        <request index="11" response="011100000011100010" foes="111100000011100010" cont="0"/>
+        <request index="12" response="000010000010000010" foes="000010000010000010" cont="0"/>
+        <request index="13" response="000000000000000000" foes="000001000010000010" cont="0"/>
+        <request index="14" response="000000000000000000" foes="000000111110000110" cont="0"/>
+        <request index="15" response="000000000000000000" foes="000000111110000110" cont="0"/>
+        <request index="16" response="000000000001110000" foes="000000110001111110" cont="1"/>
+        <request index="17" response="000000100001100000" foes="000000100001100000" cont="1"/>
+    </junction>
+    <junction id="105" type="priority" x="1445.22" y="665.65" incLanes="2002#1_0 -2003#0_0" intLanes=":105_0_0 :105_1_0" shape="1442.03,662.44 1448.43,662.46 1447.71,666.01 1446.82,667.25 1445.57,668.14 1443.97,668.67 1442.01,668.84">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="106" type="priority" x="1111.51" y="664.79" incLanes="1102#1_0 2003#0_0 -2003#1_0" intLanes=":106_0_0 :106_1_0 :106_2_0 :106_3_0 :106_4_0 :106_5_0 :106_6_0 :106_7_0 :106_8_0" shape="1108.33,657.58 1114.73,657.60 1115.17,659.82 1115.72,660.60 1116.50,661.16 1117.50,661.49 1118.72,661.61 1118.70,668.01 1104.30,667.97 1104.32,661.57 1106.54,661.13 1107.32,660.58 1107.88,659.80 1108.21,658.80">
+        <request index="0" response="000000000" foes="100010000" cont="0"/>
+        <request index="1" response="000000000" foes="011110000" cont="0"/>
+        <request index="2" response="010001000" foes="010001000" cont="0"/>
+        <request index="3" response="000000000" foes="010000100" cont="0"/>
+        <request index="4" response="000000011" foes="110000011" cont="0"/>
+        <request index="5" response="001000010" foes="001000010" cont="0"/>
+        <request index="6" response="000000010" foes="000100010" cont="0"/>
+        <request index="7" response="000011010" foes="000011110" cont="0"/>
+        <request index="8" response="000010001" foes="000010001" cont="0"/>
+    </junction>
+    <junction id="107" type="priority" x="889.04" y="664.22" incLanes="2003#1_0 -2003#2_0" intLanes=":107_0_0 :107_1_0 :107_6_0 :107_3_0 :107_7_0 :107_8_0" shape="887.46,657.02 890.66,657.02 891.10,659.25 891.65,660.03 892.43,660.58 893.43,660.92 894.65,661.03 894.63,667.43 883.43,667.41 883.45,661.01 885.67,660.57 886.45,660.01 887.01,659.24 887.34,658.24">
+        <request index="0" response="000000" foes="010000" cont="0"/>
+        <request index="1" response="000000" foes="110000" cont="0"/>
+        <request index="2" response="001000" foes="001000" cont="1"/>
+        <request index="3" response="000000" foes="000100" cont="0"/>
+        <request index="4" response="000011" foes="000011" cont="1"/>
+        <request index="5" response="000010" foes="000010" cont="1"/>
+    </junction>
+    <junction id="108" type="priority" x="777.80" y="663.94" incLanes="-2004#0_0 2003#2_0" intLanes=":108_0_0 :108_1_0" shape="774.61,660.73 781.01,660.75 780.99,667.15 777.44,666.43 776.20,665.54 775.31,664.29 774.78,662.69">
+        <request index="0" response="00" foes="00" cont="0"/>
+        <request index="1" response="00" foes="00" cont="0"/>
+    </junction>
+    <junction id="109" type="priority" x="778.65" y="331.97" incLanes="-2004#1_0 -1002_0 -1002_1 2004#0_0 1001_0 1001_1" intLanes=":109_0_0 :109_1_0 :109_2_0 :109_3_0 :109_4_0 :109_5_0 :109_5_1 :109_18_0 :109_19_0 :109_9_0 :109_10_0 :109_11_0 :109_12_0 :109_13_0 :109_14_0 :109_14_1 :109_20_0 :109_21_0" shape="775.48,321.56 781.88,321.58 782.32,323.80 782.87,324.58 783.65,325.14 784.64,325.47 785.87,325.59 785.83,338.39 783.61,338.83 782.83,339.38 782.27,340.16 781.94,341.16 781.82,342.38 775.42,342.36 774.98,340.14 774.43,339.36 773.65,338.80 772.66,338.47 771.43,338.35 771.47,325.55 773.69,325.11 774.47,324.56 775.03,323.78 775.36,322.78">
+        <request index="0"  response="000000000001100000" foes="000000000001100000" cont="0"/>
+        <request index="1"  response="011110000011100000" foes="011111100011100000" cont="0"/>
+        <request index="2"  response="011100010011100000" foes="011100010111100000" cont="0"/>
+        <request index="3"  response="010000010000010000" foes="010000010000010000" cont="0"/>
+        <request index="4"  response="000000000000000000" foes="010000010000001000" cont="0"/>
+        <request index="5"  response="000000000000000000" foes="110000110000000111" cont="0"/>
+        <request index="6"  response="000000000000000000" foes="110000110000000111" cont="0"/>
+        <request index="7"  response="001110000000000000" foes="001111110000000110" cont="1"/>
+        <request index="8"  response="001100000000000100" foes="001100000000000100" cont="1"/>
+        <request index="9"  response="001100000000000000" foes="001100000000000000" cont="0"/>
+        <request index="10" response="011100000011110000" foes="011100000011111100" cont="0"/>
+        <request index="11" response="011100000011100010" foes="111100000011100010" cont="0"/>
+        <request index="12" response="000010000010000010" foes="000010000010000010" cont="0"/>
+        <request index="13" response="000000000000000000" foes="000001000010000010" cont="0"/>
+        <request index="14" response="000000000000000000" foes="000000111110000110" cont="0"/>
+        <request index="15" response="000000000000000000" foes="000000111110000110" cont="0"/>
+        <request index="16" response="000000000001110000" foes="000000110001111110" cont="1"/>
+        <request index="17" response="000000100001100000" foes="000000100001100000" cont="1"/>
+    </junction>
+    <junction id="201" type="priority" x="0.00" y="329.98" incLanes="-1001_0 -1001_1" intLanes=":201_0_0" shape="-0.00,329.98 0.02,323.58 -0.00,329.98">
+        <request index="0" response="0" foes="0" cont="0"/>
+    </junction>
+    <junction id="202" type="priority" x="945.51" y="332.40" incLanes="-3001_0 -1003_0 -1003_1 1002_0 1002_1" intLanes=":202_0_0 :202_1_0 :202_2_0 :202_3_0 :202_4_0 :202_4_1 :202_6_0 :202_6_1 :202_9_0" shape="942.33,324.49 948.73,324.51 948.89,325.34 949.10,325.63 949.39,325.84 949.77,325.97 950.23,326.01 950.19,338.81 940.79,338.79 940.83,325.99 941.66,325.82 941.95,325.62 942.16,325.32 942.29,324.95">
+        <request index="0" response="000110000" foes="000110000" cont="0"/>
+        <request index="1" response="111110000" foes="111110000" cont="0"/>
+        <request index="2" response="100001000" foes="100001000" cont="0"/>
+        <request index="3" response="000000000" foes="100000100" cont="0"/>
+        <request index="4" response="000000000" foes="100000011" cont="0"/>
+        <request index="5" response="000000000" foes="100000011" cont="0"/>
+        <request index="6" response="000000000" foes="000000010" cont="0"/>
+        <request index="7" response="000000000" foes="000000010" cont="0"/>
+        <request index="8" response="000111000" foes="000111110" cont="1"/>
+    </junction>
+    <junction id="203" type="traffic_light" x="1112.36" y="332.82" incLanes="1101_0 -1004_0 -1004_1 -1102#0_0 1003_0 1003_1" intLanes=":203_0_0 :203_1_0 :203_18_0 :203_19_0 :203_4_0 :203_5_0 :203_5_1 :203_20_0 :203_21_0 :203_9_0 :203_10_0 :203_22_0 :203_23_0 :203_13_0 :203_14_0 :203_14_1 :203_24_0 :203_25_0" shape="1109.19,322.41 1115.59,322.43 1116.03,324.65 1116.58,325.43 1117.36,325.99 1118.35,326.32 1119.58,326.44 1119.54,339.24 1117.32,339.68 1116.54,340.23 1115.98,341.01 1115.65,342.01 1115.53,343.23 1109.13,343.21 1108.69,340.99 1108.14,340.21 1107.36,339.65 1106.37,339.32 1105.14,339.20 1105.18,326.40 1107.40,325.96 1108.18,325.41 1108.74,324.63 1109.07,323.63">
+        <request index="0"  response="000000000001100000" foes="000000000001100000" cont="0"/>
+        <request index="1"  response="011110000011100000" foes="011111100011100000" cont="0"/>
+        <request index="2"  response="011100010011100000" foes="011100010111100000" cont="1"/>
+        <request index="3"  response="010000010000010000" foes="010000010000010000" cont="1"/>
+        <request index="4"  response="000000000000000000" foes="010000010000001000" cont="0"/>
+        <request index="5"  response="000000000000000100" foes="110000110000000111" cont="0"/>
+        <request index="6"  response="000000100000000100" foes="110000110000000111" cont="0"/>
+        <request index="7"  response="001110100000000100" foes="001111110000000110" cont="1"/>
+        <request index="8"  response="001100000000000100" foes="001100000000000100" cont="1"/>
+        <request index="9"  response="001100000000000000" foes="001100000000000000" cont="0"/>
+        <request index="10" response="011100000011110000" foes="011100000011111100" cont="0"/>
+        <request index="11" response="011100000011100010" foes="111100000011100010" cont="1"/>
+        <request index="12" response="000010000010000010" foes="000010000010000010" cont="1"/>
+        <request index="13" response="000000000000000000" foes="000001000010000010" cont="0"/>
+        <request index="14" response="000000100000000000" foes="000000111110000110" cont="0"/>
+        <request index="15" response="000000100000000100" foes="000000111110000110" cont="0"/>
+        <request index="16" response="000000100001110100" foes="000000110001111110" cont="1"/>
+        <request index="17" response="000000100001100000" foes="000000100001100000" cont="1"/>
+    </junction>
+    <junction id="204" type="priority" x="2224.73" y="335.67" incLanes="1005_0 1005_1" intLanes=":204_0_0" shape="2224.73,335.67 2224.71,342.07 2224.73,335.67">
+        <request index="0" response="0" foes="0" cont="0"/>
+    </junction>
+    <junction id="301" type="priority" x="945.93" y="166.41" incLanes="3001_0" intLanes=":301_0_0" shape="945.93,166.41 949.13,166.42 945.93,166.41">
+        <request index="0" response="0" foes="0" cont="0"/>
+    </junction>
+    <junction id="403" type="priority" x="1112.08" y="443.48" incLanes="1102#0_0 -1102#1_0 4001_0" intLanes=":403_0_0 :403_6_0 :403_2_0 :403_7_0 :403_4_0 :403_5_0" shape="1108.89,437.87 1115.29,437.89 1115.27,449.09 1108.87,449.07 1108.43,446.85 1107.87,446.07 1107.10,445.51 1106.10,445.18 1104.88,445.06 1104.88,441.86 1107.11,441.42 1107.89,440.87 1108.44,440.09 1108.78,439.09">
+        <request index="0" response="000000" foes="111000" cont="0"/>
+        <request index="1" response="100100" foes="100100" cont="1"/>
+        <request index="2" response="000000" foes="100010" cont="0"/>
+        <request index="3" response="010001" foes="010001" cont="1"/>
+        <request index="4" response="000001" foes="001001" cont="0"/>
+        <request index="5" response="000101" foes="000111" cont="0"/>
+    </junction>
+
+    <junction id=":104_18_0" type="internal" x="1449.63" y="332.80" incLanes=":104_7_0 1004_0 1004_1" intLanes=":104_1_0 :104_2_0 :104_10_0 :104_11_0 :104_12_0 :104_13_0 :104_14_0 :104_14_1"/>
+    <junction id=":104_19_0" type="internal" x="1452.07" y="332.90" incLanes=":104_8_0 -2002#1_0 1004_0 1004_1 2002#0_0" intLanes=":104_2_0 :104_9_0 :104_14_0 :104_14_1"/>
+    <junction id=":104_20_0" type="internal" x="1442.51" y="334.56" incLanes=":104_16_0 -1005_0 -1005_1" intLanes=":104_1_0 :104_2_0 :104_3_0 :104_4_0 :104_5_0 :104_5_1 :104_10_0 :104_11_0"/>
+    <junction id=":104_21_0" type="internal" x="1440.07" y="334.46" incLanes=":104_17_0 -1005_0 -1005_1 -2002#1_0 2002#0_0" intLanes=":104_0_0 :104_5_0 :104_5_1 :104_11_0"/>
+    <junction id=":107_6_0" type="internal" x="893.44" y="663.43" incLanes=":107_2_0 -2003#2_0" intLanes=":107_3_0"/>
+    <junction id=":107_7_0" type="internal" x="885.89" y="665.26" incLanes=":107_4_0 2003#1_0" intLanes=":107_0_0 :107_1_0"/>
+    <junction id=":107_8_0" type="internal" x="884.64" y="665.01" incLanes=":107_5_0 2003#1_0" intLanes=":107_1_0"/>
+    <junction id=":109_18_0" type="internal" x="782.21" y="331.09" incLanes=":109_7_0 1001_0 1001_1" intLanes=":109_1_0 :109_2_0 :109_10_0 :109_11_0 :109_12_0 :109_13_0 :109_14_0 :109_14_1"/>
+    <junction id=":109_19_0" type="internal" x="784.65" y="331.19" incLanes=":109_8_0 -2004#1_0 1001_0 1001_1 2004#0_0" intLanes=":109_2_0 :109_9_0 :109_14_0 :109_14_1"/>
+    <junction id=":109_20_0" type="internal" x="775.09" y="332.85" incLanes=":109_16_0 -1002_0 -1002_1" intLanes=":109_1_0 :109_2_0 :109_3_0 :109_4_0 :109_5_0 :109_5_1 :109_10_0 :109_11_0"/>
+    <junction id=":109_21_0" type="internal" x="772.65" y="332.75" incLanes=":109_17_0 -1002_0 -1002_1 -2004#1_0 2004#0_0" intLanes=":109_0_0 :109_5_0 :109_5_1 :109_11_0"/>
+    <junction id=":202_9_0" type="internal" x="943.56" y="333.40" incLanes=":202_8_0 -1003_0 -1003_1" intLanes=":202_1_0 :202_2_0 :202_3_0 :202_4_0 :202_4_1"/>
+    <junction id=":203_18_0" type="internal" x="1111.44" y="327.92" incLanes=":203_2_0 -1102#0_0" intLanes=":203_5_0 :203_5_1 :203_7_0 :203_8_0 :203_9_0 :203_10_0 :203_14_0 :203_14_1 :203_16_0"/>
+    <junction id=":203_19_0" type="internal" x="1111.58" y="323.62" incLanes=":203_3_0 -1004_0 -1102#0_0 1003_1" intLanes=":203_4_0 :203_10_0 :203_16_0"/>
+    <junction id=":203_20_0" type="internal" x="1115.92" y="331.94" incLanes=":203_7_0 1003_0 1003_1" intLanes=":203_1_0 :203_2_0 :203_10_0 :203_11_0 :203_12_0 :203_13_0 :203_14_0 :203_14_1"/>
+    <junction id=":203_21_0" type="internal" x="1118.36" y="332.04" incLanes=":203_8_0 -1102#0_0 1003_0 1003_1 1101_0" intLanes=":203_2_0 :203_9_0 :203_14_0 :203_14_1"/>
+    <junction id=":203_22_0" type="internal" x="1113.28" y="337.72" incLanes=":203_11_0 1101_0" intLanes=":203_0_0 :203_1_0 :203_5_0 :203_5_1 :203_7_0 :203_14_0 :203_14_1 :203_16_0 :203_17_0"/>
+    <junction id=":203_23_0" type="internal" x="1113.14" y="342.02" incLanes=":203_12_0 -1004_1 1003_0 1101_0" intLanes=":203_1_0 :203_7_0 :203_13_0"/>
+    <junction id=":203_24_0" type="internal" x="1108.80" y="333.70" incLanes=":203_16_0 -1004_0 -1004_1" intLanes=":203_1_0 :203_2_0 :203_3_0 :203_4_0 :203_5_0 :203_5_1 :203_10_0 :203_11_0"/>
+    <junction id=":203_25_0" type="internal" x="1106.36" y="333.60" incLanes=":203_17_0 -1004_0 -1004_1 -1102#0_0 1101_0" intLanes=":203_0_0 :203_5_0 :203_5_1 :203_11_0"/>
+    <junction id=":403_6_0" type="internal" x="1111.29" y="439.08" incLanes=":403_1_0 -1102#1_0 4001_0" intLanes=":403_2_0 :403_5_0"/>
+    <junction id=":403_7_0" type="internal" x="1112.87" y="447.88" incLanes=":403_3_0 1102#0_0 4001_0" intLanes=":403_0_0 :403_4_0"/>
+
+    <connection from="-1001" to="1001" fromLane="1" toLane="1" via=":201_0_0" dir="T" state="M"/>
+    <connection from="-1002" to="2004#1" fromLane="0" toLane="0" via=":109_4_0" dir="l" state="M"/>
+    <connection from="-1002" to="-1001" fromLane="0" toLane="0" via=":109_5_0" dir="s" state="M"/>
+    <connection from="-1002" to="-1001" fromLane="1" toLane="1" via=":109_5_1" dir="s" state="M"/>
+    <connection from="-1002" to="-2004#0" fromLane="1" toLane="0" via=":109_7_0" dir="r" state="m"/>
+    <connection from="-1002" to="1002" fromLane="1" toLane="1" via=":109_8_0" dir="T" state="m"/>
+    <connection from="-1003" to="3001" fromLane="0" toLane="0" via=":202_3_0" dir="l" state="M"/>
+    <connection from="-1003" to="-1002" fromLane="0" toLane="0" via=":202_4_0" dir="s" state="M"/>
+    <connection from="-1003" to="-1002" fromLane="1" toLane="1" via=":202_4_1" dir="s" state="M"/>
+    <connection from="-1004" to="-1101" fromLane="0" toLane="0" via=":203_4_0" tl="203" linkIndex="4" dir="l" state="O"/>
+    <connection from="-1004" to="-1003" fromLane="0" toLane="0" via=":203_5_0" tl="203" linkIndex="5" dir="s" state="O"/>
+    <connection from="-1004" to="-1003" fromLane="1" toLane="1" via=":203_5_1" tl="203" linkIndex="6" dir="s" state="O"/>
+    <connection from="-1004" to="1102#0" fromLane="1" toLane="0" via=":203_7_0" tl="203" linkIndex="7" dir="r" state="o"/>
+    <connection from="-1004" to="1004" fromLane="1" toLane="1" via=":203_8_0" tl="203" linkIndex="8" dir="T" state="o"/>
+    <connection from="-1005" to="-2002#0" fromLane="0" toLane="0" via=":104_4_0" dir="l" state="M"/>
+    <connection from="-1005" to="-1004" fromLane="0" toLane="0" via=":104_5_0" dir="s" state="M"/>
+    <connection from="-1005" to="-1004" fromLane="1" toLane="1" via=":104_5_1" dir="s" state="M"/>
+    <connection from="-1005" to="2002#1" fromLane="1" toLane="0" via=":104_7_0" dir="r" state="m"/>
+    <connection from="-1005" to="1005" fromLane="1" toLane="1" via=":104_8_0" dir="T" state="m"/>
+    <connection from="-1101" to="2001#1" fromLane="0" toLane="0" via=":102_3_0" dir="l" state="M"/>
+    <connection from="-1101" to="-2001#0" fromLane="0" toLane="0" via=":102_4_0" dir="r" state="M"/>
+    <connection from="-1101" to="1101" fromLane="0" toLane="0" via=":102_5_0" dir="T" state="m"/>
+    <connection from="-1102#0" to="1004" fromLane="0" toLane="0" via=":203_9_0" tl="203" linkIndex="9" dir="l" state="o"/>
+    <connection from="-1102#0" to="-1101" fromLane="0" toLane="0" via=":203_10_0" tl="203" linkIndex="10" dir="s" state="o"/>
+    <connection from="-1102#0" to="-1003" fromLane="0" toLane="1" via=":203_11_0" tl="203" linkIndex="11" dir="r" state="o"/>
+    <connection from="-1102#0" to="1102#0" fromLane="0" toLane="0" via=":203_12_0" tl="203" linkIndex="12" dir="T" state="o"/>
+    <connection from="-1102#1" to="-1102#0" fromLane="0" toLane="0" via=":403_2_0" dir="s" state="M"/>
+    <connection from="-1102#1" to="1102#1" fromLane="0" toLane="0" via=":403_3_0" dir="T" state="m"/>
+    <connection from="-2001#0" to="-2004#1" fromLane="0" toLane="0" via=":101_0_0" dir="r" state="M"/>
+    <connection from="-2001#1" to="-2001#0" fromLane="0" toLane="0" via=":102_0_0" dir="s" state="m"/>
+    <connection from="-2001#1" to="1101" fromLane="0" toLane="0" via=":102_1_0" dir="r" state="m"/>
+    <connection from="-2001#1" to="2001#1" fromLane="0" toLane="0" via=":102_2_0" dir="T" state="m"/>
+    <connection from="-2002#0" to="-2001#1" fromLane="0" toLane="0" via=":103_0_0" dir="r" state="M"/>
+    <connection from="-2002#1" to="1005" fromLane="0" toLane="0" via=":104_9_0" dir="l" state="m"/>
+    <connection from="-2002#1" to="-2002#0" fromLane="0" toLane="0" via=":104_10_0" dir="s" state="m"/>
+    <connection from="-2002#1" to="-1004" fromLane="0" toLane="1" via=":104_11_0" dir="r" state="m"/>
+    <connection from="-2002#1" to="2002#1" fromLane="0" toLane="0" via=":104_12_0" dir="T" state="m"/>
+    <connection from="-2003#0" to="-2002#1" fromLane="0" toLane="0" via=":105_1_0" dir="r" state="M"/>
+    <connection from="-2003#1" to="-2003#0" fromLane="0" toLane="0" via=":106_6_0" dir="s" state="m"/>
+    <connection from="-2003#1" to="-1102#1" fromLane="0" toLane="0" via=":106_7_0" dir="r" state="m"/>
+    <connection from="-2003#1" to="2003#1" fromLane="0" toLane="0" via=":106_8_0" dir="T" state="m"/>
+    <connection from="-2003#2" to="-2003#1" fromLane="0" toLane="0" via=":107_3_0" dir="s" state="M"/>
+    <connection from="-2003#2" to="4001" fromLane="0" toLane="0" via=":107_4_0" dir="r" state="m"/>
+    <connection from="-2003#2" to="2003#2" fromLane="0" toLane="0" via=":107_5_0" dir="T" state="m"/>
+    <connection from="-2004#0" to="-2003#2" fromLane="0" toLane="0" via=":108_0_0" dir="r" state="M"/>
+    <connection from="-2004#1" to="-1001" fromLane="0" toLane="0" via=":109_0_0" dir="l" state="m"/>
+    <connection from="-2004#1" to="-2004#0" fromLane="0" toLane="0" via=":109_1_0" dir="s" state="m"/>
+    <connection from="-2004#1" to="1002" fromLane="0" toLane="1" via=":109_2_0" dir="r" state="m"/>
+    <connection from="-2004#1" to="2004#1" fromLane="0" toLane="0" via=":109_3_0" dir="T" state="m"/>
+    <connection from="-3001" to="-1002" fromLane="0" toLane="0" via=":202_0_0" dir="l" state="m"/>
+    <connection from="-3001" to="1003" fromLane="0" toLane="1" via=":202_1_0" dir="r" state="m"/>
+    <connection from="-3001" to="3001" fromLane="0" toLane="0" via=":202_2_0" dir="T" state="m"/>
+    <connection from="1001" to="-2004#0" fromLane="0" toLane="0" via=":109_13_0" dir="l" state="M"/>
+    <connection from="1001" to="1002" fromLane="0" toLane="0" via=":109_14_0" dir="s" state="M"/>
+    <connection from="1001" to="1002" fromLane="1" toLane="1" via=":109_14_1" dir="s" state="M"/>
+    <connection from="1001" to="2004#1" fromLane="1" toLane="0" via=":109_16_0" dir="r" state="m"/>
+    <connection from="1001" to="-1001" fromLane="1" toLane="1" via=":109_17_0" dir="T" state="m"/>
+    <connection from="1002" to="1003" fromLane="0" toLane="0" via=":202_6_0" dir="s" state="M"/>
+    <connection from="1002" to="1003" fromLane="1" toLane="1" via=":202_6_1" dir="s" state="M"/>
+    <connection from="1002" to="3001" fromLane="1" toLane="0" via=":202_8_0" dir="r" state="m"/>
+    <connection from="1003" to="1102#0" fromLane="0" toLane="0" via=":203_13_0" tl="203" linkIndex="13" dir="l" state="O"/>
+    <connection from="1003" to="1004" fromLane="0" toLane="0" via=":203_14_0" tl="203" linkIndex="14" dir="s" state="O"/>
+    <connection from="1003" to="1004" fromLane="1" toLane="1" via=":203_14_1" tl="203" linkIndex="15" dir="s" state="O"/>
+    <connection from="1003" to="-1101" fromLane="1" toLane="0" via=":203_16_0" tl="203" linkIndex="16" dir="r" state="o"/>
+    <connection from="1003" to="-1003" fromLane="1" toLane="1" via=":203_17_0" tl="203" linkIndex="17" dir="T" state="o"/>
+    <connection from="1004" to="2002#1" fromLane="0" toLane="0" via=":104_13_0" dir="l" state="M"/>
+    <connection from="1004" to="1005" fromLane="0" toLane="0" via=":104_14_0" dir="s" state="M"/>
+    <connection from="1004" to="1005" fromLane="1" toLane="1" via=":104_14_1" dir="s" state="M"/>
+    <connection from="1004" to="-2002#0" fromLane="1" toLane="0" via=":104_16_0" dir="r" state="m"/>
+    <connection from="1004" to="-1004" fromLane="1" toLane="1" via=":104_17_0" dir="T" state="m"/>
+    <connection from="1005" to="-1005" fromLane="1" toLane="1" via=":204_0_0" dir="T" state="M"/>
+    <connection from="1101" to="-1003" fromLane="0" toLane="0" via=":203_0_0" tl="203" linkIndex="0" dir="l" state="o"/>
+    <connection from="1101" to="1102#0" fromLane="0" toLane="0" via=":203_1_0" tl="203" linkIndex="1" dir="s" state="o"/>
+    <connection from="1101" to="1004" fromLane="0" toLane="1" via=":203_2_0" tl="203" linkIndex="2" dir="r" state="o"/>
+    <connection from="1101" to="-1101" fromLane="0" toLane="0" via=":203_3_0" tl="203" linkIndex="3" dir="T" state="o"/>
+    <connection from="1102#0" to="1102#1" fromLane="0" toLane="0" via=":403_0_0" dir="s" state="M"/>
+    <connection from="1102#0" to="-1102#0" fromLane="0" toLane="0" via=":403_1_0" dir="T" state="m"/>
+    <connection from="1102#1" to="2003#1" fromLane="0" toLane="0" via=":106_0_0" dir="l" state="M"/>
+    <connection from="1102#1" to="-2003#0" fromLane="0" toLane="0" via=":106_1_0" dir="r" state="M"/>
+    <connection from="1102#1" to="-1102#1" fromLane="0" toLane="0" via=":106_2_0" dir="T" state="m"/>
+    <connection from="2001#0" to="1101" fromLane="0" toLane="0" via=":102_6_0" dir="l" state="M"/>
+    <connection from="2001#0" to="2001#1" fromLane="0" toLane="0" via=":102_7_0" dir="s" state="m"/>
+    <connection from="2001#0" to="-2001#0" fromLane="0" toLane="0" via=":102_8_0" dir="T" state="m"/>
+    <connection from="2001#1" to="2002#0" fromLane="0" toLane="0" via=":103_1_0" dir="l" state="M"/>
+    <connection from="2002#0" to="-1004" fromLane="0" toLane="0" via=":104_0_0" dir="l" state="m"/>
+    <connection from="2002#0" to="2002#1" fromLane="0" toLane="0" via=":104_1_0" dir="s" state="m"/>
+    <connection from="2002#0" to="1005" fromLane="0" toLane="1" via=":104_2_0" dir="r" state="m"/>
+    <connection from="2002#0" to="-2002#0" fromLane="0" toLane="0" via=":104_3_0" dir="T" state="m"/>
+    <connection from="2002#1" to="2003#0" fromLane="0" toLane="0" via=":105_0_0" dir="l" state="M"/>
+    <connection from="2003#0" to="-1102#1" fromLane="0" toLane="0" via=":106_3_0" dir="l" state="M"/>
+    <connection from="2003#0" to="2003#1" fromLane="0" toLane="0" via=":106_4_0" dir="s" state="m"/>
+    <connection from="2003#0" to="-2003#0" fromLane="0" toLane="0" via=":106_5_0" dir="T" state="m"/>
+    <connection from="2003#1" to="4001" fromLane="0" toLane="0" via=":107_0_0" dir="l" state="M"/>
+    <connection from="2003#1" to="2003#2" fromLane="0" toLane="0" via=":107_1_0" dir="s" state="M"/>
+    <connection from="2003#1" to="-2003#1" fromLane="0" toLane="0" via=":107_2_0" dir="T" state="m"/>
+    <connection from="2003#2" to="2004#0" fromLane="0" toLane="0" via=":108_1_0" dir="l" state="M"/>
+    <connection from="2004#0" to="1002" fromLane="0" toLane="0" via=":109_9_0" dir="l" state="m"/>
+    <connection from="2004#0" to="2004#1" fromLane="0" toLane="0" via=":109_10_0" dir="s" state="m"/>
+    <connection from="2004#0" to="-1001" fromLane="0" toLane="1" via=":109_11_0" dir="r" state="m"/>
+    <connection from="2004#0" to="-2004#0" fromLane="0" toLane="0" via=":109_12_0" dir="T" state="m"/>
+    <connection from="2004#1" to="2001#0" fromLane="0" toLane="0" via=":101_1_0" dir="l" state="M"/>
+    <connection from="3001" to="-3001" fromLane="0" toLane="0" via=":301_0_0" dir="T" state="M"/>
+    <connection from="4001" to="1102#1" fromLane="0" toLane="0" via=":403_4_0" dir="l" state="m"/>
+    <connection from="4001" to="-1102#0" fromLane="0" toLane="0" via=":403_5_0" dir="r" state="m"/>
+
+    <connection from=":101_0" to="-2004#1" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":101_1" to="2001#0" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":102_0" to="-2001#0" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":102_1" to="1101" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":102_2" to="2001#1" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":102_3" to="2001#1" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":102_4" to="-2001#0" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":102_5" to="1101" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":102_6" to="1101" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":102_7" to="2001#1" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":102_8" to="-2001#0" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":103_0" to="-2001#1" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":103_1" to="2002#0" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":104_0" to="-1004" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":104_1" to="2002#1" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":104_2" to="1005" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":104_3" to="-2002#0" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":104_4" to="-2002#0" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":104_5" to="-1004" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":104_5" to="-1004" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":104_7" to="2002#1" fromLane="0" toLane="0" via=":104_18_0" dir="r" state="m"/>
+    <connection from=":104_18" to="2002#1" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":104_8" to="1005" fromLane="0" toLane="1" via=":104_19_0" dir="T" state="m"/>
+    <connection from=":104_19" to="1005" fromLane="0" toLane="1" dir="T" state="M"/>
+    <connection from=":104_9" to="1005" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":104_10" to="-2002#0" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":104_11" to="-1004" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":104_12" to="2002#1" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":104_13" to="2002#1" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":104_14" to="1005" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":104_14" to="1005" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":104_16" to="-2002#0" fromLane="0" toLane="0" via=":104_20_0" dir="r" state="m"/>
+    <connection from=":104_20" to="-2002#0" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":104_17" to="-1004" fromLane="0" toLane="1" via=":104_21_0" dir="T" state="m"/>
+    <connection from=":104_21" to="-1004" fromLane="0" toLane="1" dir="T" state="M"/>
+    <connection from=":105_0" to="2003#0" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":105_1" to="-2002#1" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":106_0" to="2003#1" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":106_1" to="-2003#0" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":106_2" to="-1102#1" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":106_3" to="-1102#1" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":106_4" to="2003#1" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":106_5" to="-2003#0" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":106_6" to="-2003#0" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":106_7" to="-1102#1" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":106_8" to="2003#1" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":107_0" to="4001" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":107_1" to="2003#2" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":107_2" to="-2003#1" fromLane="0" toLane="0" via=":107_6_0" dir="T" state="m"/>
+    <connection from=":107_6" to="-2003#1" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":107_3" to="-2003#1" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":107_4" to="4001" fromLane="0" toLane="0" via=":107_7_0" dir="r" state="m"/>
+    <connection from=":107_7" to="4001" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":107_5" to="2003#2" fromLane="0" toLane="0" via=":107_8_0" dir="T" state="m"/>
+    <connection from=":107_8" to="2003#2" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":108_0" to="-2003#2" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":108_1" to="2004#0" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":109_0" to="-1001" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":109_1" to="-2004#0" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":109_2" to="1002" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":109_3" to="2004#1" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":109_4" to="2004#1" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":109_5" to="-1001" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":109_5" to="-1001" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":109_7" to="-2004#0" fromLane="0" toLane="0" via=":109_18_0" dir="r" state="m"/>
+    <connection from=":109_18" to="-2004#0" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":109_8" to="1002" fromLane="0" toLane="1" via=":109_19_0" dir="T" state="m"/>
+    <connection from=":109_19" to="1002" fromLane="0" toLane="1" dir="T" state="M"/>
+    <connection from=":109_9" to="1002" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":109_10" to="2004#1" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":109_11" to="-1001" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":109_12" to="-2004#0" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":109_13" to="-2004#0" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":109_14" to="1002" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":109_14" to="1002" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":109_16" to="2004#1" fromLane="0" toLane="0" via=":109_20_0" dir="r" state="m"/>
+    <connection from=":109_20" to="2004#1" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":109_17" to="-1001" fromLane="0" toLane="1" via=":109_21_0" dir="T" state="m"/>
+    <connection from=":109_21" to="-1001" fromLane="0" toLane="1" dir="T" state="M"/>
+    <connection from=":201_0" to="1001" fromLane="0" toLane="1" dir="T" state="M"/>
+    <connection from=":202_0" to="-1002" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":202_1" to="1003" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":202_2" to="3001" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":202_3" to="3001" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":202_4" to="-1002" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":202_4" to="-1002" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":202_6" to="1003" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":202_6" to="1003" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":202_8" to="3001" fromLane="0" toLane="0" via=":202_9_0" dir="r" state="m"/>
+    <connection from=":202_9" to="3001" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":203_0" to="-1003" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":203_1" to="1102#0" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":203_2" to="1004" fromLane="0" toLane="1" via=":203_18_0" dir="r" state="m"/>
+    <connection from=":203_18" to="1004" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":203_3" to="-1101" fromLane="0" toLane="0" via=":203_19_0" dir="T" state="m"/>
+    <connection from=":203_19" to="-1101" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":203_4" to="-1101" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":203_5" to="-1003" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":203_5" to="-1003" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":203_7" to="1102#0" fromLane="0" toLane="0" via=":203_20_0" dir="r" state="m"/>
+    <connection from=":203_20" to="1102#0" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":203_8" to="1004" fromLane="0" toLane="1" via=":203_21_0" dir="T" state="m"/>
+    <connection from=":203_21" to="1004" fromLane="0" toLane="1" dir="T" state="M"/>
+    <connection from=":203_9" to="1004" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":203_10" to="-1101" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":203_11" to="-1003" fromLane="0" toLane="1" via=":203_22_0" dir="r" state="m"/>
+    <connection from=":203_22" to="-1003" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":203_12" to="1102#0" fromLane="0" toLane="0" via=":203_23_0" dir="T" state="m"/>
+    <connection from=":203_23" to="1102#0" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":203_13" to="1102#0" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":203_14" to="1004" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":203_14" to="1004" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":203_16" to="-1101" fromLane="0" toLane="0" via=":203_24_0" dir="r" state="m"/>
+    <connection from=":203_24" to="-1101" fromLane="0" toLane="0" dir="r" state="M"/>
+    <connection from=":203_17" to="-1003" fromLane="0" toLane="1" via=":203_25_0" dir="T" state="m"/>
+    <connection from=":203_25" to="-1003" fromLane="0" toLane="1" dir="T" state="M"/>
+    <connection from=":204_0" to="-1005" fromLane="0" toLane="1" dir="T" state="M"/>
+    <connection from=":301_0" to="-3001" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":403_0" to="1102#1" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":403_1" to="-1102#0" fromLane="0" toLane="0" via=":403_6_0" dir="T" state="m"/>
+    <connection from=":403_6" to="-1102#0" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":403_2" to="-1102#0" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":403_3" to="1102#1" fromLane="0" toLane="0" via=":403_7_0" dir="T" state="m"/>
+    <connection from=":403_7" to="1102#1" fromLane="0" toLane="0" dir="T" state="M"/>
+    <connection from=":403_4" to="1102#1" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":403_5" to="-1102#0" fromLane="0" toLane="0" dir="r" state="M"/>
+
+</net>

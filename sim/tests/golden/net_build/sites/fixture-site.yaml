@@ -1,0 +1,9 @@
+# Synthetic site for M3's golden test (design §6). Not a real place.
+site: fixture-site
+region: fixture
+gates:
+  - id: west.a1
+    gate: west
+    osm_ways: ["1001", "1002"] # Fixture Road A, eastbound, ending at the site's gate node
+    direction: forward
+    detector_length_m: 200 # longer than way 1002, so the lane sequence spans two edges

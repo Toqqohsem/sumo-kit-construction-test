@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="simkit make_net_fixtures.py (synthetic)">
+  <bounds minlat="3.095" minlon="101.690" maxlat="3.115" maxlon="101.725"/>
+  <node id="101" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1020000" lon="101.7020000"/>
+  <node id="102" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1020000" lon="101.7050000"/>
+  <node id="103" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1020000" lon="101.7080000"/>
+  <node id="104" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1050000" lon="101.7080000"/>
+  <node id="105" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1080000" lon="101.7080000"/>
+  <node id="106" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1080000" lon="101.7050000"/>
+  <node id="107" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1080000" lon="101.7030000"/>
+  <node id="108" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1080000" lon="101.7020000"/>
+  <node id="109" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1050000" lon="101.7020000"/>
+  <node id="201" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1050000" lon="101.6950000"/>
+  <node id="202" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1050000" lon="101.7035000"/>
+  <node id="203" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1050000" lon="101.7050000">
+    <tag k="highway" v="traffic_signals"/>
+  </node>
+  <node id="204" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1050000" lon="101.7150000"/>
+  <node id="205" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1050000" lon="101.7200000"/>
+  <node id="301" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1035000" lon="101.7035000"/>
+  <node id="402" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1060000" lon="101.7030000"/>
+  <node id="403" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1060000" lon="101.7050000"/>
+  <node id="601" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1035000" lon="101.7065000"/>
+  <node id="900001" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1000000" lon="101.7000000"/>
+  <node id="900002" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1000000" lon="101.7100000"/>
+  <node id="900003" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1100000" lon="101.7100000"/>
+  <node id="900004" version="1" timestamp="2026-12-01T00:00:00Z" lat="3.1100000" lon="101.7000000"/>
+  <way id="1001" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="201"/>
+    <nd ref="109"/>
+    <tag k="highway" v="primary"/>
+    <tag k="lanes" v="4"/>
+    <tag k="maxspeed" v="60"/>
+    <tag k="name" v="Fixture Road A"/>
+  </way>
+  <way id="1002" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="109"/>
+    <nd ref="202"/>
+    <tag k="highway" v="primary"/>
+    <tag k="lanes" v="4"/>
+    <tag k="maxspeed" v="60"/>
+    <tag k="name" v="Fixture Road A"/>
+  </way>
+  <way id="1003" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="202"/>
+    <nd ref="203"/>
+    <tag k="highway" v="primary"/>
+    <tag k="lanes" v="4"/>
+    <tag k="maxspeed" v="60"/>
+    <tag k="name" v="Fixture Road A"/>
+  </way>
+  <way id="1004" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="203"/>
+    <nd ref="104"/>
+    <tag k="highway" v="primary"/>
+    <tag k="lanes" v="4"/>
+    <tag k="maxspeed" v="60"/>
+    <tag k="name" v="Fixture Road A"/>
+  </way>
+  <way id="1005" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="104"/>
+    <nd ref="204"/>
+    <tag k="highway" v="primary"/>
+    <tag k="lanes" v="4"/>
+    <tag k="maxspeed" v="60"/>
+    <tag k="name" v="Fixture Road A"/>
+  </way>
+  <way id="1006" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="204"/>
+    <nd ref="205"/>
+    <tag k="highway" v="primary"/>
+    <tag k="lanes" v="4"/>
+    <tag k="maxspeed" v="60"/>
+    <tag k="name" v="Fixture Road A"/>
+  </way>
+  <way id="1101" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="102"/>
+    <nd ref="203"/>
+    <tag k="highway" v="secondary"/>
+    <tag k="lanes" v="2"/>
+    <tag k="name" v="Fixture Road B"/>
+  </way>
+  <way id="1102" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="203"/>
+    <nd ref="403"/>
+    <nd ref="106"/>
+    <tag k="highway" v="secondary"/>
+    <tag k="lanes" v="2"/>
+    <tag k="name" v="Fixture Road B"/>
+  </way>
+  <way id="2001" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="101"/>
+    <nd ref="102"/>
+    <nd ref="103"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="lanes" v="2"/>
+    <tag k="name" v="Fixture Ring South"/>
+  </way>
+  <way id="2002" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="103"/>
+    <nd ref="104"/>
+    <nd ref="105"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="lanes" v="2"/>
+    <tag k="name" v="Fixture Ring East"/>
+  </way>
+  <way id="2003" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="105"/>
+    <nd ref="106"/>
+    <nd ref="107"/>
+    <nd ref="108"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="lanes" v="2"/>
+    <tag k="name" v="Fixture Ring North"/>
+  </way>
+  <way id="2004" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="108"/>
+    <nd ref="109"/>
+    <nd ref="101"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="lanes" v="2"/>
+    <tag k="name" v="Fixture Ring West"/>
+  </way>
+  <way id="3001" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="202"/>
+    <nd ref="301"/>
+    <tag k="highway" v="service"/>
+    <tag k="name" v="Fixture Site Access"/>
+  </way>
+  <way id="4001" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="107"/>
+    <nd ref="402"/>
+    <nd ref="403"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Fixture Lane"/>
+    <tag k="oneway" v="yes"/>
+  </way>
+  <way id="6001" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="102"/>
+    <nd ref="601"/>
+    <tag k="highway" v="secondary"/>
+    <tag k="lanes" v="2"/>
+    <tag k="name" v="Fixture Spur"/>
+  </way>
+  <way id="9001" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="900001"/>
+    <nd ref="900002"/>
+    <nd ref="900003"/>
+    <nd ref="900004"/>
+    <nd ref="900001"/>
+    <tag k="admin_level" v="6"/>
+    <tag k="boundary" v="administrative"/>
+  </way>
+  <relation id="90001" version="1" timestamp="2026-12-01T00:00:00Z">
+    <member type="way" ref="9001" role="outer"/>
+    <tag k="admin_level" v="6"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="name" v="Fixture District"/>
+    <tag k="type" v="boundary"/>
+  </relation>
+</osm>

@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "GateSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "gate": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Gate",
+          "type": "string"
+        },
+        "osm_ways": {
+          "items": {
+            "pattern": "^[1-9][0-9]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Osm Ways",
+          "type": "array"
+        },
+        "direction": {
+          "enum": [
+            "forward",
+            "backward"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "detector_length_m": {
+          "exclusiveMinimum": 0,
+          "title": "Detector Length M",
+          "type": "number"
+        },
+        "lane_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lane Index"
+        },
+        "end_node": {
+          "anyOf": [
+            {
+              "pattern": "^[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Node"
+        }
+      },
+      "required": [
+        "id",
+        "gate",
+        "osm_ways",
+        "direction",
+        "detector_length_m"
+      ],
+      "title": "GateSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "site": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Site",
+      "type": "string"
+    },
+    "region": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Region",
+      "type": "string"
+    },
+    "gates": {
+      "items": {
+        "$ref": "#/$defs/GateSpec"
+      },
+      "minItems": 1,
+      "title": "Gates",
+      "type": "array"
+    }
+  },
+  "required": [
+    "site",
+    "region",
+    "gates"
+  ],
+  "title": "SiteSpec",
+  "type": "object"
+}

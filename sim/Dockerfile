@@ -11,9 +11,12 @@ ENV TZ=UTC \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PYTEST_ADDOPTS="-p no:cacheprovider"
 
-# Shared libraries the SUMO wheel links from the system (found with ldd in task 1).
+# Shared libraries the SUMO wheel links from the system (found with ldd in task 1), and osmium-tool for the
+# network build (M3 design §2). Not pinned to Debian versions (M2 docs/50, deviation 1); each network build
+# records the osmium version it used in build.json.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libx11-6 libxext6 libxrender1 libgl1 libatomic1 libexpat1 \
+      osmium-tool \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/simkit
