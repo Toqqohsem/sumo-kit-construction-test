@@ -30,7 +30,7 @@ simkit = "simkit.cli:main"
 include = ["simkit*"]
 
 [tool.setuptools.package-data]
-simkit = ["run-config.yaml", "net/netconvert.osm.cfg", "net/attribution.txt"]
+simkit = ["run-config.yaml", "net/netconvert.osm.cfg", "net/attribution.txt", "scenario/data/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
