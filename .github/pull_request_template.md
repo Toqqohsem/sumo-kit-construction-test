@@ -4,6 +4,10 @@
 ## Type
 - [ ] Spec (stages 30 and 40): only `.kiro/specs/<module>/`
 - [ ] Build (stages 50 and 60)
+- [ ] Kiro worker task: only `kiro-runs/<issue-number>/` and `docs/60-evidence/kiro-<issue-number>.md`
+
+## Pre-PR review
+<!-- Spec and build PRs: what the Claude reviewers and checks covered, what they found, and what was fixed. Kiro worker task PRs: leave empty; Claude Code reviews them in a PR comment. -->
 
 ## SUMO options added, removed or changed
 <!-- One line each, or "none". -->
