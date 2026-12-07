@@ -17,7 +17,7 @@
 #    its MD5), a key that holds other bytes stops the script, and every put is conditional (--if-none-match '*').
 # 8. Uploads manifest.json last, so a half-uploaded version has no manifest.
 # Usage: AWS_REGION=<stage region> sim/tools/upload_population.sh <stage> <store> <region> <version> <manifest-sha256>
-# Needs bash, the AWS CLI v2, and sha256sum and md5sum (or shasum and openssl).
+# Needs bash (3.2 or later), the AWS CLI v2, and sha256sum and md5sum (or shasum and openssl).
 set -euo pipefail
 usage="usage: upload_population.sh <stage> <store> <region> <version> <manifest-sha256>"
 stage="${1:?$usage}"
@@ -57,14 +57,18 @@ done < <(sed -n '/^  "sha256": {$/,/^  }/p' "$dir/manifest.json" \
          | sed -n 's/^    "\([^"]*\)": "\([0-9a-f]\{64\}\)",\{0,1\}$/\1 \2/p')
 [ "${#expected[@]}" -ge 2 ] || die "the manifest's sha256 object lists no files"
 
-# --- 4. nothing else in the folder
+# --- 4. nothing else in the folder: only regular files and folders, exactly the listed files
 cd "$dir"
-mapfile -t files < <(find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+odd="$(find . ! -type f ! -type d -print | head -n 1)"
+[ -z "$odd" ] || die "${odd#./} is not a regular file (a symlink or a special file); a bundle holds plain files only"
+files=()
+while IFS= read -r rel; do files+=("$rel"); done < <(find . -type f | sed 's|^\./||' | LC_ALL=C sort)
 for rel in "${files[@]}"; do
   known=no
   for e in "${expected[@]}"; do [ "$rel" = "$e" ] && known=yes; done
   [ "$known" = yes ] || die "$rel is in the bundle folder but the manifest does not list it"
 done
+[ "${#files[@]}" -eq "${#expected[@]}" ] || die "the folder holds ${#files[@]} files, the manifest lists ${#expected[@]}"
 
 # --- 5. the bucket
 bucket="$(aws cloudformation describe-stacks --stack-name "sumo-sim-${stage}-data" \

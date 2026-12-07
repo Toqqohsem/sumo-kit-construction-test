@@ -10,6 +10,7 @@ Host-only, POSIX: run it in CI's Ubuntu job or with `bash sim/tools/host_checks.
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -45,9 +46,15 @@ case "$1 $2" in
       same) printf '"%s"\n' "$(md5sum "$STUB_STORE/$key" | cut -d' ' -f1)"; exit 0 ;;
       other) echo '"ffffffffffffffffffffffffffffffff"'; exit 0 ;;
       403) echo "An error occurred (403) when calling the HeadObject operation: Forbidden" >&2; exit 254 ;;
+      neterr) echo "Could not connect to the endpoint URL: \"https://s3.ap-southeast-5.amazonaws.com/\"" >&2
+              exit 255 ;;
       *) echo "An error occurred (404) when calling the HeadObject operation: Not Found" >&2; exit 254 ;;
     esac ;;
-  "s3api put-object") exit 0 ;;
+  "s3api put-object")
+    if [ "${STUB_PUT:-ok}" = 412 ]; then
+      echo "An error occurred (PreconditionFailed) when calling the PutObject operation: (412)" >&2; exit 254
+    fi
+    exit 0 ;;
 esac
 echo "stub aws: unexpected call: $*" >&2
 exit 99
@@ -72,7 +79,7 @@ def store(tmp_path, built):
     return root, root / PREFIX
 
 
-def run(tmp_path, store_root, manifest_sha, version=VERSION, manifest_head="404", data_head="404"):
+def run(tmp_path, store_root, manifest_sha, version=VERSION, manifest_head="404", data_head="404", put="ok"):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     stub = bin_dir / "aws"
@@ -84,7 +91,7 @@ def run(tmp_path, store_root, manifest_sha, version=VERSION, manifest_head="404"
     empty.write_text("", encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")}
     env.update(PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", STUB_LOG=str(log), STUB_MANIFEST_HEAD=manifest_head,
-               STUB_DATA_HEAD=data_head, STUB_STORE=str(store_root), AWS_CONFIG_FILE=str(empty),
+               STUB_DATA_HEAD=data_head, STUB_PUT=put, STUB_STORE=str(store_root), AWS_CONFIG_FILE=str(empty),
                AWS_SHARED_CREDENTIALS_FILE=str(empty), AWS_EC2_METADATA_DISABLED="true", HOME=str(tmp_path))
     which = subprocess.run(["bash", "-c", "command -v aws"], capture_output=True, text=True, env=env)
     assert which.stdout.strip() == str(stub), f"aws resolves to {which.stdout.strip()!r}, not the stub"
@@ -164,11 +171,60 @@ def test_a_bundle_that_is_not_intact_stops_before_any_aws_call(tmp_path, store, 
 
 def test_only_the_top_level_sha256_object_is_read(tmp_path, store):
     root, d = store
-    man = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
-    assert man["polygons"]["sha256"] and man["row_hashes"]  # nested hashes the script must ignore
+    text = (d / "manifest.json").read_text(encoding="utf-8")
+    # The trap: row_hashes and polygons hold lines in exactly the form of a file entry. Read as files, they would
+    # name files that do not exist ("households", "sha256"), and the script would refuse.
+    assert re.search(r'^    "households": "[0-9a-f]{64}",?$', text, re.M)
+    assert re.search(r'^    "sha256": "[0-9a-f]{64}",?$', text, re.M)
     out, calls = run(tmp_path, root, _sha(d / "manifest.json"))
     assert out.returncode == 0, out.stderr
-    assert not any(k.endswith(("/sha256", "/persons", "/households")) for k in puts(calls))
+    assert sorted(puts(calls)) == sorted(f"{PREFIX}/{r}" for r in [*listed(d), "manifest.json"])
+
+
+def _repin(d: Path, change) -> str:
+    """Change the manifest as the build would write it (sorted keys, indent 2) and return its new SHA-256."""
+    man = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+    change(man)
+    (d / "manifest.json").write_text(json.dumps(man, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    return _sha(d / "manifest.json")
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    (lambda m: m.update(region="elsewhere"), "the manifest names another region"),
+    (lambda m: m.update(version="syn-2024-v2"), "the manifest names another version"),
+    (lambda m: m["sha256"].update({"../escape.txt": "0" * 64}), "is not a plain relative path"),
+    (lambda m: m["sha256"].update({"/etc/passwd": "0" * 64}), "is not a plain relative path"),
+    (lambda m: m.update(sha256={}), "lists no files"),
+])
+def test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call(tmp_path, store, change, message):
+    root, d = store
+    out, calls = run(tmp_path, root, _repin(d, change))
+    assert out.returncode != 0 and message in out.stderr, out.stderr
+    assert calls == []
+
+
+def test_a_symlink_in_the_bundle_stops_before_any_aws_call(tmp_path, store):
+    root, d = store
+    (d / "persons.parquet").rename(tmp_path / "persons.parquet")
+    (d / "persons.parquet").symlink_to(tmp_path / "persons.parquet")  # the listed bytes, but not a plain file
+    out, calls = run(tmp_path, root, _sha(d / "manifest.json"))
+    assert out.returncode != 0 and "persons.parquet is not a regular file" in out.stderr, out.stderr
+    assert calls == []
+
+
+def test_a_network_error_is_not_taken_as_absent(tmp_path, store):
+    root, d = store
+    out, calls = run(tmp_path, root, _sha(d / "manifest.json"), manifest_head="neterr")
+    assert out.returncode != 0 and "cannot prove" in out.stderr and "Could not connect" in out.stderr
+    assert puts(calls) == []
+
+
+def test_a_refused_conditional_put_stops_before_the_manifest(tmp_path, store):
+    # A data key whose head-object is denied is put conditionally; the 412 that answers stops the script.
+    root, d = store
+    out, calls = run(tmp_path, root, _sha(d / "manifest.json"), data_head="403", put="412")
+    assert out.returncode != 0 and "PreconditionFailed" in out.stderr
+    assert len(puts(calls)) == 1 and f"{PREFIX}/manifest.json" not in puts(calls)
 
 
 def test_an_existing_version_stops_before_any_upload(tmp_path, store):

@@ -182,6 +182,32 @@ def test_band_index_agrees_with_a_plain_ray_cast(tmp_path):
     assert beta.contains(0.15, 0.02) and beta.contains(0.15, 0.07) and not beta.contains(0.15, 0.055)
 
 
+def test_band_index_at_vertices_band_edges_and_the_bounding_box():
+    # the only latitudes where a band bug could show: a vertex's, a band edge, miny and maxy
+    star = polygons._area("Star", _star())
+    minx, miny, maxx, maxy = star.bbox
+    ys = {miny, maxy} | {miny + k * star.band_height for k in range(len(star.bands) + 1)}
+    ys |= {y for ring in star.rings for _, y in ring[::7]}
+    xs = [minx + (maxx - minx) * i / 40 for i in range(41)] + [x for ring in star.rings for x, _ in ring[::97]]
+    for y in sorted(ys):
+        for x in xs:
+            assert star.contains(x, y) == star.contains_plain(x, y), (x, y)
+
+
+def test_the_polygons_file_needs_its_extract_hash(tmp_path):
+    names = ["Alpha Vale", "Beta Ridge"]
+    for value in (None, "", "abc", "F" * 64):
+        data = popfix.polygons()
+        if value is None:
+            del data["extract_sha256"]
+        else:
+            data["extract_sha256"] = value
+        f = tmp_path / "p.geojson"
+        f.write_text(json.dumps(data), encoding="utf-8")
+        with pytest.raises(InvalidInput, match="extract_sha256"):
+            polygons.load(f, sha256_file(f), names)
+
+
 def test_every_home_lies_inside_its_district(tmp_path):
     settings, imp, areas = _region(tmp_path)
     for d in settings.districts_by_code():

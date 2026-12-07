@@ -81,8 +81,8 @@ def build(settings: Settings, substitutions: dict, polygons: dict, model: TripMo
                                   "method": "iterative proportional fitting of the state's sex x status counts to "
                                             "the district's status shares and the generated 15-64 persons by sex; "
                                             "rounded by largest remainder; assigned at random within each sex (D9)",
-                                  "assumption": "D9, D15: no age dependence within 15-64; not_working_age outside "
-                                                "15-64"},
+                                  "assumption": "D9, D15: does not depend on the household, nor on age within "
+                                                "15-64; not_working_age outside 15-64"},
         "persons.sector": {**_attr(s, "sector", substitutions),
                            "method": "drawn for each employed person from the national mix for their sex (D10)",
                            "assumption": "D10: independent of occupation; national, not regional (OQ-18)"},

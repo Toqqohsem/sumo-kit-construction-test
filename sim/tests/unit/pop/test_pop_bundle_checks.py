@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 from simkit.cli import main
-from simkit.errors import InvalidInput
+from simkit.errors import InvalidInput, PopulationChecksFailed, StoreWriteFailed
 from simkit.outputs.rowhash import row_hash
 from simkit.pop import bundle, checks, config, households, lineage, rowhash, sources
 from simkit.pop.cli import build
@@ -120,7 +120,8 @@ def test_version_names():
     bundle.check_version("syn-2024-v1", "syn", 2024)
     bundle.check_version("syn-2024-v12", "syn", 2024)
     for bad in ("syn-2024-v0", "syn-2024-v01", "SYN-2024-v1", "syn-24-v1", "sy-2024-v1", "syn-2024-1", "",
-                "syn-2024-v1 ", "klv-2024-v1", "syn-2023-v1"):
+                "syn-2024-v1 ", "klv-2024-v1", "syn-2023-v1", "syn-2024-v1\n", "syn-２０２４-v1",
+                "syn-2024-v١"):
         with pytest.raises(InvalidInput):
             bundle.check_version(bad, "syn", 2024)
 
@@ -170,6 +171,10 @@ def test_a_build_writes_the_bundle_and_refuses_the_same_version(tmp_path):
     assert not re.search(r"\d{4}-\d\d-\d\dT\d\d:\d\d", text)  # no timestamps
     assert (tmp_path / "work" / "build-metrics.json").is_file()
     assert "OpenStreetMap" in (out / "ATTRIBUTION.txt").read_text(encoding="utf-8")
+    rel = [c for c in json.loads((out / "checks.json").read_text(encoding="utf-8"))["checks"]
+           if c["name"] == "relative_poverty"][0]["measured"]
+    assert rel["Beta Ridge"]["published_source"] == "hh_poverty_state"  # the state's figure (R1.6, D4)
+    assert rel["Alpha Vale"]["published_source"] == "hh_poverty_district"
     persons = pq.read_table(out / "persons.parquet")
     assert json.loads(persons.schema.field("job").metadata[b"lineage"])["source"] == "wages_occupation"
     assert pq.ParquetFile(out / "persons.parquet").num_row_groups == 2  # one per district
@@ -179,9 +184,13 @@ def test_a_build_writes_the_bundle_and_refuses_the_same_version(tmp_path):
     assert not (tmp_path / "work2").exists()  # refused at step 1, before any work
 
 
+KV_TEMPLATE = Path(__file__).resolve().parents[4] / "scenarios" / "population" / "trip-model.yaml"
+
+
+@pytest.mark.skipif(not KV_TEMPLATE.is_file(), reason="scenarios/ is not in this checkout (inside the image)")
 def test_the_template_trip_model_writes_no_trips(tmp_path):
     path = popfix.region(tmp_path / "region")
-    kv = Path(__file__).resolve().parents[4] / "scenarios" / "population" / "trip-model.yaml"
+    kv = KV_TEMPLATE
     summary = build(path, "syn-2024-v2", str(tmp_path / "store"), kv, None, environ=ENV)
     out = Path(summary["bundle"])
     man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
@@ -205,6 +214,53 @@ def test_a_failed_check_writes_no_bundle(tmp_path):
     assert not any((tmp_path / "store" / "inputs" / "population" / "synthland").glob(".syn-*"))
 
 
+def test_a_store_write_failure_exits_6_and_leaves_nothing(tmp_path, monkeypatch):
+    path = popfix.region(tmp_path / "region")
+    import simkit.pop.cli as pop_cli
+
+    def full(*a, **k):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(pop_cli.shutil, "copyfile", full)
+    with pytest.raises(StoreWriteFailed, match="No space left") as exc:
+        build(path, "syn-2024-v1", str(tmp_path / "store"), None, tmp_path / "work")
+    assert exc.value.exit_code == 6
+    folder = tmp_path / "store" / "inputs" / "population" / "synthland"
+    assert not (folder / "syn-2024-v1").exists() and list(folder.iterdir()) == []  # the staged folder is gone
+
+
+def test_the_default_work_folder_is_kept_on_failure(tmp_path):
+    path = popfix.region(tmp_path / "region", raise_total={"Alpha Vale": "5.0"})
+    with pytest.raises(PopulationChecksFailed) as exc:
+        build(path, "syn-2024-v1", str(tmp_path / "store"), None, None)
+    work = Path(re.search(r"see (\S+)/checks\.json", str(exc.value)).group(1))
+    try:
+        assert (work / "checks.json").is_file() and (work / "build-metrics.json").is_file()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def test_a_fraction_that_empties_a_district_exits_2(tmp_path):
+    path = popfix.region(tmp_path / "region", settings_changes={"sample_fraction": "0.0001"})
+    with pytest.raises(InvalidInput, match="leaves district .* with no persons"):
+        build(path, "syn-2024-v1", str(tmp_path / "store"), None, tmp_path / "work")
+
+
+def test_the_bias_threshold_fails_the_build_when_set(tmp_path, monkeypatch):
+    import simkit.pop.cli as pop_cli
+
+    shares = {"source": "hh_income", "shares": {"calm": 0.5, "average": 0.3, "assertive": 0.2}}
+    path = popfix.region(tmp_path / "region", settings_changes={"driving_style_shares": shares,
+                                                               "checks.bias_fail_threshold": 0.1})
+    monkeypatch.setattr(pop_cli, "_style_association",
+                        lambda tables: {"cramers_v": {"income_decile": 0.5, "job": 0.0, "age_band": None}})
+    with pytest.raises(PopulationChecksFailed, match="style_association"):
+        build(path, "syn-2024-v1", str(tmp_path / "store"), None, tmp_path / "work")
+    rep = json.loads((tmp_path / "work" / "checks.json").read_text(encoding="utf-8"))
+    style_check = [c for c in rep["checks"] if c["name"] == "style_association"][0]
+    assert style_check["passed"] is False and style_check["threshold"] == {"cramers_v": 0.1}
+
+
 def test_style_association_is_reported_when_shares_are_set(tmp_path):
     shares = {"source": "hh_income", "shares": {"calm": 0.5, "average": 0.3, "assertive": 0.2}}
     path = popfix.region(tmp_path / "region", settings_changes={"driving_style_shares": shares})
@@ -225,6 +281,14 @@ def test_inspect_needs_no_sources_file(tmp_path, capsys):
     out = json.loads(capsys.readouterr().out)
     assert code == 0 and out["district"] == ["Alpha Vale", "Gamma Flats", "Hulu Alpha"]
     assert out["years"] == [2019, 2024] and "lf_employed" in out["columns"]
+
+
+def test_inspect_prints_a_mismatched_table_then_exits_2(tmp_path, capsys):
+    path = popfix.region(tmp_path)
+    code = main(["pop", "inspect", "--file", str(path.parent / "sources" / "lfs_district.parquet"),
+                 "--shape", "hh_income"])
+    out = json.loads(capsys.readouterr().out)
+    assert code == 2 and "lacks columns" in out["shape_error"] and "lf_employed" in out["columns"]
 
 
 def test_check_sources(tmp_path, capsys):

@@ -18,7 +18,11 @@ from simkit.pop import AGE_BANDS, SEXES
 from simkit.pop.config import Settings, SourceEntry, SourcesFile, check_against_sources
 
 FORBIDDEN_TOKENS = {"ethnic", "ethnicity", "race", "religion", "religious", "name", "names", "bangsa", "kaum", "etnik",
-                    "agama", "nama"}
+                    "agama", "nama",
+                    # beyond design §5.3's list, for R1.3's "every other column whose name is about race or a
+                    # person's name": plurals and compounds the token split cannot see (docs/50)
+                    "races", "racial", "surname", "surnames", "fullname", "firstname", "lastname", "forename",
+                    "forenames"}
 FORBIDDEN_PREFIXES = ("ethnic", "religio")
 _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _SPLIT = re.compile(r"[_\-\s]+")
@@ -57,18 +61,23 @@ def is_forbidden(column: str) -> bool:
 
 
 def decimal_of(value) -> Decimal:
+    """A published figure as a Decimal from its printed form; NaN and infinities are refused (exit 2)."""
     if isinstance(value, bool):
         raise InvalidInput(f"{value!r} is not a number")
     if isinstance(value, int):
-        return Decimal(value)
-    if isinstance(value, float):
-        return Decimal(repr(value))
-    if isinstance(value, Decimal):
-        return value
-    try:
-        return Decimal(str(value).strip())
-    except Exception as exc:  # decimal.InvalidOperation and friends
-        raise InvalidInput(f"{value!r} is not a number") from exc
+        d = Decimal(value)
+    elif isinstance(value, float):
+        d = Decimal(repr(value))
+    elif isinstance(value, Decimal):
+        d = value
+    else:
+        try:
+            d = Decimal(str(value).strip())
+        except Exception as exc:  # decimal.InvalidOperation and friends
+            raise InvalidInput(f"{value!r} is not a number") from exc
+    if not d.is_finite():
+        raise InvalidInput(f"{value!r} is not a finite number")
+    return d
 
 
 def year_of(value) -> int:
@@ -94,20 +103,30 @@ def _read_raw(path: Path, shape: str) -> dict[str, list]:
     if path.suffix == ".parquet":
         import pyarrow.parquet as pq
 
-        return pq.read_table(path).to_pydict()
+        table = pq.read_table(path)
+        names = table.column_names
+        repeated = sorted(n for n in set(names) if names.count(n) > 1)
+        if repeated:
+            raise InvalidInput(f"{path.name}: repeated column names {repeated}")
+        return table.to_pydict()
     if path.suffix == ".csv":
-        with open(path, encoding="utf-8", newline="") as f:
-            rows = list(csv.reader(line for line in f if not line.startswith("#")))
+        # utf-8-sig: a spreadsheet's "CSV UTF-8" starts with a byte-order mark, which would rename the first column
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            rows = [r for r in csv.reader(line for line in f if not line.startswith("#")) if r]
         if not rows:
             raise InvalidInput(f"{path.name} is empty")
         header, body = rows[0], rows[1:]
+        if len(header) != len(set(header)):
+            raise InvalidInput(f"{path.name}: repeated column names in the header {header}")
+        for n, r in enumerate(body, start=2):
+            if len(r) != len(header):
+                raise InvalidInput(f"{path.name}: data row {n - 1} has {len(r)} fields, the header {len(header)}")
         return {h: [r[i] for r in body] for i, h in enumerate(header)}
     raise InvalidInput(f"{path.name}: only .parquet and .csv sources are read")
 
 
-def read_table(entry: SourceEntry, path: Path) -> Table:
-    """Read, drop the forbidden columns, and check the shape's columns (R1.3, R1.4; design §5)."""
-    cols = _read_raw(path, entry.shape)
+def _filter_forbidden(cols: dict[str, list]) -> tuple[dict[str, list], list[str]]:
+    """Keep only the `overall` ethnicity rows, then drop the forbidden columns (R1.3; design §5.3)."""
     dropped: list[str] = []
     if "ethnicity" in cols:
         keep = [i for i, v in enumerate(cols["ethnicity"]) if v == "overall"]
@@ -118,12 +137,22 @@ def read_table(entry: SourceEntry, path: Path) -> Table:
         if is_forbidden(name):
             del cols[name]
             dropped.append(name)
+    return cols, dropped
+
+
+def read_table(entry: SourceEntry, path: Path) -> Table:
+    """Read, drop the forbidden columns, and check the shape's columns and every value (R1.3, R1.4; design §5)."""
+    raw = _read_raw(path, entry.shape)
+    if "ethnicity" in SHAPES[entry.shape] and "ethnicity" not in raw:
+        # Without the exact column the `overall` filter cannot run, and every group's rows would survive (R1.3).
+        raise InvalidInput(f"source {entry.id} ({path.name}) lacks columns ['ethnicity'] (R1.3, R1.4)")
+    cols, dropped = _filter_forbidden(raw)
     need = {k: v for k, v in SHAPES[entry.shape].items() if k != "ethnicity"}
     missing = sorted(set(need) - set(cols))
     if missing:
         raise InvalidInput(f"source {entry.id} ({path.name}) lacks columns {missing} (R1.4)")
     for name, kind in need.items():
-        for v in cols[name][:1000]:
+        for v in cols[name]:
             if v is None:
                 continue
             ok = {"str": isinstance(v, str),
@@ -131,6 +160,8 @@ def read_table(entry: SourceEntry, path: Path) -> Table:
                   "date": isinstance(v, (dt.date, dt.datetime)) or (isinstance(v, str) and re.match(r"^\d{4}-", v))}
             if not ok[kind]:
                 raise InvalidInput(f"source {entry.id}: column {name} holds {v!r}, not a {kind} (R1.4)")
+            if kind == "num" and decimal_of(v) < 0:
+                raise InvalidInput(f"source {entry.id}: column {name} holds {v!r}; published figures are not negative")
     return Table(entry.id, cols, dropped)
 
 
@@ -158,6 +189,9 @@ def verify(settings: Settings, sources: SourcesFile, base: Path) -> dict[str, Pa
         path = base / entry.file
         if entry.sha256 is None:
             raise InvalidInput(f"source {sid}: no pinned sha256 in the sources file (R1.2)")
+        if entry.transcribed is not None and entry.transcribed.document_sha256 is None:
+            raise InvalidInput(f"source {sid}: a transcription needs the document_sha256 of the published file it "
+                               f"was read from, which proves the edition (design §4)")
         if not path.is_file():
             raise MissingInput(f"source {sid}: file {path} not found")
         got = sha256_file(path)
@@ -243,7 +277,13 @@ def load(settings: Settings, sources: SourcesFile, base: Path) -> Imported:
             raise InvalidInput(f"{a.source}: no rows for district {spelled!r} ({d.name}) in {a.year} (R1.4)")
         cells = {}
         total = None
+        seen = set()
         for r in rs:
+            key = (r["sex"], r["age"])
+            if key in seen:  # two rows for one cell: the table is not what the reader expects (R1.4)
+                raise InvalidInput(f"{a.source}: {spelled} {a.year} has more than one row for sex {r['sex']} age "
+                                   f"{r['age']}")
+            seen.add(key)
             v = decimal_of(r["population"])
             if v.as_tuple().exponent < -1:
                 raise InvalidInput(f"{a.source}: {spelled} {r['sex']} {r['age']} has more than one decimal: {v}")
@@ -263,6 +303,8 @@ def load(settings: Settings, sources: SourcesFile, base: Path) -> Imported:
         sex_rows = _filter(tables[a.state_source], state=d.state, year=a.year)
         by_sex = {}
         for r in sex_rows:
+            if r["sex"] in by_sex:
+                raise InvalidInput(f"{a.state_source}: state {d.state!r} {a.year} has more than one {r['sex']} row")
             by_sex[r["sex"]] = {"employed": decimal_of(r["lf_employed"]), "unemployed": decimal_of(r["lf_unemployed"]),
                                 "outside": decimal_of(r["lf_outside"])}
         if not all(s in by_sex for s in SEXES):
@@ -282,15 +324,16 @@ def load(settings: Settings, sources: SourcesFile, base: Path) -> Imported:
     a = A["sector"]
     sector = {}
     for s in SEXES:
-        vals = {r["sector"]: decimal_of(r["proportion"]) for r in _filter(tables[a.source], sex=s, year=a.year)}
+        vals = _unique(_filter(tables[a.source], sex=s, year=a.year), "sector", "proportion",
+                       f"{a.source} {s} {a.year}")
         if not vals:
             raise InvalidInput(f"{a.source}: no rows for sex {s} in {a.year} (R1.4)")
         sector[s] = _shares_from_percent(vals, f"{a.source} {s} {a.year}")
     a = A["occupation"]
     occupation = {}
     for s in SEXES:
-        vals = {r["occupation"]: decimal_of(r["recipients"]) for r in _filter(tables[a.source], sex=s, year=a.year)
-                if r["occupation"] != "overall"}
+        vals = _unique([r for r in _filter(tables[a.source], sex=s, year=a.year) if r["occupation"] != "overall"],
+                       "occupation", "recipients", f"{a.source} {s} {a.year}")
         if not vals or sum(vals.values()) <= 0:
             raise InvalidInput(f"{a.source}: no occupations for sex {s} in {a.year} (R1.4)")
         occupation[s] = dict(sorted(vals.items()))
@@ -331,9 +374,10 @@ def load(settings: Settings, sources: SourcesFile, base: Path) -> Imported:
 
     car = transcribed("vehicles", "households_owning_car", "percent_of_households")
     moto = transcribed("vehicles", "households_owning_motorcycle", "percent_of_households")
-    for d, v in {**car, **moto}.items():
-        if not (0 <= v <= 100):
-            raise InvalidInput(f"vehicle share for {d} is {v}%, outside 0-100")
+    for what, shares in (("car", car), ("motorcycle", moto)):
+        for d, v in shares.items():
+            if not (0 <= v <= 100):
+                raise InvalidInput(f"{what} share for {d} is {v}%, outside 0-100")
     vehicles = {d: (car[d] / 100, moto[d] / 100) for d in car}
     size = transcribed("household_size", "average_household_size", "persons")
 
@@ -345,20 +389,41 @@ def _filter_plain(table: Table, **want) -> list[dict]:
     return [r for r in rows(table) if all(r.get(k) == v for k, v in want.items())]
 
 
+def _unique(found: list[dict], key: str, value: str, what: str) -> dict[str, Decimal]:
+    """{category: figure}, refusing a category that appears twice: a silent last-row-wins would hide it (R1.4)."""
+    out: dict[str, Decimal] = {}
+    for r in found:
+        if r[key] in out:
+            raise InvalidInput(f"{what}: more than one row for {key} {r[key]!r}")
+        out[r[key]] = decimal_of(r[value])
+    return out
+
+
 # ---------------------------------------------------------------- inspect (for the Kiro task)
 
 
 def inspect(path: Path, shape: str) -> dict:
-    """Columns, years and the state and district names a table uses; no hash needed (design §1)."""
+    """Columns, years and the state and district names a table uses; no hash needed (design §1).
+
+    The column list is printed even when the table does not fit its shape, the case the Kiro source task must report;
+    `shape_error` then says what is wrong, and the command exits 2 after printing."""
     entry = SourceEntry(id="inspect", url="-", file=path.name, sha256=None, licence="-", publisher="-", shape=shape,
                         transcribed={"document": "-", "table": "-", "pages": "-"} if shape == "transcribed" else None)
     raw = _read_raw(path, shape)
-    table = read_table(entry, path)
     out = {"file": path.name, "sha256": sha256_file(path), "rows": len(next(iter(raw.values()), [])),
-           "columns": sorted(raw), "dropped": table.dropped}
-    if "date" in table.columns:
-        out["years"] = sorted({year_of(v) for v in table.columns["date"]})
+           "columns": sorted(raw)}
+    try:
+        table = read_table(entry, path)
+        cols, out["dropped"] = table.columns, table.dropped
+    except InvalidInput as exc:
+        out["shape_error"] = str(exc)
+        cols, out["dropped"] = _filter_forbidden(raw)  # names only; no forbidden column's values are printed
+    if "date" in cols:
+        try:
+            out["years"] = sorted({year_of(v) for v in cols["date"] if v is not None})
+        except InvalidInput as exc:
+            out.setdefault("shape_error", str(exc))
     for name in ("state", "district", "sex", "age", "sector", "occupation", "measure"):
-        if name in table.columns:
-            out[name] = sorted({str(v) for v in table.columns[name]})
+        if name in cols:
+            out[name] = sorted({str(v) for v in cols[name]})
     return out

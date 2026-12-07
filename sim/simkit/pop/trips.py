@@ -15,8 +15,18 @@ Trip ends are places (D6). Nothing limits concurrent use of one household car (d
 from array import array
 from dataclasses import dataclass, field
 
+from simkit.errors import InvalidInput
 from simkit.pop import AGE_BANDS, SEXES, choose, cumulative, ids
-from simkit.pop.config import TripModel, gate, hhmm_seconds, load_trip_model, map_to_day, who_selects
+from simkit.pop.config import (
+    SHAPE_REASON,
+    TripModel,
+    gate,
+    hhmm_seconds,
+    load_trip_model,
+    map_end_to_day,
+    map_to_day,
+    who_selects,
+)
 from simkit.pop.households import Households
 from simkit.pop.labour import STATUSES, Labour
 from simkit.pop.persons import Persons
@@ -25,11 +35,17 @@ from simkit.rng import for_purpose
 
 
 def approved(path, environ=None) -> tuple[TripModel | None, list[str]]:
-    """The typed model if it passes the gate, else None and every reason (R3.2)."""
+    """The typed model if it passes the gate, else None and every reason (R3.2).
+
+    A failed gate is not an error. A model that meets every gate rule but not the model's shape (a mistyped key, an
+    extra field) is: exit 2 (design §13), so an approved model with a typo never quietly yields no trips. A path that
+    does not exist exits 3, like any missing input."""
     if path is None:
         return None, ["no trip model given"]
     raw = load_trip_model(path)
     reasons = gate(raw, environ)
+    if reasons and all(r.startswith(SHAPE_REASON) for r in reasons):
+        raise InvalidInput(f"trip model {path} is invalid: {'; '.join(reasons)}")
     return (None, reasons) if reasons else (TripModel.model_validate(raw), [])
 
 
@@ -79,7 +95,8 @@ def _bins(model: TripModel) -> dict[str, tuple[tuple, list[tuple[int, int]]]]:
     start = hhmm_seconds(model.day_start)
     out = {}
     for prof in model.depart_profiles:
-        spans = sorted((map_to_day(hhmm_seconds(a), start), map_to_day(hhmm_seconds(b), start), share)
+        spans = sorted((map_to_day(hhmm_seconds(a), start), map_end_to_day(hhmm_seconds(b), start),
+                        share)
                        for a, b, share in prof.bins)
         keys = {f"{i:04d}": s for i, (_, _, s) in enumerate(spans)}
         out[prof.purpose] = (cumulative(keys), [(lo, hi) for lo, hi, _ in spans])

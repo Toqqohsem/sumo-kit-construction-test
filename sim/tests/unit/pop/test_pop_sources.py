@@ -1,8 +1,11 @@
 """M5a task 2: import of the published tables (design §4-§5; R1). Host-only, on the invented synthetic region."""
 
+import hashlib
 from decimal import Decimal
 
 import popfix
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 import yaml
 
@@ -49,7 +52,8 @@ def test_forbidden_columns_are_dropped_and_named(tmp_path):
     ("ethnicity", True), ("Ethnic_Group", True), ("race", True), ("religiousAffiliation", True), ("bangsa", True),
     ("kaum", True), ("etnik", True), ("agama", True), ("nama", True), ("first_name", True), ("names", True),
     ("trace", False), ("rename_flag", False), ("district", False), ("state", False), ("maker", False),
-    ("measure", False), ("races_total", False),
+    ("measure", False), ("races_total", True), ("racial_group", True), ("Surname", True), ("fullName", True),
+    ("embraces", False), ("lastname_initial", True),
 ])
 def test_forbidden_tokens(column, forbidden):
     assert sources.is_forbidden(column) is forbidden
@@ -120,3 +124,129 @@ def test_inspect_needs_no_sources_file(tmp_path):
     out = sources.inspect(path.parent / "sources" / "population_district.parquet", "population_district")
     assert out["district"] == ["Alpha Vale", "W.P. Beta Ridge"] and out["years"] == [2023, 2024]
     assert out["dropped"] == ["ethnicity"] and "ethnicity" in out["columns"]
+
+
+# ---------------------------------------------------------------- review fixes (docs/50)
+
+
+def _repin(settings_path, sid, change):
+    """Change one source file in place and pin its new hash, as a reviewed new sources entry would."""
+    base = settings_path.parent
+    data = yaml.safe_load((base / "sources.yaml").read_text(encoding="utf-8"))
+    entry = next(e for e in data["sources"] if e["id"] == sid)
+    change(base / entry["file"])
+    entry["sha256"] = hashlib.sha256((base / entry["file"]).read_bytes()).hexdigest()
+    (base / "sources.yaml").write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+
+
+def _parquet(fn):
+    return lambda f: pq.write_table(fn(pq.read_table(f)), f)
+
+
+def test_a_renamed_ethnicity_column_stops_the_build(tmp_path):
+    # Dropped by its token alone, the column would leave every group's rows, and the last group would win.
+    path = popfix.region(tmp_path)
+    _repin(path, "population_district", _parquet(lambda t: t.rename_columns(
+        ["ethnic_group" if c == "ethnicity" else c for c in t.column_names])))
+    with pytest.raises(InvalidInput, match="lacks columns \\['ethnicity'\\]"):
+        _load(path)
+
+
+@pytest.mark.parametrize("sid", ["population_district", "lfs_state_sex", "employment_sector", "wages_occupation"])
+def test_a_repeated_row_stops_the_build(tmp_path, sid):
+    path = popfix.region(tmp_path)
+    _repin(path, sid, _parquet(lambda t: pa.concat_tables([t, t])))
+    with pytest.raises(InvalidInput, match="more than one"):
+        _load(path)
+
+
+@pytest.mark.parametrize(("value", "message"), [(float("nan"), "not a finite number"),
+                                                (float("inf"), "not a finite number"),
+                                                (-1.0, "not negative")])
+def test_nan_infinite_and_negative_figures_stop_the_build(tmp_path, value, message):
+    path = popfix.region(tmp_path)
+
+    def plant(t):
+        col = t.column("poverty_relative").to_pylist()
+        col[0] = value
+        return t.set_column(t.column_names.index("poverty_relative"), "poverty_relative", pa.array(col, pa.float64()))
+
+    _repin(path, "hh_poverty_state", _parquet(plant))
+    with pytest.raises(InvalidInput, match=message):
+        _load(path)
+
+
+SHAPE_FILES = {"population_district": "population_district", "lfs_district": "lfs_district",
+               "lfs_state_sex": "lfs_state_sex", "employment_sector": "employment_sector",
+               "wages_occupation": "wages_occupation", "hh_income": "hh_income_district",
+               "hh_poverty": "hh_poverty_district", "transcribed": "amenities_t"}
+
+
+@pytest.mark.parametrize(("shape", "column"), [(s, c) for s in sorted(sources.SHAPES) for c in sources.SHAPES[s]])
+def test_every_reader_checks_every_column(tmp_path, shape, column):
+    path = popfix.region(tmp_path)
+    entry = config.load_sources(path.parent / "sources.yaml").by_id()[SHAPE_FILES[shape]]
+    f = path.parent / entry.file
+    if f.suffix == ".parquet":
+        t = pq.read_table(f)
+        pq.write_table(t.drop_columns([column]), f)
+    else:
+        lines = [x for x in f.read_text(encoding="utf-8").splitlines() if not x.startswith("#")]
+        rows = [x.split(",") for x in lines]
+        k = rows[0].index(column)
+        f.write_text("\n".join(",".join(r[:k] + r[k + 1:]) for r in rows) + "\n", encoding="utf-8")
+    with pytest.raises(InvalidInput, match=f"lacks columns \\['{column}'\\]"):
+        sources.read_table(entry, f)
+
+
+def test_a_reader_checks_types(tmp_path):
+    path = popfix.region(tmp_path)
+    entry = config.load_sources(path.parent / "sources.yaml").by_id()["lfs_state_sex"]
+    f = path.parent / entry.file
+    t = pq.read_table(f)
+    pq.write_table(t.set_column(t.column_names.index("sex"), "sex", pa.array(list(range(t.num_rows)))), f)
+    with pytest.raises(InvalidInput, match="column sex holds 0, not a str"):
+        sources.read_table(entry, f)
+
+
+def test_csv_reading(tmp_path):
+    entry = config.SourceEntry(id="t", url="-", file="t.csv", sha256="0" * 64, licence="-", publisher="-",
+                               shape="transcribed", transcribed={"document": "-", "table": "-", "pages": "-"})
+    f = tmp_path / "t.csv"
+    f.write_bytes(b"\xef\xbb\xbfdistrict,measure,value,unit\r\nA,m,1.5,persons\r\n\r\n")  # BOM, CRLF, blank line
+    assert sources.read_table(entry, f).columns["district"] == ["A"]
+    f.write_text("district,measure,value,unit\nA,m,1.5\n", encoding="utf-8")
+    with pytest.raises(InvalidInput, match="has 3 fields, the header 4"):
+        sources.read_table(entry, f)
+    f.write_text("district,measure,value,value\nA,m,1.5,2\n", encoding="utf-8")
+    with pytest.raises(InvalidInput, match="repeated column names"):
+        sources.read_table(entry, f)
+
+
+def test_both_vehicle_shares_are_range_checked(tmp_path):
+    path = popfix.region(tmp_path)
+    _repin(path, "amenities_t", lambda f: f.write_text(
+        f.read_text(encoding="utf-8").replace("Alpha Vale,households_owning_car,95.5",
+                                              "Alpha Vale,households_owning_car,150.0"), encoding="utf-8"))
+    with pytest.raises(InvalidInput, match="car share for Alpha Vale is 150.0%"):
+        _load(path)
+
+
+def test_a_transcription_needs_its_document_hash(tmp_path):
+    path = popfix.region(tmp_path)
+    data = yaml.safe_load((path.parent / "sources.yaml").read_text(encoding="utf-8"))
+    next(e for e in data["sources"] if e["id"] == "amenities_t")["transcribed"]["document_sha256"] = None
+    (path.parent / "sources.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(InvalidInput, match="document_sha256"):
+        _load(path)
+
+
+def test_inspect_prints_the_columns_of_a_table_that_does_not_fit(tmp_path):
+    path = popfix.region(tmp_path)
+    f = path.parent / "sources" / "lfs_district.parquet"
+    t = pq.read_table(f)
+    pq.write_table(t.drop_columns(["lf_outside"]).append_column("religion", pa.array(["x"] * t.num_rows)), f)
+    out = sources.inspect(f, "lfs_district")
+    assert "lacks columns ['lf_outside']" in out["shape_error"]
+    assert "lf_employed" in out["columns"] and out["dropped"] == ["religion"] and out["years"] == [2019, 2024]
+    assert out["district"] == ["Alpha Vale", "Gamma Flats", "Hulu Alpha"]

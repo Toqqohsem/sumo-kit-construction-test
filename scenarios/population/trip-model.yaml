@@ -16,6 +16,6 @@ modes:                                     # by household ownership; each mode m
      shares: {car_driver: TODO(calibration), no_vehicle: TODO(calibration)}, source: TODO(calibration)}
 mode_vehicle: {car_driver: passenger, motorcycle_rider: motorcycle, no_vehicle: null}
 depart_profiles:                           # per purpose: bins of [from HH:MM, to HH:MM, share]
-  - {purpose: work, bins: [["06:30", "07:00", TODO(calibration)]], source: TODO(calibration)}
-  - {purpose: leisure, bins: [["18:00", "21:00", TODO(calibration)]], source: TODO(calibration)}
+  - {purpose: work, bins: [[TODO(calibration), TODO(calibration), TODO(calibration)]], source: TODO(calibration)}
+  - {purpose: leisure, bins: [[TODO(calibration), TODO(calibration), TODO(calibration)]], source: TODO(calibration)}
 destination: {rule: TODO(calibration), parameters: {}, source: TODO(calibration)}   # same_district | uniform_in_region

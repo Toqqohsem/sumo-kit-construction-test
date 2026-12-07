@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from simkit.errors import InvalidInput, MissingInput
 from simkit.models import Name, Sha256, Strict
 from simkit.pop import AGE_BANDS, LABOUR_STATUSES, SEXES
+from simkit.timewin import hhmm_to_seconds
 
 Code = Annotated[str, Field(pattern=r"^[a-z]{3}$")]
 RegionName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)]
@@ -30,6 +31,7 @@ _NAME_KEY = re.compile(r"^(default|[a-z0-9_]+|[a-z0-9_]+@(\d{4})-(\d{4}))$")
 TODO = "TODO(calibration)"
 SYNTHETIC_APPROVER = "synthetic fixture"
 SYNTHETIC_ENV = "SIMKIT_ALLOW_SYNTHETIC_TRIP_MODEL"
+SHAPE_REASON = "trip model shape: "
 
 
 def _load_yaml(path: Path, what: str):
@@ -202,7 +204,7 @@ class Settings(Strict):
             f = Decimal(v)
         except InvalidOperation as exc:
             raise ValueError(f"sample_fraction {v!r} is not a number") from exc
-        if not (0 < f <= 1):
+        if not f.is_finite() or not (0 < f <= 1):
             raise ValueError(f"sample_fraction must be in (0, 1], not {v}")
         return v
 
@@ -280,7 +282,6 @@ WHO_RULES = ("every_person", "employed_only", "by_age_band")
 DESTINATION_RULES = ("same_district", "uniform_in_region")  # gravity: not in this build (docs/50)
 KEY_FIELDS = ("age_band", "labour_status", "sex", "owns_car", "owns_motorcycle")
 PERSONAL_KEYS = ("age_band", "labour_status", "sex")  # reading these needs a published citation (R3.4, OQ-19)
-_HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
 class TripSource(BaseModel):
@@ -364,15 +365,21 @@ def _todo_paths(obj, path="") -> list[str]:
 
 
 def hhmm_seconds(value: str) -> int:
-    m = _HHMM.match(value)
-    if not m:
-        raise ValueError(f"{value!r} is not HH:MM")
-    return int(m.group(1)) * 3600 + int(m.group(2)) * 60
+    """'HH:MM' Malaysia time to seconds since 00:00: the time base M2 defines (simkit.timewin)."""
+    try:
+        return hhmm_to_seconds(value)
+    except ValueError as exc:
+        raise ValueError(f"{value!r} is not HH:MM") from exc
 
 
 def map_to_day(t: int, day_start: int) -> int:
     """A time before day_start belongs to the next morning (design §7; R3.3)."""
     return t + 86_400 if t < day_start else t
+
+
+def map_end_to_day(t: int, day_start: int) -> int:
+    """A bin's end: an end at day_start itself closes the day, so it maps to the next morning too."""
+    return t + 86_400 if t <= day_start else t
 
 
 def gate(raw, environ=None) -> list[str]:
@@ -395,18 +402,26 @@ def gate(raw, environ=None) -> list[str]:
         except ValueError:
             reasons.append(f"day_start {raw.get('day_start')!r} is not HH:MM")
     sources = {}
-    for s in raw.get("sources") or []:
-        if isinstance(s, dict) and s.get("id"):
-            if all(str(s.get(f) or "").strip() for f in ("citation", "url", "where")):
-                sources[s["id"]] = s
-            else:
-                reasons.append(f"source {s.get('id')}: citation, url and where must all be set")
+    raw_sources = raw.get("sources") or []
+    if not isinstance(raw_sources, list):
+        reasons.append("sources must be a list")
+        raw_sources = []
+    for i, s in enumerate(raw_sources):
+        if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not s.get("id"):
+            reasons.append(f"sources[{i}]: must be a mapping with a text id")
+        elif all(str(s.get(f) or "").strip() for f in ("citation", "url", "where")):
+            sources[s["id"]] = s
+        else:
+            reasons.append(f"source {s.get('id')}: citation, url and where must all be set")
 
     def check_source(block_name: str, block: dict, personal: bool) -> None:
         src = block.get("source") if isinstance(block, dict) else None
         if src is None or (isinstance(src, str) and TODO in src):
             if src is None:
                 reasons.append(f"{block_name}: no source")
+            return
+        if not isinstance(src, str):
+            reasons.append(f"{block_name}: source {src!r} must be a sources id or 'assumption'")
             return
         if src == "assumption":
             if personal:
@@ -442,16 +457,23 @@ def gate(raw, environ=None) -> list[str]:
                 reasons.append(f"{name}: not a mapping")
                 continue
             key = row.get("key") or {}
-            bad = sorted(set(key) - set(KEY_FIELDS))
+            if not isinstance(key, dict):
+                reasons.append(f"{name}: key must be a mapping of field to value")
+                key = {}
+            bad = sorted(str(k) for k in set(key) - set(KEY_FIELDS))
             if bad:
                 reasons.append(f"{name}: unknown key fields {bad}")
             check_source(name, row, personal=bool(set(key) & set(PERSONAL_KEYS)))
             numbers(f"{name}.{field}", row.get(field))
         _overlaps(block_name, rows)
 
+    def _key(r):
+        k = (r.get("key") or {}) if isinstance(r, dict) else None
+        return k if isinstance(k, dict) else None
+
     def _overlaps(block_name: str, rows) -> None:
         for prof in _profiles():
-            hits = [i for i, r in enumerate(rows) if isinstance(r, dict) and _matches(r.get("key") or {}, prof)]
+            hits = [i for i, r in enumerate(rows) if _key(r) is not None and _matches(_key(r), prof)]
             if len(hits) > 1:
                 reasons.append(f"{block_name}: rows {hits} both match {prof}; rows must not overlap")
                 return
@@ -460,18 +482,27 @@ def gate(raw, environ=None) -> list[str]:
                 return
 
     who = raw.get("who_travels") or {}
-    rule = who.get("rule") if isinstance(who, dict) else None
+    if not isinstance(who, dict):
+        reasons.append("who_travels must be a mapping")
+        who = {}
+    rule = who.get("rule")
+    bands = who.get("age_bands") or []
+    if not isinstance(bands, list) or not all(isinstance(b, str) for b in bands):
+        reasons.append("who_travels.age_bands must be a list of age bands")
+        bands = []
     if rule is not None and not (isinstance(rule, str) and TODO in rule):
-        if rule not in WHO_RULES:
+        if not isinstance(rule, str) or rule not in WHO_RULES:
             reasons.append(f"who_travels.rule {rule!r} is not one of {list(WHO_RULES)}")
-        if rule == "by_age_band" and not all(b in AGE_BANDS for b in (who.get("age_bands") or [None])):
+        if rule == "by_age_band" and not (bands and all(b in AGE_BANDS for b in bands)):
             reasons.append("who_travels.age_bands must list age bands")
+        if rule != "by_age_band" and bands:
+            reasons.append(f"who_travels.age_bands is read only by the rule by_age_band, not {rule!r}")
     check_source("who_travels", who, personal=rule in ("employed_only", "by_age_band"))
 
     def travels(prof: dict) -> bool:
-        if rule not in WHO_RULES:
+        if not isinstance(rule, str) or rule not in WHO_RULES:
             return False  # already a reason; coverage is checked once the rule is known
-        return who_selects(rule, who.get("age_bands") or [], prof)
+        return who_selects(rule, bands, prof)
 
     keyed("trips_per_day", raw.get("trips_per_day"), "distribution")
     for i, row in enumerate(raw.get("trips_per_day") or []):
@@ -486,28 +517,43 @@ def gate(raw, environ=None) -> list[str]:
         reasons.append("return_home must be true or false")
 
     mv = raw.get("mode_vehicle") or {}
+    if not isinstance(mv, dict):
+        reasons.append("mode_vehicle must be a mapping of mode to vehicle class")
+        mv = {}
     for mode, vc in sorted(mv.items(), key=lambda kv: str(kv[0])):
         if vc not in ("passenger", "motorcycle", None):
             reasons.append(f"mode_vehicle.{mode}: {vc!r} is not passenger, motorcycle or null")
     for i, row in enumerate(raw.get("modes") or []):
-        for mode in (row.get("shares") or {}) if isinstance(row, dict) else {}:
+        shares = row.get("shares") if isinstance(row, dict) else None
+        for mode in shares if isinstance(shares, dict) else {}:
             if mode not in mv:
                 reasons.append(f"modes[{i}]: mode {mode!r} has no entry in mode_vehicle")
 
     purposes = set()
     for row in raw.get("purposes") or []:
-        if isinstance(row, dict):
-            purposes |= set((row.get("shares") or {}).keys())
+        shares = row.get("shares") if isinstance(row, dict) else None
+        if isinstance(shares, dict):
+            purposes |= set(shares)
     profiled = set()
-    for i, prof in enumerate(raw.get("depart_profiles") or []):
+    profiles = raw.get("depart_profiles") or []
+    if not isinstance(profiles, list):
+        reasons.append("depart_profiles must be a list")
+        profiles = []
+    for i, prof in enumerate(profiles):
         name = f"depart_profiles[{i}]"
         if not isinstance(prof, dict):
             reasons.append(f"{name}: not a mapping")
             continue
-        profiled.add(prof.get("purpose"))
+        purpose = prof.get("purpose")
+        if not isinstance(purpose, str):
+            reasons.append(f"{name}: purpose must be text")
+        elif purpose in profiled:
+            reasons.append(f"{name}: purpose {purpose!r} has a depart profile already; one profile per purpose")
+        profiled.add(purpose if isinstance(purpose, str) else None)
         check_source(name, prof, personal=False)
         shares = {}
-        for j, b in enumerate(prof.get("bins") or []):
+        bins = prof.get("bins") or []
+        for j, b in enumerate(bins if isinstance(bins, list) else [None]):
             if not (isinstance(b, list) and len(b) == 3):
                 reasons.append(f"{name}.bins[{j}]: must be [from, to, share]")
                 continue
@@ -515,7 +561,7 @@ def gate(raw, environ=None) -> list[str]:
             if day_start is not None and not any(TODO in str(x) for x in b[:2]):
                 try:
                     lo = map_to_day(hhmm_seconds(str(b[0])), day_start)
-                    hi = map_to_day(hhmm_seconds(str(b[1])), day_start)
+                    hi = map_end_to_day(hhmm_seconds(str(b[1])), day_start)
                     if hi <= lo:
                         reasons.append(f"{name}.bins[{j}]: ends before it starts once mapped by day_start "
                                        f"(it straddles day_start or midnight wrongly); split it")
@@ -526,16 +572,22 @@ def gate(raw, environ=None) -> list[str]:
         reasons.append(f"purpose {p!r} has no depart profile")
 
     dest = raw.get("destination") or {}
-    drule = dest.get("rule") if isinstance(dest, dict) else None
-    if drule is not None and not (isinstance(drule, str) and TODO in drule) and drule not in DESTINATION_RULES:
-        reasons.append(f"destination.rule {drule!r} is not one of {list(DESTINATION_RULES)}")
+    if not isinstance(dest, dict):
+        reasons.append("destination must be a mapping")
+        dest = {}
+    drule = dest.get("rule")
+    if drule is not None and not (isinstance(drule, str) and TODO in drule):
+        if not isinstance(drule, str) or drule not in DESTINATION_RULES:
+            reasons.append(f"destination.rule {drule!r} is not one of {list(DESTINATION_RULES)}")
+        elif dest.get("parameters"):
+            reasons.append(f"destination.rule {drule} takes no parameters; they would be ignored")
     check_source("destination", dest, personal=False)
 
     if not reasons:
         try:
             TripModel.model_validate(raw)
         except ValidationError as exc:
-            reasons.append(f"trip model shape: {exc}")
+            reasons.append(f"{SHAPE_REASON}{exc}")
     return sorted(set(reasons))
 
 

@@ -135,7 +135,8 @@ def region(tmp: Path, *, raise_total: dict[str, str] | None = None, plant: dict[
         entries.append({"id": sid, "url": "https://example.invalid/report.pdf", "file": f"sources/{csv_name}",
                         "sha256": _sha(path), "licence": "invented test data", "publisher": "none (synthetic)",
                         "shape": "transcribed",
-                        "transcribed": {"document": "an invented report", "table": "1", "pages": "1"}})
+                        "transcribed": {"document": "an invented report", "document_sha256": "0" * 64, "table": "1",
+                                        "pages": "1"}})
     (tmp / "sources.yaml").write_text(yaml.safe_dump({"note": "INVENTED test sources", "sources": entries},
                                                      sort_keys=False), encoding="utf-8")
     shutil.copyfile(FIX / "polygons.geojson", tmp / "polygons.geojson")

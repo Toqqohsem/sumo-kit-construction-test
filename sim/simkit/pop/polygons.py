@@ -11,6 +11,7 @@ vertices. `contains_plain` is the same ray cast over every edge, kept for the te
 
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -128,7 +129,10 @@ def load(path: Path, sha256: str | None, districts: list[str]) -> tuple[dict[str
         raise InvalidInput(f"polygons file {path.name} must hold exactly the settings' districts: "
                            f"missing {missing}, extra {extra}")
     extract = data.get("extract_sha256")
-    return {d: _area(d, found[d]) for d in sorted(districts)}, extract if isinstance(extract, str) else None
+    if not (isinstance(extract, str) and re.fullmatch(r"[0-9a-f]{64}", extract)):
+        # M3 writes it on every region.geojson; without it the lineage loses the OSM extract (design §3)
+        raise InvalidInput(f"polygons file {path.name}: top-level extract_sha256 {extract!r} is not a SHA-256")
+    return {d: _area(d, found[d]) for d in sorted(districts)}, extract
 
 
 def point(areas: list[Area], rng) -> tuple[float, float, str, int]:

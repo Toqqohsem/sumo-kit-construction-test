@@ -14,7 +14,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from simkit.errors import PopulationChecksFailed
+from simkit.errors import InvalidInput, PopulationChecksFailed, StoreWriteFailed
 from simkit.pop import AGE_BANDS, LABOUR_STATUSES, SEXES, WORKING_AGE_BANDS
 
 
@@ -32,8 +32,9 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     path = Path(args.file)
     if not path.is_file():
         raise MissingInput(f"{path} not found")
-    _print(sources.inspect(path, args.shape))
-    return 0
+    out = sources.inspect(path, args.shape)
+    _print(out)
+    return 2 if "shape_error" in out else 0  # printed first, so the Kiro task can report the columns (R1.4)
 
 
 def cmd_check_sources(args: argparse.Namespace) -> int:
@@ -132,6 +133,9 @@ def build(settings_path: Path, version: str, out: str, trip_model: Path | None =
         for d in settings.districts_by_code():
             td = time.monotonic()
             expected = persons.cell_counts(imp.persons[d.name]["cells"], f)
+            if not sum(expected.values()):
+                raise InvalidInput(f"sample fraction {settings.sample_fraction} leaves district {d.name} with no "
+                                   f"persons; choose a larger fraction (OQ-2)")
             people = persons.generate(d.code, expected, settings.seed)
             hh = households.generate(d.code, d.state, people, household_size=imp.household_size[d.name],
                                      income=imp.income[d.name], vehicles=imp.vehicles[d.name], area=areas[d.name],
@@ -144,25 +148,29 @@ def build(settings_path: Path, version: str, out: str, trip_model: Path | None =
 
             hids = [hh.household_id(j) for j in range(len(hh))]
             writers["households"].write({
-                "household_id": hids, "district": [d.name] * len(hh), "size": list(hh.size),
-                "income_rm_per_month": list(hh.income), "income_band": hh.income_band,
-                "below_poverty_line": hh.below_poverty_line, "owns_car": [bool(x) for x in hh.owns_car],
-                "owns_motorcycle": [bool(x) for x in hh.owns_motorcycle], "home_lon": hh.home_lon,
-                "home_lat": hh.home_lat})
+                "household_id": hids, "district": [d.name] * len(hh), "size": hh.size,
+                "income_rm_per_month": hh.income, "income_band": hh.income_band,
+                "below_poverty_line": hh.below_poverty_line, "owns_car": hh.owns_car,
+                "owns_motorcycle": hh.owns_motorcycle, "home_lon": hh.home_lon, "home_lat": hh.home_lat})
             pids = [people.person_id(i) for i in range(len(people))]
             writers["persons"].write({
                 "person_id": pids, "household_id": [hids[j] for j in hh.member], "district": [d.name] * len(people),
                 "sex": [SEXES[x] for x in people.sex], "age_band": [AGE_BANDS[x] for x in people.band],
                 "labour_status": [labour.STATUSES[x] for x in lab.status], "sector": lab.sector, "job": lab.job,
                 "driving_style": styles, "route_familiarity": style.route_familiarity(len(people))})
-            if tr is not None:
+            del hids
+            # trips in slices of at most one row group, ids made per slice (design §10: memory)
+            for a in range(0, len(tr) if tr is not None else 0, bundle.TRIP_ROW_GROUP):
+                b = min(a + bundle.TRIP_ROW_GROUP, len(tr))
                 writers["trips"].write({
-                    "trip_id": [f"{pids[p]}-{n}" for p, n in zip(tr.person, tr.trip_no, strict=True)],
-                    "person_id": [pids[p] for p in tr.person], "trip_no": list(tr.trip_no), "purpose": tr.purpose,
-                    "mode": tr.mode, "origin_lon": list(tr.origin_lon), "origin_lat": list(tr.origin_lat),
-                    "origin_district": tr.origin_district, "destination_lon": list(tr.destination_lon),
-                    "destination_lat": list(tr.destination_lat), "destination_district": tr.destination_district,
-                    "depart_time": list(tr.depart_time), "vehicle_class": tr.vehicle_class})
+                    "trip_id": [f"{pids[p]}-{n}" for p, n in zip(tr.person[a:b], tr.trip_no[a:b], strict=True)],
+                    "person_id": [pids[p] for p in tr.person[a:b]], "trip_no": tr.trip_no[a:b],
+                    "purpose": tr.purpose[a:b], "mode": tr.mode[a:b], "origin_lon": tr.origin_lon[a:b],
+                    "origin_lat": tr.origin_lat[a:b], "origin_district": tr.origin_district[a:b],
+                    "destination_lon": tr.destination_lon[a:b], "destination_lat": tr.destination_lat[a:b],
+                    "destination_district": tr.destination_district[a:b], "depart_time": tr.depart_time[a:b],
+                    "vehicle_class": tr.vehicle_class[a:b]})
+            del pids
 
             # measures for the checks (design §11)
             generated = people.counts()
@@ -175,15 +183,17 @@ def build(settings_path: Path, version: str, out: str, trip_model: Path | None =
                                    "generated_median": statistics.median(hh.income), "published_mean": mean,
                                    "published_median": median}
             mu, sigma = households.fit_lognormal(*imp.income[d.name])
+            # the poverty figure is the state's for a district sent to a state table (R1.6, D4)
+            poverty_source = imp.substitutions.get("poverty", {}).get(d.name, settings.attributes["poverty"].source)
             m["rel"][d.name] = {
                 "below_half_national_median": 100 * checks.share_below(hh.income, national_half),
                 "below_half_district_median": 100 * checks.share_below(hh.income, median / 2),
                 "fitted_below_half_national_median": 100 * checks.share_below_lognormal(national_half, median, sigma),
                 "fitted_below_half_district_median": 100 * checks.share_below_lognormal(median / 2, median, sigma),
-                "published": float(imp.poverty[d.name][1])}
+                "published": float(imp.poverty[d.name][1]), "published_source": poverty_source}
             if settings.poverty_line is not None:
                 m["abs"][d.name] = {"generated": 100 * sum(1 for x in hh.below_poverty_line if x) / len(hh),
-                                    "published": float(imp.poverty[d.name][0])}
+                                    "published": float(imp.poverty[d.name][0]), "published_source": poverty_source}
             n_working = sum(1 for b in people.band if b in working)
             published_labour = imp.labour[d.name]
             m["base"][d.name] = {"lfs_base_scaled": float(sum(published_labour.values()) * 1000 * f),
@@ -214,16 +224,30 @@ def build(settings_path: Path, version: str, out: str, trip_model: Path | None =
             w.close()
 
     # 6. checks
-    written_columns = {t: [c for c, _, _ in bundle.COLUMNS[t]] for t in names}
-    pop_fd = checks.feasibility_diversity(*fd_pop)
-    sector_fd = checks.feasibility_diversity(*fd_sector)
-    job_fd = checks.feasibility_diversity(*fd_job)
-    covered = sum(x["persons"] for x in (pop_fd, sector_fd, job_fd))
-    fd = {"population_cells": pop_fd, "sector_by_sex": sector_fd, "occupation_by_sex": job_fd,
-          "feasibility": sum(x["feasibility"] * x["persons"] for x in (pop_fd, sector_fd, job_fd)) / covered,
-          "diversity": sum(x["diversity"] * x["persons"] for x in (pop_fd, sector_fd, job_fd)) / covered,
+    import pyarrow.parquet as pq
+
+    written_columns = {t: pq.read_schema(tables / f"{t}.parquet").names for t in names}  # the files as written
+    parts = [checks.feasibility_diversity(*fd_pop), checks.feasibility_diversity(*fd_sector),
+             checks.feasibility_diversity(*fd_job)]
+
+    def weighted(key):
+        have = [x for x in parts if x[key] is not None]
+        persons_in = sum(x["persons"] for x in have)
+        return sum(x[key] * x["persons"] for x in have) / persons_in if persons_in else None
+
+    fd = {"population_cells": parts[0], "sector_by_sex": parts[1], "occupation_by_sex": parts[2],
+          "feasibility": weighted("feasibility"), "diversity": weighted("diversity"),
           "not_covered_by_any_table": checks.NOT_COVERED,
           "note": "the published cross-tables are the ones generation copies: 1.0 at fraction 1 by construction"}
+    threshold = settings.checks.bias_fail_threshold
+    if settings.driving_style_shares is None:
+        style_check = checks.report_only("style_association", "independent",
+                                         "not evaluated: driving_style is null (OQ-6)")
+    else:
+        assoc = _style_association(tables)
+        passed = None if threshold is None else all(v is None or v <= threshold for v in assoc["cramers_v"].values())
+        style_check = checks.check("style_association", "independent", passed, assoc,
+                                   {"cramers_v": threshold} if threshold is not None else None)
     rep = checks.report(settings.region, version, [
         checks.match_cells(m["cells"], settings.checks.match_cell_tolerance),
         checks.match_totals(m["totals"], f),
@@ -237,9 +261,7 @@ def build(settings_path: Path, version: str, out: str, trip_model: Path | None =
         checks.report_only("labour", "by construction", m["labour"]),
         checks.report_only("vehicles", "by construction", m["vehicles"]),
         checks.report_only("feasibility_diversity", "by construction", fd),
-        checks.report_only("style_association", "independent",
-                           _style_association(tables) if settings.driving_style_shares is not None
-                           else "not evaluated: driving_style is null (OQ-6)"),
+        style_check,
         checks.report_only("trip_model_gate", "independent", {"trips_written": model is not None,
                                                                "reasons": sorted(reasons)}),
     ])
@@ -275,6 +297,9 @@ def build(settings_path: Path, version: str, out: str, trip_model: Path | None =
                               files=bundle.file_hashes(staged))
         (staged / "manifest.json").write_bytes(bundle.dump_json(man))
         bundle.publish(staged, final)
+    except OSError as exc:  # disk full, permission denied: design §13, exit 6
+        bundle.discard(staged)
+        raise StoreWriteFailed(f"could not write the bundle for {final}: {exc}") from exc
     except BaseException:
         bundle.discard(staged)
         raise

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import popfix
 import pyarrow.parquet as pq
+import pytest
 
 from simkit.pop import config, sources
 
@@ -73,6 +74,7 @@ def test_two_builds_in_separate_processes_are_identical(tmp_path):
     assert fd["feasibility"] == 1.0 and fd["diversity"] == 1.0
 
 
+@pytest.mark.skipif(not TEMPLATE.is_file(), reason="scenarios/ is not in this checkout (inside the image)")
 def test_the_template_trip_model_gives_no_trips(tmp_path):
     settings = popfix.region(tmp_path / "region")
     r = _build(settings, "syn-2024-v1", tmp_path / "s", TEMPLATE, "0", synthetic=False)

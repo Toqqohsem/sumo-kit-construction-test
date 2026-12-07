@@ -21,7 +21,7 @@ from simkit import __version__
 from simkit.errors import InvalidInput, StoreWriteFailed
 from simkit.pop.sources import sha256_file
 
-VERSION = re.compile(r"^([a-z]{3})-(\d{4})-v([1-9]\d*)$")
+VERSION = re.compile(r"([a-z]{3})-([0-9]{4})-v([1-9][0-9]*)", re.ASCII)  # fullmatch: no trailing newline
 TRIP_ROW_GROUP = 1_000_000
 PREFIX = ("inputs", "population")
 
@@ -45,7 +45,7 @@ COLUMNS = {
 
 def check_version(version: str, region_code: str, data_year: int) -> None:
     """D13: <region code>-<data year>-v<N>, N from 1 with no leading zero (exit 2 otherwise)."""
-    m = VERSION.match(version or "")
+    m = VERSION.fullmatch(version or "")
     if not m:
         raise InvalidInput(f"version {version!r} is not <3 letters>-<4-digit year>-v<N> (D13)")
     if m.group(1) != region_code or int(m.group(2)) != data_year:
@@ -104,18 +104,40 @@ class TableWriter:
         self.rows = 0
         self.writer = pq.ParquetWriter(path, self.schema, compression="zstd")
 
-    def write(self, columns: dict[str, list]) -> None:
+    def write(self, columns: dict) -> None:
+        """Columns as lists, or as `array` arrays and bytearrays, which go to Arrow through their buffers without
+        one Python object per value (design §10: memory)."""
         import pyarrow as pa
 
         n = len(next(iter(columns.values())))
         if n == 0:
             return
-        t = pa.Table.from_pydict({f.name: columns[f.name] for f in self.schema}, schema=self.schema)
+        arrays = [_arrow(columns[f.name], f.type) for f in self.schema]
+        t = pa.Table.from_arrays(arrays, schema=self.schema)
         self.writer.write_table(t, row_group_size=TRIP_ROW_GROUP if self.table == "trips" else n)
         self.rows += n
 
     def close(self) -> None:
         self.writer.close()
+
+
+def _arrow(values, target):
+    """A column as an Arrow array of the schema's type. `array` and bytearray values are read from their buffers and
+    cast with overflow checks; anything else goes through pa.array."""
+    from array import array as pyarray
+
+    import pyarrow as pa
+
+    if isinstance(values, bytearray):
+        return pa.Array.from_buffers(pa.uint8(), len(values), [None, pa.py_buffer(values)]).cast(target)
+    if isinstance(values, pyarray):
+        if values.typecode in "fd":
+            source = {4: pa.float32(), 8: pa.float64()}[values.itemsize]
+        else:
+            bits = values.itemsize * 8
+            source = getattr(pa, f"{'u' if values.typecode in 'BHILQ' else ''}int{bits}")()
+        return pa.Array.from_buffers(source, len(values), [None, pa.py_buffer(values)]).cast(target)
+    return pa.array(values, type=target)
 
 
 def attribution(sources_used: list, polygons_network: str) -> str:
@@ -143,8 +165,8 @@ def publish(staged: Path, final: Path) -> None:
     """Rename the staged bundle into place; refuse if the version appeared meanwhile (R4.3)."""
     if final.exists():
         raise InvalidInput(f"version {final.name} already exists at {final}: a change is a new version (R4.3)")
-    final.parent.mkdir(parents=True, exist_ok=True)
     try:
+        final.parent.mkdir(parents=True, exist_ok=True)
         os.rename(staged, final)
     except OSError as exc:
         raise StoreWriteFailed(f"could not move the bundle into {final}: {exc}") from exc
