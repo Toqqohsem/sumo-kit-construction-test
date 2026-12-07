@@ -1,0 +1,45 @@
+# Klang Valley population settings (M5a design §3). Every figure comes from the sources in sources.yaml, which M5a
+# task 12 pins from Kiro's fetch (task 11). Spellings, years and state substitutions are confirmed there (R1.4).
+region: klang-valley
+region_code: klv                     # D13: versions are klv-<year>-v<N>
+sources: sources.yaml
+polygons:                            # committed by M3 task 14; hash and network filled when it lands
+  file: ../regions/klang-valley.geojson
+  sha256: null                       # build refuses null (exit 2); check-sources does not read the polygons
+  network: klang-valley/v1
+data_year: 2024                      # OQ-1
+seed: 1
+sample_fraction: "1.0"               # OQ-2
+districts:                           # codes sort the output (design §10); spellings per DOSM (R1.5)
+  - {name: "Gombak", code: gom, state: Selangor, names: {default: "Gombak"}}
+  - {name: "Hulu Langat", code: hlg, state: Selangor,
+     names: {default: "Ulu Langat", "lfs_district@2018-2020": "Hulu Langat"}}
+  - {name: "Klang", code: klg, state: Selangor, names: {default: "Klang"}}
+  - {name: "Kuala Langat", code: klt, state: Selangor, names: {default: "Kuala Langat"}}
+  - {name: "Kuala Lumpur", code: kul, state: "W.P. Kuala Lumpur",
+     names: {default: "W.P. Kuala Lumpur", amenities_2024_t3_8: "Kuala Lumpur"},
+     state_tables: [labour, income, poverty]}
+  - {name: "Petaling", code: pet, state: Selangor, names: {default: "Petaling"}}
+  - {name: "Putrajaya", code: pjy, state: "W.P. Putrajaya",
+     names: {default: "W.P. Putrajaya", amenities_2024_t3_8: "Putrajaya"}, state_tables: [labour, income, poverty]}
+  - {name: "Sepang", code: sep, state: Selangor, names: {default: "Sepang"}}
+attributes:
+  persons:         {source: population_district, year: 2024}
+  labour:          {source: lfs_district, year: 2024, state_source: lfs_state_sex}
+  sector:          {source: employment_sector, year: 2024}       # OQ-18
+  occupation:      {source: wages_occupation, year: 2024}
+  income:          {source: hh_income_district, year: 2024, state_source: hh_income_state}
+  poverty:         {source: hh_poverty_district, year: 2024, state_source: hh_poverty_state}
+  national_income: {source: hh_income, year: 2024}
+  vehicles:        {source: amenities_2024_t3_8, year: 2024}
+  household_size:  {source: census2020_kf_district, year: 2020}  # OQ-15
+methods:
+  household_size: zero_truncated_poisson         # D8, OQ-3
+  head_min_age_band: "20-24"                     # D8, OQ-3
+  home_place: uniform_in_district                # OQ-7
+income_bands: null                               # OQ-4
+poverty_line: null                               # OQ-4
+driving_style_shares: null                       # OQ-6
+checks:
+  match_cell_tolerance: 0                        # OQ-8
+  bias_fail_threshold: null                      # OQ-13

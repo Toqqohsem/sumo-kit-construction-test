@@ -1,0 +1,7 @@
+# M5a: settings, sources file and trip model keep LF on every checkout, so their hashes and the build do not depend on
+# the machine. Raw source files keep their published bytes, whatever they are.
+*.yaml text eol=lf
+sources/** -text
+*.parquet binary
+*.pdf binary
+*.xlsx binary

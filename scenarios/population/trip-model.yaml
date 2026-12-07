@@ -1,0 +1,21 @@
+# The trip model template (M5a design §7). Every value is TODO(calibration) until Ahmad approves a model with a
+# citation, or the label `assumption` and his approval, for each number (R3.1). Until then the build writes no trips.
+# A block that reads age, sex, labour status, job or income needs a published source; `assumption` is not enough.
+approval: {by: null, date: null}
+day_start: TODO(calibration)               # HH:MM; times before it belong to the next morning (OQ-10)
+sources: []                                # {id, citation, url, where} for every citation a block names
+who_travels: {rule: TODO(calibration), source: TODO(calibration)}   # every_person | employed_only | by_age_band
+trips_per_day:                             # rows keyed by any of: age_band, labour_status, sex (no overlaps)
+  - {key: {}, distribution: {"0": TODO(calibration), "1": TODO(calibration), "2": TODO(calibration)},
+     source: TODO(calibration)}
+purposes:
+  - {key: {}, shares: {work: TODO(calibration), leisure: TODO(calibration)}, source: TODO(calibration)}
+return_home: TODO(calibration)             # true: each person's last trip goes home (two or more trips)
+modes:                                     # by household ownership; each mode maps to a vehicle class or none
+  - {key: {owns_car: true, owns_motorcycle: false},
+     shares: {car_driver: TODO(calibration), no_vehicle: TODO(calibration)}, source: TODO(calibration)}
+mode_vehicle: {car_driver: passenger, motorcycle_rider: motorcycle, no_vehicle: null}
+depart_profiles:                           # per purpose: bins of [from HH:MM, to HH:MM, share]
+  - {purpose: work, bins: [[TODO(calibration), TODO(calibration), TODO(calibration)]], source: TODO(calibration)}
+  - {purpose: leisure, bins: [[TODO(calibration), TODO(calibration), TODO(calibration)]], source: TODO(calibration)}
+destination: {rule: TODO(calibration), parameters: {}, source: TODO(calibration)}   # same_district | uniform_in_region

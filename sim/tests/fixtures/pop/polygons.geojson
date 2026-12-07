@@ -1,0 +1,14 @@
+{"type": "FeatureCollection",
+ "region": "synthland",
+ "extract_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+ "note": "INVENTED test polygons (M5a D7), near 0N 0E on purpose: not a real place.",
+ "features": [
+  {"type": "Feature", "properties": {"district": "Alpha Vale", "osm_relation": 1},
+   "geometry": {"type": "MultiPolygon", "coordinates": [
+     [[[0.00, 0.00], [0.10, 0.00], [0.10, 0.10], [0.00, 0.10], [0.00, 0.00]],
+      [[0.04, 0.04], [0.06, 0.04], [0.06, 0.06], [0.04, 0.06], [0.04, 0.04]]]]}},
+  {"type": "Feature", "properties": {"district": "Beta Ridge", "osm_relation": 2},
+   "geometry": {"type": "MultiPolygon", "coordinates": [
+     [[[0.10, 0.00], [0.20, 0.00], [0.20, 0.05], [0.10, 0.05], [0.10, 0.00]]],
+     [[[0.12, 0.06], [0.18, 0.06], [0.15, 0.10], [0.12, 0.06]]]]}}
+ ]}

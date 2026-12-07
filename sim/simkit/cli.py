@@ -1,5 +1,5 @@
-"""Command line: `simkit run | assemble | expand | net | schema | variant-id | version` (design §4.1; M4 R2.4, R3.5;
-M3 design §1).
+"""Command line: `simkit run | assemble | expand | net | pop | schema | variant-id | version` (design §4.1;
+M4 R2.4, R3.5; M3 design §1; M5a design §1).
 
 There is no ENTRYPOINT in the image: CI runs `pytest -m golden` and ECS sets the full command.
 Every failure maps to the exit codes in design §11 (simkit.errors).
@@ -262,6 +262,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_net_parser(sub)
 
+    from simkit.pop.cli import add_parser as add_pop_parser
+
+    add_pop_parser(sub)
+
     p = sub.add_parser("schema", help="regenerate scenarios/schema/")
     p.add_argument("--out", required=True)
     p.set_defaults(func=_cmd_schema)
@@ -283,7 +287,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args)
     except SimkitError as exc:
-        command = f"net {args.net_command}" if args.command == "net" else args.command
+        sub = getattr(args, f"{args.command}_command", None)  # `net build`, `pop build`: a subcommand group
+        command = f"{args.command} {sub}" if sub else args.command
         line = {"event": "command_failed", "command": command, "exit_code": exc.exit_code,
                 "class": exc.error_class, "reason": str(exc)}
         print(json.dumps(line), file=sys.stderr)

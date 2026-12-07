@@ -2,8 +2,8 @@
 
 0 completed (valid or invalid) - 1 bug - 2 invalid input - 3 input not readable (missing, access
 denied, or unreadable after the store's retries) - 4 SUMO error - 5 inconsistent output - 6 store write
-failed - 7 deadline reached (M4 R3.5) - 8 network checks failed (M3 R4.8, network build only) - 143 terminated
-by signal.
+failed - 7 deadline reached (M4 R3.5) - 8 network checks failed (M3 R4.8, network build only) - 9 population
+checks failed (M5a D12) - 143 terminated by signal.
 """
 
 
@@ -75,6 +75,13 @@ class NetworkChecksFailed(SimkitError):
 
     exit_code = 8
     error_class = "network_checks_failed"
+
+
+class PopulationChecksFailed(SimkitError):
+    """`simkit pop build`: a check that can fail did, so no bundle was written (M5a R5.5, D12)."""
+
+    exit_code = 9
+    error_class = "population_checks_failed"
 
 
 class Terminated(SimkitError):

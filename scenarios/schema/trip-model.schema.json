@@ -1,0 +1,338 @@
+{
+  "$defs": {
+    "Approval": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "By"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Date"
+        }
+      },
+      "required": [
+        "by",
+        "date"
+      ],
+      "title": "Approval",
+      "type": "object"
+    },
+    "DepartProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {
+          "title": "Purpose",
+          "type": "string"
+        },
+        "bins": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Bins",
+          "type": "array"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "purpose",
+        "bins",
+        "source"
+      ],
+      "title": "DepartProfile",
+      "type": "object"
+    },
+    "Destination": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "default": {},
+          "title": "Parameters",
+          "type": "object"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "source"
+      ],
+      "title": "Destination",
+      "type": "object"
+    },
+    "KeyedDistribution": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "default": {},
+          "title": "Key",
+          "type": "object"
+        },
+        "distribution": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Distribution",
+          "type": "object"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "distribution",
+        "source"
+      ],
+      "title": "KeyedDistribution",
+      "type": "object"
+    },
+    "KeyedShares": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "default": {},
+          "title": "Key",
+          "type": "object"
+        },
+        "shares": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Shares",
+          "type": "object"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shares",
+        "source"
+      ],
+      "title": "KeyedShares",
+      "type": "object"
+    },
+    "TripSource": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9_]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "citation": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Citation",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "where": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Where",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "citation",
+        "url",
+        "where"
+      ],
+      "title": "TripSource",
+      "type": "object"
+    },
+    "WhoTravels": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "age_bands": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Age Bands",
+          "type": "array"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "source"
+      ],
+      "title": "WhoTravels",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A trip model that passed the gate: every value present and numeric (design §7).",
+  "properties": {
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    },
+    "approval": {
+      "$ref": "#/$defs/Approval"
+    },
+    "day_start": {
+      "title": "Day Start",
+      "type": "string"
+    },
+    "sources": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/TripSource"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "who_travels": {
+      "$ref": "#/$defs/WhoTravels"
+    },
+    "trips_per_day": {
+      "items": {
+        "$ref": "#/$defs/KeyedDistribution"
+      },
+      "title": "Trips Per Day",
+      "type": "array"
+    },
+    "purposes": {
+      "items": {
+        "$ref": "#/$defs/KeyedShares"
+      },
+      "title": "Purposes",
+      "type": "array"
+    },
+    "return_home": {
+      "title": "Return Home",
+      "type": "boolean"
+    },
+    "modes": {
+      "items": {
+        "$ref": "#/$defs/KeyedShares"
+      },
+      "title": "Modes",
+      "type": "array"
+    },
+    "mode_vehicle": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Mode Vehicle",
+      "type": "object"
+    },
+    "depart_profiles": {
+      "items": {
+        "$ref": "#/$defs/DepartProfile"
+      },
+      "title": "Depart Profiles",
+      "type": "array"
+    },
+    "destination": {
+      "$ref": "#/$defs/Destination"
+    }
+  },
+  "required": [
+    "approval",
+    "day_start",
+    "who_travels",
+    "trips_per_day",
+    "purposes",
+    "return_home",
+    "modes",
+    "mode_vehicle",
+    "depart_profiles",
+    "destination"
+  ],
+  "title": "TripModel",
+  "type": "object"
+}

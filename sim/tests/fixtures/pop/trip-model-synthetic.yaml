@@ -1,0 +1,21 @@
+note: "INVENTED test trip model (M5a D7, design §7): every value is made up, so the build can be tested end to end. Never a real trip model."
+approval: {by: "synthetic fixture", date: "2026-12-07"}
+day_start: "04:00"
+sources:
+  - {id: synth, citation: "Synthetic fixture, invented values", url: "https://example.invalid/synthetic", where: "none"}
+who_travels: {rule: every_person, source: assumption}
+trips_per_day:
+  - {key: {}, distribution: {"0": 0.2, "1": 0.3, "2": 0.4, "3": 0.1}, source: assumption}
+purposes:
+  - {key: {}, shares: {leisure: 0.4, work: 0.6}, source: assumption}
+return_home: true
+modes:
+  - {key: {owns_car: true, owns_motorcycle: true}, shares: {car_driver: 0.6, motorcycle_rider: 0.3, no_vehicle: 0.1}, source: assumption}
+  - {key: {owns_car: true, owns_motorcycle: false}, shares: {car_driver: 0.9, no_vehicle: 0.1}, source: assumption}
+  - {key: {owns_car: false, owns_motorcycle: true}, shares: {motorcycle_rider: 0.8, no_vehicle: 0.2}, source: assumption}
+  - {key: {owns_car: false, owns_motorcycle: false}, shares: {no_vehicle: 1.0}, source: assumption}
+mode_vehicle: {car_driver: passenger, motorcycle_rider: motorcycle, no_vehicle: null}
+depart_profiles:
+  - {purpose: work, bins: [["06:00", "09:00", 1.0]], source: assumption}
+  - {purpose: leisure, bins: [["18:00", "23:59", 0.5], ["00:00", "02:00", 0.5]], source: synth}
+destination: {rule: same_district, parameters: {}, source: assumption}
