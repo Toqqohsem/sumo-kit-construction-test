@@ -15,6 +15,7 @@ from simkit.ids import variant_id_from_dict
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
 STUDY = "golden"
+WORLDS = ("w1", "w1-overload", "w2-dry", "w2-storm")  # w2: M5b design §11
 
 
 def golden_variant(world: str = "w1", seed: int = 1, **overrides) -> dict:
@@ -42,13 +43,48 @@ def golden_variant(world: str = "w1", seed: int = 1, **overrides) -> dict:
 
 def make_golden_store(root: Path, variants: list[dict] | None = None) -> Path:
     shutil.copytree(GOLDEN / "net", root / "inputs" / "net" / "golden" / "v1")
-    for world in ("w1", "w1-overload"):
+    for world in WORLDS:
         shutil.copytree(GOLDEN / "worlds" / world, root / "worlds" / f"golden-{world}")
     study = root / "studies" / STUDY
     study.mkdir(parents=True)
     lines = [json.dumps(v, ensure_ascii=False) for v in (variants or [golden_variant()])]
     (study / "variants.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return root
+
+
+# ---------------------------------------------------------------- M5b golden runs (M5b design §11)
+
+SCENARIO_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "scenario"
+M5B_PERSONAS = "golden-mix-v0"
+M5B_WORLDS = {"dry": "w2-dry", "golden-storm-v0": "w2-storm"}  # condition -> golden world
+M5B_DELIVERY = {"fleet": "golden-mixer-v0", "count": 3, "origin": "golden-yard", "gate": "east",
+                "first_departure": "22:01", "headway_min": 2.0}
+M5B_LIBRARIES = ("personas/golden-mix-v0", "fleets/golden-mixer-v0", "conditions/golden-storm-v0", "origins/golden")
+
+
+def m5b_variants(seed: int = 1) -> list[dict]:
+    """Per condition, one delivery run (3 x golden-mixer-v0 from 22:01, 2-minute headway, gate east) and its
+    baseline. scenarios/studies/golden-m5b.yaml expands to the same variant ids (test_golden_studies.py)."""
+    out = []
+    for condition, world in M5B_WORLDS.items():
+        for baseline in (False, True):
+            out.append(golden_variant(world=world, seed=seed, condition=condition, personas=M5B_PERSONAS,
+                                      baseline=baseline, deliveries=[] if baseline else [dict(M5B_DELIVERY)]))
+    return out
+
+
+def place_libraries(root: Path, study: str = STUDY, keys: tuple[str, ...] = M5B_LIBRARIES) -> dict[str, bytes]:
+    """Put library fixtures in a store as `sim study start` does: each file under studies/<id>/libraries/, then
+    the manifest of their SHA-256s."""
+    from simkit.scenario import transfer
+
+    files = {k: (SCENARIO_FIXTURES / f"{k}.yaml").read_bytes() for k in keys}
+    base = root / transfer.prefix(study)
+    for k, data in files.items():
+        (base / f"{k}.yaml").parent.mkdir(parents=True, exist_ok=True)
+        (base / f"{k}.yaml").write_bytes(data)
+    (base / transfer.MANIFEST).write_bytes(transfer.manifest_bytes(files))
+    return files
 
 
 def rehash(bundle: Path) -> None:

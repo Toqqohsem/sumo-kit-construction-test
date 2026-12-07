@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Golden world w2 (M5b design §11): synthetic test data, not traffic data. Window 22:00-22:15 MYT = SUMO 79200-80100 s.
+     w1's four background flows, unchanged, typed persona.passenger.mix: the distribution generated from the invented
+     persona library golden-mix-v0 (sim/tests/fixtures/scenario/personas/). w1's inline types are removed, and with
+     them the vehicles that used them (the free-flow and queue probes and w1's three lorries): in M5b runs the
+     deliveries come from the fleet library. build_golden.py runs SUMO over this file and keeps the vehroute output,
+     so the world records each vehicle's drawn member type and speed factor (R2.5). -->
+<routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
+    <route id="r_ws" edges="WC CS"/>
+    <route id="r_sw" edges="SC CW"/>
+    <route id="r_sn" edges="SC CN"/>
+    <route id="r_wn" edges="WC CN"/>
+
+    <flow id="bg_sn" type="persona.passenger.mix" route="r_sn" begin="79200" end="80100" period="40"/>
+    <flow id="bg_sw" type="persona.passenger.mix" route="r_sw" begin="79200" end="80100" period="30"/>
+    <flow id="bg_wn" type="persona.passenger.mix" route="r_wn" begin="79200" end="80100" period="45"/>
+    <flow id="bg_ws" type="persona.passenger.mix" route="r_ws" begin="79200" end="80100" period="30"/>
+</routes>

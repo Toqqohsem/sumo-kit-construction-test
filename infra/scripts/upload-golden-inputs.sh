@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # AHMAD ONLY. Agents never run this script: it calls AWS (CLAUDE.md, AGENTS §1).
-# M4 post-merge step 2 (OQ-4): put M2's golden network and both golden worlds into the stage bucket, at
-#   inputs/net/golden/v1/, worlds/golden-w1/ and worlds/golden-w1-overload/.
+# M4 post-merge step 2 (OQ-4): put M2's golden network and the golden worlds into the stage bucket, at
+#   inputs/net/golden/v1/, worlds/golden-w1/ and worlds/golden-w1-overload/; and, since M5b (post-merge step 1),
+#   worlds/golden-w2-dry/ and worlds/golden-w2-storm/. Keys already there with the same bytes are skipped, so
+#   running it again after M5b uploads only the w2 worlds.
 # Inputs are immutable once versioned (AGENTS §8): a key that already holds the same bytes is left alone, so a
 # run that broke off part-way can be run again; a key that holds other bytes stops the script before any upload.
 # Usage: AWS_REGION=<stage region> infra/scripts/upload-golden-inputs.sh <stage>

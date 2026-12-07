@@ -1,11 +1,14 @@
-"""The post-merge golden studies (M4 design §13, task 13): each expands as the checklist expects."""
+"""The post-merge golden studies (M4 design §13, task 13; M5b design §11): each expands as the checklist expects."""
 
 import json
 from pathlib import Path
 
 import pytest
+import yaml
+from conftest import M5B_LIBRARIES, SCENARIO_FIXTURES, m5b_variants
 
 from simkit import cli
+from simkit.scenario import library
 
 STUDIES = Path(__file__).resolve().parents[3] / "scenarios" / "studies"
 
@@ -20,7 +23,7 @@ def expand(name: str, tmp_path: Path) -> list[dict]:
 
 
 @pytest.mark.parametrize("name, runs", [("golden-m4", 3), ("golden-m4-twin", 3), ("golden-m4-redrive", 6),
-                                        ("golden-m4-overload", 3), ("golden-m4-spot", 6)])
+                                        ("golden-m4-overload", 3), ("golden-m4-spot", 6), ("golden-m5b", 4)])
 def test_run_counts(name, runs, tmp_path):
     variants = expand(name, tmp_path)
     assert len(variants) == runs
@@ -52,3 +55,24 @@ def test_golden_m4_runs_are_the_golden_worlds_baselines(tmp_path):
     variants = expand("golden-m4", tmp_path)
     assert all(v["baseline"] for v in variants)
     assert {v["scenario"]["world_id"] for v in variants} == {"golden-w1"}
+
+
+def test_golden_m5b_runs_are_the_golden_tests_runs(tmp_path):
+    """The post-merge study runs exactly what sim/tests/golden/test_m5b.py runs in CI (variant ids leave out the
+    study id)."""
+    variants = expand("golden-m5b", tmp_path)
+    assert sorted(v["variant_id"] for v in variants) == sorted(v["variant_id"] for v in m5b_variants())
+    assert sum(v["baseline"] for v in variants) == 2
+
+
+def test_golden_m5b_names_the_golden_fixtures_and_they_pass_their_gates():
+    spec = yaml.safe_load((STUDIES / "golden-m5b.yaml").read_text(encoding="utf-8")) if STUDIES.is_dir() else None
+    if spec is None:
+        pytest.skip("scenarios/ is not in this checkout (inside the image)")
+    named = {f"personas/{spec['personas']}", f"origins/{spec['scenario']['region']}"}
+    named |= {f"fleets/{d['fleet']}" for d in spec["deliveries"]}
+    named |= {f"conditions/{c}" for c in spec["conditions"] if c != "dry"}
+    assert named == set(M5B_LIBRARIES)
+    for k in sorted(named):
+        kind, name = k.split("/")
+        library.load(kind, name, SCENARIO_FIXTURES, "golden", environ={})

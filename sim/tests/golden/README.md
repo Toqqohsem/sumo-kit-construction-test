@@ -20,7 +20,7 @@ Everything in this folder is a **synthetic test fixture**. It is not a real plac
 
 ## Worlds (`worlds/`)
 
-Both worlds cover 22:00–22:15 Malaysia time, which is SUMO 79,200–80,100 s (design §5). Each has `depart_range_s` `[79200, 80100]`.
+Every world covers 22:00–22:15 Malaysia time, which is SUMO 79,200–80,100 s (design §5). Each has `depart_range_s` `[79200, 80100]`.
 
 - **`w1`**, sources in `src/w1.rou.xml`:
   - **Background flows** use SUMO's default passenger type, so the seed matters: S→N every 40 s, S→W every 30 s, W→N every 45 s, W→S every 30 s. None uses `NC` or `CG`/`GE`/`GS`.
@@ -29,8 +29,14 @@ Both worlds cover 22:00–22:15 Malaysia time, which is SUMO 79,200–80,100 s (
   - **Deliveries**: `lorry_1`–`lorry_3` go W→C→G→site at 79,750, 79,800 and 79,850 s, after the queue probe has cleared.
 - **`w1-overload`**, sources in `src/w1-overload.rou.xml`: lorries stop at the ends of `WC` and `SC` for the whole window, while four flows arrive every 5 s behind them. Measured with seeds 1, 2, 3, 7 and 42: 128 inserted, 594 waiting, 4 teleports (3.1%), backlog 82.3%. The quality gate must mark it invalid on both teleports and backlog.
 
+- **`w2-dry`** and **`w2-storm`** (M5b design §11), sources in `src/w2.rou.xml`:
+  - `w1`'s four background flows, unchanged, typed `persona.passenger.mix`: the distribution generated from the invented persona library `golden-mix-v0` (`sim/tests/fixtures/scenario/personas/`). `w1`'s inline types are removed, and with them the probes and `w1`'s lorries: M5b's deliveries come from the fleet library.
+  - `build_golden.py` runs SUMO 1.28.0 over this demand (seed 1, from 79,200 s until every vehicle arrives) with the persona file `personas.write` makes from `golden-mix-v0`. The world keeps the vehroute output, with exit times and speed factors, sorted by departure and stripped of its header comment. So each vehicle carries its drawn member type and speed factor (R2.5): 103 vehicles, departing 79,200–80,080 s.
+  - The two worlds hold byte-identical routes. Their manifests differ only in `condition`: `dry` and `golden-storm-v0`.
+  - A session loads them next to its own persona file, which defines the member types: the routes define no type.
+
 ## Tools
 
-- `sim/tools/build_golden.py`: rebuilds `net/` and `worlds/` from `src/`.
-- `sim/tools/check_bundles.py`: checks every manifest hash and runs SUMO over each world (task 5).
+- `sim/tools/build_golden.py`: rebuilds `net/` and `worlds/` from `src/` (and, for the w2 worlds, the persona fixture).
+- `sim/tools/check_bundles.py`: checks every manifest hash and runs SUMO over each world (task 5), with the golden persona file for the w2 worlds.
 - `expected.yaml`: expected probe KPIs, with tolerances and derivations (task 17).

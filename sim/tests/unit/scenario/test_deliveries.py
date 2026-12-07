@@ -15,13 +15,18 @@ from simkit.models import GateApproach
 from simkit.scenario import defaults, deliveries, library
 from simkit.scenario.models import Fleet, OriginFile
 
-ROOT = Path(__file__).resolve().parents[4]
-FIX = ROOT / "sim" / "tests" / "fixtures" / "scenario"
-GOLDEN = ROOT / "sim" / "tests" / "golden" / "net"
+TESTS = Path(__file__).resolve().parents[2]  # sim/tests in the repository, /opt/simkit/tests in the image
+FIX = TESTS / "fixtures" / "scenario"
+GOLDEN = TESTS / "golden" / "net"
 NET = GOLDEN / "net.net.xml.gz"
-GATES = [GateApproach.model_validate(g)
-         for g in json.loads((GOLDEN / "sites" / "golden" / "gates.json").read_text(encoding="utf-8"))]
 BEGIN, END = 79200, 80100  # the golden window 22:00-22:15
+
+
+@pytest.fixture(scope="module")
+def gates() -> list[GateApproach]:
+    """Read in a fixture, never at import time: the image collects this module too (M2 R12.2)."""
+    return [GateApproach.model_validate(g)
+            for g in json.loads((GOLDEN / "sites" / "golden" / "gates.json").read_text(encoding="utf-8"))]
 
 
 def run(count=3, headway=2.0, first="22:01", gate="east", origin="golden-yard", fleet="golden-mixer-v0",
@@ -47,9 +52,9 @@ def trips(path: Path):
     return {e.get("id"): dict(e.attrib) for e in root.iter("vType")}, [dict(e.attrib) for e in root.iter("trip")]
 
 
-def test_the_golden_delivery_file(libs, tmp_path):
+def test_the_golden_delivery_file(libs, gates, tmp_path):
     fleets, origins, d = libs
-    res = deliveries.write(run(), fleets, origins, GATES, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
+    res = deliveries.write(run(), fleets, origins, gates, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
     assert (res.planned, res.due, res.fleet_mass_unknown) == (3, 3, [])
     text = res.path.read_text(encoding="utf-8")
     assert 'xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd"' in text
@@ -66,35 +71,35 @@ def test_the_golden_delivery_file(libs, tmp_path):
     assert "via" not in ts[0] and "arrivalLane" not in ts[0]  # one approach edge; no arrival lane (D17)
 
 
-def test_only_due_departures_are_written(libs, tmp_path):
+def test_only_due_departures_are_written(libs, gates, tmp_path):
     fleets, origins, d = libs
-    res = deliveries.write(run(count=3, headway=10.0, first="22:00"), fleets, origins, GATES, NET, d, {}, BEGIN, END,
+    res = deliveries.write(run(count=3, headway=10.0, first="22:00"), fleets, origins, gates, NET, d, {}, BEGIN, END,
                            tmp_path / "d.rou.xml")
     _, ts = trips(res.path)
     assert (res.planned, res.due) == (3, 2) and [t["depart"] for t in ts] == ["79200", "79800"]
     assert ts[-1]["id"].endswith("-2")  # ids keep the planned index
 
 
-def test_factors_identical_bytes_and_unknown_mass(libs, tmp_path):
+def test_factors_identical_bytes_and_unknown_mass(libs, gates, tmp_path):
     fleets, origins, d = libs
-    a = deliveries.write(run(), fleets, origins, GATES, NET, d, {"tau": 1.1, "accel": 0.9}, BEGIN, END,
+    a = deliveries.write(run(), fleets, origins, gates, NET, d, {"tau": 1.1, "accel": 0.9}, BEGIN, END,
                          tmp_path / "a.rou.xml")
-    b = deliveries.write(run(), fleets, origins, GATES, NET, d, {"tau": 1.1, "accel": 0.9}, BEGIN, END,
+    b = deliveries.write(run(), fleets, origins, gates, NET, d, {"tau": 1.1, "accel": 0.9}, BEGIN, END,
                          tmp_path / "b.rou.xml")
     assert a.path.read_bytes() == b.path.read_bytes()
     types, _ = trips(a.path)
     assert (types["delivery.golden-mixer-v0"]["tau"], types["delivery.golden-mixer-v0"]["accel"]) == ("1.1", "0.9")
     unknown = {"golden-mixer-v0": fleets["golden-mixer-v0"].model_copy(update={"mass_kg": "unknown"})}
-    res = deliveries.write(run(), unknown, origins, GATES, NET, d, {}, BEGIN, END, tmp_path / "u.rou.xml")
+    res = deliveries.write(run(), unknown, origins, gates, NET, d, {}, BEGIN, END, tmp_path / "u.rou.xml")
     types, _ = trips(res.path)
     assert "mass" not in types["delivery.golden-mixer-v0"] and res.fleet_mass_unknown == ["golden-mixer-v0"]
 
 
-def test_trips_sorted_across_deliveries(libs, tmp_path):
+def test_trips_sorted_across_deliveries(libs, gates, tmp_path):
     fleets, origins, d = libs
     second = {"fleet": "golden-mixer-v0", "count": 2, "origin": "golden-yard", "gate": "east",
               "first_departure": "22:00", "headway_min": 3.0}
-    res = deliveries.write(run(extra=[second]), fleets, origins, GATES, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
+    res = deliveries.write(run(extra=[second]), fleets, origins, gates, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
     _, ts = trips(res.path)
     assert [(t["depart"], t["id"].rsplit(".", 1)[1]) for t in ts] == [
         ("79200", "1-1"), ("79260", "0-1"), ("79380", "0-2"), ("79380", "1-2"), ("79500", "0-3")]
@@ -106,15 +111,15 @@ def test_trips_sorted_across_deliveries(libs, tmp_path):
     ({"origin": "elsewhere"}, "origin 'elsewhere' is not in origins golden"),
     ({"fleet": "other-v0"}, "fleet 'other-v0' is not among the study's libraries"),
 ])
-def test_refusals(libs, tmp_path, kwargs, message):
+def test_refusals(libs, gates, tmp_path, kwargs, message):
     fleets, origins, d = libs
     with pytest.raises(InvalidInput, match=message.replace("(", r"\(").replace(")", r"\)")):
-        deliveries.write(run(**kwargs), fleets, origins, GATES, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
+        deliveries.write(run(**kwargs), fleets, origins, gates, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
 
 
-def test_a_gate_with_two_approaches(libs, tmp_path):
+def test_a_gate_with_two_approaches(libs, gates, tmp_path):
     fleets, origins, d = libs
-    two = GATES + [GATES[0].model_copy(update={"id": "east.a2"})]
+    two = gates + [gates[0].model_copy(update={"id": "east.a2"})]
     with pytest.raises(InvalidInput, match="has 2 approaches.*OQ-18"):
         deliveries.write(run(), fleets, origins, two, NET, d, {}, BEGIN, END, tmp_path / "d.rou.xml")
 
