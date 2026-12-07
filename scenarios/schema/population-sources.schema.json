@@ -1,0 +1,185 @@
+{
+  "$defs": {
+    "SourceEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9_]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "file": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sha256"
+        },
+        "licence": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Licence",
+          "type": "string"
+        },
+        "publisher": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Publisher",
+          "type": "string"
+        },
+        "shape": {
+          "enum": [
+            "population_district",
+            "lfs_district",
+            "lfs_state_sex",
+            "employment_sector",
+            "wages_occupation",
+            "hh_income",
+            "hh_poverty",
+            "transcribed"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "transcribed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Transcribed"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "file",
+        "sha256",
+        "licence",
+        "publisher",
+        "shape"
+      ],
+      "title": "SourceEntry",
+      "type": "object"
+    },
+    "Transcribed": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Document",
+          "type": "string"
+        },
+        "document_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Document Sha256"
+        },
+        "table": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Table",
+          "type": "string"
+        },
+        "pages": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Pages",
+          "type": "string"
+        },
+        "by": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "By"
+        },
+        "checked_by": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked By"
+        }
+      },
+      "required": [
+        "document",
+        "table",
+        "pages"
+      ],
+      "title": "Transcribed",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceEntry"
+      },
+      "minItems": 1,
+      "title": "Sources",
+      "type": "array"
+    }
+  },
+  "required": [
+    "sources"
+  ],
+  "title": "SourcesFile",
+  "type": "object"
+}

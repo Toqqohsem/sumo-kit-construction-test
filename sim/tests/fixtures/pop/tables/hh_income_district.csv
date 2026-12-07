@@ -1,0 +1,4 @@
+# INVENTED test data (M5a D7): not a real place or a real figure.
+state,district,date,income_mean,income_median
+Synth State,Alpha Vale,2022-01-01,8500,6800
+Synth State,Alpha Vale,2024-01-01,9000,7000

@@ -1,0 +1,23 @@
+# INVENTED test data (M5a D7): not a real place or a real figure.
+date,sex,occupation,recipients,wages_median,wages_mean
+2024-01-01,female,managers,0.6,2000,2300
+2024-01-01,female,professionals,0.4,2300,2620
+2024-01-01,female,technicians,0.9,2600,2940
+2024-01-01,female,clerical,0.7,2900,3260
+2024-01-01,female,service_sales,0.5,3200,3580
+2024-01-01,female,agriculture,0.3,3500,3900
+2024-01-01,female,craft,0.8,3800,4220
+2024-01-01,female,operators,0.6,4100,4540
+2024-01-01,female,elementary,0.4,4400,4860
+2024-01-01,female,overall,5.2,3000,3500
+2024-01-01,male,managers,0.8,2000,2300
+2024-01-01,male,professionals,0.6,2300,2620
+2024-01-01,male,technicians,0.4,2600,2940
+2024-01-01,male,clerical,0.9,2900,3260
+2024-01-01,male,service_sales,0.7,3200,3580
+2024-01-01,male,agriculture,0.5,3500,3900
+2024-01-01,male,craft,1.0,3800,4220
+2024-01-01,male,operators,0.8,4100,4540
+2024-01-01,male,elementary,0.6,4400,4860
+2024-01-01,male,overall,6.3,3000,3500
+2024-01-01,both,overall,9.9,3100,3600

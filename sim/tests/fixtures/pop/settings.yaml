@@ -1,0 +1,37 @@
+note: "INVENTED test settings (M5a D7): Synthland is not a real place, and no value here is a real figure."
+region: synthland
+region_code: syn
+sources: sources.yaml          # written next to this file by the test helper (popfix.py), with the hashes
+polygons:
+  file: polygons.geojson
+  sha256: null                 # filled by the test helper with the copy's hash
+  network: synthland/v1
+data_year: 2024
+seed: 7
+sample_fraction: "1.0"
+districts:
+  - {name: "Alpha Vale", code: alp, state: "Synth State",
+     names: {default: "Alpha Vale", "lfs_district@2018-2020": "Hulu Alpha"}}
+  - {name: "Beta Ridge", code: bet, state: "W.P. Beta Ridge",
+     names: {default: "W.P. Beta Ridge", amenities_t: "Beta Ridge", household_size_t: "Beta Ridge"},
+     state_tables: [labour, income, poverty]}
+attributes:
+  persons:         {source: population_district, year: 2024}
+  labour:          {source: lfs_district, year: 2024, state_source: lfs_state_sex}
+  sector:          {source: employment_sector, year: 2024}
+  occupation:      {source: wages_occupation, year: 2024}
+  income:          {source: hh_income_district, year: 2024, state_source: hh_income_state}
+  poverty:         {source: hh_poverty_district, year: 2024, state_source: hh_poverty_state}
+  national_income: {source: hh_income, year: 2024}
+  vehicles:        {source: amenities_t, year: 2024}
+  household_size:  {source: household_size_t, year: 2020}
+methods:
+  household_size: zero_truncated_poisson
+  head_min_age_band: "20-24"
+  home_place: uniform_in_district
+income_bands: null
+poverty_line: null
+driving_style_shares: null
+checks:
+  match_cell_tolerance: 0
+  bias_fail_threshold: null

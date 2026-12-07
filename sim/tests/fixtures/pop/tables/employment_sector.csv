@@ -1,0 +1,20 @@
+# INVENTED test data (M5a D7): not a real place or a real figure.
+date,sector,sex,proportion
+2024-01-01,agriculture,both,8.0
+2024-01-01,industry,both,26.0
+2024-01-01,services,both,66.0
+2024-01-01,agriculture,male,10.0
+2024-01-01,industry,male,30.1
+2024-01-01,services,male,59.9
+2024-01-01,agriculture,female,5.1
+2024-01-01,industry,female,20.0
+2024-01-01,services,female,74.9
+2023-01-01,agriculture,both,9.0
+2023-01-01,industry,both,25.0
+2023-01-01,services,both,66.0
+2023-01-01,agriculture,male,11.0
+2023-01-01,industry,male,29.0
+2023-01-01,services,male,60.0
+2023-01-01,agriculture,female,6.0
+2023-01-01,industry,female,19.0
+2023-01-01,services,female,75.0

@@ -1,0 +1,53 @@
+note: >-
+  M5a design §4. Every URL is the file Kiro fetches in task 11 (or, where it says so, the page whose own Parquet
+  link Kiro copies and reports). Hashes stay null until task 12 pins the fetched files; build and check-sources
+  refuse a null hash. Licence: CC BY 4.0 for OpenDOSM and data.gov.my, as each catalogue page states.
+sources:
+  - {id: population_district, url: "https://storage.dosm.gov.my/population/population_district.parquet",
+     file: sources/population_district.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: population_district}
+  - {id: lfs_district, url: "https://storage.dosm.gov.my/labour/lfs_district.parquet",
+     file: sources/lfs_district.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: lfs_district}
+  - {id: lfs_state_sex, url: "the Parquet link on https://open.dosm.gov.my/data-catalogue/lfs_state_sex",
+     file: sources/lfs_state_sex.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: lfs_state_sex}
+  - {id: employment_sector, url: "https://storage.dosm.gov.my/labour/employment_sector.parquet",
+     file: sources/employment_sector.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: employment_sector}
+  - {id: wages_occupation, url: "https://storage.dosm.gov.my/labour/wages_occupation.parquet",
+     file: sources/wages_occupation.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: wages_occupation}
+  - {id: hh_income_district, url: "https://storage.dosm.gov.my/hies/hh_income_district.parquet",
+     file: sources/hh_income_district.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: hh_income}
+  - {id: hh_income_state, url: "the Parquet link on https://open.dosm.gov.my/data-catalogue/hh_income_state",
+     file: sources/hh_income_state.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: hh_income}
+  - {id: hh_income, url: "the Parquet link on https://open.dosm.gov.my/data-catalogue/hh_income",
+     file: sources/hh_income.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: hh_income}
+  - {id: hh_poverty_district, url: "https://storage.dosm.gov.my/hies/hh_poverty_district.parquet",
+     file: sources/hh_poverty_district.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: hh_poverty}
+  - {id: hh_poverty_state, url: "the Parquet link on https://open.dosm.gov.my/data-catalogue/hh_poverty_state",
+     file: sources/hh_poverty_state.parquet, sha256: null, licence: CC BY 4.0,
+     publisher: "Department of Statistics Malaysia (OpenDOSM)", shape: hh_poverty}
+  - id: amenities_2024_t3_8
+    url: "https://www.dosm.gov.my/uploads/release-content/file_20260330112356.xlsx"
+    file: sources/amenities_2024_t3_8.csv
+    sha256: null
+    licence: "as the report states (task 11 reports it)"
+    publisher: "Department of Statistics Malaysia, Basic Amenities Survey Report 2024"
+    shape: transcribed
+    transcribed: {document: "Basic Amenities Survey Report 2024, district table (Excel), checked against the PDF file_20260330113350.pdf",
+                  document_sha256: null, table: "3 (Excel) / 3.8 (PDF)", pages: "PDF pp. 86, 88"}
+  - id: census2020_kf_district
+    url: "https://www.dosm.gov.my/portal-main/release-content/key-findings-population-and-housing-census-of-malaysia-2020-administrative-district"
+    file: sources/census2020_kf_district.csv
+    sha256: null
+    licence: "as the release states (task 11 reports it)"
+    publisher: "Department of Statistics Malaysia, Census 2020 Key Findings: Administrative District"
+    shape: transcribed
+    transcribed: {document: "Census 2020 Key Findings: Administrative District (OQ-15)", document_sha256: null,
+                  table: "average household size by district", pages: "named by task 11"}

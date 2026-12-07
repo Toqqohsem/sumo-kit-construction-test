@@ -1,0 +1,424 @@
+{
+  "$defs": {
+    "AttributeSource": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "pattern": "^[a-z0-9_]+$",
+          "title": "Source",
+          "type": "string"
+        },
+        "year": {
+          "title": "Year",
+          "type": "integer"
+        },
+        "state_source": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State Source"
+        }
+      },
+      "required": [
+        "source",
+        "year"
+      ],
+      "title": "AttributeSource",
+      "type": "object"
+    },
+    "CheckSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "match_cell_tolerance": {
+          "minimum": 0,
+          "title": "Match Cell Tolerance",
+          "type": "integer"
+        },
+        "bias_fail_threshold": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bias Fail Threshold"
+        }
+      },
+      "required": [
+        "match_cell_tolerance"
+      ],
+      "title": "CheckSettings",
+      "type": "object"
+    },
+    "DistrictSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "code": {
+          "pattern": "^[a-z]{3}$",
+          "title": "Code",
+          "type": "string"
+        },
+        "state": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "State",
+          "type": "string"
+        },
+        "names": {
+          "additionalProperties": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Names",
+          "type": "object"
+        },
+        "state_tables": {
+          "default": [],
+          "items": {
+            "enum": [
+              "labour",
+              "income",
+              "poverty"
+            ],
+            "type": "string"
+          },
+          "title": "State Tables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "code",
+        "state",
+        "names"
+      ],
+      "title": "DistrictSpec",
+      "type": "object"
+    },
+    "IncomeBand": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "min_rm": {
+          "minimum": 0,
+          "title": "Min Rm",
+          "type": "integer"
+        },
+        "max_rm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Rm"
+        }
+      },
+      "required": [
+        "name",
+        "min_rm"
+      ],
+      "title": "IncomeBand",
+      "type": "object"
+    },
+    "IncomeBands": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "pattern": "^[a-z0-9_]+$",
+          "title": "Source",
+          "type": "string"
+        },
+        "bands": {
+          "items": {
+            "$ref": "#/$defs/IncomeBand"
+          },
+          "minItems": 1,
+          "title": "Bands",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source",
+        "bands"
+      ],
+      "title": "IncomeBands",
+      "type": "object"
+    },
+    "Methods": {
+      "additionalProperties": false,
+      "properties": {
+        "household_size": {
+          "const": "zero_truncated_poisson",
+          "title": "Household Size",
+          "type": "string"
+        },
+        "head_min_age_band": {
+          "title": "Head Min Age Band",
+          "type": "string"
+        },
+        "home_place": {
+          "const": "uniform_in_district",
+          "title": "Home Place",
+          "type": "string"
+        }
+      },
+      "required": [
+        "household_size",
+        "head_min_age_band",
+        "home_place"
+      ],
+      "title": "Methods",
+      "type": "object"
+    },
+    "PolygonsRef": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sha256"
+        },
+        "network": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Network",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "network"
+      ],
+      "title": "PolygonsRef",
+      "type": "object"
+    },
+    "PovertyLine": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "pattern": "^[a-z0-9_]+$",
+          "title": "Source",
+          "type": "string"
+        },
+        "by_state": {
+          "additionalProperties": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "By State",
+          "type": "object"
+        }
+      },
+      "required": [
+        "source",
+        "by_state"
+      ],
+      "title": "PovertyLine",
+      "type": "object"
+    },
+    "StyleShares": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "pattern": "^[a-z0-9_]+$",
+          "title": "Source",
+          "type": "string"
+        },
+        "shares": {
+          "additionalProperties": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "propertyNames": {
+            "maxLength": 128,
+            "minLength": 1
+          },
+          "title": "Shares",
+          "type": "object"
+        }
+      },
+      "required": [
+        "source",
+        "shares"
+      ],
+      "title": "StyleShares",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    },
+    "region": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Region",
+      "type": "string"
+    },
+    "region_code": {
+      "pattern": "^[a-z]{3}$",
+      "title": "Region Code",
+      "type": "string"
+    },
+    "sources": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Sources",
+      "type": "string"
+    },
+    "polygons": {
+      "$ref": "#/$defs/PolygonsRef"
+    },
+    "data_year": {
+      "maximum": 2100,
+      "minimum": 1900,
+      "title": "Data Year",
+      "type": "integer"
+    },
+    "seed": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "sample_fraction": {
+      "title": "Sample Fraction",
+      "type": "string"
+    },
+    "districts": {
+      "items": {
+        "$ref": "#/$defs/DistrictSpec"
+      },
+      "minItems": 1,
+      "title": "Districts",
+      "type": "array"
+    },
+    "attributes": {
+      "additionalProperties": {
+        "$ref": "#/$defs/AttributeSource"
+      },
+      "propertyNames": {
+        "enum": [
+          "persons",
+          "labour",
+          "sector",
+          "occupation",
+          "income",
+          "poverty",
+          "national_income",
+          "vehicles",
+          "household_size"
+        ]
+      },
+      "title": "Attributes",
+      "type": "object"
+    },
+    "methods": {
+      "$ref": "#/$defs/Methods"
+    },
+    "income_bands": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IncomeBands"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "poverty_line": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PovertyLine"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "driving_style_shares": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StyleShares"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "checks": {
+      "$ref": "#/$defs/CheckSettings"
+    }
+  },
+  "required": [
+    "region",
+    "region_code",
+    "sources",
+    "polygons",
+    "data_year",
+    "seed",
+    "sample_fraction",
+    "districts",
+    "attributes",
+    "methods",
+    "checks"
+  ],
+  "title": "Settings",
+  "type": "object"
+}

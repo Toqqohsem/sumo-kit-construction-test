@@ -1,0 +1,8 @@
+# INVENTED test data (M5a D7): not a real place or a real figure.
+state,sex,date,lf,lf_employed,lf_unemployed,lf_outside,p_rate,u_rate
+Synth State,both,2024-01-01,10.0,9.6,0.4,3.0,76.9,4.0
+Synth State,male,2024-01-01,5.6,5.4,0.2,1.0,84.8,3.6
+Synth State,female,2024-01-01,4.4,4.2,0.2,2.0,68.8,4.5
+W.P. Beta Ridge,both,2024-01-01,5.5,5.3,0.2,1.6,77.5,3.6
+W.P. Beta Ridge,male,2024-01-01,3.0,2.9,0.1,0.5,85.7,3.3
+W.P. Beta Ridge,female,2024-01-01,2.5,2.4,0.1,1.1,69.4,4.0

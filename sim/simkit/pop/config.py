@@ -1,0 +1,553 @@
+"""Settings, sources and trip-model files, and the trip-model gate (M5a design §3, §4, §7).
+
+The settings and sources files are pydantic models. The trip model is read as plain YAML first: its template holds
+`TODO(calibration)` where numbers belong, so only the gate decides whether it is complete, and only a model that
+passes the gate is turned into the typed `TripModel` (R3.1, R3.2).
+"""
+
+import os
+import re
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Annotated, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from simkit.errors import InvalidInput, MissingInput
+from simkit.models import Name, Sha256, Strict
+from simkit.pop import AGE_BANDS, LABOUR_STATUSES, SEXES
+
+Code = Annotated[str, Field(pattern=r"^[a-z]{3}$")]
+RegionName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)]
+Text = Annotated[str, Field(min_length=1, max_length=2000)]  # URLs, citations, document titles
+Shape = Literal["population_district", "lfs_district", "lfs_state_sex", "employment_sector", "wages_occupation",
+                "hh_income", "hh_poverty", "transcribed"]
+Attribute = Literal["persons", "labour", "sector", "occupation", "income", "poverty", "national_income", "vehicles",
+                    "household_size"]
+StateTable = Literal["labour", "income", "poverty"]
+_NAME_KEY = re.compile(r"^(default|[a-z0-9_]+|[a-z0-9_]+@(\d{4})-(\d{4}))$")
+TODO = "TODO(calibration)"
+SYNTHETIC_APPROVER = "synthetic fixture"
+SYNTHETIC_ENV = "SIMKIT_ALLOW_SYNTHETIC_TRIP_MODEL"
+
+
+def _load_yaml(path: Path, what: str):
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise MissingInput(f"{what} {path} not found") from exc
+    except yaml.YAMLError as exc:
+        raise InvalidInput(f"{what} {path} is not YAML: {exc}") from exc
+
+
+# ---------------------------------------------------------------- sources (design §4)
+
+
+class Transcribed(Strict):
+    document: Text
+    document_sha256: Sha256 | None = None
+    table: Text
+    pages: Text
+    by: Text | None = None
+    checked_by: Text | None = None
+
+
+class SourceEntry(Strict):
+    id: Annotated[str, Field(pattern=r"^[a-z0-9_]+$")]
+    url: Text
+    file: Name
+    sha256: Sha256 | None  # null in the template; build and check-sources refuse it (design §4)
+    licence: Text
+    publisher: Text
+    shape: Shape
+    transcribed: Transcribed | None = None
+
+    @model_validator(mode="after")
+    def _transcription(self) -> "SourceEntry":
+        if (self.shape == "transcribed") != (self.transcribed is not None):
+            raise ValueError(f"source {self.id}: shape 'transcribed' and a 'transcribed' block go together")
+        return self
+
+
+class SourcesFile(Strict):
+    note: str | None = None
+    sources: Annotated[list[SourceEntry], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _unique(self) -> "SourcesFile":
+        ids = [s.id for s in self.sources]
+        if len(ids) != len(set(ids)):
+            raise ValueError(f"source ids repeat: {sorted(ids)}")
+        return self
+
+    def by_id(self) -> dict[str, SourceEntry]:
+        return {s.id: s for s in self.sources}
+
+
+# ---------------------------------------------------------------- settings (design §3)
+
+
+class PolygonsRef(Strict):
+    file: Name
+    sha256: Sha256 | None  # null until the polygons file lands; build refuses null (design §3)
+    network: Name
+
+
+class DistrictSpec(Strict):
+    name: Name
+    code: Code
+    state: Name
+    names: dict[str, Name]
+    state_tables: list[StateTable] = []
+
+    @field_validator("names")
+    @classmethod
+    def _keys(cls, v: dict[str, str]) -> dict[str, str]:
+        if "default" not in v:
+            raise ValueError("names must have a 'default' spelling")
+        for key in v:
+            m = _NAME_KEY.match(key)
+            if not m:
+                raise ValueError(f"name key {key!r} is not default, <source id> or <source id>@<from>-<to>")
+            if m.group(2) and int(m.group(2)) > int(m.group(3)):
+                raise ValueError(f"name key {key!r}: the year range runs backwards")
+        return v
+
+    def spelling(self, source_id: str, year: int) -> str:
+        """The name a table uses for this district (design §3 › Name keys)."""
+        for key, value in sorted(self.names.items()):
+            m = _NAME_KEY.match(key)
+            if m.group(2) and key.split("@")[0] == source_id and int(m.group(2)) <= year <= int(m.group(3)):
+                return value
+        return self.names.get(source_id, self.names["default"])
+
+
+class AttributeSource(Strict):
+    source: Annotated[str, Field(pattern=r"^[a-z0-9_]+$")]
+    year: int
+    state_source: Annotated[str, Field(pattern=r"^[a-z0-9_]+$")] | None = None
+
+
+class Methods(Strict):
+    household_size: Literal["zero_truncated_poisson"]
+    head_min_age_band: str
+    home_place: Literal["uniform_in_district"]
+
+    @field_validator("head_min_age_band")
+    @classmethod
+    def _band(cls, v: str) -> str:
+        if v not in AGE_BANDS:
+            raise ValueError(f"{v!r} is not an age band")
+        return v
+
+
+class IncomeBand(Strict):
+    name: Name
+    min_rm: Annotated[int, Field(ge=0)]
+    max_rm: Annotated[int, Field(gt=0)] | None = None  # None: no upper bound
+
+
+class IncomeBands(Strict):
+    source: Annotated[str, Field(pattern=r"^[a-z0-9_]+$")]
+    bands: Annotated[list[IncomeBand], Field(min_length=1)]
+
+
+class PovertyLine(Strict):
+    source: Annotated[str, Field(pattern=r"^[a-z0-9_]+$")]
+    by_state: dict[str, Annotated[int, Field(gt=0)]]  # monthly household income, RM
+
+
+class StyleShares(Strict):
+    source: Annotated[str, Field(pattern=r"^[a-z0-9_]+$")]
+    shares: dict[Name, Annotated[float, Field(gt=0)]]
+
+    @model_validator(mode="after")
+    def _sum(self) -> "StyleShares":
+        if abs(sum(self.shares.values()) - 1.0) > 1e-9:
+            raise ValueError(f"driving-style shares sum to {sum(self.shares.values())}, not 1")
+        return self
+
+
+class CheckSettings(Strict):
+    match_cell_tolerance: Annotated[int, Field(ge=0)]
+    bias_fail_threshold: Annotated[float, Field(gt=0, le=1)] | None = None
+
+
+REQUIRED_ATTRIBUTES = ("persons", "labour", "sector", "occupation", "income", "poverty", "national_income",
+                       "vehicles", "household_size")
+
+
+class Settings(Strict):
+    note: str | None = None
+    region: RegionName
+    region_code: Code
+    sources: Name
+    polygons: PolygonsRef
+    data_year: Annotated[int, Field(ge=1900, le=2100)]
+    seed: Annotated[int, Field(ge=0, le=2**31 - 1)]
+    sample_fraction: str
+    districts: Annotated[list[DistrictSpec], Field(min_length=1)]
+    attributes: dict[Attribute, AttributeSource]
+    methods: Methods
+    income_bands: IncomeBands | None = None
+    poverty_line: PovertyLine | None = None
+    driving_style_shares: StyleShares | None = None
+    checks: CheckSettings
+
+    @field_validator("sample_fraction")
+    @classmethod
+    def _fraction(cls, v: str) -> str:
+        try:
+            f = Decimal(v)
+        except InvalidOperation as exc:
+            raise ValueError(f"sample_fraction {v!r} is not a number") from exc
+        if not (0 < f <= 1):
+            raise ValueError(f"sample_fraction must be in (0, 1], not {v}")
+        return v
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "Settings":
+        codes = [d.code for d in self.districts]
+        names = [d.name for d in self.districts]
+        if len(codes) != len(set(codes)) or len(names) != len(set(names)):
+            raise ValueError("district codes and names must be unique")
+        missing = [a for a in REQUIRED_ATTRIBUTES if a not in self.attributes]
+        if missing:
+            raise ValueError(f"attributes missing: {missing}")
+        for d in self.districts:
+            for t in d.state_tables:
+                if self.attributes[t].state_source is None:
+                    raise ValueError(f"district {d.name} takes {t} from a state table, but {t} has no state_source")
+        return self
+
+    @property
+    def fraction(self) -> Decimal:
+        return Decimal(self.sample_fraction)
+
+    def districts_by_code(self) -> list[DistrictSpec]:
+        """Districts in ascending code order: the order of generation and of every output file (design §10)."""
+        return sorted(self.districts, key=lambda d: d.code)
+
+    def source_ids(self) -> set[str]:
+        ids = set()
+        for a in self.attributes.values():
+            ids.add(a.source)
+            if a.state_source:
+                ids.add(a.state_source)
+        for extra in (self.income_bands, self.poverty_line, self.driving_style_shares):
+            if extra is not None:
+                ids.add(extra.source)
+        return ids
+
+
+def check_against_sources(settings: Settings, sources: SourcesFile) -> None:
+    """Every source id the settings name exists, and every name key names a known source (design §3)."""
+    known = sources.by_id()
+    missing = sorted(settings.source_ids() - known.keys())
+    if missing:
+        raise InvalidInput(f"the settings name sources the sources file lacks: {missing}")
+    for d in settings.districts:
+        for key in d.names:
+            sid = key.split("@")[0]
+            if key != "default" and sid not in known:
+                raise InvalidInput(f"district {d.name}: name key {key!r} names an unknown source")
+
+
+def load_settings(path: Path) -> Settings:
+    data = _load_yaml(path, "settings file")
+    try:
+        return Settings.model_validate(data)
+    except ValidationError as exc:
+        raise InvalidInput(f"settings file {path} is invalid: {exc}") from exc
+
+
+def load_sources(path: Path) -> SourcesFile:
+    data = _load_yaml(path, "sources file")
+    try:
+        return SourcesFile.model_validate(data)
+    except ValidationError as exc:
+        raise InvalidInput(f"sources file {path} is invalid: {exc}") from exc
+
+
+def resolve(settings_path: Path, relative: str) -> Path:
+    return (settings_path.parent / relative).resolve()
+
+
+# ---------------------------------------------------------------- trip model (design §7)
+
+WHO_RULES = ("every_person", "employed_only", "by_age_band")
+DESTINATION_RULES = ("same_district", "uniform_in_region")  # gravity: not in this build (docs/50)
+KEY_FIELDS = ("age_band", "labour_status", "sex", "owns_car", "owns_motorcycle")
+PERSONAL_KEYS = ("age_band", "labour_status", "sex")  # reading these needs a published citation (R3.4, OQ-19)
+_HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+class TripSource(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: Annotated[str, Field(pattern=r"^[a-z0-9_]+$")]
+    citation: Text
+    url: Text
+    where: Text
+
+
+class KeyedDistribution(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: dict[str, str | bool] = {}
+    distribution: dict[str, float]
+    source: str
+
+
+class KeyedShares(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: dict[str, str | bool] = {}
+    shares: dict[str, float]
+    source: str
+
+
+class DepartProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    purpose: str
+    bins: list[tuple[str, str, float]]
+    source: str
+
+
+class WhoTravels(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rule: str
+    age_bands: list[str] = []
+    source: str
+
+
+class Destination(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rule: str
+    parameters: dict[str, float] = {}
+    source: str
+
+
+class Approval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    by: str | None
+    date: str | None
+
+
+class TripModel(BaseModel):
+    """A trip model that passed the gate: every value present and numeric (design §7)."""
+
+    model_config = ConfigDict(extra="forbid")
+    note: str | None = None
+    approval: Approval
+    day_start: str
+    sources: list[TripSource] = []
+    who_travels: WhoTravels
+    trips_per_day: list[KeyedDistribution]
+    purposes: list[KeyedShares]
+    return_home: bool
+    modes: list[KeyedShares]
+    mode_vehicle: dict[str, str | None]
+    depart_profiles: list[DepartProfile]
+    destination: Destination
+
+
+def _todo_paths(obj, path="") -> list[str]:
+    out = []
+    if isinstance(obj, dict):
+        for k in sorted(obj, key=str):
+            out += _todo_paths(obj[k], f"{path}.{k}" if path else str(k))
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            out += _todo_paths(v, f"{path}[{i}]")
+    elif isinstance(obj, str) and TODO in obj:
+        out.append(path)
+    return out
+
+
+def hhmm_seconds(value: str) -> int:
+    m = _HHMM.match(value)
+    if not m:
+        raise ValueError(f"{value!r} is not HH:MM")
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60
+
+
+def map_to_day(t: int, day_start: int) -> int:
+    """A time before day_start belongs to the next morning (design §7; R3.3)."""
+    return t + 86_400 if t < day_start else t
+
+
+def gate(raw, environ=None) -> list[str]:
+    """Every reason the trip model cannot be used; an empty list means it passed (design §7)."""
+    environ = os.environ if environ is None else environ
+    reasons: list[str] = []
+    if not isinstance(raw, dict):
+        return ["the trip model is not a mapping"]
+    for p in _todo_paths(raw):
+        reasons.append(f"TODO(calibration) at {p}")
+    approval = raw.get("approval") or {}
+    if not isinstance(approval, dict) or not approval.get("by") or not approval.get("date"):
+        reasons.append("approval missing: approval.by and approval.date must be set")
+    elif approval.get("by") == SYNTHETIC_APPROVER and environ.get(SYNTHETIC_ENV) != "1":
+        reasons.append(f"approved by '{SYNTHETIC_APPROVER}': a test fixture, refused outside tests")
+    day_start = None
+    if not _todo_paths(raw.get("day_start")):
+        try:
+            day_start = hhmm_seconds(str(raw.get("day_start")))
+        except ValueError:
+            reasons.append(f"day_start {raw.get('day_start')!r} is not HH:MM")
+    sources = {}
+    for s in raw.get("sources") or []:
+        if isinstance(s, dict) and s.get("id"):
+            if all(str(s.get(f) or "").strip() for f in ("citation", "url", "where")):
+                sources[s["id"]] = s
+            else:
+                reasons.append(f"source {s.get('id')}: citation, url and where must all be set")
+
+    def check_source(block_name: str, block: dict, personal: bool) -> None:
+        src = block.get("source") if isinstance(block, dict) else None
+        if src is None or (isinstance(src, str) and TODO in src):
+            if src is None:
+                reasons.append(f"{block_name}: no source")
+            return
+        if src == "assumption":
+            if personal:
+                reasons.append(f"{block_name} reads age, sex, labour status, job or income: 'assumption' is not "
+                               f"enough, it must name a published source (R3.4)")
+        elif src not in sources:
+            reasons.append(f"{block_name}: source {src!r} is not an entry in sources")
+
+    def numbers(block_name: str, mapping) -> None:
+        if not isinstance(mapping, dict) or not mapping:
+            reasons.append(f"{block_name}: empty")
+            return
+        vals = []
+        for k in sorted(mapping, key=str):
+            v = mapping[k]
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                if not (isinstance(v, str) and TODO in v):
+                    reasons.append(f"{block_name}.{k}: {v!r} is not a number")
+                return
+            if v < 0:
+                reasons.append(f"{block_name}.{k}: negative")
+            vals.append(float(v))
+        if abs(sum(vals) - 1.0) > 1e-9:
+            reasons.append(f"{block_name}: shares sum to {sum(vals)}, not 1")
+
+    def keyed(block_name: str, rows, field: str) -> None:
+        if not isinstance(rows, list) or not rows:
+            reasons.append(f"{block_name}: no rows")
+            return
+        for i, row in enumerate(rows):
+            name = f"{block_name}[{i}]"
+            if not isinstance(row, dict):
+                reasons.append(f"{name}: not a mapping")
+                continue
+            key = row.get("key") or {}
+            bad = sorted(set(key) - set(KEY_FIELDS))
+            if bad:
+                reasons.append(f"{name}: unknown key fields {bad}")
+            check_source(name, row, personal=bool(set(key) & set(PERSONAL_KEYS)))
+            numbers(f"{name}.{field}", row.get(field))
+        _overlaps(block_name, rows)
+
+    def _overlaps(block_name: str, rows) -> None:
+        for prof in _profiles():
+            hits = [i for i, r in enumerate(rows) if isinstance(r, dict) and _matches(r.get("key") or {}, prof)]
+            if len(hits) > 1:
+                reasons.append(f"{block_name}: rows {hits} both match {prof}; rows must not overlap")
+                return
+
+    who = raw.get("who_travels") or {}
+    rule = who.get("rule") if isinstance(who, dict) else None
+    if rule is not None and not (isinstance(rule, str) and TODO in rule):
+        if rule not in WHO_RULES:
+            reasons.append(f"who_travels.rule {rule!r} is not one of {list(WHO_RULES)}")
+        if rule == "by_age_band" and not all(b in AGE_BANDS for b in (who.get("age_bands") or [None])):
+            reasons.append("who_travels.age_bands must list age bands")
+    check_source("who_travels", who, personal=rule in ("employed_only", "by_age_band"))
+
+    keyed("trips_per_day", raw.get("trips_per_day"), "distribution")
+    for i, row in enumerate(raw.get("trips_per_day") or []):
+        for k in (row.get("distribution") or {}) if isinstance(row, dict) else {}:
+            if not str(k).isdigit():
+                reasons.append(f"trips_per_day[{i}].distribution: {k!r} is not a trip count")
+    keyed("purposes", raw.get("purposes"), "shares")
+    keyed("modes", raw.get("modes"), "shares")
+
+    rh = raw.get("return_home")
+    if not isinstance(rh, bool) and not (isinstance(rh, str) and TODO in rh):
+        reasons.append("return_home must be true or false")
+
+    mv = raw.get("mode_vehicle") or {}
+    for mode, vc in sorted(mv.items(), key=lambda kv: str(kv[0])):
+        if vc not in ("passenger", "motorcycle", None):
+            reasons.append(f"mode_vehicle.{mode}: {vc!r} is not passenger, motorcycle or null")
+    for i, row in enumerate(raw.get("modes") or []):
+        for mode in (row.get("shares") or {}) if isinstance(row, dict) else {}:
+            if mode not in mv:
+                reasons.append(f"modes[{i}]: mode {mode!r} has no entry in mode_vehicle")
+
+    purposes = set()
+    for row in raw.get("purposes") or []:
+        if isinstance(row, dict):
+            purposes |= set((row.get("shares") or {}).keys())
+    profiled = set()
+    for i, prof in enumerate(raw.get("depart_profiles") or []):
+        name = f"depart_profiles[{i}]"
+        if not isinstance(prof, dict):
+            reasons.append(f"{name}: not a mapping")
+            continue
+        profiled.add(prof.get("purpose"))
+        check_source(name, prof, personal=False)
+        shares = {}
+        for j, b in enumerate(prof.get("bins") or []):
+            if not (isinstance(b, list) and len(b) == 3):
+                reasons.append(f"{name}.bins[{j}]: must be [from, to, share]")
+                continue
+            shares[str(j)] = b[2]
+            if day_start is not None and not any(TODO in str(x) for x in b[:2]):
+                try:
+                    lo = map_to_day(hhmm_seconds(str(b[0])), day_start)
+                    hi = map_to_day(hhmm_seconds(str(b[1])), day_start)
+                    if hi <= lo:
+                        reasons.append(f"{name}.bins[{j}]: ends before it starts once mapped by day_start "
+                                       f"(it straddles day_start or midnight wrongly); split it")
+                except ValueError as exc:
+                    reasons.append(f"{name}.bins[{j}]: {exc}")
+        numbers(f"{name}.bins", shares)
+    for p in sorted(purposes - profiled, key=str):
+        reasons.append(f"purpose {p!r} has no depart profile")
+
+    dest = raw.get("destination") or {}
+    drule = dest.get("rule") if isinstance(dest, dict) else None
+    if drule is not None and not (isinstance(drule, str) and TODO in drule) and drule not in DESTINATION_RULES:
+        reasons.append(f"destination.rule {drule!r} is not one of {list(DESTINATION_RULES)}")
+    check_source("destination", dest, personal=False)
+
+    if not reasons:
+        try:
+            TripModel.model_validate(raw)
+        except ValidationError as exc:
+            reasons.append(f"trip model shape: {exc}")
+    return sorted(set(reasons))
+
+
+def _profiles() -> list[dict]:
+    """Every combination of the key fields a person and household can have, for the overlap check."""
+    out = []
+    for band in AGE_BANDS:
+        for status in (*LABOUR_STATUSES, "not_working_age"):
+            for sex in SEXES:
+                for car in (False, True):
+                    for moto in (False, True):
+                        out.append({"age_band": band, "labour_status": status, "sex": sex, "owns_car": car,
+                                    "owns_motorcycle": moto})
+    return out
+
+
+def _matches(key: dict, profile: dict) -> bool:
+    return all(profile.get(k) == v for k, v in key.items())
+
+
+def load_trip_model(path: Path):
+    """The raw YAML, for the gate. The synthetic fixture is refused by its approver, not its path (design §7)."""
+    return _load_yaml(path, "trip model")

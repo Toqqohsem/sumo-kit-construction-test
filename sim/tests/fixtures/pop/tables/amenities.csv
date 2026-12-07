@@ -1,0 +1,5 @@
+district,measure,value,unit
+Alpha Vale,households_owning_car,95.5,percent_of_households
+Alpha Vale,households_owning_motorcycle,70.2,percent_of_households
+Beta Ridge,households_owning_car,98.1,percent_of_households
+Beta Ridge,households_owning_motorcycle,60.4,percent_of_households

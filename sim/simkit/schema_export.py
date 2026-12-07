@@ -14,6 +14,7 @@ from simkit.ids import variant_id_from_dict
 from simkit.net import region as net_region
 from simkit.net import sites as net_sites
 from simkit.outputs.schemas import TABLES
+from simkit.pop import config as pop_config
 
 MODEL_FILES = {
     "run-input.schema.json": models.RunInput,
@@ -26,6 +27,9 @@ MODEL_FILES = {
     "summary.schema.json": summary.Summary,
     "region.schema.json": net_region.Region,  # M3 R1.2, R4.9
     "site.schema.json": net_sites.SiteSpec,  # M3 R6.1
+    "population-settings.schema.json": pop_config.Settings,  # M5a design §3
+    "population-sources.schema.json": pop_config.SourcesFile,  # M5a design §4
+    "trip-model.schema.json": pop_config.TripModel,  # M5a design §7 (a model that passed the gate)
 }
 
 

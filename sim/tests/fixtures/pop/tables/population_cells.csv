@@ -1,0 +1,146 @@
+# INVENTED test data (M5a D7): not a real place or a real figure. Thousands, one decimal.
+district,year,sex,age,population
+Alpha Vale,2023,female,0-4,0.2
+Alpha Vale,2023,female,5-9,0.5
+Alpha Vale,2023,female,10-14,0.4
+Alpha Vale,2023,female,15-19,0.3
+Alpha Vale,2023,female,20-24,0.2
+Alpha Vale,2023,female,25-29,0.5
+Alpha Vale,2023,female,30-34,0.4
+Alpha Vale,2023,female,35-39,0.3
+Alpha Vale,2023,female,40-44,0.2
+Alpha Vale,2023,female,45-49,0.5
+Alpha Vale,2023,female,50-54,0.4
+Alpha Vale,2023,female,55-59,0.3
+Alpha Vale,2023,female,60-64,0.2
+Alpha Vale,2023,female,65-69,0.5
+Alpha Vale,2023,female,70-74,0.1
+Alpha Vale,2023,female,75-79,0.2
+Alpha Vale,2023,female,80-84,0.1
+Alpha Vale,2023,female,85+,0.2
+Alpha Vale,2023,male,0-4,0.5
+Alpha Vale,2023,male,5-9,0.4
+Alpha Vale,2023,male,10-14,0.3
+Alpha Vale,2023,male,15-19,0.2
+Alpha Vale,2023,male,20-24,0.5
+Alpha Vale,2023,male,25-29,0.4
+Alpha Vale,2023,male,30-34,0.3
+Alpha Vale,2023,male,35-39,0.2
+Alpha Vale,2023,male,40-44,0.5
+Alpha Vale,2023,male,45-49,0.4
+Alpha Vale,2023,male,50-54,0.3
+Alpha Vale,2023,male,55-59,0.2
+Alpha Vale,2023,male,60-64,0.5
+Alpha Vale,2023,male,65-69,0.4
+Alpha Vale,2023,male,70-74,0.2
+Alpha Vale,2023,male,75-79,0.1
+Alpha Vale,2023,male,80-84,0.2
+Alpha Vale,2023,male,85+,0.1
+Alpha Vale,2024,female,0-4,0.3
+Alpha Vale,2024,female,5-9,0.2
+Alpha Vale,2024,female,10-14,0.5
+Alpha Vale,2024,female,15-19,0.4
+Alpha Vale,2024,female,20-24,0.3
+Alpha Vale,2024,female,25-29,0.2
+Alpha Vale,2024,female,30-34,0.5
+Alpha Vale,2024,female,35-39,0.4
+Alpha Vale,2024,female,40-44,0.3
+Alpha Vale,2024,female,45-49,0.2
+Alpha Vale,2024,female,50-54,0.5
+Alpha Vale,2024,female,55-59,0.4
+Alpha Vale,2024,female,60-64,0.3
+Alpha Vale,2024,female,65-69,0.2
+Alpha Vale,2024,female,70-74,0.1
+Alpha Vale,2024,female,75-79,0.2
+Alpha Vale,2024,female,80-84,0.1
+Alpha Vale,2024,female,85+,0.2
+Alpha Vale,2024,male,0-4,0.2
+Alpha Vale,2024,male,5-9,0.5
+Alpha Vale,2024,male,10-14,0.4
+Alpha Vale,2024,male,15-19,0.3
+Alpha Vale,2024,male,20-24,0.2
+Alpha Vale,2024,male,25-29,0.5
+Alpha Vale,2024,male,30-34,0.4
+Alpha Vale,2024,male,35-39,0.3
+Alpha Vale,2024,male,40-44,0.2
+Alpha Vale,2024,male,45-49,0.5
+Alpha Vale,2024,male,50-54,0.4
+Alpha Vale,2024,male,55-59,0.3
+Alpha Vale,2024,male,60-64,0.2
+Alpha Vale,2024,male,65-69,0.5
+Alpha Vale,2024,male,70-74,0.2
+Alpha Vale,2024,male,75-79,0.1
+Alpha Vale,2024,male,80-84,0.2
+Alpha Vale,2024,male,85+,0.1
+W.P. Beta Ridge,2023,female,0-4,0.3
+W.P. Beta Ridge,2023,female,5-9,0.2
+W.P. Beta Ridge,2023,female,10-14,0.5
+W.P. Beta Ridge,2023,female,15-19,0.4
+W.P. Beta Ridge,2023,female,20-24,0.3
+W.P. Beta Ridge,2023,female,25-29,0.2
+W.P. Beta Ridge,2023,female,30-34,0.5
+W.P. Beta Ridge,2023,female,35-39,0.4
+W.P. Beta Ridge,2023,female,40-44,0.3
+W.P. Beta Ridge,2023,female,45-49,0.2
+W.P. Beta Ridge,2023,female,50-54,0.5
+W.P. Beta Ridge,2023,female,55-59,0.4
+W.P. Beta Ridge,2023,female,60-64,0.3
+W.P. Beta Ridge,2023,female,65-69,0.2
+W.P. Beta Ridge,2023,female,70-74,0.1
+W.P. Beta Ridge,2023,female,75-79,0.2
+W.P. Beta Ridge,2023,female,80-84,0.1
+W.P. Beta Ridge,2023,female,85+,0.2
+W.P. Beta Ridge,2023,male,0-4,0.2
+W.P. Beta Ridge,2023,male,5-9,0.5
+W.P. Beta Ridge,2023,male,10-14,0.4
+W.P. Beta Ridge,2023,male,15-19,0.3
+W.P. Beta Ridge,2023,male,20-24,0.2
+W.P. Beta Ridge,2023,male,25-29,0.5
+W.P. Beta Ridge,2023,male,30-34,0.4
+W.P. Beta Ridge,2023,male,35-39,0.3
+W.P. Beta Ridge,2023,male,40-44,0.2
+W.P. Beta Ridge,2023,male,45-49,0.5
+W.P. Beta Ridge,2023,male,50-54,0.4
+W.P. Beta Ridge,2023,male,55-59,0.3
+W.P. Beta Ridge,2023,male,60-64,0.2
+W.P. Beta Ridge,2023,male,65-69,0.5
+W.P. Beta Ridge,2023,male,70-74,0.2
+W.P. Beta Ridge,2023,male,75-79,0.1
+W.P. Beta Ridge,2023,male,80-84,0.2
+W.P. Beta Ridge,2023,male,85+,0.1
+W.P. Beta Ridge,2024,female,0-4,0.4
+W.P. Beta Ridge,2024,female,5-9,0.3
+W.P. Beta Ridge,2024,female,10-14,0.2
+W.P. Beta Ridge,2024,female,15-19,0.5
+W.P. Beta Ridge,2024,female,20-24,0.4
+W.P. Beta Ridge,2024,female,25-29,0.3
+W.P. Beta Ridge,2024,female,30-34,0.2
+W.P. Beta Ridge,2024,female,35-39,0.5
+W.P. Beta Ridge,2024,female,40-44,0.4
+W.P. Beta Ridge,2024,female,45-49,0.3
+W.P. Beta Ridge,2024,female,50-54,0.2
+W.P. Beta Ridge,2024,female,55-59,0.5
+W.P. Beta Ridge,2024,female,60-64,0.4
+W.P. Beta Ridge,2024,female,65-69,0.3
+W.P. Beta Ridge,2024,female,70-74,0.1
+W.P. Beta Ridge,2024,female,75-79,0.2
+W.P. Beta Ridge,2024,female,80-84,0.1
+W.P. Beta Ridge,2024,female,85+,0.2
+W.P. Beta Ridge,2024,male,0-4,0.3
+W.P. Beta Ridge,2024,male,5-9,0.2
+W.P. Beta Ridge,2024,male,10-14,0.5
+W.P. Beta Ridge,2024,male,15-19,0.4
+W.P. Beta Ridge,2024,male,20-24,0.3
+W.P. Beta Ridge,2024,male,25-29,0.2
+W.P. Beta Ridge,2024,male,30-34,0.5
+W.P. Beta Ridge,2024,male,35-39,0.4
+W.P. Beta Ridge,2024,male,40-44,0.3
+W.P. Beta Ridge,2024,male,45-49,0.2
+W.P. Beta Ridge,2024,male,50-54,0.5
+W.P. Beta Ridge,2024,male,55-59,0.4
+W.P. Beta Ridge,2024,male,60-64,0.3
+W.P. Beta Ridge,2024,male,65-69,0.2
+W.P. Beta Ridge,2024,male,70-74,0.2
+W.P. Beta Ridge,2024,male,75-79,0.1
+W.P. Beta Ridge,2024,male,80-84,0.2
+W.P. Beta Ridge,2024,male,85+,0.1

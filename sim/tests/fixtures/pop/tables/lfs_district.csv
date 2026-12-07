@@ -1,0 +1,5 @@
+# INVENTED test data (M5a D7): not a real place or a real figure.
+state,district,date,lf,lf_employed,lf_unemployed,lf_outside,u_rate,p_rate,ep_ratio
+Synth State,Hulu Alpha,2019-01-01,5.0,4.8,0.2,2.0,4.0,71.4,68.6
+Synth State,Alpha Vale,2024-01-01,5.2,5.0,0.2,1.8,3.8,74.3,71.4
+Synth State,Gamma Flats,2024-01-01,3.0,2.9,0.1,1.0,3.3,75.0,72.5
