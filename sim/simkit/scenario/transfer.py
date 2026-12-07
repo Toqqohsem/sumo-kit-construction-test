@@ -48,6 +48,7 @@ class Libraries:
     closures: ClosureFile | None = None
     fleet_classes: tuple[str, ...] = ()  # of every fleet the study names, for closures in every run (D9)
     shas: dict[str, str] = field(default_factory=dict)  # "<kind>/<name>" -> sha256, of the files loaded
+    closures_missing: str | None = None  # why the site's closure file, listed in the manifest, could not be read
 
 
 def needs(run: RunInput) -> list[tuple[str, str]]:
@@ -105,6 +106,7 @@ def fetch(store, run: RunInput, workdir: Path, environ=None) -> Libraries | None
         loaded[(kind, name)], shas[key(kind, name)] = _load(store, run.study_id, manifest, kind, name, region,
                                                             workdir, environ)
     closure_file = None
+    closures_missing = None
     classes: tuple[str, ...] = ()
     if closures_on:  # whatever is missing here exits 2, never 3 (R5.6; design §4)
         site_key = key("closures", run.scenario.site)
@@ -112,8 +114,8 @@ def fetch(store, run: RunInput, workdir: Path, environ=None) -> Libraries | None
             try:
                 closure_file, shas[site_key] = _load(store, run.study_id, manifest, "closures", run.scenario.site,
                                                      region, workdir, environ)
-            except MissingInput:
-                closure_file = None  # the closures hook then exits 2, naming the closure
+            except MissingInput as exc:
+                closures_missing = str(exc)  # the closures hook then exits 2 with this reason (R5.6)
         study_fleets = sorted(k.split("/", 1)[1] for k in manifest if k.startswith("fleets/"))
         for name in study_fleets:  # every fleet of the study, so a baseline closes what its variants close (D9)
             if ("fleets", name) not in loaded:
@@ -129,6 +131,7 @@ def fetch(store, run: RunInput, workdir: Path, environ=None) -> Libraries | None
         condition=loaded.get(("conditions", run.scenario.condition)),
         origins=loaded.get(("origins", region)),
         closures=closure_file,
+        closures_missing=closures_missing,
         fleet_classes=classes,
         shas=dict(sorted(shas.items())),
     )

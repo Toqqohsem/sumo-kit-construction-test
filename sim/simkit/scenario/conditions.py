@@ -8,10 +8,11 @@
   still cross a closed edge.
 - `vtype_factors`: applied by the persona and fleet types, not here, so no type is defined twice.
 
-A window is placed on the study's day, then clipped to the run's [begin, end); a window that misses the run changes
-nothing, and says so. Placing it: a start inside the study's after-midnight part is on the next day (M4's rule for
-departures); any other start is on the study's first day, so a storm that began before the study start still covers
-its first hours. The end follows the start, on the next day when it is not after it.
+A window is a time of day that recurs every day: start, then end, on the next day when it is not after the start.
+The run takes the window's first occurrence that overlaps its [begin, end), clipped to it. So a storm that began the
+evening before still covers the run's first hours, whether or not the study crosses midnight, and a window that
+misses the run changes nothing, and says so (`window_s` None). When a window and a study together last more than a
+day, a second occurrence can overlap the run too; only the first is used.
 """
 
 from dataclasses import dataclass, field
@@ -27,23 +28,28 @@ from simkit.scenario.sumoxml import fmt, open_root
 @dataclass
 class ConditionResult:
     path: Path
-    window_s: list[int] | None = None  # the clipped window of the condition's first timed change, in SUMO seconds
+    # The clipped window of the condition's first timed change that reaches the run, in SUMO seconds; the whole run
+    # for a file with no timed change (whole-run type factors only); None when the timed changes all miss the run.
+    window_s: list[int] | None = None
     lanes_changed: int = 0
     sign_groups: int = 0  # one speed sign per original speed limit
     closed_edges: list[str] = field(default_factory=list)
     closed_window_s: list[int] | None = None
 
 
-def window_s(window, study_start: str, study_end: str, begin: int, end: int) -> tuple[int, int] | None:
-    """A condition window in SUMO seconds, clipped to [begin, end); None when it misses the run (module docstring)."""
+def window_s(window, begin: int, end: int) -> tuple[int, int] | None:
+    """A condition window in SUMO seconds: its first daily occurrence that overlaps [begin, end), clipped to it;
+    None when none does (module docstring). `begin` is in [0, 86400) and the run is shorter than two days, so the
+    occurrences that start the day before, the same day and the day after are the only ones that can overlap."""
     if window == "whole_run":
         return begin, end
-    s0, s1 = timewin.hhmm_to_seconds(study_start), timewin.hhmm_to_seconds(study_end)
     a, b = timewin.hhmm_to_seconds(window.start.value), timewin.hhmm_to_seconds(window.end.value)
-    lo = a + (timewin.DAY_S if s1 < s0 and a < s1 else 0)  # inside the study's after-midnight part: the next day
-    hi = lo - a + b + (timewin.DAY_S if b <= a else 0)  # the condition window itself crosses midnight
-    lo, hi = max(lo, begin), min(hi, end)
-    return (lo, hi) if lo < hi else None
+    length = (b - a) % timewin.DAY_S or timewin.DAY_S  # the gate refuses a window with no width
+    for day in (-1, 0, 1):
+        lo, hi = max(a + day * timewin.DAY_S, begin), min(a + day * timewin.DAY_S + length, end)
+        if lo < hi:
+            return lo, hi
+    return None
 
 
 def factors(condition: Condition | None) -> dict[str, float]:
@@ -56,8 +62,8 @@ def factors(condition: Condition | None) -> dict[str, float]:
     return dict(sorted(out.items()))
 
 
-def write(condition: Condition, session_net: Path, network_version: str, study_start: str, study_end: str,
-          begin: int, end: int, path: Path) -> ConditionResult:
+def write(condition: Condition, session_net: Path, network_version: str, begin: int, end: int,
+          path: Path) -> ConditionResult:
     result = ConditionResult(Path(path))
     timed = [c for c in condition.changes if c.kind in ("lane_speed_factor", "closed_edges")]
     net = netread.read(session_net, connections=any(c.kind == "closed_edges" for c in timed))
@@ -70,12 +76,12 @@ def write(condition: Condition, session_net: Path, network_version: str, study_s
             missing = [e for e in sorted(c.edges.value) if e not in net.edges]
             if missing:
                 raise InvalidInput(f"condition {condition.id}: closed edges {missing} are not in the session network")
+    if not timed:  # whole-run type factors only (D6): every type changed, so the record must not say nothing did
+        result.window_s = [begin, end]
     for ci, c in enumerate(condition.changes):
         if c.kind == "vtype_factors":
-            if result.window_s is None:
-                result.window_s = [begin, end]  # whole run (D6): every type changed, so the record must not say none
             continue
-        win = window_s(c.window, study_start, study_end, begin, end)
+        win = window_s(c.window, begin, end)
         if result.window_s is None and win is not None:
             result.window_s = list(win)
         if win is None:

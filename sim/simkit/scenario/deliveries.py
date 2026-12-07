@@ -110,6 +110,10 @@ def write(run: RunInput, fleets: dict[str, Fleet], origins: OriginFile, gates: l
         edges = [_edge(lane) for lane in approach.lanes]
         if origin.edge in edges:  # an origin on the approach: only the edges after it lie ahead
             edges = edges[edges.index(origin.edge):]
+            if len(edges) == 1 and origin.pos_m.value >= approach.end_pos:
+                # from == to with departPos past arrivalPos: SUMO drives a loop round the network, silently
+                raise InvalidInput(f"origin {origin.id}: pos_m {origin.pos_m.value} on edge {origin.edge!r} is at "
+                                   f"or past gate {d.gate}'s end ({approach.end_pos} m)")
         via = edges[1:-1] if edges[0] == origin.edge else edges[:-1]
         planned = schedule.departures(d.first_departure, d.headway_min, d.count, w.start, w.end)
         result.planned += len(planned)

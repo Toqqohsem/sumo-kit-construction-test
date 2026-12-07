@@ -524,6 +524,16 @@ def test_a_library_that_is_not_yaml_is_refused_not_a_traceback(stubs, tmp_path):
         ops.start(c, path, out=lambda *_: None, scenarios=scen)
 
 
+def test_a_library_that_is_not_valid_yaml_is_refused(stubs, tmp_path):
+    c, s3, sfn = stubs
+    scen = tmp_path / "scenarios"
+    (scen / "personas").mkdir(parents=True)
+    (scen / "personas" / "bad-v0.yaml").write_text("id: [unclosed\n", encoding="utf-8")
+    path, _ = spec_file(tmp_path, personas="bad-v0")
+    with pytest.raises(ops.Refused, match="personas/bad-v0: .* is not a UTF-8 YAML file: while parsing"):
+        ops.start(c, path, out=lambda *_: None, scenarios=scen)
+
+
 def test_library_uploads_are_once_only(stubs):
     """M5b R6.2 on the CLI side: the same bytes already there are fine; other bytes refuse the start."""
     c, s3, sfn = stubs

@@ -128,7 +128,12 @@ def test_closure_side_files_missing_exit_2_never_3(tmp_path):
     on = [{"id": "kerb", "enabled": True}]
     root, run = closure_store(tmp_path / "a", golden_variant(closures=on), drop=("closures/golden",))
     libs = transfer.fetch(LocalStore(root), run, tmp_path / "wa")
-    assert libs.closures is None  # the closures hook then exits 2 naming the closure
+    assert libs.closures is None and "closures/golden.yaml" in libs.closures_missing
+    s = LocalStore(root)
+    inputs = bundles.fetch(s, bundles.load_variant(s, "golden", run.variant_id), tmp_path / "wa2")
+    with pytest.raises(InvalidInput, match="is listed in its manifest and missing") as exc:  # the hook names the cause
+        assemble.assemble_session(inputs, config.load(), tmp_path / "wa2")
+    assert exc.value.exit_code == 2
     root, run = closure_store(tmp_path / "b", golden_variant(closures=on), drop=("fleets/golden-mixer-v0",))
     with pytest.raises(InvalidInput, match="needs the study's fleet classes") as exc:
         transfer.fetch(LocalStore(root), run, tmp_path / "wb")

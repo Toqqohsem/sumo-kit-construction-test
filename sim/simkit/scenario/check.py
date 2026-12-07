@@ -161,37 +161,42 @@ def closures(route_files: list[Path], additional_files: list[Path], closed_lanes
         return any(lane_open(frm, fl, vclass, after) and lane_open(to, tl, vclass, after)
                    for fl, tl in pairs.get((frm, to), []))
 
-    reach_cache: dict[tuple[str, str, bool], set[str]] = {}
+    reach_cache: dict[tuple[str, str, str, bool], bool] = {}
 
-    def reachable(src: str, vclass: str, after: bool) -> set[str]:
-        key = (src, vclass, after)
+    def reaches(src: str, dst: str, vclass: str, after: bool) -> bool:
+        """Whether `dst` can be reached from `src` (stops as soon as it is), cached per pair."""
+        key = (src, dst, vclass, after)
         if key not in reach_cache:
-            seen, todo = {src}, [src]
-            while todo:
+            seen, todo, found = {src}, [src], False
+            while todo and not found:
                 e = todo.pop()
                 for to in succ.get(e, ()):
                     if to not in seen and usable(e, to, vclass, after):
+                        if to == dst:
+                            found = True
+                            break
                         seen.add(to)
                         todo.append(to)
-            reach_cache[key] = seen
+            reach_cache[key] = found
         return reach_cache[key]
 
     reasons = []
     for m in _movers(route_files):
         vclass = classes.get(m.vtype, DEFAULT_VCLASS)
-        steps = list(zip(m.edges, m.edges[1:], strict=False))
+        if vclass in kept:  # the closure lets the fleets' classes through: nothing changes for them
+            continue
         if m.fixed:
+            steps = [(a, b) for a, b in zip(m.edges, m.edges[1:], strict=False) if a in closed or b in closed]
             cut = [(a, b) for a, b in steps if usable(a, b, vclass, False) and not usable(a, b, vclass, True)]
             if cut:
                 reasons.append(f"{m.id} ({vclass}) uses {cut[0][0]} -> {cut[0][1]}, a connection only through a "
                                "closed lane")
-        else:
-            for a, b in steps:
-                if a != b and b in reachable(a, vclass, False) and b not in reachable(a, vclass, True):
+        else:  # SUMO routes a trip at insertion, after the closure: it fails only if no route is left
+            for a, b in zip(m.edges, m.edges[1:], strict=False):
+                if a != b and reaches(a, b, vclass, False) and not reaches(a, b, vclass, True):
                     reasons.append(f"trip {m.id} ({vclass}) has no route from {a} to {b} once the lane closes")
                     break
-        if (m.edges and m.edges[0] in closed and m.depart_lane == str(closed[m.edges[0]])
-                and vclass not in kept):
+        if m.edges and m.edges[0] in closed and m.depart_lane == str(closed[m.edges[0]]):
             reasons.append(f"{m.id} departs on the closed lane {m.edges[0]}_{closed[m.edges[0]]}")
         if len(reasons) >= SHOW:
             break

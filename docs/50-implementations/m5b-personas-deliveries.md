@@ -56,7 +56,7 @@ Built by Claude Code from `.kiro/specs/m5b-personas-deliveries/tasks.md`, tasks 
 
 ## Review before the PR: findings fixed
 
-Three independent reviewers read the whole build against the spec and against M2's, M3's and M4's code. Everything they found is fixed, with a test, except where noted.
+Three independent reviewers read the whole build against the spec and against M2's, M3's and M4's code. Everything they found is fixed, with a test, except where noted. A fourth reviewer then re-checked the fix commit; its findings are fixed too ("Re-check" below).
 
 **Bugs**
 1. **Library files were not kept at LF.** On a `core.autocrlf=true` checkout their SHA-256 differed from a Linux checkout's, so the lock, the CLI's manifest and every run record would pin other hashes for the same approved version. `scenarios/.gitattributes` keeps the five library folders, `libraries.lock` and `studies/` at LF; `sim study start` also uploads study specs by exact bytes (M4), so they are covered too.
@@ -70,7 +70,7 @@ Three independent reviewers read the whole build against the spec and against M2
 - **The library gate refuses values SUMO would reject or run silently:**
   - NaN and infinity (in the shape);
   - a factor of 0 or below;
-  - parameter values outside SUMO 1.28's XSD (positive `accel`, `decel`, `length`, `mass`, `maxSpeed`, `speedFactor`, `tau`, `width`; non-negative `minGap`, `minGapLat`, `lcAssertive`, `speedDev`, `jmIgnoreFoeProb`; `jmDriveAfterRedTime` ≥ 0 or −1);
+  - parameter values outside SUMO 1.28's XSD (positive `accel`, `decel`, `length`, `mass`, `maxSpeed`, `speedFactor`, `width`; non-negative `minGap`, `minGapLat`, `lcAssertive`, `speedDev`, `jmIgnoreFoeProb`; `jmDriveAfterRedTime` ≥ 0 or −1). The XSD allows a `tau` of 0; the gate already refuses any `tau` below the step (OQ-17);
   - `jmIgnoreFoeProb` and `lcPushy` outside [0, 1] (SUMO's documentation calls them probabilities).
 - **More gate rules:**
   - style names other than FS's five (OQ-4's default; a style named `mix` would also have collided with the distribution);
@@ -105,24 +105,35 @@ Three independent reviewers read the whole build against the spec and against M2
   - the storm's speeds restored after 22:10 in the golden test;
   - the bias guard seeing every import alias of `personas.write`.
 
+**Re-check of the fix commit**
+- **The first midnight rule still lost a window from the evening before a study that does not cross midnight** (a 22:00–07:00 flood against a 06:00–10:00 study). The rule is now simpler: a window is a time of day that recurs daily, and the run takes its first occurrence that overlaps it (decision 1). `window_s` no longer needs the study's clock times.
+- **`condition_window_s` depended on the order of changes in a file.** The timed changes now set it, whatever comes first. A file with only whole-run type factors records the whole run. A file whose timed changes all miss the run records `null`.
+- **The closure check could take hours on a region network.** It searched the whole network for every trip source, even for the fleets' classes, which the closure lets through. Now:
+  - it skips vehicles of the fleets' classes;
+  - it looks only at the steps of a fixed route that touch a closed edge;
+  - each reachability search stops when it reaches its target.
+
+  On a 40×40 grid (6,240 edges, 97,952 connections), 400 fleet trips take 1.9 s at a 27 MB peak, against the reviewer's 10.5 s and 219 MB. 50,000 fixed-route cars take 0.6 s.
+- **An origin on the approach's last edge at or past the gate** is refused: SUMO would drive a loop round the network to come back to it.
+- **A closure file that is listed in the manifest but missing from the store** now exits 2 naming that cause, not "closure X is not defined".
+- **The CLI's YAML-error branch** has its own test (the first one reached only the UTF-8 branch).
+
 **Left as they are**
 - `test_golden_gate_lane_stays_undefined` cannot fail today, because no closure file exists. It stays as a guard for the first one.
 - The design contradicts itself for a variant with deliveries and an enabled closure but no manifest. It exits 3, as a needed library's missing manifest does. M4's redrive and Spot studies have no deliveries and still exit 2.
 
 ## Decisions to confirm (Ahmad)
 
-1. **Condition windows in a study across midnight.** Design §3.5 maps a window "with the study window's midnight rule", which moves any time before the study start to the next day. Design §8 also says "a window starting at or before `begin` applies from `begin`", and §3.5 clips windows to the run, which only matters if a window can start before it. The build follows §8:
-   - a window's start inside the study's after-midnight part is on the next day;
-   - any other start is on the study's first day;
-   - the end follows the start, on the next day when it is not after it.
+1. **Condition windows around midnight.** Design §3.5 maps a window "with the study window's midnight rule", which moves any time before the study start to the next day. That drops a storm that began before the study start, with no error. Design §8 says "a window starting at or before `begin` applies from `begin`", and §3.5 clips windows to the run, which only matters if a window can start before it. The build reads a window as a time of day that recurs every day: start, then end, on the next day when it is not after the start. The run takes the window's first occurrence that overlaps it, clipped to the run.
+   - In a 22:00–04:00 study:
+     - 21:00–23:00 covers 22:00–23:00;
+     - 18:00–06:00 covers the whole run;
+     - 03:00–05:00 covers 03:00–04:00;
+     - 05:00–07:00 misses.
+   - In a 06:00–10:00 study, 22:00–07:00 covers 06:00–07:00.
+   - When a window and a study together last more than a day, a second occurrence can overlap too, and only the first is used: 03:00–23:30 in a 22:00–04:00 study covers 22:00–23:30.
 
-   So in a 22:00–04:00 study:
-   - 21:00–23:00 covers 22:00–23:00;
-   - 18:00–06:00 covers the whole run;
-   - 03:00–05:00 covers 03:00–04:00;
-   - 05:00–07:00 misses.
-
-   Cases are pinned in `test_windows_around_midnight`. If you want the literal §3.5 reading instead, those runs are dry and say so only through `condition_window_s: null`.
+   The cases are pinned in `test_windows_around_midnight`. If you want the literal §3.5 reading instead, such runs are dry and say so only through `condition_window_s: null`.
 2. **The gate's value ranges** come from SUMO 1.28's XSD, plus SUMO's documentation for the two probabilities. They are SUMO's limits, not calibration values.
 3. **Style names are limited to FS's five** until OQ-4 is answered.
 

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from simkit.bundles import Inputs
-from simkit.errors import Unsupported
+from simkit.errors import InvalidInput, Unsupported
 from simkit.models import GateCheck, RunConfig, RunInput
 from simkit.scenario import closures as lane_closures
 from simkit.scenario import conditions, defaults
@@ -117,6 +117,9 @@ def closures(run: RunInput, ctx: RunContext) -> list[Path]:
     if not enabled:
         return []
     libs = _libraries(ctx)
+    if libs is not None and libs.closures_missing:
+        raise InvalidInput(f"closures {enabled} enabled, but the study's closure file for site {run.scenario.site} "
+                           f"is listed in its manifest and missing: {libs.closures_missing} (R5.6)")
     res = lane_closures.write(libs.closures if libs else None, enabled, run.scenario.site, ctx.inputs.gates,
                               list(libs.fleet_classes) if libs else [], _net(ctx), ctx.inputs.begin_s,
                               ctx.inputs.end_s, ctx.workdir / "closures.add.xml")
@@ -132,9 +135,8 @@ def condition(run: RunInput, ctx: RunContext) -> list[Path]:
     if libs is None or libs.condition is None:
         raise Unsupported(f"condition {run.scenario.condition!r} requested, but the study holds no such condition "
                           "library (M2 D10; M5b)")
-    w = run.scenario.window
-    res = conditions.write(libs.condition, _net(ctx), run.scenario.network_version, w.start, w.end,
-                           ctx.inputs.begin_s, ctx.inputs.end_s, ctx.workdir / "condition.add.xml")
+    res = conditions.write(libs.condition, _net(ctx), run.scenario.network_version, ctx.inputs.begin_s,
+                           ctx.inputs.end_s, ctx.workdir / "condition.add.xml")
     ctx.report.condition_window_s = res.window_s
     ctx.report.sign_groups, ctx.report.lanes_changed = res.sign_groups, res.lanes_changed
     ctx.report.closed_edges, ctx.report.closed_window_s = res.closed_edges, res.closed_window_s

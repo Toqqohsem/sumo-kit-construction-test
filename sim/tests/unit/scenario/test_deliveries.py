@@ -196,6 +196,13 @@ def test_m3_service_road_is_closed_to_trucks_open_to_delivery(tmp_path):
     assert _m3_case(tmp_path, "3001", vclass="delivery")["from"] == "3001"
 
 
+def test_m3_an_origin_past_the_gate_on_its_last_edge_is_refused(tmp_path):
+    """Review D4: SUMO would drive a loop round the network to come back to the gate."""
+    with pytest.raises(InvalidInput, match=r"pos_m 154.96 on edge '1002' is at or past gate west's end"):
+        _m3_case(tmp_path, "1002", pos=154.96)
+    assert _m3_case(tmp_path, "1002", pos=10.0)["to"] == "1002"
+
+
 def test_m3_an_origin_past_the_end_of_its_edge_is_refused(tmp_path):
     """Review: SUMO would insert at the edge's end with only a warning, shortening every trip."""
     with pytest.raises(InvalidInput, match=r"pos_m 800.0 is past the end of edge '-1001' \(771.45 m\)"):

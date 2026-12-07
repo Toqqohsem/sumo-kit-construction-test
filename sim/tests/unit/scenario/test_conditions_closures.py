@@ -50,33 +50,53 @@ def win(a, b):
 
 def test_windows():
     ws = conditions.window_s
-    assert ws("whole_run", "22:00", "22:15", *GOLDEN) == GOLDEN
+    assert ws("whole_run", *GOLDEN) == GOLDEN
     w = condition({"kind": "lane_speed_factor", "window": win("22:05", "22:10"), "factor": n(0.5)}).changes[0].window
-    assert ws(w, "22:00", "22:15", *GOLDEN) == (79500, 79800)
+    assert ws(w, *GOLDEN) == (79500, 79800)
     w = condition({"kind": "lane_speed_factor", "window": win("23:00", "01:00"), "factor": n(0.5)}).changes[0].window
-    assert ws(w, "22:00", "04:00", 79200, 100800) == (82800, 90000)  # across midnight
+    assert ws(w, 79200, 100800) == (82800, 90000)  # across midnight
     w = condition({"kind": "lane_speed_factor", "window": win("21:00", "22:05"), "factor": n(0.5)}).changes[0].window
-    assert ws(w, "22:00", "22:15", *GOLDEN) == (79200, 79500)  # clipped to the run
+    assert ws(w, *GOLDEN) == (79200, 79500)  # clipped to the run
     w = condition({"kind": "lane_speed_factor", "window": win("15:00", "17:00"), "factor": n(0.5)}).changes[0].window
-    assert ws(w, "22:00", "22:15", *GOLDEN) is None  # an afternoon storm misses a night run
+    assert ws(w, *GOLDEN) is None  # an afternoon storm misses a night run
 
 
-@pytest.mark.parametrize(("a", "b", "study", "run", "want"), [
-    # A study across midnight (22:00-04:00): a storm that began before the study start covers its first hours
-    ("21:00", "23:00", ("22:00", "04:00"), (79200, 100800), (79200, 82800)),
-    ("18:00", "06:00", ("22:00", "04:00"), (79200, 100800), (79200, 100800)),
-    ("20:00", "02:00", ("22:00", "04:00"), (79200, 100800), (79200, 93600)),
-    ("19:30", "20:30", ("20:00", "02:00"), (72000, 93600), (72000, 73800)),
-    ("23:00", "01:00", ("22:00", "04:00"), (79200, 100800), (82800, 90000)),
-    ("00:30", "02:00", ("22:00", "04:00"), (79200, 100800), (88200, 93600)),  # after midnight: the next day
-    ("03:00", "05:00", ("22:00", "04:00"), (79200, 100800), (97200, 100800)),
-    ("04:00", "05:00", ("22:00", "04:00"), (79200, 100800), None),  # starts as the study ends
-    ("05:00", "07:00", ("22:00", "04:00"), (79200, 100800), None),
-    ("21:00", "23:00", ("22:00", "23:00"), (79200, 82800), (79200, 82800)),  # no midnight in the study
+@pytest.mark.parametrize(("a", "b", "run", "want"), [
+    # The window recurs daily; the run takes its first occurrence that overlaps [begin, end).
+    # A study across midnight, 22:00-04:00 = [79200, 100800):
+    ("21:00", "23:00", (79200, 100800), (79200, 82800)),  # began before the study start
+    ("18:00", "06:00", (79200, 100800), (79200, 100800)),  # covers the whole run
+    ("20:00", "02:00", (79200, 100800), (79200, 93600)),
+    ("23:00", "01:00", (79200, 100800), (82800, 90000)),
+    ("00:30", "02:00", (79200, 100800), (88200, 93600)),  # after midnight: the next day
+    ("03:00", "05:00", (79200, 100800), (97200, 100800)),
+    ("04:00", "05:00", (79200, 100800), None),  # starts as the study ends
+    ("05:00", "07:00", (79200, 100800), None),
+    ("03:00", "23:30", (79200, 100800), (79200, 84600)),  # two occurrences overlap: the first is used
+    ("19:30", "20:30", (72000, 93600), (72000, 73800)),  # 20:00-02:00
+    # Studies that do not cross midnight (review D1: a window from the evening before must still count):
+    ("21:00", "23:00", (79200, 82800), (79200, 82800)),  # 22:00-23:00
+    ("22:00", "07:00", (21600, 36000), (21600, 25200)),  # a flood from the night before, study 06:00-10:00
+    ("22:00", "02:00", (1800, 10800), (1800, 7200)),  # study 00:30-03:00
+    ("23:00", "01:00", (0, 21600), (0, 3600)),  # study 00:00-06:00
+    ("15:00", "17:00", (21600, 36000), None),
 ])
-def test_windows_around_midnight(a, b, study, run, want):
+def test_windows_around_midnight(a, b, run, want):
     w = condition({"kind": "lane_speed_factor", "window": win(a, b), "factor": n(0.5)}).changes[0].window
-    assert conditions.window_s(w, *study, *run) == want
+    assert conditions.window_s(w, *run) == want
+
+
+def test_the_recorded_window_does_not_depend_on_the_order_of_changes(speeds_net, tmp_path):
+    """Review D2: the timed change sets the window, whether the type factors come before or after it; a missed storm
+    still records none."""
+    factors = {"kind": "vtype_factors", "window": "whole_run", "factors": {"tau": n(1.1)}}
+    storm = {"kind": "lane_speed_factor", "window": win("22:05", "22:10"), "factor": n(0.5)}
+    missed = {"kind": "lane_speed_factor", "window": win("15:00", "16:00"), "factor": n(0.5)}
+    for i, changes in enumerate(([factors, storm], [storm, factors])):
+        res = conditions.write(condition(*changes), speeds_net, "v1", *GOLDEN, tmp_path / f"o{i}.add.xml")
+        assert res.window_s == [79500, 79800] and res.sign_groups == 3
+    res = conditions.write(condition(factors, missed), speeds_net, "v1", *GOLDEN, tmp_path / "m.add.xml")
+    assert res.window_s is None and res.sign_groups == 0
 
 
 def test_factors_multiply():
@@ -101,7 +121,7 @@ def signs(path: Path):
 
 def test_one_sign_per_original_limit_with_explicit_restore(speeds_net, tmp_path):
     c = condition({"kind": "lane_speed_factor", "window": win("22:05", "22:10"), "factor": n(0.5)})
-    res = conditions.write(c, speeds_net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "c.add.xml")
+    res = conditions.write(c, speeds_net, "v1", *GOLDEN, tmp_path / "c.add.xml")
     assert signs(res.path) == {
         "cond.vss.0.0": ("E_0", [("79500", "5"), ("79800", "10")]),
         "cond.vss.0.1": ("E_1 F_0", [("79500", "6.945"), ("79800", "13.89")]),
@@ -113,17 +133,17 @@ def test_one_sign_per_original_limit_with_explicit_restore(speeds_net, tmp_path)
 
 def test_whole_run_has_no_restore_and_a_missed_window_changes_nothing(speeds_net, tmp_path):
     c = condition({"kind": "lane_speed_factor", "window": "whole_run", "factor": n(0.9)})
-    res = conditions.write(c, speeds_net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "a.add.xml")
+    res = conditions.write(c, speeds_net, "v1", *GOLDEN, tmp_path / "a.add.xml")
     assert all(len(steps) == 1 for _, steps in signs(res.path).values())
     c = condition({"kind": "lane_speed_factor", "window": win("15:00", "17:00"), "factor": n(0.9)})
-    res = conditions.write(c, speeds_net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "b.add.xml")
+    res = conditions.write(c, speeds_net, "v1", *GOLDEN, tmp_path / "b.add.xml")
     assert signs(res.path) == {} and res.window_s is None and res.lanes_changed == 0
 
 
 def test_a_factors_only_condition_records_the_whole_run(speeds_net, tmp_path):
     """Review: vtype_factors change every type for the whole run, so the record must not say nothing changed."""
     c = condition({"kind": "vtype_factors", "window": "whole_run", "factors": {"tau": n(1.1)}})
-    res = conditions.write(c, speeds_net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "f.add.xml")
+    res = conditions.write(c, speeds_net, "v1", *GOLDEN, tmp_path / "f.add.xml")
     assert signs(res.path) == {} and res.window_s == list(GOLDEN)
 
 
@@ -141,7 +161,7 @@ def closed(version="v1", edges=("BC",)):
 
 def test_closed_edges_soft_closing_with_every_incoming_edge(tmp_path):
     net = _net(tmp_path, *T4)
-    res = conditions.write(closed(), net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "c.add.xml")
+    res = conditions.write(closed(), net, "v1", *GOLDEN, tmp_path / "c.add.xml")
     r = ET.parse(res.path).getroot().find("rerouter")
     assert r.get("edges") == "AB WB"  # every edge with a connection into the closed edge
     i = r.find("interval")
@@ -154,13 +174,13 @@ def test_closed_edges_soft_closing_with_every_incoming_edge(tmp_path):
 def test_closed_edges_refusals(tmp_path):
     net = _net(tmp_path, *T4)
     with pytest.raises(InvalidInput, match="belong to network 'v0', not the run's 'v1'"):
-        conditions.write(closed(version="v0"), net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "c.add.xml")
+        conditions.write(closed(version="v0"), net, "v1", *GOLDEN, tmp_path / "c.add.xml")
     with pytest.raises(InvalidInput, match=r"closed edges \['XX'\] are not in the session network"):
-        conditions.write(closed(edges=("XX",)), net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "c.add.xml")
+        conditions.write(closed(edges=("XX",)), net, "v1", *GOLDEN, tmp_path / "c.add.xml")
     missed = condition({"kind": "closed_edges", "window": win("15:00", "16:00"), "network_version": "v0",
                         "edges": {"value": ["BC"], "source": "assumption"}})
     with pytest.raises(InvalidInput, match="belong to network 'v0'"):  # checked even when the window misses the run
-        conditions.write(missed, net, "v1", "22:00", "22:15", *GOLDEN, tmp_path / "c.add.xml")
+        conditions.write(missed, net, "v1", *GOLDEN, tmp_path / "c.add.xml")
 
 
 def _routes(tmp_path: Path, body: str, name="r.rou.xml") -> Path:
