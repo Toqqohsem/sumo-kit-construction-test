@@ -31,7 +31,9 @@ def run_blocked(code: str) -> subprocess.CompletedProcess:
 
 
 def test_light_modules_import_without_pyarrow_or_sumolib():
-    result = run_blocked("import simkit.study, simkit.summary, simkit.ids, simkit.models, simkit.bundles; print('ok')")
+    result = run_blocked("import simkit.study, simkit.summary, simkit.ids, simkit.models, simkit.bundles, "
+                         "simkit.scenario.models, simkit.scenario.library, simkit.scenario.schedule, "
+                         "simkit.scenario.ban; print('ok')")
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "ok"
 

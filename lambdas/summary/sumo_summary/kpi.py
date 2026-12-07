@@ -8,8 +8,9 @@ import statistics
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from simkit import study, timewin
+from simkit import study
 from simkit.models import RunInput, RunRecord
+from simkit.scenario import schedule
 from simkit.summary import (
     KPIS,
     CannotTellApart,
@@ -27,7 +28,6 @@ ROUND = 2  # as M2 rounds its tables
 LATE_MARGIN_S = 5  # a timing setting, not traffic data (design §5.2)
 WRITE_UNFINISHED = "--tripinfo-output.write-unfinished"  # M2's record keys options with "--" (assemble.py)
 STEP_LENGTH = "--step-length"
-DEFAULT_STEP_S = 1.0  # SUMO's default step; M2 never sets the option
 NOT_COMPUTED = {
     "queue_reaches_junction": "no approach length in the network bundle (OQ-7)",
     "delivery_share_in_window": "needs M5b's delivery schedule (OQ-5)",
@@ -143,18 +143,13 @@ def check_rows(kpi_rows: list[dict], records: dict[str, RunRecord]) -> dict[str,
 
 
 def deliveries_due(run: RunInput, rec: RunRecord) -> int:
-    """Deliveries that depart between the run's begin and its last step, in SUMO seconds (design §5.2)."""
-    step = float(rec.sumo.options.get(STEP_LENGTH, DEFAULT_STEP_S))
-    begin, last = rec.sumo.begin_s, rec.sumo.end_s - step
-    start = timewin.hhmm_to_seconds(run.scenario.window.start)
-    crosses = timewin.hhmm_to_seconds(run.scenario.window.end) < start
-    due = 0
-    for d in run.deliveries:
-        first = timewin.hhmm_to_seconds(d.first_departure)
-        if crosses and first < start:
-            first += timewin.DAY_S
-        due += sum(1 for k in range(d.count) if begin <= first + k * d.headway_min * 60 <= last)
-    return due
+    """Deliveries that depart between the run's begin and its last step, in SUMO seconds (design §5.2). The schedule
+    is M5b's, so the count equals the departures the run writes (M5b D8)."""
+    step = float(rec.sumo.options.get(STEP_LENGTH, schedule.STEP_S))
+    w = run.scenario.window
+    return sum(len(schedule.due(schedule.departures(d.first_departure, d.headway_min, d.count, w.start, w.end, step),
+                                rec.sumo.begin_s, rec.sumo.end_s, step))
+               for d in run.deliveries)
 
 
 @dataclass
