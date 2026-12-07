@@ -455,6 +455,9 @@ def gate(raw, environ=None) -> list[str]:
             if len(hits) > 1:
                 reasons.append(f"{block_name}: rows {hits} both match {prof}; rows must not overlap")
                 return
+            if not hits and travels(prof):
+                reasons.append(f"{block_name}: no row matches {prof}; every person who travels needs one")
+                return
 
     who = raw.get("who_travels") or {}
     rule = who.get("rule") if isinstance(who, dict) else None
@@ -464,6 +467,11 @@ def gate(raw, environ=None) -> list[str]:
         if rule == "by_age_band" and not all(b in AGE_BANDS for b in (who.get("age_bands") or [None])):
             reasons.append("who_travels.age_bands must list age bands")
     check_source("who_travels", who, personal=rule in ("employed_only", "by_age_band"))
+
+    def travels(prof: dict) -> bool:
+        if rule not in WHO_RULES:
+            return False  # already a reason; coverage is checked once the rule is known
+        return who_selects(rule, who.get("age_bands") or [], prof)
 
     keyed("trips_per_day", raw.get("trips_per_day"), "distribution")
     for i, row in enumerate(raw.get("trips_per_day") or []):
@@ -546,6 +554,17 @@ def _profiles() -> list[dict]:
 
 def _matches(key: dict, profile: dict) -> bool:
     return all(profile.get(k) == v for k, v in key.items())
+
+
+def who_selects(rule: str, age_bands: list[str], profile: dict) -> bool:
+    """Whether `who_travels` selects a person with this profile (design §7)."""
+    if rule == "every_person":
+        return True
+    if rule == "employed_only":
+        return profile["labour_status"] == "employed"
+    if rule == "by_age_band":
+        return profile["age_band"] in age_bands
+    raise ValueError(f"unknown who_travels rule {rule!r}")
 
 
 def load_trip_model(path: Path):

@@ -131,20 +131,27 @@ def load(path: Path, sha256: str | None, districts: list[str]) -> tuple[dict[str
     return {d: _area(d, found[d]) for d in sorted(districts)}, extract if isinstance(extract, str) else None
 
 
+def point(areas: list[Area], rng) -> tuple[float, float, str, int]:
+    """One place uniform over the areas together: a point uniform in their joint bounding box, rounded to 1e-6
+    degrees, kept when it lies inside one of them (areas in the order given). Returns lon, lat, district, tries."""
+    minx = min(a.bbox[0] for a in areas)
+    miny = min(a.bbox[1] for a in areas)
+    maxx = max(a.bbox[2] for a in areas)
+    maxy = max(a.bbox[3] for a in areas)
+    for attempt in range(1, MAX_TRIES_PER_HOME + 1):
+        x = round(rng.uniform(minx, maxx), 6)
+        y = round(rng.uniform(miny, maxy), 6)
+        for a in areas:
+            if a.contains(x, y):
+                return x, y, a.district, attempt
+    raise InvalidInput(f"no place found inside {[a.district for a in areas]} in {MAX_TRIES_PER_HOME:,} tries")
+
+
 def homes(area: Area, n: int, rng) -> tuple[list[float], list[float], int]:
     """n home places: uniform in the bounding box, rounded to 1e-6 degrees, the first rounded point inside."""
-    minx, miny, maxx, maxy = area.bbox
     lons, lats, tries = [], [], 0
     for _ in range(n):
-        attempts = 0
-        while True:
-            attempts += 1
-            if attempts > MAX_TRIES_PER_HOME:
-                raise InvalidInput(f"district {area.district}: no home place found in {MAX_TRIES_PER_HOME:,} tries")
-            x = round(rng.uniform(minx, maxx), 6)
-            y = round(rng.uniform(miny, maxy), 6)
-            if area.contains(x, y):
-                break
+        x, y, _, attempts = point([area], rng)
         tries += attempts
         lons.append(x)
         lats.append(y)
