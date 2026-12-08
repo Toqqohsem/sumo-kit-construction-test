@@ -17,14 +17,17 @@ if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -f "$AIOPS_HOME/secrets.env" ]; th
 fi
 [ "$(uname -m)" = x86_64 ] || fail "the agent host must be x86_64 (the simulation image is linux/amd64)"
 
-# 1. AWS only through the instance role named in AIOPS_AWS_ROLE (Ahmad, 8 Dec 2026). No static keys, no ~/.aws (the
-#    role needs no files, and a config file could run a command or name another identity), no AWS_* settings that
-#    redirect the CLI. With AIOPS_AWS_ROLE empty, no AWS at all. Its own aws calls run in a clean environment.
+# 1. AWS only through the instance role named in AIOPS_AWS_ROLE (Ahmad, 8 Dec 2026). No static keys, nothing in
+#    ~/.aws but the CLI's own session database (the role needs no files, and a config file could run a command or
+#    name another identity), no AWS_* settings that redirect the CLI. With AIOPS_AWS_ROLE empty, no AWS at all.
+#    Its own aws calls run in a clean environment.
 role_wanted="${AIOPS_AWS_ROLE:-}"
 region="${AIOPS_AWS_REGION:-ap-southeast-5}"
 [ -z "$(env | grep -E '^AWS_' | grep -vE '^AWS_(REGION|DEFAULT_REGION|PAGER)=' || true)" ] \
   || fail "AWS_* variables other than the Region are set; the agents use the instance role only"
-[ ! -e "$HOME/.aws" ] || fail "$HOME/.aws exists; remove it: the instance role needs no files (README, Safety 1)"
+aws_files="$(aiops_aws_files)"
+[ -z "$aws_files" ] \
+  || fail "remove $(echo "$aws_files" | head -n 3 | tr '\n' ' ')(the instance role needs no AWS files; README, Safety 1)"
 aws_clean() {  # the aws CLI with nothing but the instance role: no config files, no environment
   local home rc=0
   home="$(mktemp -d)"

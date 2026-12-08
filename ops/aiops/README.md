@@ -98,7 +98,7 @@ Rules for tickets:
 These are the boundaries, from hardest to softest:
 1. **AWS only through the instance role** `kiro-agents-ec2` (`AIOPS_AWS_ROLE`; Ahmad's choice, 8 Dec 2026, so later builds and the post-merge recording steps can use AWS).
    - **What preflight checks:**
-     - it refuses static keys (`~/.aws/credentials`, `AWS_ACCESS_KEY_ID` and the like);
+     - it refuses static keys and AWS files: `~/.aws/config`, `~/.aws/credentials`, the sign-in and credential caches, and `AWS_*` settings other than the Region. The AWS CLI's own session database (`~/.aws/cli/cache/session.db`, written on first use, no credentials) is allowed;
      - it refuses any other role;
      - it checks that the role works.
    - **The role's own IAM policy is the real limit:** any agent that may run Python can do what the role allows. The account is shared with other projects, so attach `kiro-agents-ec2-policy.json`:
@@ -207,7 +207,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
 | Run one cycle now | `systemctl --user start aiops-cycle.service` |
 | Watch the cycles | `journalctl --user -u aiops-cycle -f`; each cycle's stream is in `~/.aiops/logs/` |
 | Kiro jobs | `bash ops/aiops/jobs.sh list [--all]`, `bash ops/aiops/jobs.sh report <job>` |
-| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `python3 ops/aiops/check_config.py` |
+| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_files.sh`, `python3 ops/aiops/check_config.py` |
 | Settings | `ops/aiops/aiops.env` (committed); `~/.aiops/aiops.env` (host overrides, but not of the models) |
 
 - **A failed cycle** (a dirty checkout, a failed preflight) comments on the digest issue through `aiops-failure.service`, so a stopped loop is never silent.
