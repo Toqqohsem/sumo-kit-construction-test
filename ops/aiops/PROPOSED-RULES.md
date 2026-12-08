@@ -1,5 +1,7 @@
 # Proposed rule changes for the AIOps loop (Ahmad applies them)
 
+**Status, 8 Dec 2026:** edits 1 to 4 are applied to `AGENTS.md` and `CLAUDE.md` (branch `rules/aiops-loop`, at Ahmad's request). "Elsewhere" and "Optional" are not.
+
 **Why this is a proposal.** The loop changes who writes specs and builds:
 - `AGENTS.md` §6 says Kiro "writes no specs, builds no modules, reviews nothing";
 - under the loop, Kiro does all three under Claude Code's orchestration.
