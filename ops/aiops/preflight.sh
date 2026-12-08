@@ -91,7 +91,10 @@ grep -qE '^(> ?)?### The AIOps loop on the agent host' "$AIOPS_REPO/AGENTS.md" \
 
 # 3. Tools and sign-ins.
 for t in git gh docker python3 flock systemd-run journalctl node claude kiro-cli; do
-  command -v "$t" >/dev/null || fail "$t is not installed (see ops/aiops/README.md, One-time setup)"
+  command -v "$t" >/dev/null && continue
+  [ -z "${INVOCATION_ID:-}" ] \
+    || fail "$t is not on the timer's PATH ($PATH): run bash ops/aiops/bootstrap.sh again from a shell that finds it"
+  fail "$t is not installed (see ops/aiops/README.md, One-time setup)"
 done
 docker info >/dev/null 2>&1 || fail "docker is not running, or $USER is not in the docker group"
 gh auth status >/dev/null 2>&1 || fail "gh is not signed in (gh auth login, as the bot account)"

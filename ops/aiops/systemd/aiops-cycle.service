@@ -8,7 +8,7 @@ OnFailure=aiops-failure.service
 Type=oneshot
 WorkingDirectory=@REPO@
 Environment=HOME=%h
-Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=@PATH@
 ExecStart=/usr/bin/env bash @REPO@/ops/aiops/cycle.sh
 # SIGINT lets Claude Code end its turn cleanly; SIGTERM would leave it unfinished.
 KillSignal=SIGINT

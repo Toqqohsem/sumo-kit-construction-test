@@ -86,10 +86,12 @@ if ! loginctl show-user "$USER" --property=Linger 2>/dev/null | grep -q 'Linger=
 fi
 units="$HOME/.config/systemd/user"
 mkdir -p "$units"
+unit_path="$(aiops_unit_path)" || aiops_die "cannot build the units' PATH"
 for f in aiops-cycle.service aiops-cycle.timer aiops-failure.service; do
-  sed "s#@REPO@#$AIOPS_REPO#g" "$AIOPS_DIR/systemd/$f" > "$units/$f"
+  sed -e "s#@REPO@#$AIOPS_REPO#g" -e "s#@PATH@#$unit_path#g" "$AIOPS_DIR/systemd/$f" > "$units/$f"
 done
 systemctl --user daemon-reload
+echo "PATH under the timer: $unit_path (run bootstrap.sh again after installing or moving a tool)"
 echo "installed; the timer stays off until: systemctl --user enable --now aiops-cycle.timer"
 
 if gh auth status >/dev/null 2>&1; then
