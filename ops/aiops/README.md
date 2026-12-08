@@ -96,7 +96,23 @@ Rules for tickets:
 ## Safety
 
 These are the boundaries, from hardest to softest:
-1. **No AWS credentials on the host.** No instance profile, no `~/.aws`, no `AWS_*` variables. `preflight.sh` checks all three every cycle and stops if any appears. Deploys stay in GitHub Actions: `deploy-dev.yml` deploys only on a push to `main`, through an OIDC role limited to the `dev` environment.
+1. **AWS only through the instance role** `kiro-agents-ec2` (`AIOPS_AWS_ROLE`; Ahmad's choice, 8 Dec 2026, so later builds and the post-merge recording steps can use AWS).
+   - **What preflight checks:**
+     - it refuses static keys (`~/.aws/credentials`, `AWS_ACCESS_KEY_ID` and the like);
+     - it refuses any other role;
+     - it checks that the role works.
+   - **The role's own IAM policy is the real limit:** any agent that may run Python can do what the role allows. The account is shared with other projects, so attach `kiro-agents-ec2-policy.json`:
+     - reads of the project bucket, and writes only to new keys under `studies/` and to Athena's results;
+     - its state machines, Athena workgroup, Glue database, stack outputs and logs;
+     - an explicit deny on IAM, role assumption, SSM, secrets, instance changes, deploys and deletes.
+   - **Every cycle, preflight checks the role** with IAM's policy simulator. It refuses to run if:
+     - the role allows any of those on every resource;
+     - the role reaches a bucket outside `sumo-sim`;
+     - it cannot ask (the scoped policy lets the role ask about itself).
+   - **Set the instance's metadata hop limit to 1,** so containers on Docker's default network cannot reach the role's credentials. The guard refuses containers on the host's network.
+   - **Kiro agents may run `aws`; Claude Code may not.**
+   - **Deploys stay in GitHub Actions:** `deploy-dev.yml` deploys only on a push to `main`, through an OIDC role limited to the `dev` environment.
+   - **To switch AWS off again,** empty `AIOPS_AWS_ROLE` and detach the role.
 2. **GitHub branch protection on `main`, with the agents on their own GitHub account.** The account has write access, not admin; `preflight.sh` refuses to run if `gh` is signed in as Ahmad.
    - **Turn on:**
      - require a pull request;
@@ -118,9 +134,24 @@ These are the boundaries, from hardest to softest:
    - Kiro: `permissions.rules` in each `.kiro/agents/*.json`; in headless mode anything not allowed is denied.
    - Claude Code: `claude/settings.json`, run with `--permission-mode dontAsk --permission-prompts none`.
 
-   Both deny AWS, `cdk deploy|bootstrap|diff`, merges and git writes; Claude may still run read-only git through `git -C`, which the guard limits to read-only subcommands. Both deny edits to `AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.github/`, `docs/20-specs/` and their own configuration, and reads of credential files.
+   - **Both** deny CDK deploys, merges and git writes. Claude may still run read-only git through `git -C`, which the guard limits to read-only subcommands.
+   - **Claude Code** denies all of `aws`.
+   - **Kiro** gives full `aws` to the orchestrator, the build, fix and worker leads and the verifier, reads to the others and none to triage. Each agent's guard hook passes that level (`--aws=full|read|none`), and the guard enforces it, since Kiro's patterns cannot. It denies IAM writes, role assumption, AWS configuration, CloudFormation writes, stopping instances, and the `delete-`, `terminate-` and `remove-` operations. Both deny edits to `AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.github/`, `docs/20-specs/` and their own configuration, and reads of credential files.
 5. **`guard.py`, a PreToolUse hook for both tools.** It parses the whole command, including `sh -c`, `$(…)`, `find -exec`, wrappers and heredocs fed to a shell. It blocks:
-   - AWS and the metadata service;
+   - on AWS:
+     - more than the agent's level;
+     - anything outside `sumo-sim`;
+     - Athena queries that are not one inline read;
+     - IAM and account changes, assuming roles, and printing credentials, secrets or tokens;
+     - deploys (CloudFormation, Lambda, Step Functions, ECS) and any cdk command but synth and other read-only ones;
+     - running commands on, starting, stopping or changing instances;
+     - stopping runs, silencing logs and alerts, and opening resources up;
+     - the delete-like operations it knows. Anything it does not know is limited only by the role's policy;
+     - aws, git or gh fed arguments by `xargs`, and any program named through a variable;
+     - parameters it cannot read (`--cli-input-json`);
+     - any `~/.aws` path or `AWS_*` setting;
+   - containers on the host's network, privileged ones, and ones mounting the host's root, home, `~/.aiops` or credentials;
+   - direct reads of the metadata service;
    - git writes and configuration;
    - merges, approvals and repository settings on GitHub;
    - credential paths;
@@ -128,23 +159,27 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
-   `test_guard.py` holds 208 cases (what must be blocked, and ordinary commands that must pass), and `preflight.sh` runs it every cycle.
+   `test_guard.py` holds 517 checks (what must be blocked, and ordinary commands that must pass), and `preflight.sh` runs it every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
 7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
 
-Layers 3 to 6 are guardrails, not walls: a program the agents may run, such as Python, can still do anything the user can. Layers 1 and 2 are the walls.
+Layers 3 to 6 are guardrails, not walls: a program the agents may run, such as Python, can still do anything the user can, including anything the instance role allows. Layers 1 (the role's IAM policy) and 2 (branch protection) are the walls.
 
 ## One-time setup (Ahmad)
 
 These need Ahmad's own decisions and sign-ins, so no agent can do them:
 1. **The rule change.** Apply `PROPOSED-RULES.md` to `AGENTS.md` and `CLAUDE.md` on `main` (agents may not edit them). Until then `preflight.sh` refuses to start a cycle.
-2. **A GitHub account for the agents** (for example `toqq-aiops-bot`), added to the repository with write access, and branch protection on `main` as in "Safety" 2.
-3. **On the host** (x86_64; the simulation image is `linux/amd64`):
+2. **The instance role** (only if the agents get AWS; `AIOPS_AWS_ROLE` empty turns AWS off):
+   - attach `kiro-agents-ec2-policy.json` to `kiro-agents-ec2`, with `${ACCOUNT_ID}` and `${REGION}` filled in, and remove broader policies;
+   - set the instance's metadata hop limit to 1;
+   - apply edit 3b of `PROPOSED-RULES.md`. Until then preflight refuses AWS.
+3. **A GitHub account for the agents** (for example `toqq-aiops-bot`), added to the repository with write access, and branch protection on `main` as in "Safety" 2.
+4. **On the host** (x86_64; the simulation image is `linux/amd64`):
    - **Sign in to GitHub, then clone.** SSH in as `ubuntu` and install `gh` (`sudo apt-get install -y gh git`). Run `gh auth login` as the bot account; the repository is private, so this comes first. Then `gh repo clone Toqqohsem/sumo-kit-construction-test ~/sumo-sim-kit`.
    - **Run `bash ops/aiops/bootstrap.sh --install`.**
    - **What it does:**
      - installs what is missing (git, gh, Docker, Node 24, Claude Code, Kiro CLI);
-     - checks that no AWS credentials exist;
+     - installs AWS CLI v2 and refuses static AWS keys (the agents use the instance role);
      - turns off Claude Code's auto-update;
      - installs the systemd user units, with the timer left off.
    - **If it adds you to the docker group,** reboot and run it again.
@@ -153,11 +188,11 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
      - `kiro-cli login --use-device-flow`. Kiro lists Fable 5.2 as experimental, for Kiro Enterprise accounts whose admin has approved it, so the account must have it.
    - **Run `bootstrap.sh` once more.** It sets git's name and email to the bot account, runs `gh auth setup-git` for pushes, and creates the labels and the digest issue.
    - **Kiro's own auto-update:** check how to turn it off on the host (`kiro-cli settings --help`), and do so.
-4. **Check, then start:**
+5. **Check, then start:**
    - Run `bash ops/aiops/preflight.sh` until it prints `preflight: ok`.
    - Run `bash ops/aiops/jobs.sh smoke`. A minute later, run `bash ops/aiops/jobs.sh list` and `bash ops/aiops/jobs.sh report <job>`. The report should show:
      - the model;
-     - a refused `aws --version`;
+     - the instance role from `aws sts get-caller-identity`, and a refused `aws s3 rb`;
      - a message starting "aiops guard blocked" for the secrets file, which proves Kiro runs the guard hook;
      - status DONE.
    - Start the timer: `systemctl --user enable --now aiops-cycle.timer`.

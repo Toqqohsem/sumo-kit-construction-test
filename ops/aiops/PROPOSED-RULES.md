@@ -46,7 +46,8 @@ Then, before `### Kiro: worker tasks only`, add:
 > ### The AIOps loop on the agent host
 >
 > How it works is in `ops/aiops/README.md`; the rules every agent in it follows are in `ops/aiops/RULES.md`.
-> - **The timer.** A systemd timer starts a cycle on the agent host 2 hours after the last one ends. The host holds no AWS credentials.
+> - **The timer.** A systemd timer starts a cycle on the agent host 2 hours after the last one ends.
+> - **AWS.** The agent host reaches AWS only through its instance role (`ops/aiops/aiops.env`, `AIOPS_AWS_ROLE`), never through static keys. Kiro agents may run the `aws` CLI for builds and for recording runs, within `ops/aiops/RULES.md`: no deploys (GitHub Actions deploys), no IAM, no deletes, only `sumo-sim` resources. Claude Code runs no AWS. The role's IAM policy is the limit.
 > - **Claude Code (Fable 5.2)** is the main orchestrator and reviewer:
 >   - it triages tickets (GitHub issues labelled `aiops:*`) and writes each one's brief;
 >   - it reviews each result and commits one commit per ticket;
@@ -75,6 +76,30 @@ In §2, after the bullet "Finish one module through stage 60 before taking the n
 
 > The AIOps loop may keep batches of different modules open at once, each one module, with one batch per module at a time.
 
+## 3b. `AGENTS.md` §1: agents and AWS credentials
+
+Replace the bullet "Agents never hold AWS credentials. Only GitHub Actions deploys, through an OIDC role, after Ahmad merges to `main`." with:
+
+> - Only GitHub Actions deploys, through an OIDC role, after Ahmad merges to `main`. Agents hold no AWS credentials, with one exception: Kiro agents in the AIOps loop on the agent host use its instance role, never static keys, for builds and for recording runs, within `ops/aiops/RULES.md` ("AWS"). That role's IAM policy is scoped to `sumo-sim` resources (Ahmad, 8 Dec 2026).
+
+## 3c. `AGENTS.md` §6: Kiro outside the loop, and AWS
+
+In the renamed subsection "Kiro outside the AIOps loop: worker tasks only", change "Kiro holds no AWS credentials, as every agent (§1)." to:
+
+> Outside the AIOps loop, Kiro holds no AWS credentials, as every agent (§1).
+
+## 3d. `AGENTS.md` §10: AWS access
+
+Change "Secrets: none in the repo. AWS access is the OIDC role only." to:
+
+> - Secrets: none in the repo. AWS access is the OIDC role for deploys and, on the agent host, its instance role for the AIOps loop's Kiro agents (§1). No static keys anywhere.
+
+## Elsewhere (Ahmad's files; optional)
+
+- `.github/ISSUE_TEMPLATE/kiro-task.md`: "You hold no AWS credentials, and nothing you run may call an AWS API" describes Kiro's cloud worker, which is still true. Leave it, or add "(the AIOps loop on the agent host is different: ops/aiops/RULES.md)".
+- `cli/simcli/__main__.py` says the `sim` command "runs with Ahmad's own credentials" and agents never run it against AWS. The loop's Kiro agents now may, through the instance role. A build or fix ticket can update that docstring once these edits are in.
+- `docs/20-specs/full-spec.md` says agents hold no AWS credentials. It is exported from the design doc, so change it there if you want it to match.
+
 ## 4. `CLAUDE.md`
 
 After the three `@` imports, add:
@@ -94,7 +119,7 @@ Change the "Review before every PR" bullet to:
 
 and change the "No AWS from this machine" bullet's first sentence to:
 
-> **No AWS from this machine, or from the agent host.** This laptop may hold Ahmad's AWS credentials; the agent host must hold none, and `ops/aiops/preflight.sh` stops every cycle if any appear.
+> **No AWS from this machine.** This laptop may hold Ahmad's AWS credentials; never run `aws` here. On the agent host, Kiro agents use AWS only through its instance role (AGENTS §6, "The AIOps loop"), and deploys still happen only in GitHub Actions.
 
 ## Optional
 

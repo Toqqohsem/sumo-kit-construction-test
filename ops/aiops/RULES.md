@@ -24,7 +24,25 @@ These rules apply to every agent in the AIOps loop on the agent host: Claude Cod
 - **Fan out.** Run independent work in parallel sub-agents as far as it helps: one specialist per file group, task or review area. Never run two writers on the same files at once.
 - **Git.** Never commit, push, merge, rebase or reset: Claude Code commits.
 - **Off-limits files.** Never edit `AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.kiro/agents/`, `.kiro/settings/`, `.kiro/hooks/`, `.github/`, `docs/20-specs/`, `ops/aiops/` or `.claude/`. Propose a change in your report instead. A job that changes them is marked `tampered`.
-- **No AWS.** Never run AWS commands, `cdk deploy|bootstrap|diff`, or anything that reads credentials. The host holds none.
+- **AWS (Kiro agents only).** Use the `aws` CLI through the host's instance role, in `ap-southeast-5`, for what the brief names. The role's policy covers that Region only, so the viewer's WAF stack in `us-east-1` is out of reach.
+  - **Who may do what** (each agent's guard hook passes its level, and the guard enforces it):
+    - full use: the orchestrator, the build, fix and worker leads, and the verifier;
+    - describe, get, list, head and filter only, plus `aws s3 ls`: every other agent;
+    - nothing: triage.
+  - **Only `sumo-sim` resources.** The account is shared. The guard refuses `s3://` URLs, `--bucket` values and ARNs outside `sumo-sim`; the role's policy refuses everything else.
+  - **Submit studies with `sim study start`.** It writes only new keys under `studies/`; the role refuses an overwrite there.
+  - **Never:**
+    - deploy: `cdk deploy`, CloudFormation, Lambda, Step Functions or ECS changes (GitHub Actions deploys);
+    - change IAM or the account, assume roles, or print credentials, secrets or tokens;
+    - run commands on, start, stop, reboot or change instances;
+    - stop a run, or silence logs and alerts;
+    - delete anything: objects, buckets, tables, logs or keys;
+    - open a resource up;
+    - run an Athena query that is not one inline read (`SELECT`, `WITH`, `SHOW`, `DESCRIBE`, `EXPLAIN`);
+    - overwrite another study's or world's data (AGENTS §8).
+  - **Scripts whose header says "AHMAD ONLY"** (`upload_network.sh`, `upload_population.sh`, `upload-golden-inputs.sh`) stay Ahmad's.
+  - **Never touch `~/.aws` or `AWS_*` settings.**
+  - **Claude Code runs no AWS.**
 - **Decisions are Ahmad's.** Decide nothing that is his:
   - data sources, real traffic numbers, thresholds and open questions (AGENTS §8, §11 rule 6);
   - library approvals (`approval.by`).

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks the agent host before every cycle (cycle.sh) and after setup. Prints "preflight: ok" or stops on the first
-# problem. Never calls an AWS API: it only looks for credentials, so that it can refuse to run if any exist.
+# problem. With AWS on (AIOPS_AWS_ROLE), it calls only sts:GetCallerIdentity and iam:SimulatePrincipalPolicy,
+# through the instance role in a clean environment, to check the role.
 # Usage: bash ops/aiops/preflight.sh
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -16,21 +17,68 @@ if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -f "$AIOPS_HOME/secrets.env" ]; th
 fi
 [ "$(uname -m)" = x86_64 ] || fail "the agent host must be x86_64 (the simulation image is linux/amd64)"
 
-# 1. No AWS credentials anywhere an agent could pick them up (AGENTS §1; README "Safety" 1).
-[ -z "$(env | grep '^AWS_' || true)" ] || fail "AWS_* variables are set in this environment"
-[ -e "$HOME/.aws" ] && fail "$HOME/.aws exists; the agent host must hold no AWS credentials"
+# 1. AWS only through the instance role named in AIOPS_AWS_ROLE (Ahmad, 8 Dec 2026). No static keys, no ~/.aws (the
+#    role needs no files, and a config file could run a command or name another identity), no AWS_* settings that
+#    redirect the CLI. With AIOPS_AWS_ROLE empty, no AWS at all. Its own aws calls run in a clean environment.
+role_wanted="${AIOPS_AWS_ROLE:-}"
+region="${AIOPS_AWS_REGION:-ap-southeast-5}"
+[ -z "$(env | grep -E '^AWS_' | grep -vE '^AWS_(REGION|DEFAULT_REGION|PAGER)=' || true)" ] \
+  || fail "AWS_* variables other than the Region are set; the agents use the instance role only"
+[ ! -e "$HOME/.aws" ] || fail "$HOME/.aws exists; remove it: the instance role needs no files (README, Safety 1)"
+aws_clean() {  # the aws CLI with nothing but the instance role: no config files, no environment
+  local home rc=0
+  home="$(mktemp -d)"
+  env -i PATH="$PATH" HOME="$home" AWS_REGION="$region" \
+    aws --cli-connect-timeout 5 --cli-read-timeout 15 "$@" || rc=$?
+  rm -rf "$home"
+  return "$rc"
+}
 # Instance metadata: a role name under iam/security-credentials/ means an instance profile is attached.
-token="$(curl -s --max-time 2 -X PUT http://169.254.169.254/latest/api/token \
+token="$(curl -fs --max-time 2 -X PUT http://169.254.169.254/latest/api/token \
   -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' 2>/dev/null || true)"
+role=""
 if [ -n "$token" ]; then
-  role="$(curl -s --max-time 2 -H "X-aws-ec2-metadata-token: $token" \
+  role="$(curl -fs --max-time 2 -H "X-aws-ec2-metadata-token: $token" \
     http://169.254.169.254/latest/meta-data/iam/security-credentials/ 2>/dev/null || true)"
-  case "$role" in
-    ""|*"404"*|*"Not Found"*) note "no instance profile";;
-    *) fail "an instance profile ($role) is attached; detach it: the agents must hold no AWS credentials";;
-  esac
+  case "$role" in *[!A-Za-z0-9+=,.@_-]*) fail "instance metadata gave an odd role name: $role";; esac
+fi
+if [ -z "$role_wanted" ]; then
+  [ -z "$role" ] || fail "an instance profile ($role) is attached and AIOPS_AWS_ROLE is empty (no AWS): detach it"
+  note "no AWS: no instance profile"
+elif [ -z "$role" ]; then
+  note "WARNING: no instance profile is attached; the agents have no AWS"
 else
-  note "instance metadata not reachable (no IMDSv2 token); no instance profile visible"
+  [ "$role" = "$role_wanted" ] || fail "the instance profile is $role, not the configured $role_wanted (ops/aiops/aiops.env)"
+  grep -q "use its instance role" "$AIOPS_REPO/AGENTS.md" \
+    || fail "AGENTS.md §1 still says agents hold no AWS credentials: Ahmad applies PROPOSED-RULES.md edit 3b first"
+  command -v aws >/dev/null || fail "the aws CLI is not installed (bootstrap.sh --install)"
+  aws --version 2>&1 | grep -q '^aws-cli/2' || fail "the aws CLI is not version 2 (bootstrap.sh --install)"
+  arn="$(aws_clean sts get-caller-identity --query Arn --output text 2>&1)" || fail "the instance role gives no working AWS credentials: $arn"
+  case "$arn" in
+    arn:aws:sts::*:assumed-role/"$role_wanted"/*) ;;
+    *) fail "AWS answers as $arn, not as the instance role $role_wanted";;
+  esac
+  # The role's IAM policy is the real limit. Ask IAM whether it allows what no agent may do (on any resource), or
+  # reaches another project's bucket. A role that cannot ask is not the scoped one: fail closed.
+  account="$(echo "$arn" | cut -d: -f5)"
+  simulate() {
+    aws_clean iam simulate-principal-policy --policy-source-arn "arn:aws:iam::$account:role/$role_wanted" "$@" \
+      --query "EvaluationResults[?EvalDecision=='allowed'].EvalActionName" --output text 2>&1
+  }
+  allowed="$(simulate --action-names iam:PassRole iam:CreateUser iam:AttachRolePolicy iam:PutRolePolicy \
+      sts:AssumeRole ssm:SendCommand ssm:GetParameter secretsmanager:GetSecretValue ec2:RunInstances \
+      ec2:RebootInstances ec2:StopInstances ec2:TerminateInstances s3:DeleteBucket s3:DeleteObject \
+      s3:PutBucketPolicy cloudformation:CreateStack cloudformation:DeleteStack lambda:UpdateFunctionCode \
+      states:StopExecution ecs:RunTask athena:UpdateWorkGroup)" \
+    || fail "cannot check the instance role's policy ($allowed); attach ops/aiops/kiro-agents-ec2-policy.json"
+  [ -z "$allowed" ] || [ "$allowed" = None ] \
+    || fail "the instance role allows $allowed on every resource; scope it (ops/aiops/kiro-agents-ec2-policy.json)"
+  allowed="$(simulate --action-names s3:GetObject s3:PutObject s3:ListBucket \
+      --resource-arns arn:aws:s3:::aiops-probe-not-sumo-sim arn:aws:s3:::aiops-probe-not-sumo-sim/x)" \
+    || fail "cannot check the instance role's policy ($allowed)"
+  [ -z "$allowed" ] || [ "$allowed" = None ] \
+    || fail "the instance role reaches buckets outside sumo-sim ($allowed); scope it (ops/aiops/kiro-agents-ec2-policy.json)"
+  note "AWS for Kiro agents as $arn in $region"
 fi
 
 # 2. Ahmad has applied the rule change the loop needs (ops/aiops/PROPOSED-RULES.md). Until then AGENTS.md says Kiro

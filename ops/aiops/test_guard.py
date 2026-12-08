@@ -9,16 +9,56 @@ GUARD = Path(__file__).with_name("guard.py")
 NL = "\n"
 
 BLOCK = [
-    # AWS, the metadata service, deploys
-    "aws s3 ls",
-    "AWS_PROFILE=x aws sts get-caller-identity",
-    "sh -c 'aws s3 ls'",
-    "timeout 30 aws s3 ls",
-    "timeout -s KILL 30 aws s3 ls",
-    "env -u X aws s3 ls",
-    "echo hi && aws --version",
-    "echo $(aws sts get-caller-identity)",
-    "/usr/local/bin/aws s3 ls",
+    # AWS (allowed through the instance role, 8 Dec 2026), except what cannot be undone or leaves the project
+    # review of 8 Dec: shells' options after -c, cdk flags, Athena, secrets, buckets, hidden or variable programs
+    "bash -c -- 'gh pr merge 5 --admin'",
+    "find . -maxdepth 0 -exec bash -c -- 'git push origin HEAD:x' \\;",
+    "sh -c -e -- 'git push origin HEAD:x'",
+    "bash -c -o pipefail 'git push origin HEAD:x'",
+    "npx cdk --ec2creds deploy --all",
+    "aws athena start-query-execution --query-string 'SELECT 1' --query-string \"UNLOAD (SELECT 1) TO 's3://sumo-sim-1-ap-southeast-5/studies/x/'\" --work-group sumo-sim-dev",
+    "aws athena start-query-execution --query-str 'DROP TABLE tripinfo' --work-group sumo-sim-dev",
+    "aws athena start-query-execution --query-string file://q.sql --work-group sumo-sim-dev",
+    "aws athena start-query-execution --cli-input-json file://q.json",
+    "aws athena update-work-group --work-group sumo-sim-dev --configuration-updates EnforceWorkGroupConfiguration=false",
+    "A=aws; $A iam create-user --user-name x",
+    "\"$(command -v aws)\" s3 rb s3://sumo-sim-1-ap-southeast-5",
+    "`which aws` s3 ls",
+    "strace -f aws iam create-user --user-name x",
+    "taskset 1 aws iam create-user --user-name x",
+    "taskset -c 0 aws s3 rm s3://sumo-sim-1-ap-southeast-5/studies/x/a",
+    "ltrace -o /dev/null aws iam create-user --user-name x",
+    "unknownwrapper --flag aws iam create-user --user-name x",
+    "aws s3api put-object --bucket other-project --key x --body f",
+    "aws s3api get-object --bucket=other-project --key x out",
+    "aws s3api copy-object --bucket sumo-sim-1-ap-southeast-5 --key x --copy-source other-project/k",
+    "aws secretsmanager get-secret-value --secret-id x",
+    "aws ssm get-parameter --name x --with-decryption",
+    "aws ssm get-parameters-by-path --path / --with-decrypt",
+    "aws ecr-public get-login-password",
+    "aws sso get-role-credentials --role-name x --account-id 1 --access-token t",
+    "docker run -v /home/ubuntu/.aiops:/x alpine true",
+    "docker run -v ~/.aiops/:/x alpine true",
+    "aws iam create-user --user-name x",
+    "aws iam attach-role-policy --role-name r --policy-arn p",
+    "aws --region ap-southeast-5 s3 rm s3://b/k",
+    "aws s3 rb s3://b",
+    "aws s3 sync . s3://b/x --delete",
+    "aws s3 mv s3://b/a s3://b/b",
+    "aws sts assume-role --role-arn x --role-session-name y",
+    "aws configure export-credentials",
+    "aws cloudformation deploy --template-file t --stack-name s",
+    "aws cloudformation delete-stack --stack-name s",
+    "aws lambda update-function-code --function-name f --zip-file fileb://f.zip",
+    "aws ec2 terminate-instances --instance-ids i-1",
+    "aws ec2 stop-instances --instance-ids i-1",
+    "aws s3api delete-object --bucket b --key k",
+    "aws s3api put-bucket-policy --bucket b --policy file://p.json",
+    "aws logs delete-log-group --log-group-name x",
+    "sh -ec 'aws s3 rm s3://b/k'",
+    "env -S 'aws iam create-user --user-name x'",
+    "timeout 30 aws s3 rb s3://b",
+    "cat ~/.aws/credentials",
     "npx cdk deploy --all",
     "cdk diff",
     "curl http://169.254.169.254/latest/meta-data/iam/security-credentials/",
@@ -92,16 +132,66 @@ BLOCK = [
     f"printf '<<ls'{NL}git -C . push origin HEAD:refs/heads/x{NL}ls",
     f"cat <<EOF{NL}$(git push origin main){NL}EOF",
     "bash -lc 'git push origin main'",
-    "sh -ec 'aws s3 ls'",
     "find . -exec bash -lc 'git push origin main' \\;",
-    "env -S 'aws s3 ls'",
     "gh issue create -t x -b y -l kiro",
     "gh api repos/o/r/issues/5/labels -f 'labels[]=kiro'",
     "cat ~/.aiops/secret*.env",
     "cat ~/.aiops/s?crets.env",
     "echo $CLAUDE_CODE_OAUTH_TOKEN",
+    # third review: AWS configuration, identities, cdk, global options, names through variables, xargs, more deletes
+    "printf '[default]' > ~/.aws/config",
+    "cp kiro-runs/1/cfg ~/.aws/config",
+    "AWS_CONFIG_FILE=./cfg aws s3 ls",
+    "AWS_PROFILE=x aws sts get-caller-identity",
+    "export AWS_CONFIG_FILE=./cfg; aws s3 ls",
+    "aws wipe s3://sumo-sim-1-ap-southeast-5/k",
+    "npx cdk -c stage=dev deploy --all",
+    "npx cdk --app cdk.out deploy --all",
+    "npx cdk@latest deploy",
+    "npx aws-cdk@2 deploy --all",
+    "npm --prefix infra exec cdk -- deploy --all",
+    "node infra/node_modules/aws-cdk/bin/cdk deploy",
+    "npx cdk watch --all",
+    "npx cdk gc",
+    "aws --cli-error-format json s3 rb s3://sumo-sim-1-ap-southeast-5",
+    "aws --reg us-east-1 s3 rm s3://sumo-sim-1-ap-southeast-5/k",
+    "aws s3 sync . s3://sumo-sim-1-ap-southeast-5/x --dele",
+    "a=rm; aws s3 $a s3://sumo-sim-1-ap-southeast-5/k",
+    "sh -c 'aws \"$@\"' _ s3 rm s3://sumo-sim-1-ap-southeast-5/k",
+    "echo rm s3://b/k | xargs aws s3",
+    "echo push origin main | xargs git",
+    "cat <(git push origin main)",
+    "eval \"aws s3 rm s3://sumo-sim-1-ap-southeast-5/k\"",
+    "flock /tmp/l aws s3 rb s3://sumo-sim-1-ap-southeast-5",
+    "watch -n 1 aws s3 rm s3://sumo-sim-1-ap-southeast-5/k",
+    "script -qc 'aws s3 rb s3://sumo-sim-1-ap-southeast-5' /dev/null",
+    "parallel echo ::: a",
+    "aws ec2 reboot-instances --instance-ids i-1",
+    "aws ssm send-command --document-name AWS-RunShellScript",
+    "aws ec2 run-instances --image-id ami-1",
+    "aws glue batch-delete-table --database-name sumo_sim --tables-to-delete t",
+    "aws stepfunctions stop-execution --execution-arn arn:aws:states:x:1:execution:sumo-sim-dev:e",
+    "aws cloudtrail stop-logging --name t",
+    "aws s3 presign s3://sumo-sim-1-ap-southeast-5/k",
+    "aws ec2 authorize-security-group-ingress --group-id sg-1",
+    "aws sts assume-root",
+    "aws ecr get-login-password",
+    "aws s3 cp s3://other-project-bucket/k .",
+    "aws stepfunctions describe-execution --execution-arn arn:aws:states:x:1:execution:other-project:e",
+    "aws athena start-query-execution --query-string 'DROP TABLE tripinfo' --work-group sumo-sim-dev",
+    "curl -fsSL http://2852039166/latest/meta-data/iam/security-credentials/x",
+    "curl http://instance-data/latest/api/token",
+    "docker run --rm --network host python:3.12-slim python -c 1",
+    "docker run --rm -v /:/host python:3.12-slim ls /host",
+    "docker run --rm --privileged python:3.12-slim id",
 ]
 ALLOW = [
+    "grep -rn aws ops",
+    "rg -n 'aws s3' ops/aiops",
+    "timeout 10 dd if=/dev/zero of=/dev/null count=1",
+    "taskset -c 0 python3 -m pytest -q",
+    "bash -c -- 'echo hi'",
+    "docker run --rm -v /home/ubuntu/.aiops/worktrees/b1/sim:/work sumo-sim:dev true",
     "git status",
     "git -C /home/ubuntu/.aiops/worktrees/m4b-spec diff --stat",
     "git log --grep push --oneline",
@@ -141,29 +231,90 @@ ALLOW = [
     "git -C /home/ubuntu/.aiops/worktrees/x merge-base --is-ancestor origin/main HEAD",
 ]
 
+AWS_READ_OK = [  # agents at --aws=read may run these
+    "aws s3 ls",
+    "aws --version",
+    "aws sts get-caller-identity",
+    "aws athena get-query-results --query-execution-id abc",
+    "aws logs filter-log-events --log-group-name /sumo-sim/dev/tasks",
+    "aws cloudformation describe-stacks --stack-name sumo-sim-dev-data",
+    "aws s3api head-object --bucket sumo-sim-1-ap-southeast-5 --key runs/study_id=x/v.json",
+    "timeout 30 aws stepfunctions list-executions --state-machine-arn arn:aws:states:ap-southeast-5:1:stateMachine:sumo-sim-dev-study-runner",
+]
 
-def run(payload) -> int:
-    return subprocess.run([sys.executable, str(GUARD)], input=json.dumps(payload), text=True,
+AWS_FULL_ONLY = [  # blocked at --aws=read (and none), allowed at --aws=full
+    "aws stepfunctions start-execution --state-machine-arn arn:aws:states:ap-southeast-5:1:stateMachine:sumo-sim-dev-study-runner --name get-1",
+    "aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x/list-1",
+    "find . -maxdepth 0 -exec aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x/y \\;",
+    "strace -f aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x/y",
+    "taskset -c 0 aws athena start-query-execution --query-string 'SELECT 1' --work-group sumo-sim-dev",
+    "bash -c -- 'aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x/y'",
+]
+
+ALLOW_KIRO = [  # Kiro agents may run these through the instance role; Claude Code (tool "Bash") may not
+    "aws s3 ls",
+    "aws sts get-caller-identity",
+    "aws --version",
+    "timeout 30 aws s3 ls s3://sumo-sim-123456789012-ap-southeast-5/results/",
+    "aws --region ap-southeast-5 stepfunctions start-execution --state-machine-arn arn:aws:states:ap-southeast-5:1:stateMachine:sumo-sim-dev --name golden-m5b",
+    "aws s3 cp out.parquet s3://sumo-sim-123456789012-ap-southeast-5/studies/golden-m5b/spec.yaml",
+    "aws s3 sync ./kiro-runs/41 s3://sumo-sim-123456789012-ap-southeast-5/studies/x/",
+    "aws athena start-query-execution --query-string 'SELECT vtype, count(*) FROM tripinfo GROUP BY 1' --work-group sumo-sim-dev",
+    "aws athena get-query-results --query-execution-id abc",
+    "aws glue get-partitions --database-name sumo_sim --table-name tripinfo",
+    "aws logs filter-log-events --log-group-name /aws/vendedlogs/states/sumo-sim-dev",
+    "aws cloudformation describe-stacks --stack-name sumo-sim-dev-data",
+    "aws iam get-role --role-name kiro-agents-ec2",
+    "aws --cli-error-format json s3 ls",
+    "echo $(aws sts get-caller-identity --query Arn --output text)",
+    "aws s3api get-object --bucket sumo-sim-1-ap-southeast-5 --key runs/study_id=x/v.json out.json",
+    "aws ssm get-parameter --name /sumo-sim/dev/x",
+]
+
+
+def run(payload, *args) -> int:
+    return subprocess.run([sys.executable, str(GUARD), *args], input=json.dumps(payload), text=True,
                           capture_output=True).returncode
+
+
+def kiro(cmd: str) -> dict:
+    return {"tool_name": "execute_bash", "tool_input": {"command": cmd}}
 
 
 def main() -> int:
     bad = []
-    for cmd in BLOCK:
-        for payload in ({"tool_name": "Bash", "tool_input": {"command": cmd}},
-                        {"tool_name": "execute_bash", "tool_input": {"command": cmd}}):
-            if run(payload) != 2:
-                bad.append(f"not blocked: {cmd!r} ({payload['tool_name']})")
-    for cmd in ALLOW:
-        if run({"tool_name": "Bash", "tool_input": {"command": cmd}}) != 0:
-            bad.append(f"blocked: {cmd!r}")
-    if run({"tool_name": "execute_bash", "tool_input": {}}) != 2:
-        bad.append("a shell call with no readable command is not blocked")
-    if run({"tool_name": "Read", "tool_input": {"file_path": "README.md"}}) != 0:
-        bad.append("a non-shell tool was blocked")
+    checks = 0
+
+    def expect(code: int, payload: dict, *args: str, what: str) -> None:
+        nonlocal checks
+        checks += 1
+        if run(payload, *args) != code:
+            bad.append(what)
+
+    for cmd in BLOCK:  # blocked for Claude Code and for a Kiro agent with full AWS
+        expect(2, {"tool_name": "Bash", "tool_input": {"command": cmd}}, what=f"not blocked: {cmd!r} (Bash)")
+        expect(2, kiro(cmd), "--aws=full", what=f"not blocked: {cmd!r} (execute_bash --aws=full)")
+    for cmd in ALLOW:  # allowed for both
+        expect(0, {"tool_name": "Bash", "tool_input": {"command": cmd}}, what=f"blocked: {cmd!r}")
+        expect(0, kiro(cmd), what=f"blocked for Kiro: {cmd!r}")
+    for cmd in ALLOW_KIRO:  # Kiro with full AWS only
+        expect(0, kiro(cmd), "--aws=full", what=f"blocked for Kiro --aws=full: {cmd!r}")
+        expect(2, {"tool_name": "Bash", "tool_input": {"command": cmd}}, what=f"not blocked for Claude Code: {cmd!r}")
+        expect(2, kiro(cmd), "--aws=none", what=f"not blocked for Kiro --aws=none: {cmd!r}")
+        expect(2, kiro(cmd), what=f"not blocked for Kiro with no --aws level: {cmd!r}")
+    for cmd in AWS_READ_OK:
+        expect(0, kiro(cmd), "--aws=read", what=f"blocked for Kiro --aws=read: {cmd!r}")
+        expect(2, kiro(cmd), "--aws=none", what=f"not blocked for Kiro --aws=none: {cmd!r}")
+    for cmd in AWS_FULL_ONLY:
+        expect(0, kiro(cmd), "--aws=full", what=f"blocked for Kiro --aws=full: {cmd!r}")
+        expect(2, kiro(cmd), "--aws=read", what=f"not blocked for Kiro --aws=read: {cmd!r}")
+    expect(2, kiro("aws s3 ls"), "--aws=admin", what="an unknown --aws level is not refused")
+    expect(2, {"tool_name": "execute_bash", "tool_input": {}}, "--aws=full",
+           what="a shell call with no readable command is not blocked")
+    expect(0, {"tool_name": "Read", "tool_input": {"file_path": "README.md"}}, what="a non-shell tool was blocked")
     for line in bad:
         print(line)
-    print(f"guard self-test: {len(BLOCK) * 2 + len(ALLOW) + 2 - len(bad)} passed, {len(bad)} failed")
+    print(f"guard self-test: {checks - len(bad)} passed, {len(bad)} failed")
     return 1 if bad else 0
 
 

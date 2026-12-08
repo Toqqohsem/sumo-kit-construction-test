@@ -50,8 +50,8 @@ def main() -> int:
         rules = a.get("permissions", {}).get("rules", [])
         shell_deny = {m for r in rules if r.get("capability") == "shell" and r.get("effect") == "deny"
                       for m in r.get("match", [])}
-        for must in ("aws*", "git push*", "git commit*", "git add*", "git config*", "gh pr merge*", "kiro-cli*",
-                     "*cdk deploy*"):
+        for must in ("aws iam create*", "aws sts assume-role*", "aws * delete-*", "aws s3 rm*", "git push*",
+                     "git commit*", "git add*", "git config*", "gh pr merge*", "kiro-cli*", "*cdk deploy*"):
             if must not in shell_deny:
                 problems.append(f"{name}: shell deny lacks {must!r}")
         write_deny = {m for r in rules if r.get("capability") == "fs_write" and r.get("effect") == "deny"
@@ -67,6 +67,22 @@ def main() -> int:
             if not target.is_file():
                 problems.append(f"{name}: prompt file {target} is missing")
 
+    # AWS levels (ops/aiops/RULES.md, AWS): the guard enforces the level each agent's hook passes.
+    full = {"kiro-orchestrator", "kiro-build-lead", "kiro-fix-lead", "kiro-worker-lead", "kiro-verifier"}
+    for path in agents:
+        name = path.stem
+        want = "full" if name in full else "none" if name == "kiro-triage" else "read"
+        a = json.loads(path.read_text(encoding="utf-8"))
+        commands = [h.get("action", {}).get("command", "") for h in a.get("hooks", []) if "guard.py" in
+                    h.get("action", {}).get("command", "")]
+        if not commands or any(c.split()[-1:] != [f"--aws={want}"] for c in commands):
+            problems.append(f"{name}: its guard hook must end with --aws={want}: {commands}")
+        allow = {m for r in a["permissions"]["rules"] if r.get("capability") == "shell" and r.get("effect") == "allow"
+                 for m in r.get("match", [])}
+        if want != "full" and "aws *" in allow:
+            problems.append(f"{name}: may run any aws command; it gets AWS {want}")
+        if want == "none" and any(m.startswith("aws") for m in allow):
+            problems.append(f"{name}: allows aws commands; it gets no AWS")
     for name in ("kiro-coder", "kiro-tester", "kiro-verifier", "kiro-doc-writer", "kiro-researcher"):
         a = json.loads((REPO / ".kiro" / "agents" / f"{name}.json").read_text(encoding="utf-8"))
         if any(r.get("capability") == "subagent" and r.get("effect") == "allow" for r in a["permissions"]["rules"]):
@@ -96,9 +112,12 @@ def main() -> int:
     for script in sorted(HERE.glob("*.sh")) + sorted((HERE / "systemd").glob("*")):
         text = "\n".join(line for line in script.read_text(encoding="utf-8").splitlines()
                          if not line.lstrip().startswith("#"))
-        for bad in ("--trust-all-tools", "--dangerously-skip-permissions", "bypassPermissions", "--bare"):
+        for bad in ("--trust-all-tools", "--dangerously-skip-permissions", "bypassPermissions"):
             if bad in text:
                 problems.append(f"{script.relative_to(REPO)} uses {bad}")
+        # Claude Code's --bare would skip CLAUDE.md; git's `init --bare` (test_jobs.sh) is the only other use.
+        if "--bare" in re.sub(r"git\s+init\s+(?:-q\s+)?--bare", "", text):
+            problems.append(f"{script.relative_to(REPO)} uses --bare")
     if "KillSignal=SIGINT" not in (HERE / "systemd" / "aiops-cycle.service").read_text(encoding="utf-8"):
         problems.append("aiops-cycle.service: KillSignal=SIGINT is missing")
 
