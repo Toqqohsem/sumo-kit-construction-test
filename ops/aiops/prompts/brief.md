@@ -1,0 +1,36 @@
+# Brief template (Claude Code fills it; Kiro's orchestrator reads it on stdin)
+
+Copy the block below into `~/.aiops/briefs/<ticket>-r<round>.md` and fill every bracket. A brief must stand alone: Kiro sees nothing else from the ticket.
+
+```
+# Ticket #[n]: [title] (round [k])
+
+Kind: [spec | build | fix | worker | verify batch]   Module: [m4b-world-layer]   Batch: aiops/[batch]
+Worktree: [path], on branch aiops/[batch]. Work only here. Leave every change uncommitted: Claude Code commits.
+
+## Goal
+[One paragraph: what must be true when this is done.]
+
+## Acceptance criteria (each one checkable)
+- [ ] [...]
+
+## Where to look
+- Spec: [docs/20-specs/full-spec.md § ...; .kiro/specs/<module>/ R.., design §.., tasks.md task ..]
+- Code it depends on: [paths of other modules' code to read, not only their specs]
+- Earlier work: [tickets, PRs, docs/50 sections]
+
+## Verification (run exactly these; report the real output and exit codes)
+1. [command]
+
+## Findings to fix (round 2 and later; from Claude Code's and kiro-reviewer's reviews)
+- [severity, file:line, the finding, the failure scenario]
+
+## Limits
+- AGENTS.md and the steering files apply in full. Decide nothing that is Ahmad's: if a decision is needed, stop with
+  status NEEDS-AHMAD and one question with its options.
+- Never commit, push, or touch AGENTS.md, CLAUDE.md, .kiro/steering/, .kiro/agents/, .kiro/settings/, .kiro/hooks/,
+  .github/, docs/20-specs/, ops/aiops/, .claude/.
+- No AWS. Do not invent numbers: use TODO(calibration).
+
+End with the "=== REPORT ===" block (ops/aiops/RULES.md).
+```

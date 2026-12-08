@@ -1,0 +1,80 @@
+# Shared shell helpers for the AIOps scripts. Source it; do not run it.
+# Sets AIOPS_DIR (this folder), AIOPS_REPO (the main checkout) and AIOPS_HOME (always ~/.aiops: the Claude Code and
+# Kiro permission rules name that path). Reads aiops.env, then the host's ~/.aiops/aiops.env, as NAME=value lines:
+# never executed. Secrets (~/.aiops/secrets.env) are read by cycle.sh and preflight.sh only, never in a Kiro job.
+
+AIOPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+AIOPS_REPO="$( (git -C "$AIOPS_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true) \
+  | sed 's#/\.git$##')"
+[ -n "$AIOPS_REPO" ] || AIOPS_REPO="$(cd "$AIOPS_DIR/../.." && pwd)"
+AIOPS_HOME="$HOME/.aiops"
+export AIOPS_DIR AIOPS_REPO AIOPS_HOME
+
+aiops_die() { echo "aiops: $*" >&2; exit 1; }
+
+# Reads NAME=value lines (a value ends at whitespace; # starts a comment) and exports them. Nothing is executed.
+aiops_read_env() {
+  local line
+  [ -f "$1" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ "$line" =~ ^([A-Z_][A-Z0-9_]*)=([^[:space:]#]*) ]]; then
+      export "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
+    fi
+  done < "$1"
+}
+
+aiops_read_env "$AIOPS_DIR/aiops.env"
+_aiops_committed_models="$AIOPS_KIRO_MODEL|$AIOPS_KIRO_EFFORT|$AIOPS_CLAUDE_MODEL"
+aiops_read_env "$AIOPS_HOME/aiops.env"
+# The models are fixed in the repository (make_agents.py writes them into every agent); a host may not override them.
+[ "$_aiops_committed_models" = "$AIOPS_KIRO_MODEL|$AIOPS_KIRO_EFFORT|$AIOPS_CLAUDE_MODEL" ] \
+  || aiops_die "~/.aiops/aiops.env overrides a model or the effort; change ops/aiops/aiops.env and run make_agents.py instead"
+
+AIOPS_PROTECTED=(AGENTS.md CLAUDE.md .kiro/steering .kiro/agents .kiro/settings .kiro/hooks .github docs/20-specs \
+  ops/aiops .claude)
+
+# Version a >= version b (dotted numbers).
+aiops_version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
+
+# Fails unless the Kiro account lists the configured model: headless Kiro would warn and carry on with another one.
+aiops_kiro_model_available() {
+  local models
+  models="$(kiro-cli chat --list-models --format json 2>/dev/null)" || return 1
+  printf '%s' "$models" | python3 -c '
+import json, sys
+want = sys.argv[1]
+data = json.load(sys.stdin)
+def ids(x):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if k in ("id", "model_id", "modelId", "name") and isinstance(v, str):
+                yield v
+            else:
+                yield from ids(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from ids(v)
+sys.exit(0 if want in set(ids(data)) else 1)
+' "$AIOPS_KIRO_MODEL"
+}
+
+# Prints the protected paths a worktree changed itself. A protected file counts only if its working copy matches
+# neither origin/main's version nor the version where the batch forked from main: so main moving on, or a merge of
+# main in progress, is not a change, but an edit by an agent is. Untracked protected files always count.
+aiops_protected_changes() {
+  local wt="$1" base f
+  base="$(git -C "$wt" merge-base origin/main HEAD 2>/dev/null || git -C "$wt" rev-parse HEAD)"
+  {
+    git -C "$wt" status --porcelain --untracked-files=all -- "${AIOPS_PROTECTED[@]}" | while IFS= read -r f; do
+      case "$f" in "??"*) echo "untracked:${f:3}";; *) echo "${f:3}";; esac
+    done
+    git -C "$wt" diff --name-only "$base" HEAD -- "${AIOPS_PROTECTED[@]}"
+  } | sort -u | while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    case "$f" in untracked:*) echo "$f"; continue;; esac
+    f="${f##* -> }"
+    git -C "$wt" diff --quiet origin/main -- "$f" 2>/dev/null && continue
+    git -C "$wt" diff --quiet "$base" -- "$f" 2>/dev/null && continue
+    echo "$f"
+  done
+}

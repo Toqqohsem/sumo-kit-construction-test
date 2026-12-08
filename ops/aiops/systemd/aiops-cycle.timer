@@ -1,0 +1,10 @@
+[Unit]
+Description=Start an AIOps cycle every 2 hours after the last one ends
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=2h
+Unit=aiops-cycle.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,13 @@
+{
+  "chat.modelDefaults": {
+    "claude-fable-5.2": {
+      "output_config": {
+        "effort": "max"
+      },
+      "thinking": {
+        "type": "adaptive",
+        "display": "summarized"
+      }
+    }
+  }
+}

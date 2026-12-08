@@ -1,0 +1,16 @@
+[Unit]
+Description=AIOps cycle: Claude Code main orchestrator (sumo-sim-kit)
+Wants=network-online.target
+After=network-online.target
+OnFailure=aiops-failure.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+Environment=HOME=%h
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env bash @REPO@/ops/aiops/cycle.sh
+# SIGINT lets Claude Code end its turn cleanly; SIGTERM would leave it unfinished.
+KillSignal=SIGINT
+TimeoutStartSec=3h
+TimeoutStopSec=120

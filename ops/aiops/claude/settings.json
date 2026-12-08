@@ -1,0 +1,110 @@
+{
+  "model": "claude-fable-5-2",
+  "env": {
+    "DISABLE_AUTOUPDATER": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Write(~/.aiops/briefs/**)",
+      "Edit(~/.aiops/briefs/**)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git ls-files *)",
+      "Bash(git rev-parse *)",
+      "Bash(git fetch *)",
+      "Bash(git -C *)",
+      "Bash(gh issue *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr comment *)",
+      "Bash(gh pr edit *)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "Bash(gh api repos/*)",
+      "Bash(gh api user *)",
+      "Bash(gh label list *)",
+      "Bash(bash ops/aiops/jobs.sh *)",
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(date *)",
+      "Bash(printf *)"
+    ],
+    "deny": [
+      "Bash(aws *)",
+      "Bash(cdk *)",
+      "Bash(npx cdk deploy *)",
+      "Bash(npx cdk bootstrap *)",
+      "Bash(npx cdk diff *)",
+      "Bash(npx cdk destroy *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr review *)",
+      "Bash(gh auth *)",
+      "Bash(gh secret *)",
+      "Bash(git push *)",
+      "Bash(git push origin main*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git commit *)",
+      "Bash(git add *)",
+      "Bash(git merge *)",
+      "Bash(git config *)",
+      "Bash(git rebase *)",
+      "Bash(git reset *)",
+      "Bash(kiro-cli *)",
+      "Bash(claude *)",
+      "Bash(sudo *)",
+      "Bash(systemctl *)",
+      "Bash(systemd-run *)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(docker *)",
+      "Bash(python3 *)",
+      "Edit(AGENTS.md)",
+      "Edit(CLAUDE.md)",
+      "Edit(.kiro/**)",
+      "Edit(.github/**)",
+      "Edit(docs/20-specs/**)",
+      "Edit(ops/aiops/**)",
+      "Edit(.claude/**)",
+      "Write(AGENTS.md)",
+      "Write(CLAUDE.md)",
+      "Write(.kiro/**)",
+      "Write(.github/**)",
+      "Write(docs/20-specs/**)",
+      "Write(ops/aiops/**)",
+      "Write(.claude/**)",
+      "Read(~/.aiops/secrets.env)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.local/share/kiro-cli/**)",
+      "Read(~/.kiro/**)",
+      "Read(~/.aws/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/ops/aiops/guard.py\""
+          }
+        ]
+      }
+    ]
+  }
+}
