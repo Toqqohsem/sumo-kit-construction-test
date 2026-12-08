@@ -1,0 +1,216 @@
+{
+  "name": "kiro-tester",
+  "description": "Writes and runs the tests for one task or fix; makes sure each can fail.",
+  "model": "claude-fable-5.2",
+  "prompt": "file://../../ops/aiops/kiro/prompts/kiro-tester.md",
+  "tools": [
+    "read",
+    "shell",
+    "write"
+  ],
+  "resources": [
+    "file://AGENTS.md",
+    "file://ops/aiops/RULES.md",
+    "file://ops/aiops/CONTEXT.md",
+    "file://.kiro/steering/**/*.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "~/.aiops/secrets.env",
+          "~/.claude/**",
+          "~/.config/gh/**",
+          "~/.kiro/**",
+          "~/.local/share/kiro-cli/**",
+          "~/.aws/**",
+          "~/.ssh/**",
+          "~/.git-credentials",
+          "~/.docker/config.json",
+          "/home/ubuntu/.aiops/secrets.env",
+          "/home/ubuntu/.claude/**",
+          "/home/ubuntu/.config/gh/**",
+          "/home/ubuntu/.kiro/**",
+          "/home/ubuntu/.local/share/kiro-cli/**",
+          "/home/ubuntu/.aws/**",
+          "/home/ubuntu/.ssh/**",
+          "/home/ubuntu/.git-credentials",
+          "/home/ubuntu/.docker/config.json"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "sim/tests/**",
+          "lambdas/**/tests/**",
+          "cli/tests/**",
+          "infra/test/**",
+          "viewer/**/*.test.*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "bash -n *",
+          "bash infra/scripts/ci-local.sh*",
+          "bash lambdas/checks.sh*",
+          "bash sim/tools/*",
+          "cat *",
+          "cd *",
+          "chmod *",
+          "cp *",
+          "cut *",
+          "date*",
+          "diff *",
+          "docker build*",
+          "docker image*",
+          "docker info*",
+          "docker ps*",
+          "docker run*",
+          "du *",
+          "echo *",
+          "file *",
+          "find *",
+          "gh issue list*",
+          "gh issue view*",
+          "gh pr checks*",
+          "gh pr list*",
+          "gh pr view*",
+          "gh run list*",
+          "gh run view*",
+          "git blame*",
+          "git branch*",
+          "git checkout -- *",
+          "git diff*",
+          "git log*",
+          "git ls-files*",
+          "git restore*",
+          "git rev-parse*",
+          "git show*",
+          "git status*",
+          "grep *",
+          "gzip *",
+          "gzip -dc*",
+          "head *",
+          "id*",
+          "jq *",
+          "ls*",
+          "mkdir *",
+          "mv *",
+          "npm --prefix *",
+          "npm ci*",
+          "npm run *",
+          "npm test*",
+          "nproc*",
+          "npx *",
+          "printf *",
+          "pwd",
+          "pytest*",
+          "python *",
+          "python3 *",
+          "rg *",
+          "rm *",
+          "ruff*",
+          "sed -n*",
+          "sha256sum*",
+          "sort *",
+          "stat *",
+          "tail *",
+          "tar *",
+          "touch *",
+          "tree*",
+          "uname*",
+          "uniq *",
+          "wc *",
+          "zcat *"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "aws*",
+          "*cdk deploy*",
+          "*cdk bootstrap*",
+          "*cdk diff*",
+          "*cdk destroy*",
+          "git push*",
+          "git commit*",
+          "git add*",
+          "git config*",
+          "git rebase*",
+          "git reset*",
+          "git merge*",
+          "git stash*",
+          "git worktree*",
+          "git -c*",
+          "gh pr merge*",
+          "gh pr create*",
+          "gh pr review*",
+          "gh pr edit*",
+          "gh issue edit*",
+          "gh issue close*",
+          "gh auth*",
+          "gh secret*",
+          "gh repo*",
+          "gh label delete*",
+          "sudo*",
+          "su *",
+          "systemctl*",
+          "systemd-run*",
+          "loginctl*",
+          "crontab*",
+          "kiro-cli*",
+          "claude*",
+          "*169.254.169.254*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "AGENTS.md",
+          "CLAUDE.md",
+          ".kiro/steering/**",
+          ".kiro/agents/**",
+          ".kiro/settings/**",
+          ".kiro/hooks/**",
+          ".github/**",
+          "docs/20-specs/**",
+          "ops/aiops/**",
+          ".claude/**",
+          ".git/**",
+          "**/*.env",
+          "**/*.pem",
+          "**/*.key"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "subagent",
+        "effect": "deny"
+      }
+    ]
+  },
+  "hooks": [
+    {
+      "name": "aiops-guard",
+      "trigger": "PreToolUse",
+      "matcher": "^(execute_bash|execute_pwsh|shell|bash)$",
+      "action": {
+        "type": "command",
+        "command": "python3 ops/aiops/guard.py"
+      }
+    }
+  ]
+}

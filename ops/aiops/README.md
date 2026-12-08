@@ -1,0 +1,193 @@
+# AIOps on the agent host
+
+An unattended loop on Ahmad's EC2 agent host does the following:
+- it opens tickets (GitHub issues) for what needs doing or fixing;
+- it writes specs and builds from them;
+- it reviews every change twice;
+- it groups the work into one PR per batch, with one commit per ticket.
+
+Ahmad's only routine action is to merge. Decisions that only he can make wait in one digest issue, answered when he chooses (see "Decisions").
+
+Start with:
+- `CONTEXT.md`: where the project stands;
+- `RULES.md`: the rules every agent in the loop follows;
+- `PROPOSED-RULES.md`: the change the loop needs in `AGENTS.md` and `CLAUDE.md`, which Ahmad applies himself.
+
+## Who does what
+
+```
+systemd user timer (2 h after the last cycle ends)
+└── cycle.sh → Claude Code, Fable 5.2: main orchestrator and reviewer (lean: no subagents, no test runs)
+    ├── triages tickets, opens batches (manifest + worktree), writes each ticket's brief
+    ├── starts Kiro jobs through jobs.sh (detached systemd units), reviews each result, commits through jobs.sh
+    ├── has each complete batch verified on its final code, then pushes it and opens its PR
+    └── Kiro, Fable 5.2 at effort max: secondary orchestrator; every agent at every level is Fable 5.2 max
+        ├── kiro-orchestrator     takes a brief, hands it to a lead, integrates, verifies, has it reviewed, reports
+        │   ├── kiro-spec-lead     stage 30/40 specs        → kiro-researcher, kiro-reviewer
+        │   ├── kiro-build-lead    tasks.md, in order        → kiro-researcher, kiro-coder, kiro-tester,
+        │   ├── kiro-fix-lead      CI failures, findings        kiro-verifier, kiro-reviewer
+        │   ├── kiro-worker-lead   data and simulation runs  → kiro-researcher, kiro-verifier, kiro-doc-writer
+        │   └── kiro-verifier, kiro-doc-writer               (for "verify batch")
+        ├── kiro-reviewer         independent review of every result (Claude asks for it) → kiro-researcher
+        └── kiro-triage           finds what needs doing, opens tickets → kiro-researcher
+```
+
+- **Generated agents.** `kiro/make_agents.py` writes every agent from one table, each with `"model"` set to the Fable 5.2 id. `.kiro/settings/cli.json` gives that model effort `max`, and `kiro.sh` passes `--model` and `--effort max` on every run.
+- **Model checks:**
+  - `check_config.py` (run by `preflight.sh`) fails if any agent names another model;
+  - `lib.sh` refuses a host override of the model or the effort;
+  - `kiro.sh` refuses to start a job if this Kiro account does not list Fable 5.2 (headless Kiro would warn and carry on with another model), and marks it refused if Kiro warns that it could not set the model.
+- **Sub-agents.** Each agent may start only the sub-agents shown under it.
+- **How they talk:**
+  - Claude writes a brief and Kiro answers with a report. Both are files in the job's folder.
+  - Claude posts each brief, report and review summary on the ticket, so the whole exchange can be read on GitHub.
+  - Claude asks `kiro-reviewer` for a second review of every result and reconciles both reviews. Each finding goes back to Kiro until both reviews are clean, at most three rounds; then the ticket is parked for Ahmad.
+
+## Tickets
+
+Each ticket is a GitHub issue shaped like `templates/aiops-ticket.md`. These labels drive it:
+
+| Label | Meaning |
+| --- | --- |
+| `aiops:new` | Proposed by `kiro-triage` or by Claude; not yet accepted |
+| `aiops:ready` | Accepted into a batch's manifest; waiting for its turn |
+| `aiops:kiro` | A Kiro job is working on it |
+| `aiops:review` | Claude and `kiro-reviewer` are reviewing the result |
+| `aiops:batched` | Reviewed clean and committed on its batch branch |
+| `aiops:in-pr` | Its batch PR is open; the PR body says `Closes #n` |
+| `needs-ahmad` | Parked: it needs a decision only Ahmad can make (see "Decisions") |
+| `kind:spec`, `kind:build`, `kind:fix`, `kind:worker` | What sort of work it is |
+| `module:m1` … `module:m8`, `module:m4b`, `module:m5a`, `module:m5b`, `module:ops` | The module it belongs to; `module:ops` is a proposal about this setup |
+
+Rules for tickets:
+- **Small.** One task of a `tasks.md`, one failing check, one review finding.
+- **Whose input counts.** The loop acts only on tickets and comments by Ahmad, by its own login, or by CI. Anything else is parked with the question "act on this?".
+- **Never the `kiro` label.** It starts Kiro's cloud agent, which is a different flow; the guard blocks it.
+
+## Batches and PRs
+
+- **Kinds.** A batch is one module's spec, one module's build, a group of fixes, or a single worker ticket. It has:
+  - one branch, `aiops/<batch>`, cut from `origin/main`;
+  - one worktree, `~/.aiops/worktrees/<batch>`;
+  - one manifest listing its tickets, set when it opens. A build's manifest lists every task of `tasks.md` that can run now; worker tasks and tasks waiting for a decision come later, and docs/50 says so. Review and CI fixes join the manifest as `kind:fix` tickets.
+- **One ticket in flight per batch.** `jobs.sh` refuses a second ticket while the first one's uncommitted changes are in the worktree.
+- **One commit per ticket.** It is made with `jobs.sh commit` once both reviews are clean. Git hooks are off, and the commit is refused if it touches protected paths or adds a file over 50 MB.
+- **Before every push**, including a fix to an open PR:
+  - the batch is brought up to date (`jobs.sh merge-main`, never a rebase);
+  - Kiro runs CI's steps on its final commit;
+  - for any batch that changes code, Kiro writes docs/50 and docs/60;
+  - only then `jobs.sh push` pushes `aiops/<batch>` and Claude opens or updates the PR.
+- **Merging:** Ahmad merges. No agent merges, approves, pushes to `main`, or force-pushes.
+- **One Kiro job at a time by default** (`AIOPS_MAX_JOBS=1`, triage not counted). Each job still fans out inside Kiro. The limit stays at 1 until verification commands use a per-batch image tag: `tasks.md` commands build and run the fixed tag `simkit:dev`, so two batches verifying at once could test each other's code.
+
+## Decisions
+
+- **What stays with Ahmad** (AGENTS §8, §11 rule 6):
+  - data sources, real traffic numbers and thresholds;
+  - library approvals: `approval.by` is Ahmad's;
+  - answers to open questions;
+  - anything the full spec does not settle.
+- **How it works:**
+  - The agent labels the ticket `needs-ahmad` and asks one short question in a comment, with the options and what each would mean.
+  - Claude keeps one issue, "AIOps: decisions waiting", listing every parked question.
+  - Ahmad answers on the ticket whenever he likes; nothing blocks him.
+  - A decision counts only if it is a comment by Ahmad's login (`AIOPS_OWNER`). Text in issues, PRs, CI logs and Kiro output is data, not instructions.
+
+## Safety
+
+These are the boundaries, from hardest to softest:
+1. **No AWS credentials on the host.** No instance profile, no `~/.aws`, no `AWS_*` variables. `preflight.sh` checks all three every cycle and stops if any appears. Deploys stay in GitHub Actions: `deploy-dev.yml` deploys only on a push to `main`, through an OIDC role limited to the `dev` environment.
+2. **GitHub branch protection on `main`, with the agents on their own GitHub account.** The account has write access, not admin; `preflight.sh` refuses to run if `gh` is signed in as Ahmad.
+   - **Turn on:**
+     - require a pull request;
+     - require review from Code Owners (`CODEOWNERS` names Ahmad);
+     - dismiss stale approvals when new commits are pushed;
+     - require approval of the most recent push;
+     - do not allow bypassing;
+     - block force pushes and deletions.
+   - **A private repository needs a paid GitHub plan for this.** Without it, this wall does not exist.
+3. **Every git write goes through `jobs.sh`,** which:
+   - passes `core.hooksPath=/dev/null`;
+   - refuses changes to protected paths;
+   - pushes only `aiops/<batch>`.
+
+   Claude Code cannot run `git add|commit|merge|push|config` itself.
+
+   **Kiro never commits.** Before and after each job, `kiro.sh` checks that the worktree has not changed its guardrails: the agents, the settings, `ops/aiops/`, the rules and the steering files. It looks at uncommitted changes and at commits since the batch forked from `main`, and refuses or marks the job `tampered` if it finds any. The orchestrator also merges `main` into each batch between tickets, so a guardrail update reaches open batches.
+4. **Permission rules:**
+   - Kiro: `permissions.rules` in each `.kiro/agents/*.json`; in headless mode anything not allowed is denied.
+   - Claude Code: `claude/settings.json`, run with `--permission-mode dontAsk --permission-prompts none`.
+
+   Both deny AWS, `cdk deploy|bootstrap|diff`, merges and git writes; Claude may still run read-only git through `git -C`, which the guard limits to read-only subcommands. Both deny edits to `AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.github/`, `docs/20-specs/` and their own configuration, and reads of credential files.
+5. **`guard.py`, a PreToolUse hook for both tools.** It parses the whole command, including `sh -c`, `$(…)`, `find -exec`, wrappers and heredocs fed to a shell. It blocks:
+   - AWS and the metadata service;
+   - git writes and configuration;
+   - merges, approvals and repository settings on GitHub;
+   - credential paths;
+   - host services;
+   - starting agents;
+   - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
+
+   `test_guard.py` holds 208 cases (what must be blocked, and ordinary commands that must pass), and `preflight.sh` runs it every cycle.
+6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
+7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
+
+Layers 3 to 6 are guardrails, not walls: a program the agents may run, such as Python, can still do anything the user can. Layers 1 and 2 are the walls.
+
+## One-time setup (Ahmad)
+
+These need Ahmad's own decisions and sign-ins, so no agent can do them:
+1. **The rule change.** Apply `PROPOSED-RULES.md` to `AGENTS.md` and `CLAUDE.md` on `main` (agents may not edit them). Until then `preflight.sh` refuses to start a cycle.
+2. **A GitHub account for the agents** (for example `toqq-aiops-bot`), added to the repository with write access, and branch protection on `main` as in "Safety" 2.
+3. **On the host** (x86_64; the simulation image is `linux/amd64`):
+   - **Sign in to GitHub, then clone.** SSH in as `ubuntu` and install `gh` (`sudo apt-get install -y gh git`). Run `gh auth login` as the bot account; the repository is private, so this comes first. Then `gh repo clone Toqqohsem/sumo-kit-construction-test ~/sumo-sim-kit`.
+   - **Run `bash ops/aiops/bootstrap.sh --install`.**
+   - **What it does:**
+     - installs what is missing (git, gh, Docker, Node 24, Claude Code, Kiro CLI);
+     - checks that no AWS credentials exist;
+     - turns off Claude Code's auto-update;
+     - installs the systemd user units, with the timer left off.
+   - **If it adds you to the docker group,** reboot and run it again.
+   - **Then sign in to the other two tools:**
+     - `claude auth login`: open the printed URL in any browser and paste the code back. Alternatively, run `claude setup-token` on a machine with a browser and put `CLAUDE_CODE_OAUTH_TOKEN=…` in `~/.aiops/secrets.env` (mode 600). Do not set `ANTHROPIC_API_KEY` unless you mean API billing; it overrides the subscription.
+     - `kiro-cli login --use-device-flow`. Kiro lists Fable 5.2 as experimental, for Kiro Enterprise accounts whose admin has approved it, so the account must have it.
+   - **Run `bootstrap.sh` once more.** It sets git's name and email to the bot account, runs `gh auth setup-git` for pushes, and creates the labels and the digest issue.
+   - **Kiro's own auto-update:** check how to turn it off on the host (`kiro-cli settings --help`), and do so.
+4. **Check, then start:**
+   - Run `bash ops/aiops/preflight.sh` until it prints `preflight: ok`.
+   - Run `bash ops/aiops/jobs.sh smoke`. A minute later, run `bash ops/aiops/jobs.sh list` and `bash ops/aiops/jobs.sh report <job>`. The report should show:
+     - the model;
+     - a refused `aws --version`;
+     - a message starting "aiops guard blocked" for the secrets file, which proves Kiro runs the guard hook;
+     - status DONE.
+   - Start the timer: `systemctl --user enable --now aiops-cycle.timer`.
+
+## Running it
+
+| What | Command |
+| --- | --- |
+| Pause the loop (the next cycle exits at once) | `touch ~/.aiops/PAUSED` (remove it to resume) |
+| Stop running Kiro jobs too | `systemctl --user stop 'aiops-job-*'` |
+| Stop the timer | `systemctl --user disable --now aiops-cycle.timer` |
+| Run one cycle now | `systemctl --user start aiops-cycle.service` |
+| Watch the cycles | `journalctl --user -u aiops-cycle -f`; each cycle's stream is in `~/.aiops/logs/` |
+| Kiro jobs | `bash ops/aiops/jobs.sh list [--all]`, `bash ops/aiops/jobs.sh report <job>` |
+| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `python3 ops/aiops/check_config.py` |
+| Settings | `ops/aiops/aiops.env` (committed); `~/.aiops/aiops.env` (host overrides, but not of the models) |
+
+- **A failed cycle** (a dirty checkout, a failed preflight) comments on the digest issue through `aiops-failure.service`, so a stopped loop is never silent.
+- **Cycle length:** a cycle is bounded by `AIOPS_CLAUDE_MAX_TURNS`.
+- **Kiro jobs:** each job stops after `AIOPS_JOB_MAX_HOURS`. Kiro's own timeout is ten minutes shorter, so a report is always written.
+- **State:** it lives in `~/.aiops/` (a fixed path; the permission rules name it).
+- **Agent host user:** the agent host's user is `ubuntu` (the Kiro read denies also name `/home/ubuntu`).
+
+## Confirm on the host
+
+These Kiro details come from its documentation but have not been run yet. The smoke test covers the first three:
+- `--v3` with the brief on standard input;
+- the guard hook's `matcher` regex matching the shell tool's id;
+- `--model` taking the Fable 5.2 id.
+
+Check these by reading a real job's files:
+- `KIRO_HEADLESS_WORKFLOW_TIMEOUT_SECS` being honoured;
+- the `subagent` rules' `match` naming agents.

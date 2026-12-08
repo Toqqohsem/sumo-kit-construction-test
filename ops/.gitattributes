@@ -1,0 +1,2 @@
+# The AIOps scripts run on a Linux host: keep LF whatever the checkout's core.autocrlf.
+* text=auto eol=lf
