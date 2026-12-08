@@ -4,7 +4,8 @@
 #   bash ops/aiops/bootstrap.sh            check, create ~/.aiops, install the systemd user units (timer left off)
 #   bash ops/aiops/bootstrap.sh --install  also install missing tools (asks for sudo; downloads the official
 #                                           installers of Claude Code and Kiro CLI)
-# It never configures AWS: the agents use the instance role (AIOPS_AWS_ROLE), and it refuses static keys and ~/.aws. Sign-ins stay with Ahmad
+# It never configures AWS: the agents use the instance role (AIOPS_AWS_ROLE), and it refuses static keys and AWS
+# files (all of ~/.aws but the CLI's own session database). Sign-ins stay with Ahmad
 # (README, "One-time setup"). When gh is signed in, it also creates the labels and the decisions digest issue.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -41,7 +42,9 @@ fi
 echo "== AWS: the instance role ${AIOPS_AWS_ROLE:-(none)} only, never static keys or ~/.aws"
 [ -z "$(env | grep -E '^AWS_' | grep -vE '^AWS_(REGION|DEFAULT_REGION|PAGER)=' || true)" ] \
   || aiops_die "AWS_* variables other than the Region are set; remove them: the agents use the instance role only"
-[ ! -e "$HOME/.aws" ] || aiops_die "$HOME/.aws exists; remove it: the instance role needs no files"
+aws_files="$(aiops_aws_files)"
+[ -z "$aws_files" ] \
+  || aiops_die "remove $(echo "$aws_files" | head -n 3 | tr '\n' ' ')(the instance role needs no AWS files)"
 if [ -n "${AIOPS_AWS_ROLE:-}" ] && ! aws --version 2>&1 | grep -q '^aws-cli/2'; then
   if [ $install -eq 1 ]; then   # AWS CLI v2, AWS's own installer, over HTTPS (Ubuntu no longer packages it)
     sudo apt-get update -y && sudo apt-get install -y unzip

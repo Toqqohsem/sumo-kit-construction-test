@@ -33,6 +33,17 @@ aiops_read_env "$AIOPS_HOME/aiops.env"
 AIOPS_PROTECTED=(AGENTS.md CLAUDE.md .kiro/steering .kiro/agents .kiro/settings .kiro/hooks .github docs/20-specs \
   ops/aiops .claude)
 
+# What ~/.aws holds besides the AWS CLI's own session database (~/.aws/cli/cache/session.db and its SQLite side
+# files, which CLI v2 writes on first use and which hold no credentials). Anything else is refused: a config or
+# credentials file could hold static keys, run a command or name another identity, and the sso, login and cli caches
+# hold credentials. The instance role needs none of them. Prints nothing when ~/.aws is clean or absent.
+aiops_aws_files() {
+  if [ -L "$HOME/.aws" ]; then echo "$HOME/.aws (a link)"; return 0; fi
+  [ -d "$HOME/.aws" ] || { [ ! -e "$HOME/.aws" ] || echo "$HOME/.aws (not a folder)"; return 0; }
+  find "$HOME/.aws" -mindepth 1 ! -type d ! -path "$HOME/.aws/cli/cache/session.db" \
+    ! -path "$HOME/.aws/cli/cache/session.db-*" 2>/dev/null || echo "$HOME/.aws (cannot be read)"
+}
+
 # Version a >= version b (dotted numbers).
 aiops_version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
 
