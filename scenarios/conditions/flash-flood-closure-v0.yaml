@@ -1,0 +1,12 @@
+# A flash-flood road closure, v0 (M5b design §3.5). A template: which edges close, when, and on which network
+# version wait for OQ-1 and OQ-11. In a session the closure is soft (rerouter edges: every edge into a closed edge);
+# the world under the same condition has already routed traffic around it (M4b).
+id: flash-flood-closure-v0
+approval: {by: null, date: null}
+sources:
+  - {id: jps-infobanjir, citation: "Jabatan Pengairan dan Saliran Malaysia, Public InfoBanjir: river levels and danger levels", url: "https://publicinfobanjir.water.gov.my/", where: "stations near the route at danger level (OQ-11)"}
+changes:
+  - kind: closed_edges
+    window: {start: TODO(calibration), end: TODO(calibration)}
+    network_version: TODO(calibration)
+    edges: TODO(calibration)

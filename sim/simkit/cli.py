@@ -150,6 +150,8 @@ def run_session(store_uri: str, study_id: str, variant_id: str, workdir: Path | 
         # 2-4. fetch, cut (hooks), assemble
         inputs = bundles.fetch(s, run, work)
         assembled = assemble.assemble_session(inputs, loaded, work)
+        if assembled.scenario_log is not None:
+            log.event("scenario", **assembled.scenario_log)  # M5b design §8
         if inputs.departures_before_begin:
             log.event("warning", level="warning", departures_before_begin=inputs.departures_before_begin,
                       reason="world departures before the session begin are dropped by SUMO without a warning "

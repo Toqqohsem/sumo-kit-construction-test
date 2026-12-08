@@ -90,6 +90,7 @@ export class WorkflowStack extends ProjectStack {
               bucket.arnForObjects('studies/*/variants.jsonl'),
               bucket.arnForObjects('inputs/net/*/manifest.json'),
               bucket.arnForObjects('worlds/*/manifest.json'),
+              bucket.arnForObjects('studies/*/libraries/*'), // M5b: the fleets, for the lorry-ban warning
             ]),
             statement('WriteVariants', ['s3:PutObject'], [bucket.arnForObjects('studies/*/variants.jsonl')]),
             statement('ListPrefixes', ['s3:ListBucket'], [bucket.bucketArn], {

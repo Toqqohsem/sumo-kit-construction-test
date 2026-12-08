@@ -104,21 +104,23 @@ def test_world_config_matches_expected(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "changes,match",
+    "changes,error,code,match",
     [
-        ({"personas": "kl-mix-v0"}, "personas"),
+        # M5b: a feature whose libraries the study never uploaded (design §4, §13)
+        ({"personas": "kl-mix-v0"}, "MissingInput", 3, "libraries/manifest.json not found"),
         ({"deliveries": [{"fleet": "f", "count": 1, "origin": "o", "gate": "east", "first_departure": "22:00",
-                          "headway_min": 6}]}, "delivery"),
-        ({"closures": [{"id": "kerb", "enabled": True}]}, "closures"),
-        ({"render": True}, "render"),
+                          "headway_min": 6}]}, "MissingInput", 3, "libraries/manifest.json not found"),
+        # an enabled closure the site does not define: exit 2, which M4's redrive check relies on (R5.6)
+        ({"closures": [{"id": "kerb", "enabled": True}]}, "InvalidInput", 2, "closure kerb is not defined"),
+        ({"render": True}, "Unsupported", 2, "render"),
     ],
 )
-def test_unsupported_features_exit_2(tmp_path, changes, match):
-    from simkit.errors import Unsupported
+def test_unsupported_features_refused(tmp_path, changes, error, code, match):
+    from simkit import errors
 
-    with pytest.raises(Unsupported, match=match) as exc:
+    with pytest.raises(getattr(errors, error), match=match) as exc:
         assemble_golden(tmp_path, tmp_path / "w", **changes)
-    assert exc.value.exit_code == 2
+    assert exc.value.exit_code == code
 
 
 def test_disabled_closure_is_fine(tmp_path):

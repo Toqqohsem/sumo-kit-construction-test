@@ -22,6 +22,7 @@ import yaml
 from botocore.exceptions import ClientError
 from pydantic import ValidationError
 
+from simcli import config
 from simkit import study as simstudy
 from simkit.errors import InvalidInput
 
@@ -161,18 +162,18 @@ def validate_spec(path: Path) -> tuple[simstudy.StudySpec, bytes]:
     return spec, body
 
 
-def upload_spec(c: Clients, study_id: str, body: bytes, sleep=time.sleep, jitter=random.random) -> str:
-    """Upload studies/<id>/spec.yaml once (R7.1): never over other bytes, never a second version of the same."""
-    key = f"studies/{study_id}/spec.yaml"
+def upload_once(c: Clients, key: str, body: bytes, content_type: str, changed: str, sleep=time.sleep,
+                jitter=random.random) -> str:
+    """Upload one key once: never over other bytes (`changed` says why that is refused), never a second version."""
     conflicts = 0
     while True:
         stored = read_optional(c, key)
         if stored is not None:
             if stored == body:
                 return "unchanged"
-            raise Refused(f"{key} already holds another spec: a changed spec needs a new study id (R7.2)")
+            raise Refused(f"{key} already holds other bytes: {changed}")
         try:
-            c.s3.put_object(Bucket=c.bucket, Key=key, Body=body, IfNoneMatch="*", ContentType="application/yaml")
+            c.s3.put_object(Bucket=c.bucket, Key=key, Body=body, IfNoneMatch="*", ContentType=content_type)
             return "uploaded"
         except ClientError as exc:
             code, status = _code(exc)
@@ -188,11 +189,144 @@ def upload_spec(c: Clients, study_id: str, body: bytes, sleep=time.sleep, jitter
             raise
 
 
-def start(c: Clients, spec_path: Path, out=print) -> int:
+def upload_spec(c: Clients, study_id: str, body: bytes, sleep=time.sleep, jitter=random.random) -> str:
+    """Upload studies/<id>/spec.yaml once (R7.1): never over other bytes, never a second version of the same."""
+    key = f"studies/{study_id}/spec.yaml"
+    try:
+        return upload_once(c, key, body, "application/yaml", "a changed spec needs a new study id (R7.2)", sleep,
+                           jitter)
+    except Refused as exc:
+        if "already holds other bytes" in str(exc):
+            raise Refused(f"{key} already holds another spec: a changed spec needs a new study id (R7.2)") from exc
+        raise
+
+
+# ---------------------------------------------------------------- M5b libraries (M5b design §1, §4, §7)
+
+
+def _as_list(value) -> list:
+    return list(value) if isinstance(value, list) else [value]
+
+
+def library_names(spec: simstudy.StudySpec) -> list[tuple[str, str]]:
+    """The library files a study names (M5b design §4): personas, each fleet, each condition but dry, the site's
+    closures when it has closures, and the region's origins when it has deliveries."""
+    out = []
+    if spec.personas:
+        out.append(("personas", spec.personas))
+    out += sorted({("fleets", d.fleet) for d in spec.deliveries})
+    out += [("conditions", c) for c in spec.conditions if c != "dry"]
+    if spec.closures:
+        out.append(("closures", spec.scenario.site))
+    if spec.deliveries:
+        out.append(("origins", spec.scenario.region))
+    return out
+
+
+def collect_libraries(c: Clients, spec: simstudy.StudySpec, scenarios: Path | None) -> tuple[dict[str, bytes], list[str]]:
+    """Gate every library the study names and return {"<kind>/<name>": bytes} to upload, and the warnings to print.
+    A missing or failing persona, fleet, condition or origin file refuses the study; a missing closure is a warning,
+    and the run exits 2 (M5b R5.6, D9)."""
+    from simkit.scenario import ban, library, schedule
+
+    names = library_names(spec)
+    if not names:
+        return {}, []
+    root = scenarios or (config.repo_root() / "scenarios")
+    region = spec.scenario.region
+    files: dict[str, bytes] = {}
+    models: dict[tuple[str, str], object] = {}
+    reasons: list[str] = []
+    warnings: list[str] = []
+    for kind, name in names:
+        path = library.path_for(root, kind, name)
+        if not path.is_file():
+            if kind == "closures":
+                warnings.append(f"no closure file for site {name} at {path}: enabled closures will exit 2 (R5.6)")
+                continue
+            reasons.append(f"{kind}/{name}: no file at {path}")
+            continue
+        data = path.read_bytes()
+        try:
+            raw = yaml.safe_load(data.decode("utf-8"))
+        except (UnicodeDecodeError, yaml.YAMLError) as exc:
+            reasons.append(f"{kind}/{name}: {path} is not a UTF-8 YAML file: {exc}")
+            continue
+        problems = library.gate(kind, raw, name, region)
+        if problems:
+            reasons += problems
+            continue
+        files[f"{kind}/{name}"] = data
+        models[(kind, name)] = library.KINDS[kind].model_validate(raw)
+    if reasons:
+        raise Refused("libraries refused, nothing uploaded: " + "; ".join(reasons))
+    closures = models.get(("closures", spec.scenario.site))
+    if closures is not None:
+        defined = {x.id for x in closures.closures}
+        warnings += [f"closure {x.id} is not defined for site {spec.scenario.site}: its runs will exit 2 (R5.6)"
+                     for x in spec.closures if x.id not in defined]
+    origins = models.get(("origins", region))
+    if origins is not None:
+        if origins.network_version != spec.scenario.network_version:
+            raise Refused(f"origins/{region} name edges of network {origins.network_version!r}, not the study's "
+                          f"{spec.scenario.network_version!r} (M5b D10)")
+        known = {o.id for o in origins.origins}
+        missing_origins = sorted({d.origin for d in spec.deliveries} - known)
+        if missing_origins:
+            raise Refused(f"origins {missing_origins} are not in origins/{region}")
+    if spec.deliveries:
+        _check_gates(c, spec)
+    fleets = {name: m for (kind, name), m in models.items() if kind == "fleets"}
+    warnings += [w.text() for w in ban.warnings(spec, fleets)]
+    warnings += schedule.not_due(spec)
+    return files, warnings
+
+
+def _check_gates(c: Clients, spec: simstudy.StudySpec) -> None:
+    """Every delivery's gate has exactly one approach in the site's gates.json (M5b OQ-18)."""
+    s = spec.scenario
+    key = f"inputs/net/{s.region}/{s.network_version}/sites/{s.site}/gates.json"
+    data = read_optional(c, key)
+    if data is None:
+        raise Refused(f"{key} not found: the deliveries' gates cannot be checked")
+    approaches: dict[str, int] = {}
+    for g in json.loads(data.decode("utf-8")):
+        approaches[g["gate"]] = approaches.get(g["gate"], 0) + 1
+    for d in spec.deliveries:
+        for gate in _as_list(d.gate):
+            n = approaches.get(gate, 0)
+            if n != 1:
+                raise Refused(f"gate {gate!r} has {n} approaches in {key}; a delivery needs exactly one (M5b OQ-18)")
+
+
+def upload_libraries(c: Clients, study_id: str, files: dict[str, bytes]) -> list[str]:
+    """Each file once, then the manifest last (M5b design §4); nothing when the study names no library."""
+    from simkit.scenario import transfer
+
+    if not files:
+        return []
+    pre = transfer.prefix(study_id)
+    changed = "a changed library needs a new version (M5b R1.4, R6.2)"
+    out = [f"{pre}{k}.yaml: {upload_once(c, f'{pre}{k}.yaml', data, 'application/yaml', changed)}"
+           for k, data in sorted(files.items())]
+    manifest = transfer.manifest_bytes(files)
+    reason = ("the study's libraries changed since its first start (a file added, removed or edited); a changed "
+              "study needs a new study id (M4 R7.2, M5b R6.2)")
+    out.append(f"{pre}{transfer.MANIFEST}: "
+               f"{upload_once(c, pre + transfer.MANIFEST, manifest, 'application/json', reason)}")
+    return out
+
+
+def start(c: Clients, spec_path: Path, out=print, scenarios: Path | None = None) -> int:
     spec, body = validate_spec(spec_path)
     study_id = spec.study_id
+    files, warnings = collect_libraries(c, spec, scenarios)  # refuses before anything is uploaded (M5b R6.1)
+    for w in warnings:
+        out(f"warning: {w}")
     result = upload_spec(c, study_id, body)
     out(f"spec studies/{study_id}/spec.yaml: {result}")
+    for line in upload_libraries(c, study_id, files):
+        out(line)
     existing = describe(c, execution_name(study_id))
     if existing is not None:
         out(f"execution {study_id} already exists: {existing['status']} (no second execution started)")

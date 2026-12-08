@@ -28,6 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("study").add_subparsers(dest="command", required=True)
     p = st.add_parser("start", help="validate, upload spec.yaml once, start the execution named <study_id>")
     p.add_argument("spec", type=Path)
+    p.add_argument("--scenarios", type=Path, help="library folder (default: <repository>/scenarios; M5b design §4)")
     for name, text in (("status", "executions, map-run counts, run records, the summary"),
                        ("rerun-failed", "run the variants with no run record, as <id>-a<N>"),
                        ("publish", "audit, partitions, KPI query and summary again, as <id>-a<N>")):
@@ -40,7 +41,7 @@ def main(argv: list[str] | None = None, make_clients=clients) -> int:
     try:
         c = make_clients(args.stage)
         if args.command == "start":
-            return ops.start(c, args.spec)
+            return ops.start(c, args.spec, scenarios=args.scenarios)
         return {"status": ops.status, "rerun-failed": ops.rerun_failed, "publish": ops.publish}[args.command](
             c, args.study_id)
     except (ops.Refused, config.ConfigError) as exc:

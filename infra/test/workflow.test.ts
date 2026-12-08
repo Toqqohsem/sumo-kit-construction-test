@@ -187,7 +187,7 @@ describe('the workflow stack', () => {
   test('every Lambda role statement has exactly the actions and resources of design §8 (R8.5)', () => {
     expectStatements('sumo-sim-test-expand', {
       ReadSpecsAndManifests: [['s3:GetObject'], [obj('studies/*/spec.yaml'), obj('studies/*/variants.jsonl'),
-        obj('inputs/net/*/manifest.json'), obj('worlds/*/manifest.json')]],
+        obj('inputs/net/*/manifest.json'), obj('worlds/*/manifest.json'), obj('studies/*/libraries/*')]],
       WriteVariants: [['s3:PutObject'], [obj('studies/*/variants.jsonl')]],
       ListPrefixes: [['s3:ListBucket'], [new RegExp(`^${BUCKET}$`)], ['StringLike s3:prefix']],
       WriteLogs: [['logs:CreateLogStream', 'logs:PutLogEvents'], [/ExpandLogGroup.*\.Arn/]],

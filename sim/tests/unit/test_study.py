@@ -52,7 +52,7 @@ def spec_of(data: dict) -> study.StudySpec:
 def test_model_accepts_the_full_spec_example_with_worlds():
     spec = spec_of(example())
     assert spec.study_id == "klv-site01-night-v1"
-    assert set(spec.scenario.worlds) == {"dry", "flash-flood-closure"}
+    assert set(spec.scenario.worlds) == {"dry", "flash-flood-closure-v0"}
 
 
 def test_worlds_must_match_conditions_exactly():
@@ -141,7 +141,7 @@ def test_cap_and_allow_large():
 def test_runs_take_their_world_from_their_condition():
     runs = study.expand(spec_of(example()))
     worlds = {r.scenario.condition: r.scenario.world_id for r in runs}
-    assert worlds == {"dry": "klv-v1-world-dry", "flash-flood-closure": "klv-v1-world-flash-flood-closure"}
+    assert worlds == {"dry": "klv-v1-world-dry", "flash-flood-closure-v0": "klv-v1-world-flash-flood-closure"}
 
 
 def test_every_run_has_render_false_and_its_own_id():

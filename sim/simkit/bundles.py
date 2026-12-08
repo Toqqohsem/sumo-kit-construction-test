@@ -17,6 +17,8 @@ from pydantic import ValidationError
 from simkit.errors import InvalidInput, MissingInput
 from simkit.ids import variant_id
 from simkit.models import GateApproach, NetworkManifest, RunInput, WorldManifest
+from simkit.scenario.transfer import Libraries
+from simkit.scenario.transfer import fetch as fetch_libraries
 from simkit.store import Store
 from simkit.timewin import window_to_sumo
 
@@ -32,6 +34,7 @@ class Inputs:
     world: WorldManifest
     routes_path: Path
     departures_before_begin: int | None = None  # dropped by SUMO without a warning (no warm-up; OQ-1)
+    libraries: Libraries | None = None  # M5b design §4: the study's checked library files
 
 
 def variants_key(study_id: str) -> str:
@@ -129,7 +132,7 @@ class Departures:
     before_begin: int | None  # departures SUMO drops without a warning; None if a flow cannot be expanded
 
 
-def _flow_times(el: ET.Element, routes_name: str) -> list[float] | None:
+def flow_times(el: ET.Element, routes_name: str) -> list[float] | None:
     """Departure times of a flow, or None for a probability flow (random, not countable)."""
     try:
         b = float(el.get("begin", "0"))
@@ -174,7 +177,7 @@ def departure_stats(routes_path: Path, begin: float) -> Departures:
                                    "vehicles with only a warning")
             previous = start
             if el.tag == "flow":
-                times = _flow_times(el, routes_path.name)
+                times = flow_times(el, routes_path.name)
                 stop = float(el.get("end")) if el.get("end") else start
                 lo, hi = min(lo, start), max(hi, stop)
                 if times is None:
@@ -242,4 +245,6 @@ def fetch(store: Store, run: RunInput, workdir: Path) -> Inputs:
     if deps.first < lo or deps.last > hi:
         raise InvalidInput(f"world {world.world_id} departures span [{deps.first}, {deps.last}], outside its "
                            f"declared depart_range_s [{lo}, {hi}]")
-    return Inputs(run, begin, end, net, net_path, gates, world, routes_path, deps.before_begin)
+    # M5b's libraries come last, after the network and world checks, so those keep their exit codes (design §4).
+    libraries = fetch_libraries(store, run, workdir)
+    return Inputs(run, begin, end, net, net_path, gates, world, routes_path, deps.before_begin, libraries)

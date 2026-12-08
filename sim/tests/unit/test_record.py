@@ -1,10 +1,11 @@
 """Run record (task 15; R5.7, R6.3, R8.1, R8.6)."""
 
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
-from conftest import golden_variant, make_golden_store
+from conftest import golden_variant, m5b_variants, make_golden_store, place_libraries
 
 from simkit import cli, record
 from simkit.models import RunRecord
@@ -55,6 +56,7 @@ def test_record_contents(tmp_path, fake_sumo):
     assert rec["tables"]["tripinfo"]["rows"] == 113
     statuses = {c["name"]: c["status"] for c in rec["quality_gate"]["checks"]}
     assert rec["quality_gate"]["valid"] and statuses["cut_boundary"] == "not_evaluated"
+    assert rec["scenario"] is None  # no library, no closure: every M2 and M4 run (M5b design §10)
 
 
 def test_record_is_one_json_object_on_one_line(tmp_path, fake_sumo):
@@ -78,3 +80,38 @@ def test_override_config_is_marked(tmp_path, fake_sumo):
     assert rec["sumo"]["ssm"]["device_probability"] == 1.0
     assert rec["sumo"]["ssm_results"] == "uncalibrated"  # sumo.md › Outputs, OQ-16
     assert "conflicts" in rec["tables"] and rec["tables"]["conflicts"]["rows"] > 0
+
+
+def test_m5b_record_carries_the_scenario(tmp_path, fake_sumo, capsys):
+    """M5b design §10: what the hooks generated and loaded, by SHA-256. SUMO's outputs are the replayed w1 ones; only
+    the record's `scenario` is under test here (the image's golden test runs the real thing)."""
+    fake_sumo("w1-xml")
+    v = next(x for x in m5b_variants() if x["scenario"]["condition"] == "golden-storm-v0" and not x["baseline"])
+    root = make_golden_store(tmp_path / "store", [v])
+    files = place_libraries(root)
+    assert cli.run_session(root.as_uri(), "golden", v["variant_id"], tmp_path / "work", None) == 0
+    rec = json.loads((root / f"runs/study_id=golden/{v['variant_id']}.json").read_text())
+    RunRecord.model_validate(rec)
+    sc = rec["scenario"]
+    assert sc["libraries"] == {k: hashlib.sha256(b).hexdigest() for k, b in files.items()}
+    work = tmp_path / "work"
+    assert sc["generated"] == {n: hashlib.sha256((work / n).read_bytes()).hexdigest()
+                               for n in ("condition.add.xml", "deliveries.rou.xml", "personas.add.xml")}
+    assert sc["calibrated"] is False and sc["condition_window_s"] == [79500, 79800]
+    assert (sc["deliveries_planned"], sc["deliveries_due"]) == (3, 3)
+    assert sc["closed_lanes"] == [] and sc["closed_edge_crossings"] is None and sc["fleet_mass_unknown"] == []
+    assert sc["sublane_params_active"] is False  # lateral_resolution_m is null (OQ-16)
+    # design §8: one `scenario` log line, before run_started, with what the hooks changed as counts
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+    names = [e["event"] for e in events]
+    assert names.index("scenario") < names.index("run_started")
+    line = events[names.index("scenario")]
+    assert {k: line[k] for k in ("condition_window_s", "speed_sign_groups", "lanes_slowed", "edges_closed",
+                                 "kerb_lanes_closed", "deliveries_planned", "deliveries_due")} == {
+        "condition_window_s": [79500, 79800], "speed_sign_groups": 1, "lanes_slowed": 12, "edges_closed": 0,
+        "kerb_lanes_closed": 0, "deliveries_planned": 3, "deliveries_due": 3}
+
+
+def test_an_m2_run_logs_no_scenario_line(tmp_path, fake_sumo, capsys):
+    run_once(tmp_path, "m2", fake_sumo)
+    assert '"event":"scenario"' not in capsys.readouterr().out

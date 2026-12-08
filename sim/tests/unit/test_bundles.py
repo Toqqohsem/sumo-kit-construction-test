@@ -1,8 +1,9 @@
 import gzip
+import hashlib
 import json
 
 import pytest
-from conftest import golden_variant, make_golden_store, rehash
+from conftest import golden_variant, m5b_variants, make_golden_store, place_libraries, rehash
 
 from simkit import bundles
 from simkit.errors import InvalidInput, MissingInput
@@ -23,6 +24,50 @@ def test_golden_inputs_fetch(tmp_path):
     assert inputs.net_path.is_file() and inputs.routes_path.is_file()
     assert [g.id for g in inputs.gates] == ["east.a1"]
     assert inputs.world.world_id == "golden-w1"
+    assert inputs.libraries is None  # an M2/M4 variant names no library, so no manifest is read (M5b design §4)
+
+
+# ---------------------------------------------------------------- M5b libraries (design §4)
+
+
+def m5b(condition: str, baseline: bool) -> dict:
+    return next(v for v in m5b_variants() if v["scenario"]["condition"] == condition and v["baseline"] is baseline)
+
+
+def test_m5b_libraries_fetched_and_checked(tmp_path):
+    v = m5b("golden-storm-v0", baseline=False)
+    root = make_golden_store(tmp_path / "s", [v])
+    files = place_libraries(root)
+    inputs = fetch(root, v, tmp_path)
+    libs = inputs.libraries
+    assert inputs.world.world_id == "golden-w2-storm" and inputs.world.condition == "golden-storm-v0"
+    assert libs.personas.id == "golden-mix-v0" and list(libs.fleets) == ["golden-mixer-v0"]
+    assert libs.condition.id == "golden-storm-v0" and libs.origins.id == "golden" and libs.closures is None
+    assert libs.shas == {k: hashlib.sha256(b).hexdigest() for k, b in files.items()}
+    lib_dir = tmp_path / "work" / "inputs" / "libraries"
+    assert sorted(str(f.relative_to(lib_dir)).replace("\\", "/") for f in lib_dir.rglob("*.yaml")) == sorted(
+        f"{k}.yaml" for k in files)
+
+
+def test_m5b_a_dry_baseline_fetches_its_persona_library_only(tmp_path):
+    v = m5b("dry", baseline=True)
+    root = make_golden_store(tmp_path / "s", [v])
+    place_libraries(root)
+    libs = fetch(root, v, tmp_path).libraries
+    assert list(libs.shas) == ["personas/golden-mix-v0"]
+    assert libs.fleets == {} and libs.condition is None and libs.origins is None
+
+
+def test_m5b_libraries_come_after_the_world_checks(tmp_path):
+    """A variant naming libraries on a store without the manifest still fails the world check first (exit 2)."""
+    v = m5b("dry", baseline=True)
+    root = make_golden_store(tmp_path / "s", [v])
+    edit_world(root, "w2-dry", lambda _, m: m.update(condition="golden-storm-v0"))
+    with pytest.raises(InvalidInput, match="condition"):
+        fetch(root, v, tmp_path)
+    edit_world(root, "w2-dry", lambda _, m: m.update(condition="dry"))
+    with pytest.raises(MissingInput, match="libraries/manifest.json not found"):
+        fetch(root, v, tmp_path)
 
 
 # ---------------------------------------------------------------- variant line

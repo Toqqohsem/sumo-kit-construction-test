@@ -15,6 +15,7 @@ from simkit.net import region as net_region
 from simkit.net import sites as net_sites
 from simkit.outputs.schemas import TABLES
 from simkit.pop import config as pop_config
+from simkit.scenario import models as scenario_models
 
 MODEL_FILES = {
     "run-input.schema.json": models.RunInput,
@@ -30,6 +31,11 @@ MODEL_FILES = {
     "population-settings.schema.json": pop_config.Settings,  # M5a design §3
     "population-sources.schema.json": pop_config.SourcesFile,  # M5a design §4
     "trip-model.schema.json": pop_config.TripModel,  # M5a design §7 (a model that passed the gate)
+    "persona-library.schema.json": scenario_models.PersonaLibrary,  # M5b design §3.3
+    "fleet.schema.json": scenario_models.Fleet,  # M5b design §3.4
+    "condition.schema.json": scenario_models.Condition,  # M5b design §3.5
+    "closures.schema.json": scenario_models.ClosureFile,  # M5b design §3.6
+    "origins.schema.json": scenario_models.OriginFile,  # M5b design §3.6
 }
 
 

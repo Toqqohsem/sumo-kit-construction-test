@@ -1,0 +1,25 @@
+# M5b post-merge golden study (design §11; R7.3): the golden persona mix under two conditions, with deliveries.
+# Start it with `sim study start scenarios/studies/golden-m5b.yaml --scenarios sim/tests/fixtures/scenario`: every
+# library it names is an INVENTED golden fixture (approved by "golden fixture", region golden only; D15).
+# Expands to 1 delivery run and 1 no-delivery baseline for each of the 2 conditions: 4 runs. Expect 4 valid runs;
+# query tripinfo by vtype per condition in Athena (D11).
+study_id: golden-m5b
+scenario:
+  region: golden
+  network_version: v1            # M2's golden network (inputs/net/golden/v1/)
+  population: golden-synthetic
+  site: golden
+  window: {start: "22:00", end: "22:15"}   # the golden worlds' depart_range_s is 79,200-80,100 s
+  worlds:                        # M5b's w2 worlds: w1's background flows, drawn from golden-mix-v0 (design §11)
+    dry: golden-w2-dry
+    golden-storm-v0: golden-w2-storm
+personas: golden-mix-v0
+conditions: [dry, golden-storm-v0]   # golden-storm-v0 halves lane speeds from 22:05 to 22:10 (invented)
+deliveries:
+  - fleet: golden-mixer-v0       # invented truck over 7.5 t; the golden region has no lorry ban
+    count: 3
+    origin: golden-yard          # edge WC
+    gate: [east]
+    first_departure: ["22:01"]
+    headway_min: [2]
+seeds: 1

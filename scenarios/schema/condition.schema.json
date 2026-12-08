@@ -1,0 +1,387 @@
+{
+  "$defs": {
+    "Approval": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "By"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        }
+      },
+      "title": "Approval",
+      "type": "object"
+    },
+    "ClosedEdges": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "closed_edges",
+          "title": "Kind",
+          "type": "string"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "const": "whole_run",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Window"
+            }
+          ],
+          "title": "Window"
+        },
+        "network_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "const": "TODO(calibration)",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Network Version"
+        },
+        "edges": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EdgeList"
+            },
+            {
+              "const": "TODO(calibration)",
+              "type": "string"
+            }
+          ],
+          "title": "Edges"
+        }
+      },
+      "required": [
+        "kind",
+        "window",
+        "edges"
+      ],
+      "title": "ClosedEdges",
+      "type": "object"
+    },
+    "EdgeList": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Value",
+          "type": "array"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "title": "EdgeList",
+      "type": "object"
+    },
+    "LaneSpeedFactor": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "lane_speed_factor",
+          "title": "Kind",
+          "type": "string"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "const": "whole_run",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Window"
+            }
+          ],
+          "title": "Window"
+        },
+        "factor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Number"
+            },
+            {
+              "const": "TODO(calibration)",
+              "type": "string"
+            }
+          ],
+          "title": "Factor"
+        }
+      },
+      "required": [
+        "kind",
+        "window",
+        "factor"
+      ],
+      "title": "LaneSpeedFactor",
+      "type": "object"
+    },
+    "Number": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "title": "Number",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "pattern": "^[a-z0-9][a-z0-9.-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "citation": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Citation",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "where": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Where",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "citation",
+        "url",
+        "where"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "TimeOfDay": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "title": "Value",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "title": "TimeOfDay",
+      "type": "object"
+    },
+    "VTypeFactors": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "vtype_factors",
+          "title": "Kind",
+          "type": "string"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "const": "whole_run",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Window"
+            }
+          ],
+          "title": "Window"
+        },
+        "factors": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Number"
+              },
+              {
+                "const": "TODO(calibration)",
+                "type": "string"
+              }
+            ]
+          },
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "accel",
+              "decel",
+              "minGap",
+              "tau"
+            ]
+          },
+          "title": "Factors",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "window",
+        "factors"
+      ],
+      "title": "VTypeFactors",
+      "type": "object"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeOfDay"
+            },
+            {
+              "const": "TODO(calibration)",
+              "type": "string"
+            }
+          ],
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeOfDay"
+            },
+            {
+              "const": "TODO(calibration)",
+              "type": "string"
+            }
+          ],
+          "title": "End"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Window",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9.-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "approval": {
+      "$ref": "#/$defs/Approval"
+    },
+    "sources": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Source"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "changes": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "closed_edges": "#/$defs/ClosedEdges",
+            "lane_speed_factor": "#/$defs/LaneSpeedFactor",
+            "vtype_factors": "#/$defs/VTypeFactors"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/LaneSpeedFactor"
+          },
+          {
+            "$ref": "#/$defs/VTypeFactors"
+          },
+          {
+            "$ref": "#/$defs/ClosedEdges"
+          }
+        ]
+      },
+      "minItems": 1,
+      "title": "Changes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "approval",
+    "changes"
+  ],
+  "title": "Condition",
+  "type": "object"
+}

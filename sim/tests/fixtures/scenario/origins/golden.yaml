@@ -1,0 +1,7 @@
+# INVENTED delivery origin on M2's golden network (README): edge WC, 10 m from its start.
+id: golden
+approval: {by: golden fixture, date: "2026-12-07"}
+sources: []
+network_version: v1
+origins:
+  - {id: golden-yard, edge: WC, pos_m: {value: 10, source: assumption}}

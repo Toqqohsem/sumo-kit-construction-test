@@ -99,6 +99,7 @@ def build(
             real_time_factor=real_time_factor,
             peak_rss_mb=peak_rss_mb,
         ),
+        scenario=assembled.scenario,
     )
 
 

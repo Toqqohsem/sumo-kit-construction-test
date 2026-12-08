@@ -1,0 +1,11 @@
+# INVENTED delivery fleet for M2's golden network (README). Not a real vehicle.
+id: golden-mixer-v0
+approval: {by: golden fixture, date: "2026-12-07"}
+sources: []
+vclass: truck
+length_m: {value: 8.0, source: assumption}
+width_m: {value: 2.5, source: assumption}
+accel: {value: 1.0, source: assumption}
+decel: {value: 4.0, source: assumption}
+mass_kg: {value: 20000, source: assumption}
+gvw_kg: {value: 25000, source: assumption}

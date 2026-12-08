@@ -1,0 +1,13 @@
+# A delivery fleet, v0 (M5b design §3.4). A template: size and acceleration are SUMO 1.28's `truck` defaults, so
+# they cite them; the laden mass and the registered gross vehicle weight (BDM, which the DBKL ban uses) have no
+# source yet (OQ-6). Either may become `unknown` once approved (D16); then the ban warning says "may be over 7.5 t".
+id: concrete-mixer-v0
+approval: {by: null, date: null}
+sources: []
+vclass: truck                                    # OQ-7: service roads open to `delivery`, not `truck`
+length_m: {value: 7.1, source: sumo-1.28-defaults}
+width_m: {value: 2.4, source: sumo-1.28-defaults}
+accel: {value: 1.3, source: sumo-1.28-defaults}
+decel: {value: 4.0, source: sumo-1.28-defaults}
+mass_kg: TODO(calibration)
+gvw_kg: TODO(calibration)
