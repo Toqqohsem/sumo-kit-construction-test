@@ -4,7 +4,7 @@
 #   bash ops/aiops/bootstrap.sh            check, create ~/.aiops, install the systemd user units (timer left off)
 #   bash ops/aiops/bootstrap.sh --install  also install missing tools (asks for sudo; downloads the official
 #                                           installers of Claude Code and Kiro CLI)
-# It never configures AWS and refuses to continue if AWS credentials are present. Sign-ins stay with Ahmad
+# It never configures AWS: the agents use the instance role (AIOPS_AWS_ROLE), and it refuses static keys and ~/.aws. Sign-ins stay with Ahmad
 # (README, "One-time setup"). When gh is signed in, it also creates the labels and the decisions digest issue.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -38,10 +38,24 @@ if [ ${#missing[@]} -gt 0 ]; then
   fi
 fi
 
-echo "== no AWS credentials"
-[ -z "$(env | grep '^AWS_' || true)" ] || aiops_die "AWS_* variables are set; remove them"
-[ -e "$HOME/.aws" ] && aiops_die "$HOME/.aws exists; remove it: the agent host holds no AWS credentials"
-echo "ok (preflight.sh also checks for an instance profile)"
+echo "== AWS: the instance role ${AIOPS_AWS_ROLE:-(none)} only, never static keys or ~/.aws"
+[ -z "$(env | grep -E '^AWS_' | grep -vE '^AWS_(REGION|DEFAULT_REGION|PAGER)=' || true)" ] \
+  || aiops_die "AWS_* variables other than the Region are set; remove them: the agents use the instance role only"
+[ ! -e "$HOME/.aws" ] || aiops_die "$HOME/.aws exists; remove it: the instance role needs no files"
+if [ -n "${AIOPS_AWS_ROLE:-}" ] && ! aws --version 2>&1 | grep -q '^aws-cli/2'; then
+  if [ $install -eq 1 ]; then   # AWS CLI v2, AWS's own installer, over HTTPS (Ubuntu no longer packages it)
+    sudo apt-get update -y && sudo apt-get install -y unzip
+    tmp="$(mktemp -d)"
+    curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o "$tmp/awscliv2.zip"
+    unzip -q "$tmp/awscliv2.zip" -d "$tmp"
+    sudo "$tmp/aws/install" --update
+    rm -rf "$tmp"
+    aws --version 2>&1 | grep -q '^aws-cli/2' || aiops_die "the AWS CLI v2 install did not work"
+  else
+    echo "the AWS CLI v2 is missing (run with --install)"
+  fi
+fi
+echo "ok (preflight.sh checks the attached role, its identity, and what its policy allows)"
 
 echo "== state folder $AIOPS_HOME"
 mkdir -p "$AIOPS_HOME"/{logs,jobs,worktrees,briefs}

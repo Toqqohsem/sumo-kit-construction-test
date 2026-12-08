@@ -30,7 +30,8 @@ Worktree: [path], on branch aiops/[batch]. Work only here. Leave every change un
   status NEEDS-AHMAD and one question with its options.
 - Never commit, push, or touch AGENTS.md, CLAUDE.md, .kiro/steering/, .kiro/agents/, .kiro/settings/, .kiro/hooks/,
   .github/, docs/20-specs/, ops/aiops/, .claude/.
-- No AWS. Do not invent numbers: use TODO(calibration).
+- AWS only as ops/aiops/RULES.md allows (the instance role; no deploys, IAM, deletes or other projects'
+  resources), and only for what this brief names. Do not invent numbers: use TODO(calibration).
 
 End with the "=== REPORT ===" block (ops/aiops/RULES.md).
 ```

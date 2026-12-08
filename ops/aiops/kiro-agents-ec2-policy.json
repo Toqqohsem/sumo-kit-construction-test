@@ -1,0 +1,233 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WhoAmI",
+      "Effect": "Allow",
+      "Action": [
+        "sts:GetCallerIdentity"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "PreflightChecksItsOwnPolicy",
+      "Effect": "Allow",
+      "Action": [
+        "iam:SimulatePrincipalPolicy"
+      ],
+      "Resource": "arn:aws:iam::${ACCOUNT_ID}:role/kiro-agents-ec2"
+    },
+    {
+      "Sid": "ProjectBucketList",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:GetBucketLocation",
+        "s3:ListBucketMultipartUploads"
+      ],
+      "Resource": "arn:aws:s3:::sumo-sim-${ACCOUNT_ID}-${REGION}"
+    },
+    {
+      "Sid": "ProjectBucketRead",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject"
+      ],
+      "Resource": "arn:aws:s3:::sumo-sim-${ACCOUNT_ID}-${REGION}/*"
+    },
+    {
+      "Sid": "NewStudiesOnlyNeverOverwrite",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::sumo-sim-${ACCOUNT_ID}-${REGION}/studies/*",
+      "Condition": {
+        "Null": {
+          "s3:if-none-match": "false"
+        }
+      }
+    },
+    {
+      "Sid": "AthenaQueryResults",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::sumo-sim-${ACCOUNT_ID}-${REGION}/athena-results/*"
+    },
+    {
+      "Sid": "MultipartCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts"
+      ],
+      "Resource": [
+        "arn:aws:s3:::sumo-sim-${ACCOUNT_ID}-${REGION}/studies/*",
+        "arn:aws:s3:::sumo-sim-${ACCOUNT_ID}-${REGION}/athena-results/*"
+      ]
+    },
+    {
+      "Sid": "StudyRuns",
+      "Effect": "Allow",
+      "Action": [
+        "states:StartExecution",
+        "states:RedriveExecution",
+        "states:DescribeExecution",
+        "states:ListExecutions",
+        "states:GetExecutionHistory",
+        "states:DescribeStateMachine",
+        "states:DescribeMapRun",
+        "states:ListMapRuns"
+      ],
+      "Resource": [
+        "arn:aws:states:${REGION}:${ACCOUNT_ID}:stateMachine:sumo-sim-*",
+        "arn:aws:states:${REGION}:${ACCOUNT_ID}:execution:sumo-sim-*:*",
+        "arn:aws:states:${REGION}:${ACCOUNT_ID}:mapRun:sumo-sim-*/*"
+      ]
+    },
+    {
+      "Sid": "WhyARunStopped",
+      "Effect": "Allow",
+      "Action": [
+        "ecs:DescribeTasks"
+      ],
+      "Resource": "arn:aws:ecs:${REGION}:${ACCOUNT_ID}:task/sumo-sim-*/*"
+    },
+    {
+      "Sid": "AthenaOnTheProjectWorkgroup",
+      "Effect": "Allow",
+      "Action": [
+        "athena:StartQueryExecution",
+        "athena:StopQueryExecution",
+        "athena:GetQueryExecution",
+        "athena:GetQueryResults",
+        "athena:ListQueryExecutions",
+        "athena:GetWorkGroup"
+      ],
+      "Resource": "arn:aws:athena:${REGION}:${ACCOUNT_ID}:workgroup/sumo-sim-*"
+    },
+    {
+      "Sid": "GlueReadForAthena",
+      "Effect": "Allow",
+      "Action": [
+        "glue:GetDatabase",
+        "glue:GetDatabases",
+        "glue:GetTable",
+        "glue:GetTables",
+        "glue:GetPartition",
+        "glue:GetPartitions"
+      ],
+      "Resource": [
+        "arn:aws:glue:${REGION}:${ACCOUNT_ID}:catalog",
+        "arn:aws:glue:${REGION}:${ACCOUNT_ID}:database/sumo_sim",
+        "arn:aws:glue:${REGION}:${ACCOUNT_ID}:table/sumo_sim/*"
+      ]
+    },
+    {
+      "Sid": "StackOutputs",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeStacks"
+      ],
+      "Resource": "arn:aws:cloudformation:${REGION}:${ACCOUNT_ID}:stack/sumo-sim-*/*"
+    },
+    {
+      "Sid": "ProjectLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:FilterLogEvents",
+        "logs:GetLogEvents",
+        "logs:DescribeLogStreams",
+        "logs:StartQuery"
+      ],
+      "Resource": [
+        "arn:aws:logs:${REGION}:${ACCOUNT_ID}:log-group:/aws/vendedlogs/states/sumo-sim-*",
+        "arn:aws:logs:${REGION}:${ACCOUNT_ID}:log-group:/sumo-sim/*"
+      ]
+    },
+    {
+      "Sid": "LogQueryResults",
+      "Effect": "Allow",
+      "Action": [
+        "logs:GetQueryResults",
+        "logs:StopQuery",
+        "logs:DescribeLogGroups"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NeverFromTheAgentHost",
+      "Effect": "Deny",
+      "Action": [
+        "iam:Create*",
+        "iam:Put*",
+        "iam:Attach*",
+        "iam:Detach*",
+        "iam:Update*",
+        "iam:Delete*",
+        "iam:Add*",
+        "iam:Remove*",
+        "iam:Set*",
+        "iam:Upload*",
+        "iam:Change*",
+        "iam:Enable*",
+        "iam:Deactivate*",
+        "iam:Reset*",
+        "iam:Resync*",
+        "iam:PassRole",
+        "iam:Tag*",
+        "iam:Untag*",
+        "sts:AssumeRole*",
+        "sts:GetFederationToken",
+        "sts:GetSessionToken",
+        "ssm:SendCommand",
+        "ssm:StartSession",
+        "ssm:GetParameter*",
+        "secretsmanager:GetSecretValue",
+        "ec2:RunInstances",
+        "ec2:RebootInstances",
+        "ec2:StopInstances",
+        "ec2:TerminateInstances",
+        "ec2:ModifyInstance*",
+        "ec2:*IamInstanceProfile*",
+        "ec2:AuthorizeSecurityGroup*",
+        "s3:Delete*",
+        "s3:PutBucket*",
+        "s3:PutObjectAcl",
+        "s3:PutAccountPublicAccessBlock",
+        "cloudformation:Create*",
+        "cloudformation:Update*",
+        "cloudformation:Delete*",
+        "cloudformation:ExecuteChangeSet",
+        "lambda:Create*",
+        "lambda:Update*",
+        "lambda:Delete*",
+        "lambda:Publish*",
+        "lambda:AddPermission",
+        "states:Create*",
+        "states:Update*",
+        "states:Delete*",
+        "states:StopExecution",
+        "ecs:*Service*",
+        "ecs:RegisterTaskDefinition",
+        "ecs:RunTask",
+        "ecs:StopTask",
+        "athena:UpdateWorkGroup",
+        "athena:DeleteWorkGroup",
+        "glue:Delete*",
+        "logs:Delete*",
+        "logs:PutRetentionPolicy",
+        "events:DisableRule",
+        "events:DeleteRule",
+        "events:RemoveTargets",
+        "sns:Unsubscribe",
+        "cloudtrail:*",
+        "budgets:*",
+        "kms:*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

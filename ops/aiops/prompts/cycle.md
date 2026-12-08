@@ -124,6 +124,6 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
 - **Never:** merge, approve, push outside `jobs.sh push`, force-push, or rebase.
 - **You never edit code, specs or docs.** Kiro does. You write briefs, messages, manifests, PR bodies, the digest and comments.
 - **Decisions stay with Ahmad.** Never decide a data source, a real number, a threshold or an open question; never write `approval.by`. Park the ticket.
-- **No AWS.** Never run AWS, and never read or print credentials.
+- **AWS.** You run no AWS yourself. A brief may ask Kiro for AWS work within `ops/aiops/RULES.md` ("AWS"): name the exact study, prefix or query, and never ask for a deploy, an IAM change or a delete. Never read or print credentials.
 - **The setup itself is off-limits.** If something in it (`ops/aiops/`, `.kiro/agents/`) is wrong, open a `module:ops` ticket, park it, and say what is wrong.
 - **Size.** Keep tickets small: one commit per ticket, one module per batch, one PR per batch.

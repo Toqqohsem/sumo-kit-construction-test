@@ -33,14 +33,21 @@ EFFORT = env_value("AIOPS_KIRO_EFFORT")
 
 RESOURCES = ["file://AGENTS.md", "file://ops/aiops/RULES.md", "file://ops/aiops/CONTEXT.md",
              "file://.kiro/steering/**/*.md"]
-GUARD = {"name": "aiops-guard", "trigger": "PreToolUse", "matcher": "^(execute_bash|execute_pwsh|shell|bash)$",
-         "action": {"type": "command", "command": "python3 ops/aiops/guard.py"}}
+def guard(aws: str) -> dict:
+    """The guard hook; `aws` is the agent's AWS level, which the guard enforces (full, read or none)."""
+    return {"name": "aiops-guard", "trigger": "PreToolUse", "matcher": "^(execute_bash|execute_pwsh|shell|bash)$",
+            "action": {"type": "command", "command": f"python3 ops/aiops/guard.py --aws={aws}"}}
 
 READ_ONLY = ["pwd", "ls*", "cat *", "head *", "tail *", "wc *", "grep *", "rg *", "find *", "sort *", "uniq *",
              "cut *", "sed -n*", "diff *", "sha256sum*", "zcat *", "gzip -dc*", "jq *", "file *", "stat *", "du *",
              "tree*", "echo *", "printf *", "date*", "git status*", "git diff*", "git log*", "git show*",
              "git ls-files*", "git rev-parse*", "git branch*", "git blame*", "gh issue view*", "gh issue list*",
              "gh pr view*", "gh pr list*", "gh pr checks*", "gh run view*", "gh run list*"]
+# AWS through the instance role (Ahmad, 8 Dec 2026). Full use for the agents that build and record; reads for the
+# rest; none for triage. DENY_SHELL and guard.py keep the irreversible out; the role's policy is the limit.
+AWS_FULL = ["aws *"]
+AWS_READ = ["aws --version*", "aws sts get-caller-identity*", "aws s3 ls*", "aws * describe-*", "aws * list-*",
+            "aws * get-*", "aws * head-*"]
 TESTS = ["cd *", "bash -n *", "docker info*", "id*", "uname*", "nproc*", "bash sim/tools/*", "bash lambdas/checks.sh*", "bash infra/scripts/ci-local.sh*",
          "docker build*", "docker run*", "docker image*", "docker ps*", "python3 *", "python *", "pytest*", "ruff*",
          "npm --prefix *", "npm ci*", "npm test*", "npm run *", "npx *"]
@@ -48,13 +55,16 @@ EDITS = ["mkdir *", "cp *", "mv *", "rm *", "touch *", "gzip *", "tar *", "chmod
          "git checkout -- *"]
 FETCH = ["curl -fL*", "curl -fsSL*", "wget *", "osmium *"]
 TRIAGE = ["gh issue create*", "gh issue comment*", "gh api repos/*", "gh label list*", "gh search*"]
-DENY_SHELL = ["aws*", "*cdk deploy*", "*cdk bootstrap*", "*cdk diff*", "*cdk destroy*", "git push*", "git commit*",
+DENY_SHELL = ["aws iam create*", "aws iam put*", "aws iam attach*", "aws iam update*", "aws iam add*",
+              "aws sts assume-role*", "aws configure*", "aws cloudformation create*", "aws cloudformation update*",
+              "aws cloudformation deploy*", "aws cloudformation execute*", "aws ec2 stop*", "aws s3 rb*",
+              "aws s3 rm*", "aws s3 mv*", "aws * delete-*", "aws * terminate-*", "aws * remove-*", "*cdk deploy*", "*cdk bootstrap*", "*cdk diff*", "*cdk destroy*", "git push*", "git commit*",
               "git add*", "git config*", "git rebase*", "git reset*", "git merge*", "git stash*", "git worktree*",
               "git -c*", "gh pr merge*",
               "gh pr create*", "gh pr review*", "gh pr edit*", "gh issue edit*", "gh issue close*", "gh auth*",
               "gh secret*", "gh repo*", "gh label delete*", "sudo*", "su *", "systemctl*", "systemd-run*",
               "loginctl*", "crontab*", "kiro-cli*", "claude*", "*169.254.169.254*"]
-DENY_WRITE = ["AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
+DENY_WRITE = ["~/.aws/**", "/home/ubuntu/.aws/**", "AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
               ".github/**", "docs/20-specs/**", "ops/aiops/**", ".claude/**", ".git/**", "**/*.env", "**/*.pem",
               "**/*.key"]
 SECRET_PATHS = [".aiops/secrets.env", ".claude/**", ".config/gh/**", ".kiro/**", ".local/share/kiro-cli/**",
@@ -67,38 +77,40 @@ LEADS = ["kiro-spec-lead", "kiro-build-lead", "kiro-fix-lead", "kiro-worker-lead
 TABLE = {
     "kiro-orchestrator": ("Secondary orchestrator: takes one ticket brief from Claude Code, picks the lead, "
                           "integrates and verifies the result, and reports.",
-                          READ_ONLY + TESTS + EDITS, ["**"],
+                          READ_ONLY + TESTS + EDITS + AWS_FULL, ["**"],
                           LEADS + ["kiro-verifier", "kiro-doc-writer", "kiro-reviewer", "kiro-researcher"], False),
     "kiro-spec-lead": ("Writes a module's stage 30/40 spec (.kiro/specs/<module>/) from the full spec, with "
                        "specialists; never invents answers to open questions.",
-                       READ_ONLY + TESTS + EDITS, [".kiro/specs/**"], ["kiro-researcher", "kiro-reviewer"], True),
+                       READ_ONLY + TESTS + EDITS + AWS_READ, [".kiro/specs/**"], ["kiro-researcher", "kiro-reviewer"],
+                       True),
     "kiro-build-lead": ("Executes a module's tasks.md task by task, with specialists; runs each verification "
                         "before the next task.",
-                        READ_ONLY + TESTS + EDITS, ["**"], ["kiro-researcher", "kiro-coder", "kiro-tester",
-                                                            "kiro-verifier", "kiro-reviewer"], False),
+                        READ_ONLY + TESTS + EDITS + AWS_FULL, ["**"], ["kiro-researcher", "kiro-coder", "kiro-tester",
+                                                                       "kiro-verifier", "kiro-reviewer"], False),
     "kiro-fix-lead": ("Fixes one CI failure, review finding or bug, with a test that fails before the fix.",
-                      READ_ONLY + TESTS + EDITS, ["**"], ["kiro-researcher", "kiro-coder", "kiro-tester",
-                                                          "kiro-verifier", "kiro-reviewer"], False),
+                      READ_ONLY + TESTS + EDITS + AWS_FULL, ["**"], ["kiro-researcher", "kiro-coder", "kiro-tester",
+                                                                     "kiro-verifier", "kiro-reviewer"], False),
     "kiro-worker-lead": ("Runs a data collection, simulation or scenario task with exact commands; decides "
                          "nothing.",
-                         READ_ONLY + TESTS + EDITS + FETCH, ["kiro-runs/**", "docs/60-evidence/**"],
+                         READ_ONLY + TESTS + EDITS + FETCH + AWS_FULL, ["kiro-runs/**", "docs/60-evidence/**"],
                          ["kiro-researcher", "kiro-verifier", "kiro-doc-writer"], True),
-    "kiro-researcher": ("Read-only: finds the facts a lead needs in the spec, the code of dependent modules, and "
-                        "SUMO's documentation.",
-                        READ_ONLY, None, [], True),
+    "kiro-researcher": ("Read-only: finds the facts a lead needs in the spec, the code of dependent modules, "
+                        "SUMO's documentation, and AWS (describe, list, get).",
+                        READ_ONLY + AWS_READ, None, [], True),
     "kiro-coder": ("Writes the code for one task or fix, within the files the lead names.",
-                   READ_ONLY + TESTS + EDITS, ["**"], [], False),
+                   READ_ONLY + TESTS + EDITS + AWS_READ, ["**"], [], False),
     "kiro-tester": ("Writes and runs the tests for one task or fix; makes sure each can fail.",
-                    READ_ONLY + TESTS + EDITS, ["sim/tests/**", "lambdas/**/tests/**", "cli/tests/**",
+                    READ_ONLY + TESTS + EDITS + AWS_READ, ["sim/tests/**", "lambdas/**/tests/**", "cli/tests/**",
                                                  "infra/test/**", "viewer/**/*.test.*"], [], False),
     "kiro-verifier": ("Runs the verification commands exactly as written and reports their real output and exit "
                       "codes.",
-                      READ_ONLY + TESTS, None, [], False),
+                      READ_ONLY + TESTS + AWS_FULL, None, [], False),
     "kiro-doc-writer": ("Writes docs/50 (completion report, deviations) and docs/60 (real command output) for a "
                         "batch.",
-                        READ_ONLY + TESTS, ["docs/50-implementations/**", "docs/60-evidence/**"], [], False),
+                        READ_ONLY + TESTS + AWS_READ, ["docs/50-implementations/**", "docs/60-evidence/**"], [],
+                        False),
     "kiro-reviewer": ("Independent read-only reviewer of every result, against the spec and the code it depends on.",
-                      READ_ONLY + TESTS, None, ["kiro-researcher"], False),
+                      READ_ONLY + TESTS + AWS_READ, None, ["kiro-researcher"], False),
     "kiro-triage": ("Finds what needs doing or fixing and opens small AIOps tickets (label aiops:new); fixes "
                     "nothing.",
                     READ_ONLY + TRIAGE, None, ["kiro-researcher"], False),
@@ -132,7 +144,7 @@ def agent(name: str) -> dict:
         "tools": tools,
         "resources": RESOURCES,
         "permissions": {"rules": rules},
-        "hooks": [GUARD],
+        "hooks": [guard("full" if "aws *" in shell else "read" if set(AWS_READ) <= set(shell) else "none")],
     }
 
 

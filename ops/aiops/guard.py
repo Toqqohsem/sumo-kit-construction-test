@@ -2,18 +2,30 @@
 
 Both tools pass the tool call as JSON on stdin. This reads the shell command, splits it into simple commands, and
 exits 2, with the reason on stderr, when a command could:
-- reach AWS or the instance metadata service;
+- on AWS (Kiro only, through the host's instance role; Ahmad, 8 Dec 2026): go beyond the agent's level, touch
+  resources outside `sumo-sim`, run a non-read Athena query, or do what no build or recording step needs and cannot be
+  undone: IAM and account changes, assuming roles, printing credentials, secrets or tokens, deploys (GitHub Actions
+  deploys), running commands on or changing instances, interrupting runs, deleting (objects, buckets, logs, keys...),
+  or opening resources up. Each Kiro agent's hook passes its level: `--aws=full`, `--aws=read` (describe, get, list,
+  head, filter, `s3 ls`) or `--aws=none`, the default. Claude Code (tool "Bash") runs no AWS at all;
+- deploy with CDK (only synth and other read-only cdk commands pass);
+- read the instance metadata service directly, or read or write AWS configuration (~/.aws) or AWS_* settings;
 - write to git, configure git, or make git run a program. Every git write the loop makes goes through
   ops/aiops/jobs.sh (commit, merge-main, push), which agents call as a script;
 - merge, approve, or change the repository's settings, secrets or labels on GitHub, or use the `kiro` label;
-- read credentials, change the host's services, or start an agent itself or with every tool trusted;
+- read credentials, change the host's services, start an agent itself or with every tool trusted, or start a
+  container with the host's network, processes or home folder;
 - run another program through sed, awk, rg, sort, tar or find -delete.
 
-It looks inside `sh -c` (and `bash -lc`...), `env -S`, `$(...)`, backticks, `find -exec`, wrapper programs, and
-heredocs: a quoted heredoc's body is data; an unquoted one's substitutions run; a heredoc fed to a shell is a
-script. GitHub rules look at gh's subcommand and flags, so titles and bodies may say anything.
+It looks inside `sh -c` (and `bash -lc`, `bash -c --`...), `eval`, `env -S`, `$(...)`, `<(...)`, backticks,
+`find -exec`, common wrapper programs (timeout, nice, strace, taskset...), and heredocs: a quoted heredoc's body is
+data; an unquoted one's substitutions run; a heredoc fed to a shell is a script. aws, git and gh fed arguments by
+xargs, and any program named through a variable or a substitution, are blocked (fail closed). An `aws` word inside
+another program's arguments, followed by a service, is checked as an aws call (against the deny lists, not the level).
+GitHub rules look at gh's subcommand and flags, so titles and bodies may say anything.
 
-It is a guardrail, not a wall: the walls are no AWS credentials on the host and branch protection on `main`
+It is a guardrail, not a wall: an agent that may run Python can do anything the instance role allows. The walls are
+the role's own IAM policy (ops/aiops/kiro-agents-ec2-policy.json) and branch protection on `main`
 (ops/aiops/README.md, "Safety").
 """
 
@@ -24,21 +36,29 @@ import shlex
 import sys
 
 SHELLS = {"sh", "bash", "dash", "zsh"}
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # Wrappers and the options of theirs that take a separate argument.
 WRAPPERS = {"env": {"-u", "--unset", "-C", "--chdir"},
             "timeout": {"-s", "--signal", "-k", "--kill-after"},
             "nice": {"-n", "--adjustment"}, "ionice": {"-c", "-n", "-p", "-t"}, "nohup": set(), "command": set(),
-            "exec": {"-a"}, "stdbuf": {"-i", "-o", "-e"}, "time": {"-f", "-o"}, "builtin": set(),
+            "exec": {"-a"}, "stdbuf": {"-i", "-o", "-e"}, "time": {"-f", "-o"}, "builtin": set(), "setsid": set(),
+            "strace": {"-o", "-e", "-p", "-s", "-u", "-E", "-a", "-b", "-I", "-O", "-S", "-X", "-P", "-U"},
+            "ltrace": {"-o", "-e", "-p", "-s", "-u", "-a", "-n", "-l", "-L", "-F"}, "taskset": set(), "chrt": set(),
+            "unbuffer": set(), "prlimit": {"-p", "--pid", "-o", "--output"}, "rlwrap": set(), "catchsegv": set(),
             "xargs": {"-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s", "--arg-file", "--delimiter", "--max-args"}}
+WRAPPER_POSITIONAL = {"timeout", "taskset", "chrt"}  # a duration, CPU mask or priority before the command
+POSITIONAL = re.compile(r"^[0-9][0-9a-fA-Fx,.-]*[smhd]?$")
 FORBIDDEN_PROGRAMS = {
-    "aws": "the aws CLI: no agent calls AWS (AGENTS §1)",
     "kiro-cli": "starting an agent directly (use ops/aiops/jobs.sh)",
     "claude": "starting an agent directly",
     "sudo": "changing the host", "su": "changing the host", "doas": "changing the host",
     "systemctl": "changing the host's services",
     "systemd-run": "starting host units directly (use ops/aiops/jobs.sh)",
     "loginctl": "changing the host", "crontab": "changing the host", "at": "scheduling on the host",
+    "parallel": "running commands it builds itself (GNU parallel)",
 }
+FORBIDDEN_ENV = re.compile(r"^(GIT_|AWS_(?!REGION=|DEFAULT_REGION=|PAGER=)|BASH_ENV=|ENV=|LD_PRELOAD=|"
+                           r"PROMPT_COMMAND=|PAGER=|EDITOR=|VISUAL=)")
 # Read-only git subcommands any agent may run. Writes go through ops/aiops/jobs.sh.
 GIT_READ = {"status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "rev-list", "fetch", "blame", "grep",
             "describe", "cat-file", "merge-base", "shortlog", "name-rev", "for-each-ref", "restore"}
@@ -46,18 +66,23 @@ GIT_RUNS_PROGRAM = ("--upload-pack", "--receive-pack", "--open-files-in-pager", 
                     "--textconv", "--filters")
 GIT_BRANCH_READ = {"--list", "-l", "-a", "--all", "-r", "--remotes", "--show-current", "-v", "-vv", "--contains",
                    "--merged", "--no-merged", "--format", "--sort"}
-CREDENTIALS = re.compile(r"secrets?\.env|\.credentials\.json|gh/host|\.aws/|\.ssh/|\.git-credentials|"
+CREDENTIALS = re.compile(r"secrets?\.env|\.credentials\.json|gh/host|\.aws/|\.aws$|\.ssh/|\.git-credentials|"
                          r"\.docker/config\.json|\.local/share/kiro|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|"
-                         r"ANTHROPIC_AUTH_TOKEN|AWS_SECRET|AWS_SESSION_TOKEN|"
+                         r"ANTHROPIC_AUTH_TOKEN|AWS_SECRET|AWS_SESSION_TOKEN|AWS_ACCESS_KEY|"
                          r"/\.(?:aiops|claude|config|ssh|kiro|aws|docker|local)/[^\s]*[*?\[]|"
                          r"(?:~|\$HOME|\$\{HOME\}|/home/[^/\s]+)/\.[A-Za-z]*[*?\[]")
 TEXT = [  # over the whole command text; rare enough in titles and bodies to keep this simple
-    (re.compile(r"169\.254\.169\.254|fd00:ec2::254"), "the instance metadata service"),
+    (re.compile(r"169\.254\.169\.254|fd00:ec2::254|/latest/(?:meta-data|api/token|dynamic)|instance-data"),
+     "the instance metadata service"),
     (re.compile(r"--trust-all-tools|--dangerously-skip-permissions|bypassPermissions"), "trusting every tool"),
 ]
 HOME_TARGETS = re.compile(r"^(?:/|~/?|\$HOME/?|\$\{HOME\}/?|/home/?|/home/[^/]+/?|/root/?)$")
-SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
+SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`|[<>]\(([^()]*)\)")
 SHELL_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
+
+
+def _inner(m: re.Match) -> str:
+    return next((g for g in m.groups() if g is not None), "")
 
 
 # ---------------------------------------------------------------- heredocs (quote-aware)
@@ -106,7 +131,7 @@ def strip_heredocs(text: str) -> str:
         elif quoted:
             keep = ""
         else:
-            keep = "\n".join((m.group(1) or m.group(2) or "") for m in SUBSTITUTION.finditer(body))
+            keep = "\n".join(_inner(m) for m in SUBSTITUTION.finditer(body))
         out.append(text[pos:eol + 1] + keep + "\n")
         pos = end.end()
     out.append(text[pos:])
@@ -116,12 +141,13 @@ def strip_heredocs(text: str) -> str:
 # ---------------------------------------------------------------- splitting into simple commands
 
 def simple_commands(text: str, depth: int = 0):
-    """Every simple command (argv list) in `text`, including those inside shells, env -S, $(...), find -exec."""
+    """Every simple command (argv list) in `text`, including those inside shells, eval, env -S, substitutions and
+    find -exec. An argv may start with a marker: `__forbidden_env__` or `__xargs__`."""
     if depth > 4:
         return
     text = strip_heredocs(text.replace("\\\n", " "))
     for m in SUBSTITUTION.finditer(text):
-        yield from simple_commands(m.group(1) or m.group(2) or "", depth + 1)
+        yield from simple_commands(_inner(m), depth + 1)
     lexer = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
@@ -139,17 +165,27 @@ def simple_commands(text: str, depth: int = 0):
 
 
 def _unwrap(argv: list[str], depth: int):
-    """Skip VAR=value assignments and wrappers; recurse into shells' -c scripts, env -S strings and find -exec."""
+    """Skip assignments and wrappers; recurse into shells' -c scripts, eval, env -S, watch, flock -c, script -c and
+    find -exec."""
     i = 0
     while i < len(argv):
         word = argv[i]
         if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", word):
-            if word.startswith(("GIT_", "BASH_ENV=", "ENV=", "LD_PRELOAD=", "PROMPT_COMMAND=", "PAGER=",
-                                "EDITOR=", "VISUAL=")):
+            if FORBIDDEN_ENV.match(word):
                 yield ["__forbidden_env__", word]
             i += 1
             continue
         name = os.path.basename(word)
+        rest = argv[i + 1:]
+        if name in ("export", "declare", "typeset", "readonly", "local"):
+            for a in rest:
+                if FORBIDDEN_ENV.match(a):
+                    yield ["__forbidden_env__", a]
+            yield argv[i:]
+            return
+        if name == "eval":
+            yield from simple_commands(" ".join(rest), depth + 1)
+            return
         if name == "env":
             j = i + 1
             while j < len(argv):
@@ -163,22 +199,60 @@ def _unwrap(argv: list[str], depth: int):
                 if a.startswith("--split-string="):
                     yield from simple_commands(a.split("=", 1)[1], depth + 1)
                     return
-                if not a.startswith("-") and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", a):
+                if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", a):
+                    if FORBIDDEN_ENV.match(a):
+                        yield ["__forbidden_env__", a]
+                    j += 1
+                    continue
+                if not a.startswith("-"):
                     break
                 j += 2 if a in WRAPPERS["env"] else 1
             i = j
             continue
+        if name == "xargs":
+            j = i + 1
+            while j < len(argv) and argv[j].startswith("-"):
+                j += 2 if argv[j] in WRAPPERS["xargs"] else 1
+            if j < len(argv):
+                yield ["__xargs__", *argv[j:]]
+                yield from _unwrap(argv[j:], depth + 1)
+            return
         if name in WRAPPERS:
             takes = WRAPPERS[name]
             i += 1
-            while i < len(argv) and (argv[i].startswith("-") or (name == "timeout" and re.match(r"^\d", argv[i]))
-                                     or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[i])):
+            while i < len(argv) and argv[i].startswith("-"):
                 i += 2 if argv[i] in takes else 1
+            if name in WRAPPER_POSITIONAL and i < len(argv) and POSITIONAL.match(argv[i]):
+                i += 1
             continue
+        if name == "watch":  # watch joins its arguments and runs them with sh -c
+            j = i + 1
+            while j < len(argv) and argv[j].startswith("-"):
+                j += 2 if argv[j] in ("-n", "--interval", "-d") else 1
+            yield from simple_commands(" ".join(argv[j:]), depth + 1)
+            return
+        if name in ("flock", "script"):
+            for k in range(i + 1, len(argv)):
+                if argv[k] in ("-c", "--command") or (name == "script" and SHELL_C.match(argv[k])):
+                    yield from simple_commands(argv[k + 1] if k + 1 < len(argv) else "", depth + 1)
+                    return
+            if name == "flock":  # flock [options] <lockfile> <command...>
+                j = i + 1
+                while j < len(argv) and argv[j].startswith("-"):
+                    j += 2 if argv[j] in ("-w", "--timeout", "-E", "--conflict-exit-code") else 1
+                if j + 1 < len(argv):
+                    yield from _unwrap(argv[j + 1:], depth + 1)
+                return
         if name in SHELLS:
             for k in range(i + 1, len(argv)):
                 if SHELL_C.match(argv[k]):
-                    yield from simple_commands(argv[k + 1] if k + 1 < len(argv) else "", depth + 1)
+                    j = k + 1
+                    while j < len(argv) and argv[j][:1] in ("-", "+"):  # options after -c; `--` ends them
+                        if argv[j] == "--":
+                            j += 1
+                            break
+                        j += 2 if argv[j] in ("-o", "+o", "-O", "+O") else 1
+                    yield from simple_commands(argv[j] if j < len(argv) else "", depth + 1)
                     return
         if name == "find":
             for j, a in enumerate(argv):
@@ -190,7 +264,7 @@ def _unwrap(argv: list[str], depth: int):
         return
 
 
-# ---------------------------------------------------------------- per-program rules
+# ---------------------------------------------------------------- git, gh, cdk, docker
 
 def _git_problem(argv: list[str]) -> str | None:
     args = argv[1:]
@@ -239,6 +313,8 @@ def _gh_problem(argv: list[str]) -> str | None:
             words.append(a)
         k += 1
     head = words[:2]
+    if head[:1] and not NAME.match(head[0]):
+        return f"gh {head[0]}: a subcommand named through a variable (fail closed)"
     if head[:1] and head[0] in ("auth", "secret", "variable", "ruleset", "ssh-key", "gpg-key", "extension", "alias",
                                 "config", "codespace"):
         return f"gh {head[0]}: credentials, settings or extensions"
@@ -269,12 +345,215 @@ def _gh_problem(argv: list[str]) -> str | None:
     return None
 
 
+CDK_READ = {"synth", "synthesize", "ls", "list", "doctor", "notices", "acknowledge", "ack", "context", "version",
+            "metadata", "docs", "--version", "--help", "-h", "help"}
+CDK_OPTION_VALUES = {"-a", "--app", "-c", "--context", "-o", "--output", "--profile", "-r", "--role-arn", "--plugin",
+                     "-p", "--toolkit-stack-name", "--ca-bundle-path", "--build", "-e", "--proxy"}
+
+
+def _cdk_problem(argv: list[str]) -> str | None:
+    """Any cdk (npx cdk, npx aws-cdk@2, npm exec cdk, node .../cdk) whose command is not a read-only one."""
+    for k, a in enumerate(argv):
+        base = os.path.basename(a).split("@")[0] if not a.startswith("@") else os.path.basename(a)
+        if base not in ("cdk", "aws-cdk") or (k > 0 and argv[k - 1] in CDK_OPTION_VALUES):
+            continue
+        j = k + 1
+        while j < len(argv):
+            b = argv[j]
+            if b == "--":
+                j += 1
+                continue
+            if b in CDK_OPTION_VALUES:
+                j += 2
+                continue
+            if b.startswith("-") and b not in CDK_READ:
+                j += 1
+                continue
+            break
+        command = argv[j] if j < len(argv) else None
+        if command is not None and command not in CDK_READ:
+            return f"cdk {command}: only synth and other read-only cdk commands (GitHub Actions deploys)"
+    return None
+
+
+DOCKER_SENSITIVE_MOUNT = re.compile(r"^(?:/|/root|/home|/home/[^/]+|/etc|/var/run/docker\.sock|~|\$HOME)/?(?::|$)|"
+                                    r"\.aws|\.claude|\.ssh|\.config/gh|\.aiops/?(?::|$)|\.aiops/secrets|docker\.sock")
+
+
+def _docker_problem(args: list[str]) -> str | None:
+    if not args or args[0] not in ("run", "create", "container"):
+        return None
+    for k, a in enumerate(args):
+        nxt = args[k + 1] if k + 1 < len(args) else ""
+        if a in ("--network", "--net") and nxt == "host" or a in ("--network=host", "--net=host"):
+            return "a container on the host's network (it reaches the instance metadata service)"
+        if a == "--privileged" or a.startswith("--cap-add") or a in ("--pid=host", "--ipc=host", "--userns=host") \
+                or (a in ("--pid", "--ipc", "--userns") and nxt == "host"):
+            return "a privileged container or one sharing the host's namespaces"
+        mount = nxt if a in ("-v", "--volume", "--mount") else a.split("=", 1)[1] if a.startswith(("--volume=",
+                                                                                                    "--mount=")) else ""
+        if mount:
+            source = re.sub(r"^(?:type=bind,)?(?:source|src)=", "", mount)
+            if DOCKER_SENSITIVE_MOUNT.search(source.split(",")[0]):
+                return f"a container mounting {source.split(':')[0]} (the host's root, home or credentials)"
+    return None
+
+
+# ---------------------------------------------------------------- aws (Kiro only)
+
+AWS_GLOBAL_WITH_VALUE = {"--region", "--profile", "--output", "--query", "--endpoint-url", "--color", "--ca-bundle",
+                         "--cli-read-timeout", "--cli-connect-timeout", "--cli-binary-format", "--cli-error-format"}
+AWS_GLOBAL_FLAGS = {"--no-cli-pager", "--debug", "--no-paginate", "--no-sign-request", "--no-cli-auto-prompt",
+                    "--version"}
+AWS_DENY_SERVICES = {
+    "iam": "identity changes (IAM)", "organizations": "account changes", "account": "account changes",
+    "sso-admin": "identity changes", "identitystore": "identity changes", "ssm": "running commands on instances (SSM)",
+    "cloudtrail": "audit logging", "config": "audit recording", "budgets": "cost alerts", "kms": "keys",
+    "secretsmanager": "secrets", "ec2-instance-connect": "instance access",
+}
+AWS_SERVICE_READ_OPS = ("get-", "list-", "describe-", "simulate-", "lookup-", "search-")
+AWS_DENY_OPS = {
+    ("sts", "get-session-token"): "minting credentials", ("sts", "get-federation-token"): "minting credentials",
+    ("ecr", "get-login-password"): "printing a registry token", ("ecr", "get-authorization-token"): "printing a token",
+    ("secretsmanager", "get-secret-value"): "printing a secret", ("athena", "update-work-group"): "changing the "
+    "workgroup's limits", ("athena", "create-work-group"): "deploying",
+    ("codeartifact", "get-authorization-token"): "printing a token",
+    ("cloudformation", "create-stack"): "deploying", ("cloudformation", "update-stack"): "deploying",
+    ("cloudformation", "deploy"): "deploying", ("cloudformation", "create-change-set"): "deploying",
+    ("cloudformation", "execute-change-set"): "deploying", ("cloudformation", "create-stack-set"): "deploying",
+    ("cloudformation", "update-stack-set"): "deploying", ("cloudformation", "create-stack-instances"): "deploying",
+    ("cloudformation", "update-stack-instances"): "deploying", ("cloudformation", "rollback-stack"): "deploying",
+    ("cloudformation", "continue-update-rollback"): "deploying", ("cloudformation", "set-stack-policy"): "deploying",
+    ("cloudformation", "update-termination-protection"): "deploying",
+    ("lambda", "create-function"): "deploying", ("lambda", "update-function-code"): "deploying",
+    ("lambda", "update-function-configuration"): "deploying", ("lambda", "publish-version"): "deploying",
+    ("lambda", "put-function-concurrency"): "deploying", ("lambda", "add-permission"): "opening a function up",
+    ("lambda", "create-function-url-config"): "opening a function up",
+    ("stepfunctions", "create-state-machine"): "deploying", ("stepfunctions", "update-state-machine"): "deploying",
+    ("stepfunctions", "create-state-machine-alias"): "deploying",
+    ("stepfunctions", "update-state-machine-alias"): "deploying",
+    ("stepfunctions", "publish-state-machine-version"): "deploying",
+    ("stepfunctions", "stop-execution"): "interrupting a run",
+    ("ecs", "register-task-definition"): "deploying", ("ecs", "update-service"): "deploying",
+    ("ecs", "create-service"): "deploying", ("ecs", "update-cluster"): "deploying",
+    ("ecs", "run-task"): "running tasks outside the study workflow", ("ecs", "stop-task"): "interrupting a run",
+    ("ec2", "run-instances"): "starting instances", ("ec2", "reboot-instances"): "rebooting instances",
+    ("ec2", "stop-instances"): "stopping instances (possibly this host)",
+    ("ec2", "modify-instance-attribute"): "changing instances",
+    ("ec2", "modify-instance-metadata-options"): "changing instances",
+    ("ec2", "associate-iam-instance-profile"): "changing instance roles",
+    ("ec2", "replace-iam-instance-profile-association"): "changing instance roles",
+    ("ec2", "authorize-security-group-ingress"): "opening network access (AGENTS §11 rule 3)",
+    ("ec2", "authorize-security-group-egress"): "opening network access (AGENTS §11 rule 3)",
+    ("ec2", "create-internet-gateway"): "opening network access (AGENTS §11 rule 3)",
+    ("ec2", "attach-internet-gateway"): "opening network access (AGENTS §11 rule 3)",
+    ("ec2", "create-nat-gateway"): "opening network access (AGENTS §11 rule 3)",
+    ("events", "disable-rule"): "silencing alerts", ("events", "put-rule"): "changing alerts",
+    ("events", "put-targets"): "changing alerts", ("sns", "unsubscribe"): "silencing alerts",
+    ("sqs", "purge-queue"): "deleting messages", ("logs", "put-retention-policy"): "shortening log retention",
+    ("s3", "rb"): "deleting a bucket", ("s3", "rm"): "deleting objects (AGENTS §8)",
+    ("s3", "mv"): "moving objects deletes the source (AGENTS §8)", ("s3", "presign"): "sharing objects by URL",
+    ("s3", "website"): "opening a bucket up",
+}
+AWS_DENY_OP_PREFIX = ("delete-", "batch-delete-", "terminate-", "remove-", "deregister-", "disable-", "schedule-",
+                      "put-bucket-policy", "put-bucket-acl", "put-object-acl", "put-public-access-block",
+                      "put-bucket-versioning", "put-bucket-lifecycle", "put-bucket-replication", "put-bucket-website",
+                      "disassociate-iam-instance-profile", "assume-")
+ATHENA_READ = re.compile(r"^\s*(?:select|with|show|describe|desc|explain)\b", re.I)
+AWS_SECRET_OP = re.compile(r"password|token|credential|secret-value|access-key|decrypt")
+AWS_READ_LEVEL_OPS = ("describe-", "get-", "list-", "head-", "filter-")
+
+
+def _aws_words(args: list[str]) -> tuple[str | None, str, str]:
+    """(problem, service, operation) of aws's arguments: only exact global options may come before the service."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        a, base = args[i], args[i].split("=", 1)[0]
+        if base in AWS_GLOBAL_WITH_VALUE:
+            i += 1 if "=" in a else 2
+        elif a in AWS_GLOBAL_FLAGS:
+            i += 1
+        else:
+            return f"aws option {a} before the service (only exact global options)", "", ""
+    rest, words, j = args[i:], [], 0
+    while j < len(rest) and len(words) < 2:
+        a = rest[j]
+        if a.startswith("-"):
+            j += 2 if a.split("=", 1)[0] in AWS_GLOBAL_WITH_VALUE and "=" not in a else 1
+            continue
+        words.append(a)
+        j += 1
+    if not words:
+        return (None if "--version" in args or not rest else "aws with no service (fail closed)"), "", ""
+    service, op = (words + [""])[:2]
+    if not NAME.match(service) or (op and not NAME.match(op)):
+        return f"aws {service} {op}: a service or operation named through a variable or pattern (fail closed)", "", ""
+    return None, service, op
+
+
+def _aws_level_problem(args: list[str], level: str) -> str | None:
+    """What this agent's level forbids: none, or anything but reads."""
+    if level == "full":
+        return None
+    if level != "read":
+        return "aws: this agent has no AWS (ops/aiops/RULES.md, AWS)"
+    problem, service, op = _aws_words(args)
+    if problem or not service or (service, op) == ("s3", "ls") or op.startswith(AWS_READ_LEVEL_OPS):
+        return None  # a parse problem is reported by _aws_problem
+    return f"aws {service} {op}: this agent may only describe, get, list, head and filter (ops/aiops/RULES.md, AWS)"
+
+
+def _option_values(args: list[str], option: str, shortest: int) -> list[str]:
+    """Every value given to `option`, or to an abbreviation of it at least `shortest` characters long."""
+    out = []
+    for k, a in enumerate(args):
+        base = a.split("=", 1)[0]
+        if len(base) >= shortest and option.startswith(base):
+            out.append(a.split("=", 1)[1] if "=" in a else (args[k + 1] if k + 1 < len(args) else ""))
+    return out
+
+
+def _aws_problem(args: list[str]) -> str | None:
+    problem, service, op = _aws_words(args)
+    if problem or not service:
+        return problem
+    if any(a.split("=", 1)[0].startswith("--cli-input") for a in args):
+        return "aws --cli-input-json/yaml: parameters the guard cannot read (pass them as options)"
+    if AWS_SECRET_OP.search(op) or _option_values(args, "--with-decryption", 8):
+        return f"aws {service} {op}: printing credentials, secrets or tokens"
+    if service == "configure" and op not in ("list", ""):
+        return "aws configure: AWS configuration (the agents use the instance role)"
+    if service == "configure" and not op:
+        return "aws configure: AWS configuration (the agents use the instance role)"
+    if service in AWS_DENY_SERVICES and not op.startswith(AWS_SERVICE_READ_OPS):
+        return f"aws {service} {op}: {AWS_DENY_SERVICES[service]}"
+    if (service, op) in AWS_DENY_OPS:
+        return f"aws {service} {op}: {AWS_DENY_OPS[(service, op)]}"
+    if op.startswith(AWS_DENY_OP_PREFIX):
+        return f"aws {service} {op}: an operation that deletes, interrupts, escalates or opens up resources"
+    if service == "s3" and op == "sync" and any(len(a) >= 5 and "--delete".startswith(a) for a in args):
+        return "aws s3 sync --delete: deleting objects (AGENTS §8)"
+    for a in args:
+        if "s3://" in a and not re.search(r"s3://sumo-sim-", a):
+            return f"aws on {a}: only this project's sumo-sim bucket (the account is shared)"
+        if "arn:aws" in a and "sumo-sim" not in a and "sumo_sim" not in a:
+            return f"aws on {a}: only sumo-sim resources (the account is shared)"
+    for bucket in _option_values(args, "--bucket", 5) + _option_values(args, "--copy-source", 7):
+        if not bucket.startswith("sumo-sim-"):
+            return f"aws on bucket {bucket or '(none)'}: only this project's sumo-sim bucket (the account is shared)"
+    if service == "athena" and op == "start-query-execution":
+        queries = _option_values(args, "--query-string", len("--query-"))
+        if len(queries) != 1 or queries[0].startswith(("file://", "fileb://")) or not ATHENA_READ.match(queries[0]):
+            return "an Athena query that is not one inline read (SELECT, WITH, SHOW, DESCRIBE, EXPLAIN)"
+    return None
+
+
+# ---------------------------------------------------------------- everything else
+
 def _program_problem(name: str, argv: list[str]) -> str | None:
     args = argv[1:]
-    if name == "cdk" or (name in ("npx", "npm") and "cdk" in args):
-        after = args[args.index("cdk") + 1:] if "cdk" in args else args
-        if after[:1] and after[0] in ("deploy", "bootstrap", "diff", "destroy"):
-            return "cdk deploy/bootstrap/diff/destroy (CLAUDE.md: synth only)"
+    if name == "docker":
+        return _docker_problem(args)
     if name == "sed":
         for a in args:
             if not a.startswith("-") or a.startswith("-e") or a == "--expression":
@@ -311,7 +590,9 @@ def _script_argument(args: list[str]) -> bool:
     return False
 
 
-def reasons(command: str) -> list[str]:
+def reasons(command: str, claude: bool = False, aws: str = "full") -> list[str]:
+    """Why `command` is blocked; empty when it may run. `claude`: the caller is Claude Code, which runs no AWS.
+    `aws`: the Kiro agent's level (full, read or none)."""
     out = [why for pattern, why in TEXT if pattern.search(command)]
     try:
         commands = list(simple_commands(command))
@@ -320,17 +601,43 @@ def reasons(command: str) -> list[str]:
     for argv in commands:
         name = os.path.basename(argv[0])
         if name == "__forbidden_env__":
-            out.append(f"setting {argv[1].split('=')[0]} (it can change what git or the shell runs)")
+            out.append(f"setting {argv[1].split('=')[0]} (it can change what git, AWS or the shell runs)")
+            continue
+        if name == "__xargs__":
+            if os.path.basename(argv[1]) in ("aws", "git", "gh"):
+                out.append(f"{os.path.basename(argv[1])} with arguments from standard input (xargs; fail closed)")
+            continue
+        if "$" in argv[0] or "`" in argv[0]:
+            out.append(f"a program named through a variable or substitution ({argv[0]}; fail closed)")
             continue
         if name in FORBIDDEN_PROGRAMS:
             out.append(FORBIDDEN_PROGRAMS[name])
-        problem = (_git_problem(argv) if name == "git" else _gh_problem(argv) if name == "gh"
-                   else _program_problem(name, argv))
+        if name != "aws":  # an aws call hidden in another program's arguments (an unknown wrapper)
+            for k in range(1, len(argv) - 1):
+                nxt = argv[k + 1]
+                if os.path.basename(argv[k]) == "aws" and (NAME.match(nxt) or nxt.split("=", 1)[0] in
+                                                           AWS_GLOBAL_WITH_VALUE | AWS_GLOBAL_FLAGS):
+                    hidden = _aws_problem(argv[k + 1:])
+                    if hidden:
+                        out.append(hidden)
+        if name == "aws":
+            problem = "Claude Code runs no AWS (only Kiro agents do)" if claude else \
+                (_aws_level_problem(argv[1:], aws) or _aws_problem(argv[1:]))
+        elif name == "git":
+            problem = _git_problem(argv)
+        elif name == "gh":
+            problem = _gh_problem(argv)
+        else:
+            problem = _program_problem(name, argv)
         if problem:
             out.append(problem)
-        if name not in ("gh",) and any(CREDENTIALS.search(a) for a in argv):
-            out.append("reading credentials")
-        elif name == "gh" and any(CREDENTIALS.search(a) for a in argv if a.startswith(("@", "/", "~", "$"))):
+        if name in ("cdk", "aws-cdk", "npx", "npm", "node", "pnpm", "yarn", "bunx"):
+            cdk = _cdk_problem(argv)
+            if cdk:
+                out.append(cdk)
+        if name != "gh" and any(CREDENTIALS.search(a) for a in argv):
+            out.append("reading or writing credentials or AWS configuration")
+        elif name == "gh" and any(CREDENTIALS.search(a) for a in argv if " " not in a):
             out.append("reading credentials")
     return sorted(set(out))
 
@@ -344,7 +651,12 @@ def command_of(payload) -> str | None:
     return None
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    level = next((a.split("=", 1)[1] for a in argv if a.startswith("--aws=")), "none")  # no level: no AWS
+    if level not in ("full", "read", "none"):
+        print(f"aiops guard blocked this command: unknown --aws level {level!r}", file=sys.stderr)
+        return 2
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
@@ -352,14 +664,14 @@ def main() -> int:
         print("aiops guard blocked this command: the tool call is not JSON", file=sys.stderr)
         return 2
     command = command_of(payload)
+    tool = payload.get("tool_name") if isinstance(payload, dict) else None
     if command is None:
-        tool = payload.get("tool_name") if isinstance(payload, dict) else None
         # The hooks match shell tools only. A shell call whose command cannot be read is blocked (fail closed).
         if tool and re.search(r"bash|shell|pwsh", str(tool), re.I):
             print(f"aiops guard blocked this command: cannot read the command of {tool}", file=sys.stderr)
             return 2
         return 0
-    found = reasons(command)
+    found = reasons(command, claude=(tool == "Bash"), aws=level)  # Claude Code's shell tool is "Bash"; Kiro's are not
     if found:
         print("aiops guard blocked this command: " + "; ".join(found), file=sys.stderr)
         return 2

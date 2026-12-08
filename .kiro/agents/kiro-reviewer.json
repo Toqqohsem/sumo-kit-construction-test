@@ -50,6 +50,13 @@
       {
         "capability": "shell",
         "match": [
+          "aws * describe-*",
+          "aws * get-*",
+          "aws * head-*",
+          "aws * list-*",
+          "aws --version*",
+          "aws s3 ls*",
+          "aws sts get-caller-identity*",
           "bash -n *",
           "bash infra/scripts/ci-local.sh*",
           "bash lambdas/checks.sh*",
@@ -118,7 +125,24 @@
       {
         "capability": "shell",
         "match": [
-          "aws*",
+          "aws iam create*",
+          "aws iam put*",
+          "aws iam attach*",
+          "aws iam update*",
+          "aws iam add*",
+          "aws sts assume-role*",
+          "aws configure*",
+          "aws cloudformation create*",
+          "aws cloudformation update*",
+          "aws cloudformation deploy*",
+          "aws cloudformation execute*",
+          "aws ec2 stop*",
+          "aws s3 rb*",
+          "aws s3 rm*",
+          "aws s3 mv*",
+          "aws * delete-*",
+          "aws * terminate-*",
+          "aws * remove-*",
           "*cdk deploy*",
           "*cdk bootstrap*",
           "*cdk diff*",
@@ -158,6 +182,8 @@
       {
         "capability": "fs_write",
         "match": [
+          "~/.aws/**",
+          "/home/ubuntu/.aws/**",
           "AGENTS.md",
           "CLAUDE.md",
           ".kiro/steering/**",
@@ -192,7 +218,7 @@
       "matcher": "^(execute_bash|execute_pwsh|shell|bash)$",
       "action": {
         "type": "command",
-        "command": "python3 ops/aiops/guard.py"
+        "command": "python3 ops/aiops/guard.py --aws=read"
       }
     }
   ]

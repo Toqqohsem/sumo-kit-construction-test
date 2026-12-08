@@ -69,6 +69,9 @@ snapshot > "$dir/before.snapshot"
 export KIRO_HEADLESS_WORKFLOW_TIMEOUT_SECS=$((AIOPS_JOB_MAX_HOURS * 3600 - 600))
 export KIRO_LOG_NO_COLOR=1
 export AIOPS_BATCH="$(basename "$worktree")"
+if [ -n "${AIOPS_AWS_ROLE:-}" ]; then   # AWS through the instance role, in the project's Region (AGENTS §1)
+  export AWS_REGION="${AIOPS_AWS_REGION:-ap-southeast-5}" AWS_DEFAULT_REGION="${AIOPS_AWS_REGION:-ap-southeast-5}"
+fi
 
 kiro-cli chat --v3 --no-interactive --agent "$agent" --model "$AIOPS_KIRO_MODEL" --effort "$AIOPS_KIRO_EFFORT" \
   < "$dir/brief.md" > "$dir/output.log" 2> "$dir/stderr.log"
