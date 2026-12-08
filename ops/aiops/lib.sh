@@ -44,6 +44,23 @@ aiops_aws_files() {
     ! -path "$HOME/.aws/cli/cache/session.db-*" 2>/dev/null || echo "$HOME/.aws (cannot be read)"
 }
 
+# The PATH for the systemd units: the folders where this shell finds the loop's tools (node from nvm, claude and
+# kiro-cli in ~/.local/bin...), then the usual ones, without repeats. A cycle under the timer then finds the same
+# tools preflight finds by hand. Fails when a folder's name could not sit in a unit file.
+aiops_unit_path() {
+  local t p d out=""
+  for t in node npm npx claude kiro-cli gh git docker python3 jq flock aws; do
+    p="$(command -v "$t" 2>/dev/null || true)"
+    case "$p" in /*) d="$(dirname "$p")";; *) continue;; esac
+    case ":$out:" in *":$d:"*) ;; *) out="${out:+$out:}$d";; esac
+  done
+  for d in "$HOME/.local/bin" /usr/local/bin /usr/bin /bin; do
+    case ":$out:" in *":$d:"*) ;; *) out="${out:+$out:}$d";; esac
+  done
+  [[ "$out" =~ ^[A-Za-z0-9/._:+-]+$ ]] || { echo "a tool's folder has a name a unit file cannot hold: $out" >&2; return 1; }
+  echo "$out"
+}
+
 # Version a >= version b (dotted numbers).
 aiops_version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
 

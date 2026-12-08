@@ -187,6 +187,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
      - `claude auth login`: open the printed URL in any browser and paste the code back. Alternatively, run `claude setup-token` on a machine with a browser and put `CLAUDE_CODE_OAUTH_TOKEN=…` in `~/.aiops/secrets.env` (mode 600). Do not set `ANTHROPIC_API_KEY` unless you mean API billing; it overrides the subscription.
      - `kiro-cli login --use-device-flow`. Kiro lists Fable 5.2 as experimental, for Kiro Enterprise accounts whose admin has approved it, so the account must have it.
    - **Run `bootstrap.sh` once more.** It sets git's name and email to the bot account, runs `gh auth setup-git` for pushes, and creates the labels and the digest issue.
+   - **The timer's PATH** is written into the units by `bootstrap.sh`: the folders where your shell finds node, claude, kiro-cli and the other tools. Run it again after installing or moving one of them (for example a new Node version under nvm). Until then, a cycle stops at preflight with "not on the timer's PATH".
    - **Kiro's own auto-update:** check how to turn it off on the host (`kiro-cli settings --help`), and do so.
 5. **Check, then start:**
    - Run `bash ops/aiops/preflight.sh` until it prints `preflight: ok`.
@@ -207,7 +208,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
 | Run one cycle now | `systemctl --user start aiops-cycle.service` |
 | Watch the cycles | `journalctl --user -u aiops-cycle -f`; each cycle's stream is in `~/.aiops/logs/` |
 | Kiro jobs | `bash ops/aiops/jobs.sh list [--all]`, `bash ops/aiops/jobs.sh report <job>` |
-| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_files.sh`, `python3 ops/aiops/check_config.py` |
+| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_files.sh`, `bash ops/aiops/test_unit_path.sh`, `python3 ops/aiops/check_config.py` |
 | Settings | `ops/aiops/aiops.env` (committed); `~/.aiops/aiops.env` (host overrides, but not of the models) |
 
 - **A failed cycle** (a dirty checkout, a failed preflight) comments on the digest issue through `aiops-failure.service`, so a stopped loop is never silent.

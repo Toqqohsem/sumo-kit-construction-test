@@ -4,5 +4,5 @@ Description=AIOps: report a failed cycle on the digest issue
 [Service]
 Type=oneshot
 Environment=HOME=%h
-Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=@PATH@
 ExecStart=/usr/bin/env bash @REPO@/ops/aiops/notify-failure.sh
