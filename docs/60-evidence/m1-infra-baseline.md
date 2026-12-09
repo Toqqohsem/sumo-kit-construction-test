@@ -1147,9 +1147,9 @@ sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
 exit 0
 ```
 
-## Not yet evidenced: the done-when checks (post-merge)
+## The done-when checks (post-merge)
 
-M1's done-when (CI deploys; a test task writes to S3 with no internet route) needs AWS, so it runs after the merge, by Ahmad, in README §5 steps 8–10. Their output goes into this file through a follow-up PR (OQ-16, default kept).
+M1's done-when (CI deploys; a test task writes to S3 with no internet route) needs AWS, so it runs after the merge, by Ahmad, in README §5 steps 8–10. Their output goes into this file through a follow-up PR (OQ-16, default kept). Steps 8 and 9 ran on 9 Dec 2026: see "Done-when checks: the first deploy and the smoke task" at the end of this file. Step 10 (Fargate Spot) has not run.
 
 ## Post-merge fix: the deploy role's subject and README §5 (9 Dec 2026)
 
@@ -1741,3 +1741,91 @@ sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
     Budgets::Budget x1, CDK::Metadata x1
 exit 0
 ```
+
+## Done-when checks: the first deploy and the smoke task (9 Dec 2026)
+
+README §5 steps 8 and 9. The first successful `deploy-dev`, run 48268291077, ran after two steps: PR #52 merged (the deploy role's subject, above), and Ahmad re-deployed `Bootstrap` from the agent host. Two earlier runs failed at sign-in:
+- 48246808982, the manual run before the fix (its log is above);
+- 48251145803, started by the merge of #52 while AWS still held the old trust, as expected.
+
+Read from GitHub on Ahmad's laptop:
+
+```
+$ gh run list --repo Toqqohsem/sumo-kit-construction-test --workflow deploy-dev.yml --limit 5 --json databaseId,event,createdAt,conclusion --jq '.[] | "\(.databaseId) \(.event) \(.createdAt) \(.conclusion)"'
+48268291077 workflow_dispatch 2026-12-09T09:12:05Z success
+48251145803 push 2026-12-09T07:20:18Z failure
+48246808982 workflow_dispatch 2026-12-09T06:49:30Z failure
+48212285302 push 2026-12-09T02:20:35Z skipped
+48212254784 push 2026-12-09T02:20:23Z skipped
+exit 0
+$ gh run view 48251145803 --repo Toqqohsem/sumo-kit-construction-test --log-failed | grep -m2 'Could not assume role'
+deploy	UNKNOWN STEP	2026-12-09T07:20:28.5784453Z Retry AssumeRole: attempt 1 of 12 failed: Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity. Retrying after 31ms.
+deploy	UNKNOWN STEP	2026-12-09T07:20:28.8038971Z Retry AssumeRole: attempt 2 of 12 failed: Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity. Retrying after 98ms.
+exit 0
+```
+
+**Step 8, the first deploy** (done-when, part 1). Read from GitHub on Ahmad's laptop; no AWS call. The run is green and the six stacks deployed. `Cost` deploys to `ap-southeast-1` (M1 open-question answers); the others to `ap-southeast-5`.
+
+```
+$ gh run view 48268291077 --repo Toqqohsem/sumo-kit-construction-test --json event,headSha,conclusion,createdAt,updatedAt
+{"conclusion":"success","createdAt":"2026-12-09T09:12:05Z","event":"workflow_dispatch","headSha":"a4818eedabbdf492bcce69499426deb6b98967eb","updatedAt":"2026-12-09T09:19:59Z"}
+exit 0
+
+$ gh run view 48268291077 --repo Toqqohsem/sumo-kit-construction-test --log | (strip the job/step/timestamp prefix) | grep -E '✅|Deployment time|Total time|^(Network|Data|Compute|Workflow)\.[A-Za-z]+ = ' | grep -v ExportsOutput
+✅  Network (sumo-sim-dev-network)
+✨  Deployment time: 100.9s
+Network.TaskSecurityGroupId = sg-07103d8ee0bc60aaa
+Network.TaskSubnetIds = subnet-09d2fc2482039cb49,subnet-029922935fa62b1e3
+✅  Data (sumo-sim-dev-data)
+✨  Deployment time: 33.15s
+Data.AthenaWorkGroupName = sumo-sim-dev
+Data.BucketName = sumo-sim-614817374855-ap-southeast-5
+Data.GlueDatabaseName = sumo_sim
+✅  Cost (sumo-sim-dev-cost)
+✨  Deployment time: 9.91s
+✅  Compute (sumo-sim-dev-compute)
+✨  Deployment time: 44.58s
+Compute.ClusterName = sumo-sim-dev-cluster
+Compute.SessionTaskDefinitionArn = arn:aws:ecs:ap-southeast-5:614817374855:task-definition/sumo-sim-dev-session:1
+Compute.SmokeTaskDefinitionArn = arn:aws:ecs:ap-southeast-5:614817374855:task-definition/sumo-sim-dev-smoke:1
+Compute.TaskLogGroupName = /sumo-sim/dev/tasks
+✅  Capacity (sumo-sim-dev-capacity)
+✨  Deployment time: 26.76s
+✅  Workflow (sumo-sim-dev-workflow)
+✨  Deployment time: 163.26s
+Workflow.AlertsTopicArn = arn:aws:sns:ap-southeast-5:614817374855:sumo-sim-dev-alerts
+Workflow.StudyRunnerArn = arn:aws:states:ap-southeast-5:614817374855:stateMachine:sumo-sim-dev-study-runner
+✨  Total time: 453.68s
+exit 0
+```
+
+**Step 9, the smoke task on Fargate** (done-when, part 2). Run by Ahmad on the agent host as `sumo-deploy`, with his own sign-in; pasted output:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ cd ~/sumo-sim-kit && git pull
+AWS_REGION=ap-southeast-5 infra/scripts/smoke-task.sh dev FARGATE
+Already up to date.
+cluster=sumo-sim-dev-cluster capacity=FARGATE region=ap-southeast-5
+task=arn:aws:ecs:ap-southeast-5:614817374855:task/sumo-sim-dev-cluster/c44e3a6f841d4e2fa26dfcd2cc3eafc0
+-------------------------------------------------------------------------------------------------------------------------------------
+|                                                           DescribeTasks                                                           |
++------------------+------------------+-----------+-------------+---------------------------+---------------------------------------+
+| capacityProvider | containerReason  | exitCode  | lastStatus  |         stopCode          |             stoppedReason             |
++------------------+------------------+-----------+-------------+---------------------------+---------------------------------------+
+|  FARGATE         |  None            |  0        |  STOPPED    |  EssentialContainerExited |  Essential container in task exited   |
++------------------+------------------+-----------+-------------+---------------------------+---------------------------------------+
+objects under s3://sumo-sim-614817374855-ap-southeast-5/runs/study_id=smoke-m1/:
+2026-12-09 09:23:30        293 c44e3a6f841d4e2fa26dfcd2cc3eafc0.json
+smoke container exit code: 0
+```
+
+The container exited 0 and one object is under `runs/study_id=smoke-m1/`. In `infra/smoke/smoke.py` the exit code is 0 only when `egress_blocked` is true (a connection to `1.1.1.1:443` failed) and the record was written; otherwise it is 1 or 2. The script prints neither the task log nor the record, so Ahmad read the 293-byte record from the bucket (agent host, `sumo-deploy`; pasted output):
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ aws s3 cp s3://sumo-sim-614817374855-ap-southeast-5/runs/study_id=smoke-m1/c44e3a6f841d4e2fa26dfcd2cc3eafc0.json -
+{"egress_blocked": true, "egress_target": "1.1.1.1:443", "image_id": "sha256:3404b40a61f194a5be94129aa20acda07a5923499bf0d37bd07022db49593a99", "task_arn": "arn:aws:ecs:ap-southeast-5:614817374855:task/sumo-sim-dev-cluster/c44e3a6f841d4e2fa26dfcd2cc3eafc0", "utc": "2026-12-09T09:23:22+00:00"}
+```
+
+`"egress_blocked": true` is in the record the task wrote; the README asks for it in the task log, and the record carries the same field from the same run (`smoke.py` writes the record from the result it logs). Done-when, part 2, is met.
+
+**Step 10, Fargate Spot:** not run. `fargateSpot` is still `false` in `infra/config/dev.json`.
