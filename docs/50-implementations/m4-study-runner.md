@@ -123,7 +123,10 @@ Ahmad ran design §13 on the agent host as `sumo-deploy`, with his own sign-in, 
 1. **`sim` cannot read `aws login` credentials without `botocore[crt]`.**
    - botocore raises `MissingDependencyException` ("Using the login credential provider requires an additional dependency").
    - The CLI pins `boto3==1.44.18`, which pulled in botocore 1.44.21. Ahmad added `botocore[crt]` at that version, which brought `awscrt` 0.38.0.
-   - Proposed: pin `awscrt` (or `botocore[crt]`) in `cli/pyproject.toml`, or say in the README that `aws login` users need it. This PR does neither.
+   - **Fixed after these checks** (the fix PR `fix/m4-cli-botocore-crt`):
+     - `cli/pyproject.toml` pins `botocore[crt]==1.44.21`, so `pip install -e sim -e cli` (design §9) installs awscrt 0.38.0;
+     - `cli/tests/test_credentials.py` fails when `botocore.compat.EC`, the CRT class the login provider checks, is missing;
+     - evidence: "Post-merge fix: `botocore[crt]` for `aws login`".
 2. **An aborted child can leave a complete run record.** The closure-off runs `e76b07157b00` and `81446bd6b0cd` wrote their records and tables, and Step Functions aborted their executions afterwards:
    - in the first run, 18–22 s after the records;
    - in the first redrive, about 15 s after the tables (10:01:09–10, aborted at 10:01:25);
