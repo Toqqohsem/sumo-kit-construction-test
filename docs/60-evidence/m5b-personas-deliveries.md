@@ -1844,3 +1844,106 @@ PASS  the held vehicle loses about as much time on the road as the free one
 ALL PASS
 [exit 0]
 ```
+
+## Post-merge checks on AWS (design §14, "Post-merge" row; 9 Dec 2026)
+
+Ahmad ran these on the agent host (`ip-172-31-12-177`) as the Linux user `sumo-deploy`, with his own `aws login --remote`, after the first successful `deploy-dev` (run 48268291077). Each block is his pasted output. Claude Code ran no AWS. The M4 post-merge studies ran in the same session.
+
+The CLI's commit and environment, read after the checks:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ git -C ~/sumo-sim-kit log -1 --format='%h %s'; python3 --version
+~/.venvs/sim/bin/pip list 2>/dev/null | grep -iE '^(boto3|botocore|awscrt) '
+a4818ee Merge pull request #52 from Toqqohsem/fix/m1-oidc-immutable-subject
+Python 3.12.3
+awscrt            0.38.0
+boto3             1.44.18
+botocore          1.44.21
+```
+
+The shell was set up once for both modules' checks (these blocks use only `PATH` and `AWS_REGION` from it):
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ cd ~/sumo-sim-kit && export PATH="$HOME/.venvs/sim/bin:$PATH" AWS_REGION=ap-southeast-5
+B=sumo-sim-614817374855-ap-southeast-5
+SM=arn:aws:states:ap-southeast-5:614817374855:stateMachine:sumo-sim-dev-study-runner
+X=arn:aws:states:ap-southeast-5:614817374855:execution:sumo-sim-dev-study-runner:golden-m4
+```
+
+**Upload the w2 worlds.** `infra/scripts/upload-golden-inputs.sh dev` ran once, for M4's inputs and M5b's together. Its w2 lines:
+
+```
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w2-dry/manifest.json
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w2-dry/routes.rou.xml.gz
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w2-storm/manifest.json
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w2-storm/routes.rou.xml.gz
+```
+
+**Start `golden-m5b`** with `sim --stage dev study start scenarios/studies/golden-m5b.yaml --scenarios sim/tests/fixtures/scenario`. The start's output was not pasted. The status once it finished, read together with two M4 studies:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ for s in golden-m4-twin golden-m4-overload golden-m5b; do sim --stage dev study status $s; done
+execution golden-m4-twin: SUCCEEDED
+  map run: total 3, succeeded 3, failed 0, aborted 0, running 0, pending 0
+run records: 3
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m4-twin/summary.json (valid 3, late 0)
+execution golden-m4-overload: SUCCEEDED
+  map run: total 3, succeeded 3, failed 0, aborted 0, running 0, pending 0
+run records: 3
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m4-overload/summary.json (valid 0, late 0)
+execution golden-m5b: SUCCEEDED
+  map run: total 4, succeeded 4, failed 0, aborted 0, running 0, pending 0
+run records: 4
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m5b/summary.json (valid 4, late 0)
+```
+
+`golden-m5b` ran 4 runs, all valid: for each of `dry` and `golden-storm-v0`, one delivery run and one no-delivery baseline.
+
+**Query `tripinfo` by `vtype` per condition in Athena (D11).** The condition and the baseline flag come from the `runs` table:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sql="SELECT r.variant.scenario.condition AS condition, r.variant.baseline AS baseline, t.vtype, count(*) AS trips, round(avg(t.time_loss), 1) AS mean_time_loss_s FROM tripinfo t JOIN runs r ON r.variant_id = t.variant_id AND r.study_id = 'golden-m5b' WHERE t.study_id = 'golden-m5b' GROUP BY 1, 2, 3 ORDER BY 1, 2, 3"
+id=$(aws athena start-query-execution --work-group sumo-sim-dev --query-execution-context Database=sumo_sim --query-string "$sql" --query QueryExecutionId --output text)
+while s=$(aws athena get-query-execution --query-execution-id $id --query QueryExecution.Status.State --output text); [ "$s" = QUEUED ] || [ "$s" = RUNNING ]; do sleep 2; done; echo "$id $s"
+aws athena get-query-execution --query-execution-id $id --query 'QueryExecution.[Status.StateChangeReason, Statistics.DataScannedInBytes]' --output text
+aws athena get-query-results --query-execution-id $id --output json | jq -r '.ResultSet.Rows[] | [.Data[].VarCharValue] | @tsv'
+dbb07c77-3ea9-4e36-9974-d6239e9273fa SUCCEEDED
+None    22864
+condition       baseline        vtype   trips   mean_time_loss_s
+dry     false   delivery.golden-mixer-v0        3       26.1
+dry     false   persona.passenger.angry 21      13.7
+dry     false   persona.passenger.anxious       17      13.9
+dry     false   persona.passenger.careful       32      18.5
+dry     false   persona.passenger.dissociative  13      19.7
+dry     false   persona.passenger.risky 20      18.0
+dry     true    persona.passenger.angry 21      13.3
+dry     true    persona.passenger.anxious       17      14.1
+dry     true    persona.passenger.careful       32      20.1
+dry     true    persona.passenger.dissociative  13      19.5
+dry     true    persona.passenger.risky 20      17.6
+golden-storm-v0 false   delivery.golden-mixer-v0        3       35.9
+golden-storm-v0 false   persona.passenger.angry 21      19.5
+golden-storm-v0 false   persona.passenger.anxious       17      22.4
+golden-storm-v0 false   persona.passenger.careful       32      24.6
+golden-storm-v0 false   persona.passenger.dissociative  13      27.0
+golden-storm-v0 false   persona.passenger.risky 20      23.8
+golden-storm-v0 true    persona.passenger.angry 21      19.2
+golden-storm-v0 true    persona.passenger.anxious       17      22.5
+golden-storm-v0 true    persona.passenger.careful       32      24.4
+golden-storm-v0 true    persona.passenger.dissociative  13      26.9
+golden-storm-v0 true    persona.passenger.risky 20      23.2
+```
+
+- **The persona mix on AWS equals the golden test's.** In each of the four runs, every `vtype` count equals the `[m5b golden]` lines of task 11's golden run in the image (above, "Task 11"):
+  - 21 angry, 17 anxious, 32 careful, 13 dissociative and 20 risky passenger cars;
+  - 3 `delivery.golden-mixer-v0` in each delivery run.
+- **The storm costs time in every class.** `golden-storm-v0` halves lane speeds from 22:05 to 22:10. Under it, mean time loss is higher than under `dry` for every `vtype`: by 4.3 to 8.5 s per passenger-car type and run, and by 9.8 s for the mixers.
+- **These are golden fixtures, not results.** Every library this study names is an invented golden fixture (D15), so the numbers describe the test network only.
+- **Bytes scanned:** 22,864 for this query, which filters both tables on a literal `study_id`.
+
+**`check_golden_m4.sh`: not re-run after the merge, because no code has changed since it last passed.** It runs locally in the image, not on AWS. Its last run, "Extra: M4's post-merge check" above, was on the build's final code. No later commit on `main` (at `a4818ee`) changes `sim/`, `scenarios/`, `lambdas/`, `workflows/` or `cli/`. The last commit that does is the build's last fix commit (on Ahmad's laptop):
+
+```
+$ git log -1 --format='%h %s' main -- sim/ scenarios/ lambdas/ workflows/ cli/
+b1772f0 fix(M5b): findings of the re-check: windows as daily occurrences, order-free window record, closure check cost, origin past the gate, closure-file message
+```
