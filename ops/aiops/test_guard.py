@@ -9,6 +9,57 @@ GUARD = Path(__file__).with_name("guard.py")
 NL = "\n"
 
 BLOCK = [
+    # second review of #44 C, 9 Dec: builtins that evaluate a quoted array subscript, an escaped blank before `#`,
+    # and `\\` before a newline (not a line continuation)
+    "let 'a[$(gh pr merge 5)]'",
+    "let 'x=a[`gh pr merge 5`]'",
+    "[[ 'a[$(gh pr merge 5)]' -eq 0 ]]",
+    "[ 'a[$(gh pr merge 5)]' -eq 0 ]",
+    "test -v 'a[$(gh pr merge 5)]'",
+    "declare -i x='a[$(gh pr merge 5)]'",
+    "export 'a[$(gh pr merge 5)]=1'",
+    "unset 'a[$(gh pr merge 5)]'",
+    "read 'a[$(gh pr merge 5)]'",
+    "printf -v 'a[$(gh pr merge 5)]' %s x",
+    "printf '%d' 'a[$(gh pr merge 5)]'",
+    "x='$(gh pr merge 5)]'; printf -v y '\\x5b'; IFS=; let z=a$y$x",
+    "echo a\\ #'" + NL + "<<EOF" + NL + "'; gh pr merge 5" + NL + "EOF" + NL + "# '",
+    "echo a\\\\" + NL + "gh pr merge 5",
+    # review of #44 C, 9 Dec: substitutions bash runs next to quotes it reads differently, all blocked
+    "echo \"$(sh -c 'gh pr merge 5')\"",
+    "echo `sh -c 'gh pr merge 5'`",
+    "x=\"$(eval 'gh pr merge 5')\"",
+    "echo $'a\\'' `gh pr merge 5` \\'",
+    "echo a\\ #`gh pr merge 5`",
+    "echo a\\;#`gh pr merge 5`",
+    "echo a\\" + NL + "#`gh pr merge 5`",
+    "echo ${x:- #`gh pr merge 5`}",
+    "echo `echo a #` `gh pr merge 5`",
+    "echo `echo '` `gh pr merge 5` `echo '`",
+    "echo $(( 1 + 0 ' `gh pr merge 5` ' ))",
+    "(( 1 ' `gh pr merge 5` ' ))",
+    "echo $[ 1 ' `gh pr merge 5` ' ]",
+    "echo $(( 1 #`gh pr merge 5` ))",
+    "echo \"$(echo ${x//(/y})' `gh pr merge 5` '\"",
+    "echo \"$(case a in a) echo \" ' `gh pr merge 5` ' \" ;; esac)\"",
+    "echo \"${x:-\"'\"} `gh pr merge 5` '\" #\"",
+    "cat <<1" + NL + "x ' `gh pr merge 5` '" + NL + "1",
+    "cat <<E." + NL + "x ' `gh pr merge 5` '" + NL + "E.",
+    "echo hi # <<EOF" + NL + "gh pr merge 5" + NL + "EOF",
+    "gi\\" + NL + "t push origin HEAD:main",
+    # fail closed: when the text outside the single quotes is not plain, the whole text is scanned
+    "printf '%s\\n' 'the $(gh pr merge) step is Ahmad'\\''s'",
+    "echo \"it's fine\" 'and `gh pr merge 5` is named here'",
+    # 9 Dec (#44 C): single-quoted text is data, but a quote bash reads as a literal never hides a substitution
+    "echo \"$(echo \"it's $(gh pr merge 5) don't\")\"",
+    "echo hi # it's" + NL + "echo $(gh pr merge 5) # don't",
+    "echo \"it's `gh pr merge 5`\"",
+    "echo \"x'\" $(gh pr merge 5) \"'y\"",
+    "echo $'it\\'s' $(gh pr merge 5)",
+    "bash -c 'echo `gh pr merge 5`'",
+    "eval 'echo $(gh pr merge 5)'",
+    "sh -c 'x=1; git push origin HEAD:main'",
+    "echo 'unbalanced $(gh pr merge 5)",
     # AWS (allowed through the instance role, 8 Dec 2026), except what cannot be undone or leaves the project
     # review of 8 Dec: shells' options after -c, cdk flags, Athena, secrets, buckets, hidden or variable programs
     "bash -c -- 'gh pr merge 5 --admin'",
@@ -186,6 +237,14 @@ BLOCK = [
     "docker run --rm --privileged python:3.12-slim id",
 ]
 ALLOW = [
+    # 9 Dec (#44 C): backticks and $(...) inside single quotes are data
+    "echo 'run `git push` later'",
+    "echo 'and `kiro-cli` is named here'",
+    "gh issue comment 5 --body 'run `git push` later' && echo 'done: `ls`'",
+    "echo a\\\\\\" + NL + "b",
+    "gh issue comment 5 --body 'see #35: run `git push` later'",
+    "gh issue comment 5 --body \"$(cat <<'EOF'" + NL + "run `git push` later" + NL + "EOF" + NL + ")\"",
+    "gh issue comment 5 --body 'jobs.sh push runs `git push` for you'",
     "grep -rn aws ops",
     "rg -n 'aws s3' ops/aiops",
     "timeout 10 dd if=/dev/zero of=/dev/null count=1",

@@ -85,11 +85,56 @@ def _inner(m: re.Match) -> str:
     return next((g for g in m.groups() if g is not None), "")
 
 
+PLAIN_OUTSIDE = re.compile(r"[\"`\\#]|\$[(\[{]|[<>]\(|\(\(|<<")
+QUOTED_DATA_PROGRAMS = {"gh", "echo"}  # never evaluate an argument (let, [[, declare, printf -v... do: a[$(...)])
+CONTINUATION = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")  # a backslash-newline that is not itself an escaped backslash
+
+
+def _substitution_text(text: str) -> str:
+    """The text to scan for `$(...)`, backticks and `<(...)`. A backtick or `$(...)` inside single quotes is data
+    (Ahmad, 9 Dec 2026, ticket #44): `gh issue comment 5 --body 'run `git push` later'`. Read that way only when:
+    - the text outside the single-quoted spans is plain: no double quote, backtick, backslash, `#`, `$(`, `$[`, `${`,
+      `<(`, `>(`, `((` or `<<`, and no `$'`, so nothing can make a `'` mean anything else and no substitution is left
+      outside the spans;
+    - every simple command is `gh` or `echo`, with no assignment: some builtins evaluate a quoted array subscript
+      (`let 'a[$(...)]'`, `[[ 'a[...]' -eq 0 ]]`, `printf -v 'a[...]'`), which runs the substitution.
+    Otherwise, or with an unbalanced quote, the whole text is scanned (fail closed)."""
+    spans, i = [], 0
+    while (j := text.find("'", i)) >= 0:
+        k = text.find("'", j + 1)
+        if k < 0:
+            return text
+        spans.append((j, k))
+        i = k + 1
+    if not spans or any(j > 0 and text[j - 1] == "$" for j, _ in spans):
+        return text
+    starts, ends = [0] + [k + 1 for _, k in spans], [j for j, _ in spans] + [len(text)]
+    if PLAIN_OUTSIDE.search(" ".join(text[a:b] for a, b in zip(starts, ends))):
+        return text
+    lexer = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
+    lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
+    first = True
+    try:
+        for token in lexer:
+            if token and set(token) <= set(";&|\n()"):
+                first = True
+            elif first:
+                if token not in QUOTED_DATA_PROGRAMS:
+                    return text
+                first = False
+    except ValueError:
+        return text
+    out = list(text)
+    for j, k in spans:
+        out[j + 1:k] = [c if c == "\n" else " " for c in text[j + 1:k]]
+    return "".join(out)
+
+
 # ---------------------------------------------------------------- heredocs (quote-aware)
 
 def _unquoted_heredocs(text: str):
     """(start of `<<`, end of its line, delimiter, quoted?) for every `<<` that is outside quotes."""
-    i, quote, n = 0, None, len(text)
+    i, quote, n, word_end = 0, None, len(text), True  # word_end: the last character ends a word
     while i < n:
         c = text[i]
         if quote:
@@ -98,18 +143,25 @@ def _unquoted_heredocs(text: str):
                 continue
             if c == quote:
                 quote = None
-        elif c == "\\":
+        elif c == "\\":  # an escaped character, a blank included, continues the word
             i += 2
+            word_end = False
             continue
         elif c in "'\"":
             quote = c
+        elif c == "#" and word_end:  # a comment: a `<<` in it starts no heredoc
+            eol = text.find("\n", i)
+            i = n if eol < 0 else eol
+            continue
         elif text.startswith("<<", i) and not text.startswith("<<<", i):
             m = re.match(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", text[i:])
             if m:
                 eol = text.find("\n", i)
                 yield i, (n if eol < 0 else eol), m.group(2), bool(m.group(1))
                 i += m.end()
+                word_end = False
                 continue
+        word_end = quote is None and c in " \t\n;&|()"
         i += 1
 
 
@@ -145,8 +197,8 @@ def simple_commands(text: str, depth: int = 0):
     find -exec. An argv may start with a marker: `__forbidden_env__` or `__xargs__`."""
     if depth > 4:
         return
-    text = strip_heredocs(text.replace("\\\n", " "))
-    for m in SUBSTITUTION.finditer(text):
+    text = strip_heredocs(CONTINUATION.sub(r"\1", text))  # bash deletes a backslash-newline, not `\\` + newline
+    for m in SUBSTITUTION.finditer(_substitution_text(text)):
         yield from simple_commands(_inner(m), depth + 1)
     lexer = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"

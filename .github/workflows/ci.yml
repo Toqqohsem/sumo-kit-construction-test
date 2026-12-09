@@ -15,7 +15,7 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -33,7 +33,7 @@ jobs:
 
       - name: Set up Python
         if: hashFiles('sim/pyproject.toml', 'lambdas/**/pyproject.toml', 'cli/pyproject.toml') != ''
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -59,9 +59,10 @@ jobs:
 
       - name: Set up Node
         if: hashFiles('infra/package.json', 'viewer/package.json') != ''
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
+          package-manager-cache: false   # no lockfile at the root; v5+ caches by default
 
       - name: CDK assertion tests and synth
         if: hashFiles('infra/package.json') != ''
