@@ -2,7 +2,8 @@
 /**
  * The M1 CDK app (design §1). Usage:
  *   npx cdk synth -c stage=dev                     every stack but the bootstrap stack (what CI deploys)
- *   npx cdk deploy -c stage=dev -c bootstrap=true sumo-sim-dev-bootstrap   Ahmad, once (README §5)
+ *   npx cdk deploy -c stage=dev -c bootstrap=true --toolkit-stack-name CDKToolkit-sumosim Bootstrap
+ *                                                  Ahmad only (README §5 step 6); the CLI selects by construct id
  *
  * The stage config is infra/config/<stage>.json. A bad config stops synthesis with the field named (R1.4).
  */

@@ -1,8 +1,9 @@
 /**
- * Bootstrap stack (design §10; R6.3–R6.6, D2, OQ-3).
+ * Bootstrap stack (design §10; R6.3–R6.6, D2, OQ-3). The trust's `sub` is GitHub's immutable form, not
+ * R6.3's name-only form (deviation 22, docs/50-implementations/m1-infra-baseline.md).
  *
  * The GitHub OIDC deploy role that deploy-dev.yml assumes. Only in the app with `-c bootstrap=true`,
- * so CI's `cdk deploy --all` never deploys or changes the role it runs as. Ahmad deploys it once.
+ * so CI's `cdk deploy --all` never deploys or changes the role it runs as. Ahmad deploys it (README §5 step 6).
  *
  * OIDC provider (OQ-3): `github.oidcProvider` "create" makes it; "import" uses the one already in the
  * deploying account, by the ARN built from that account. An account holds one provider per URL, so if
@@ -11,11 +12,23 @@
 import { Aws, CfnOutput, Duration, Stack } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
+import { StageConfig } from './config';
 import { resourceName } from './naming';
 import { ProjectStack, ProjectStackProps } from './project-stack';
 
 export const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
 export const STS_AUDIENCE = 'sts.amazonaws.com';
+
+/**
+ * The `sub` a deploy job's token carries. The repository uses GitHub's immutable subject
+ * (`gh api repos/<owner>/<repo>/actions/oidc/customization/sub` shows `use_immutable_subject: true`), so the
+ * owner and the repository each carry their numeric id, and the name-only form never matches. With the ids, a
+ * repository that takes this name after a rename or a deletion cannot assume the role.
+ */
+export function githubSubject(github: StageConfig['github']): string {
+  const { owner, ownerId, repo, repoId, environment } = github;
+  return `repo:${owner}@${ownerId}/${repo}@${repoId}:environment:${environment}`;
+}
 
 export class BootstrapStack extends ProjectStack {
   readonly providerArn: string;
@@ -53,7 +66,7 @@ export class BootstrapStack extends ProjectStack {
           StringEquals: {
             [`${GITHUB_OIDC_HOST}:aud`]: STS_AUDIENCE,
             // A job that names an environment gets this subject, not the branch ref (aws.md › IAM).
-            [`${GITHUB_OIDC_HOST}:sub`]: `repo:${owner}/${repo}:environment:${environment}`,
+            [`${GITHUB_OIDC_HOST}:sub`]: githubSubject(config.github),
           },
         },
         'sts:AssumeRoleWithWebIdentity',
