@@ -90,9 +90,11 @@ else
   # The route to AWS inside a Kiro job (kiro.sh; RULES.md, AWS): code finds no credentials, and only the wrappers in
   # ops/aiops/bin reach the role, with sim from its venv.
   problem="$(aiops_sim_venv_problem)"
+  sim_runs=1
   case "$problem" in
     "") ;;
     stale:*) note "WARNING: $problem; cycle.sh builds a new one, and until then sim runs with the old dependencies";;
+    unusable:*) note "WARNING: $problem; the agents have no sim until it starts again"; sim_runs=0;;
     *) fail "$problem (bash ops/aiops/bootstrap.sh)";;
   esac
   job_env() {  # the environment kiro.sh gives a job whose agents have full AWS
@@ -109,10 +111,12 @@ else
   [ "$found" = "$arn" ] || fail "ops/aiops/bin/aws answers as $found, not $arn"
   # The whole route, end to end, from the main checkout (sim reads infra/config/ from its folder): a study that does
   # not exist has no execution, and the CLI says so after reading the stacks, the executions and the bucket.
-  found="$(cd "$AIOPS_REPO" && job_env sim --stage dev study status preflight-probe 2>&1)" \
-    || fail "ops/aiops/bin/sim does not run the study CLI through the instance role: $found"
-  case "$found" in "study preflight-probe: no execution"*) ;;
-    *) fail "ops/aiops/bin/sim gave an unexpected answer: $found";; esac
+  if [ "$sim_runs" = 1 ]; then
+    found="$(cd "$AIOPS_REPO" && job_env sim --stage dev study status preflight-probe 2>&1)" \
+      || fail "ops/aiops/bin/sim does not run the study CLI through the instance role: $found"
+    case "$found" in *"study preflight-probe: no execution"*) ;;
+      *) fail "ops/aiops/bin/sim gave an unexpected answer: $found";; esac
+  fi
   found="$(cd "$AIOPS_REPO" && job_env AIOPS_AWS_LEVEL=read sim --stage dev study status preflight-probe 2>&1)" && rc=0 || rc=$?
   [ "$rc" -eq 2 ] && [[ "$found" == *"aiops guard blocked this call: sim: only the agents with full AWS"* ]] \
     || fail "ops/aiops/bin/sim did not refuse a job without full AWS (exit $rc): $found"

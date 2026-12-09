@@ -321,6 +321,9 @@ def _unwrap(argv: list[str], depth: int):
                 cleared, split, used = _env_option(a, argv[j + 1] if j + 1 < len(argv) else "")
                 if cleared:
                     yield ["__aws_default__", f"env {cleared}"]
+                if split is not None and re.search(r"[$\\]", split):  # env expands ${VAR} and `\_` itself
+                    yield ["__aws_default__", "env -S with $ or \\ (env expands and splits it itself; fail closed)"]
+                    return
                 if split is not None:  # env splits the string into its own options, settings and command
                     yield from _unwrap(["env", *shlex.split(split), *argv[j + used:]], depth + 1)
                     return

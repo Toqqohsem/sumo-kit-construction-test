@@ -117,9 +117,10 @@ These are the boundaries, from hardest to softest:
      - **How the real program runs:** in a clean environment, with no AWS config or credentials file, profile, endpoint or pager.
      - **`sim`** is the study CLI (`cli/`), run from the venv `~/.aiops/venvs/sim`.
        - `bootstrap.sh` builds it.
-       - `cycle.sh` builds a new one beside it when main's `sim/` or `cli/` dependencies change, and swaps it in only once it works. Until then the old venv keeps serving, and preflight warns.
-       - The guard and the agents' write rules keep agents out of the venv.
-       - The venv's code, and the main checkout's, never runs where `cycle.sh` has loaded Claude Code's sign-in.
+       - `cycle.sh` builds a new one beside it when main's `sim/` or `cli/` dependencies change, and swaps it in only once it works. Until then the old venv keeps serving (a call at the moment of the swap can fail once), and preflight warns.
+       - If a merge breaks main's `cli/`, so that the CLI no longer starts, preflight warns and the loop keeps running, without `sim`, so it can fix main.
+       - The guard and the agents' write rules refuse the venv's paths. That is a guardrail: code can still write there, and the venv runs main's `sim/` and `cli/`, which a tracked change only shows at the next cycle's clean-checkout check.
+       - When `cycle.sh` and preflight check or build the venv, its Python runs with an empty environment, never with Claude Code's sign-in. That is defense in depth, since job code runs as the same Linux user.
      - **Preflight checks all of this on the host** every cycle. That includes `sim --stage dev study status` of a study that does not exist, run end to end through the wrapper.
    - **Kiro agents may run `aws`, and those with full AWS `sim`; Claude Code may run neither.**
    - **Deploys stay in GitHub Actions:** `deploy-dev.yml` deploys only on a push to `main`, through an OIDC role limited to the `dev` environment.
@@ -174,7 +175,7 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
-   `test_guard.py` holds 892 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
+   `test_guard.py` holds 898 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
 7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
 

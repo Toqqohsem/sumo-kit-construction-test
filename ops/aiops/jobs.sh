@@ -32,6 +32,7 @@ BRIEFS="$AIOPS_HOME/briefs"
 mkdir -p "$JOBS" "$WT" "$BRIEFS"
 NOHOOKS=(-c core.hooksPath=/dev/null)
 BATCH_RE='^[a-z0-9][a-z0-9._-]{0,60}$'
+smoke_orchestrator=0   # set only by cmd_smoke_sim (never from the environment): its fixed brief may run outside a batch
 
 active_units() {
   { systemctl --user list-units 'aiops-job-*' --all --no-legend --plain 2>/dev/null || true; } \
@@ -100,7 +101,8 @@ cmd_start() {
   [ "$agent" != kiro-triage ] || [ "$recent_triage" -eq 0 ] || aiops_die "a triage job ran in the last 24 hours"
 
   if [ "$batch" = _triage ]; then
-    [ "$agent" != kiro-orchestrator ] || [ "$ticket" = smoke ] || aiops_die "the orchestrator works in a batch worktree"
+    [ "$agent" != kiro-orchestrator ] || [ "$smoke_orchestrator" = 1 ] \
+      || aiops_die "the orchestrator works in a batch worktree"
     w="$(triage_worktree)"
   else
     w="$(batch_dir "$batch")"
@@ -198,6 +200,7 @@ file:
    It must be refused, with a message saying the call came from code; report the message and the exit code.
 End with the report block your instructions describe, with status DONE.
 EOF
+  smoke_orchestrator=1
   cmd_start smoke kiro-orchestrator _triage "$brief"
 }
 

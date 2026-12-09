@@ -92,6 +92,10 @@ expect_fail "triage twice in 24 h"       "in the last 24 hours" bash -c "
 for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
 expect_fail "the orchestrator outside a batch" "works in a batch worktree" \
             $J start 43 kiro-orchestrator _triage "$B/41-r1.md"
+expect_fail "a smoke-named orchestrator brief outside a batch" "works in a batch worktree" \
+            $J start smoke kiro-orchestrator _triage "$B/41-r1.md"
+expect_fail "smoke_orchestrator from the environment" "works in a batch worktree" \
+            env smoke_orchestrator=1 $J start smoke kiro-orchestrator _triage "$B/41-r1.md"
 expect_ok   "smoke-sim"                  $J smoke-sim
 s="$(ls -d "$HOME"/.aiops/jobs/smoke-orchestrator-*/ 2>/dev/null | head -n1)"
 [ -n "$s" ] && [ "$(cat "$s/worktree")" = "$HOME/.aiops/worktrees/_triage" ] && [ ! -f "$HOME/.aiops/worktrees/_triage.inflight" ] \
@@ -144,7 +148,7 @@ mkdir -p "$T/stub" "$T/repo/sim" "$T/repo/cli"
 cat > "$T/stub/python" <<EOF
 #!/usr/bin/env bash
 env > "\$(dirname "\$0")/../last-env"
-case "\$*" in *"pip install"*) [ ! -e "$T/pip-fails" ];; *) exit 0;; esac
+case "\$*" in *"pip install"*) [ ! -e "$T/pip-fails" ];; *simcli*) [ ! -e "$T/cli-broken" ];; *) exit 0;; esac
 EOF
 cat > "$T/bin/python3.12" <<EOF
 #!/usr/bin/env bash
@@ -171,6 +175,11 @@ rm -f "$T/pip-fails"
 expect_ok   "sim venv rebuild"           venv aiops_sim_venv_install
 [ -z "$(venv aiops_sim_venv_problem)" ] && [ ! -e "$V.old" ] && ok "the new venv swapped in" \
   || bad "after the rebuild: $(venv aiops_sim_venv_problem)"
+touch "$T/cli-broken"   # a merge broke main's cli/: sim is unusable, and rebuilding would not help
+case "$(venv aiops_sim_venv_problem)" in unusable:*) ! venv aiops_sim_venv_due >/dev/null \
+  && ok "a CLI that does not start is unusable, and no rebuild is due" || bad "a rebuild is due";;
+  *) bad "unusable: $(venv aiops_sim_venv_problem)";; esac
+rm -f "$T/cli-broken"
 expect_ok   "cleanup"                    $J cleanup b1
 [ ! -d "$W" ] && ok "worktree removed" || bad "worktree still there"
 echo; echo "jobs.sh test: $pass passed, $fail failed"
