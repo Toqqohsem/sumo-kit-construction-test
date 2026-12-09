@@ -41,6 +41,12 @@ export interface StageConfig {
     readonly owner: string;
     readonly repo: string;
     readonly environment: string;
+    /**
+     * GitHub's numeric ids of the owner and the repository. The repository uses GitHub's immutable OIDC
+     * subject, `repo:<owner>@<ownerId>/<repo>@<repoId>:…`, so the deploy role's trust names both ids.
+     */
+    readonly ownerId: number;
+    readonly repoId: number;
     /** "create" makes the GitHub OIDC provider; "import" uses the one already in the account. */
     readonly oidcProvider: OidcProviderMode;
   };
@@ -139,7 +145,7 @@ const FIELDS: Record<string, readonly string[]> = {
   ],
   network: ['s3PrefixListId'],
   tags: ['owner'],
-  github: ['owner', 'repo', 'environment', 'oidcProvider'],
+  github: ['owner', 'ownerId', 'repo', 'repoId', 'environment', 'oidcProvider'],
   tasks: ['architecture', 'session', 'world', 'smoke'],
   quotas: ['fargateSpotVcpu', 'fargateOnDemandVcpu'],
   logs: ['retentionDays'],
@@ -282,6 +288,19 @@ export function validate(raw: Json, stage: string): StageConfig {
   const ghOwner = requireString(gh, 'owner', 'github.owner', /^[A-Za-z0-9][A-Za-z0-9-]*$/, 'must be a GitHub user or organisation name');
   const ghRepo = requireString(gh, 'repo', 'github.repo', /^[A-Za-z0-9._-]+$/, 'must be a repository name');
   const ghEnv = requireString(gh, 'environment', 'github.environment', /^[A-Za-z0-9._-]+$/, 'must be a GitHub environment name');
+  // The ids in GitHub's immutable OIDC subject (deviation 22).
+  const ghId = (key: 'ownerId' | 'repoId'): number => {
+    const v = gh[key];
+    if (!(typeof v === 'number' && Number.isSafeInteger(v) && v > 0))
+      fail(
+        `github.${key}`,
+        `${v === undefined ? 'required' : 'must be a positive integer'} (GitHub's numeric id, as in the OIDC subject; ` +
+          `gh api repos/<owner>/<repo> --jq '.owner.id, .id')`,
+      );
+    return v as number;
+  };
+  const ghOwnerId = ghId('ownerId');
+  const ghRepoId = ghId('repoId');
   const oidcProvider = gh.oidcProvider;
   if (oidcProvider !== 'create' && oidcProvider !== 'import')
     fail('github.oidcProvider', oidcProvider === undefined ? 'required ("create" or "import")' : 'must be "create" or "import"');
@@ -382,7 +401,14 @@ export function validate(raw: Json, stage: string): StageConfig {
     network: { s3PrefixListId: pl as string },
     cdkQualifier,
     tags: { owner },
-    github: { owner: ghOwner, repo: ghRepo, environment: ghEnv, oidcProvider: oidcProvider as OidcProviderMode },
+    github: {
+      owner: ghOwner,
+      ownerId: ghOwnerId,
+      repo: ghRepo,
+      repoId: ghRepoId,
+      environment: ghEnv,
+      oidcProvider: oidcProvider as OidcProviderMode,
+    },
     fargateSpot,
     tasks: { architecture: architecture as Architecture, session, world, smoke: smokeSize },
     quotas: { fargateSpotVcpu: quotas.fargateSpotVcpu as number, fargateOnDemandVcpu: quotas.fargateOnDemandVcpu as number },

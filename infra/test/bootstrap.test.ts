@@ -1,7 +1,7 @@
 import { App } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
-import { StageConfig } from '../lib/config';
-import { BootstrapStack } from '../lib/bootstrap-stack';
+import { loadConfig, StageConfig } from '../lib/config';
+import { BootstrapStack, githubSubject } from '../lib/bootstrap-stack';
 import { projectStackProps } from '../lib/project-stack';
 import { fixtureConfig } from './helpers';
 
@@ -34,7 +34,7 @@ describe('bootstrap stack', () => {
     });
   });
 
-  test('the deploy role trusts exactly aud = sts.amazonaws.com and sub = repo:<owner>/<repo>:environment:dev (R6.3)', () => {
+  test('the deploy role trusts exactly aud = sts.amazonaws.com and GitHub’s immutable sub, repo:<owner>@<id>/<repo>@<id>:environment:dev (R6.3)', () => {
     const { stack, t } = synth();
     const providerId = Object.keys(t.findResources('AWS::IAM::OIDCProvider'))[0];
     const r = deployRole(t);
@@ -47,12 +47,20 @@ describe('bootstrap stack', () => {
         Condition: {
           StringEquals: {
             'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-            'token.actions.githubusercontent.com:sub': 'repo:example-owner/example-repo:environment:dev',
+            'token.actions.githubusercontent.com:sub': 'repo:example-owner@1000001/example-repo@2000002:environment:dev',
           },
         },
       },
     ]);
     expect(stack.stackName).toBe('sumo-sim-test-bootstrap');
+  });
+
+  test('the committed dev config gives the subject GitHub reports for this repository', () => {
+    // `gh api repos/Toqqohsem/sumo-kit-construction-test/actions/oidc/customization/sub` on 9 Dec 2026:
+    // {"use_default":true,"use_immutable_subject":true,"sub_claim_prefix":"repo:Toqqohsem@87747350/sumo-kit-construction-test@1481547847"}
+    expect(githubSubject(loadConfig('dev').github)).toBe(
+      'repo:Toqqohsem@87747350/sumo-kit-construction-test@1481547847:environment:dev',
+    );
   });
 
   test('the deploy role may only assume this qualifier’s CDK roles in this account (R6.4)', () => {

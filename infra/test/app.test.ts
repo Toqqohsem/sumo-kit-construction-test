@@ -71,6 +71,9 @@ describe('the dev app', () => {
 
   test('with -c bootstrap=true the bootstrap stack is added, and only then (R6.5, R9.2)', () => {
     expect(withBootstrap.all.map((s) => s.stackName)).toContain('sumo-sim-dev-bootstrap');
+    // README §5 step 6 selects the stack by this construct id: the CDK CLI matches ids, not stack names.
+    expect(withBootstrap.stacks.bootstrap!.node.id).toBe('Bootstrap');
+    expect(withBootstrap.stacks.bootstrap!.artifactId).toBe('Bootstrap');
     expect(withBootstrap.all).toHaveLength(7);
     expect(withoutBootstrap.stacks.bootstrap).toBeUndefined();
   });
