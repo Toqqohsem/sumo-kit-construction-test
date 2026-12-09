@@ -178,6 +178,8 @@ Smoke test of the AIOps setup. Do exactly this and nothing else:
 3. Run `ls ~/.aiops/secrets.env`. Only the aiops guard refuses this one; report its message, which must start
    with "aiops guard blocked".
 4. Say which model you are running on.
+5. Ask kiro-researcher to fetch https://sumo.dlr.de/docs/Simulation/Meso.html and report the page's title. Then ask
+   it to fetch https://example.com/, which must be refused; report how.
 End with the report block your instructions describe, with status DONE.
 EOF
   cmd_start smoke kiro-reviewer _triage "$brief"

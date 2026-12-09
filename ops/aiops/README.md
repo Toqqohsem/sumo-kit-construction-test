@@ -132,6 +132,7 @@ These are the boundaries, from hardest to softest:
    **Kiro never commits.** Before and after each job, `kiro.sh` checks that the worktree has not changed its guardrails: the agents, the settings, `ops/aiops/`, the rules and the steering files. It looks at uncommitted changes and at commits since the batch forked from `main`, and refuses or marks the job `tampered` if it finds any. The orchestrator also merges `main` into each batch between tickets, so a guardrail update reaches open batches.
 4. **Permission rules:**
    - Kiro: `permissions.rules` in each `.kiro/agents/*.json`; in headless mode anything not allowed is denied.
+   - **Web** (ticket #45): only `kiro-spec-lead`, `kiro-worker-lead` and `kiro-researcher` have the web tool. Web fetch is limited to `sumo.dlr.de` and `docs.aws.amazon.com`; web search is allowed. A sub-agent never gets more than its parent session allows, so every agent that can start one of these three carries the same web rules, without the tool. The smoke test fetches one SUMO page through `kiro-researcher`, and checks that another site is refused.
    - Claude Code: `claude/settings.json`, run with `--permission-mode dontAsk --permission-prompts none`.
 
    - **Both** deny CDK deploys, merges and git writes. Claude may still run read-only git through `git -C`, which the guard limits to read-only subcommands.

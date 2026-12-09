@@ -67,6 +67,29 @@ def main() -> int:
             if not target.is_file():
                 problems.append(f"{name}: prompt file {target} is missing")
 
+    # Web (Ahmad, 9 Dec 2026, #45): only these agents have the web tool, fetch only from documentation sites, and
+    # every agent that can start one carries the same rules, or a headless run refuses the sub-agent's call.
+    web_tool = {"kiro-spec-lead", "kiro-worker-lead", "kiro-researcher"}
+    web_domains = {"sumo.dlr.de", "docs.aws.amazon.com"}
+    loaded = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in agents}
+    for name, a in loaded.items():
+        if ("web" in a.get("tools", [])) != (name in web_tool):
+            problems.append(f"{name}: the web tool is only for {sorted(web_tool)}")
+        for r in a.get("permissions", {}).get("rules", []):
+            if r.get("capability") == "web_fetch" and r.get("effect") == "allow" \
+                    and not (r.get("match") and set(r["match"]) <= web_domains):
+                problems.append(f"{name}: web fetch must be limited to {sorted(web_domains)}: {r.get('match')}")
+    for name, a in loaded.items():
+        subs = {m for r in a.get("permissions", {}).get("rules", []) if r.get("capability") == "subagent"
+                and r.get("effect") == "allow" for m in r.get("match", [])}
+        reaches_web = any("web" in loaded.get(s, {}).get("tools", []) or
+                          any(r.get("capability") == "web_fetch" for r in loaded.get(s, {}).get("permissions", {})
+                              .get("rules", [])) for s in subs)
+        has_rules = {r.get("capability") for r in a.get("permissions", {}).get("rules", [])
+                     if r.get("effect") == "allow"} >= {"web_fetch", "web_search"}
+        if reaches_web and not has_rules:
+            problems.append(f"{name}: starts a web agent but has no web rules; headless Kiro would refuse its calls")
+
     # AWS levels (ops/aiops/RULES.md, AWS): the guard enforces the level each agent's hook passes.
     full = {"kiro-orchestrator", "kiro-build-lead", "kiro-fix-lead", "kiro-worker-lead", "kiro-verifier"}
     for path in agents:
