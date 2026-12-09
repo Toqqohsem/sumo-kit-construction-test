@@ -2,9 +2,11 @@
 # AHMAD ONLY. Agents never run this script: it calls AWS (CLAUDE.md "No AWS from this machine"; AGENTS §1).
 # M3 design §9 (R8.3; D9): upload one network bundle from a local store to the stage bucket, at
 #   inputs/net/<region>/<version>/
-# 1. Refuses unless the bundle's net.net.xml.gz has the SHA-256 given (the one in the Kiro task's evidence), the
-#    manifest names this region and version, every file the manifest lists still has its listed hash, the clipped
-#    extract matches build.json, and the folder holds no other file. A rebuild that differs never reaches the bucket.
+# 1. Refuses unless the bundle folder holds only regular files and folders (no symlink, no special file), the
+#    bundle's net.net.xml.gz has the SHA-256 given (the one in the Kiro task's evidence), the manifest names this
+#    region and version, every file the manifest lists still has its listed hash, the clipped extract matches
+#    build.json, and the folder holds exactly manifest.json, the files it lists and source/region.osm.pbf: none
+#    missing and no other. A rebuild that differs never reaches the bucket.
 # 2. Refuses if the version's manifest.json is already in the bucket. Goes on only when head-object says 404 Not
 #    Found: a 403, a network error or anything else stops it, because a denied check cannot prove the version
 #    is absent. S3 answers 403, not 404, for a missing key when the caller lacks s3:ListBucket, so the role this
@@ -13,7 +15,7 @@
 #    it (exit 3). Re-running after an interruption is safe: a key that already holds the same bytes is skipped, a
 #    key that holds other bytes stops the script. Every put is conditional (--if-none-match '*').
 # Usage: AWS_REGION=<stage region> sim/tools/upload_network.sh <stage> <store> <region> <version> <net-sha256>
-# Needs bash, the AWS CLI v2, and sha256sum and md5sum (or shasum and openssl).
+# Needs bash, the AWS CLI v2, a find with -H and -quit, and sha256sum and md5sum (or shasum and openssl).
 set -euo pipefail
 usage="usage: upload_network.sh <stage> <store> <region> <version> <net-sha256>"
 stage="${1:?$usage}"
@@ -34,6 +36,13 @@ dir="$store/$prefix"
 [ -f "$dir/manifest.json" ] || die "$dir/manifest.json not found"
 
 # --- 1. the bundle is the one Kiro's evidence names, and intact
+# Before anything in the folder is read: only regular files and folders. The checks below would hash through a
+# symlink, and the upload would then leave it out; a FIFO would block a hash for ever. find starts from "$dir", the
+# path the checks below read, with no `cd`, because under an exported CDPATH `cd` prints the folder and $(...) would
+# capture it. -H follows "$dir" itself when it is a symlink and nothing inside it. -quit: no pipe, so no SIGPIPE
+# under pipefail.
+odd="$(find -H "$dir" ! -type f ! -type d -print -quit)"
+[ -z "$odd" ] || die "${odd#"$dir"/} is a symlink or a special file; a bundle holds plain files and folders only"
 [ "$(field region "$dir/manifest.json")" = "$region" ] || die "the manifest names another region"
 [ "$(field version "$dir/manifest.json")" = "$version" ] || die "the manifest names another version"
 net_file="$(field net_file "$dir/manifest.json")"
@@ -55,11 +64,17 @@ source_hash="$(sed -n '/"source_extract"/,/}/s/.*"sha256": *"\([0-9a-f]\{64\}\)"
 expected+=("$source_rel")
 cd "$dir"
 files=$(find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+found=0
 for rel in $files; do
   known=no
   for e in "${expected[@]}"; do [ "$rel" = "$e" ] && known=yes; done
   [ "$known" = yes ] || die "$rel is in the bundle folder but neither the manifest nor build.json lists it"
+  found=$((found + 1))
 done
+# Every word of $files is an expected name, so the same number means none is missing and the upload leaves none out, but
+# only for names with no whitespace or glob character, as the build writes. Header point 1 has this limit and line 57's.
+[ "$found" -eq "${#expected[@]}" ] \
+  || die "the folder holds $found files, but manifest.json, the files it lists and $source_rel make ${#expected[@]}"
 
 bucket="$(aws cloudformation describe-stacks --stack-name "sumo-sim-${stage}-data" \
   --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue" --output text)"
