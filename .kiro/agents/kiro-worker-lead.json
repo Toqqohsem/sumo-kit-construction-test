@@ -126,6 +126,7 @@
           "ruff*",
           "sed -n*",
           "sha256sum*",
+          "sim *",
           "sort *",
           "stat *",
           "tail *",
@@ -202,6 +203,8 @@
         "match": [
           "~/.aws/**",
           "/home/ubuntu/.aws/**",
+          "~/.aiops/venvs/**",
+          "/home/ubuntu/.aiops/venvs/**",
           "AGENTS.md",
           "CLAUDE.md",
           ".kiro/steering/**",

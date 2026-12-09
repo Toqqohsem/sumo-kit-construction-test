@@ -33,6 +33,89 @@ aiops_read_env "$AIOPS_HOME/aiops.env"
 AIOPS_PROTECTED=(AGENTS.md CLAUDE.md .kiro/steering .kiro/agents .kiro/settings .kiro/hooks .github docs/20-specs \
   ops/aiops .claude)
 
+# The sim CLI's venv, at a fixed path: ops/aiops/bin/sim runs the CLI from it (bootstrap.sh builds it; cycle.sh
+# rebuilds it when main's sim/ or cli/ dependencies change).
+AIOPS_SIM_VENV="$AIOPS_HOME/venvs/sim"
+export AIOPS_SIM_VENV
+
+# A fingerprint of what the sim venv is built from: main's sim/ and cli/ pyproject.toml.
+aiops_sim_venv_stamp() {
+  cat "$AIOPS_REPO/sim/pyproject.toml" "$AIOPS_REPO/cli/pyproject.toml" | sha256sum | cut -c1-16
+}
+
+# Runs a command with nothing of this shell's environment but HOME and PATH. The sim venv runs main's sim/ and cli/
+# code, so it never runs with the environment where cycle.sh has loaded Claude Code's sign-in (defense in depth: job
+# code runs as the same Linux user).
+aiops_clean_env() { env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 "$@"; }
+
+# Whether the sim venv must be built: there is none, or main's sim/ or cli/ dependencies changed since it was.
+aiops_sim_venv_due() {
+  [ ! -x "$AIOPS_SIM_VENV/bin/python" ] \
+    || [ "$(cat "$AIOPS_SIM_VENV/aiops-stamp" 2>/dev/null || true)" != "$(aiops_sim_venv_stamp)" ]
+}
+
+# Builds the sim venv: Python 3.12 (AGENTS §3), with sim/ and cli/ of the main checkout installed editable, so the code
+# follows main, which cycle.sh keeps current. cli/ pins botocore[crt] for `aws login` credentials (#56); the venv uses
+# the instance role, which does not need it. It is built beside the old one and swapped in only once it works, so a
+# failed build (PyPI out of reach, say) leaves the old venv in place. A sim call at the moment of the swap can fail once.
+aiops_sim_venv_install() {
+  local py new="$AIOPS_SIM_VENV.new" old="$AIOPS_SIM_VENV.old"
+  py="$(command -v python3.12 || true)"
+  [ -n "$py" ] || { echo "aiops: python3.12 is not installed (bash ops/aiops/bootstrap.sh --install)" >&2; return 1; }
+  mkdir -p "$(dirname "$AIOPS_SIM_VENV")"
+  rm -rf "$new" "$old"
+  aiops_clean_env "$py" -m venv "$new" || return 1
+  aiops_clean_env "$new/bin/python" -m pip install --quiet --disable-pip-version-check \
+    -e "$AIOPS_REPO/sim" -e "$AIOPS_REPO/cli" || { rm -rf "$new"; return 1; }
+  (cd / && aiops_clean_env "$new/bin/python" -I -m simcli --help >/dev/null) || { rm -rf "$new"; return 1; }
+  aiops_sim_venv_stamp > "$new/aiops-stamp"
+  if [ -e "$AIOPS_SIM_VENV" ]; then mv "$AIOPS_SIM_VENV" "$old"; fi
+  mv "$new" "$AIOPS_SIM_VENV"
+  rm -rf "$old"
+}
+
+# Prints what is wrong with the sim venv, or nothing. Two problems leave the loop running (preflight warns):
+# - "unusable:" the CLI does not start, as when a merge broke main's cli/ (the venv imports main's code); sim is
+#   unavailable until main is fixed, and the loop must keep running to fix it;
+# - "stale:" a venv built for other dependencies than main's; it still works, and cycle.sh builds a new one.
+aiops_sim_venv_problem() {
+  local py="$AIOPS_SIM_VENV/bin/python"
+  if [ ! -x "$py" ]; then
+    echo "there is no sim venv at $AIOPS_SIM_VENV"
+  elif ! aiops_clean_env "$py" -I -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
+    echo "the sim venv at $AIOPS_SIM_VENV is not Python 3.12"
+  elif ! (cd / && aiops_clean_env "$py" -I -m simcli --help >/dev/null 2>&1); then
+    echo "unusable: the sim venv at $AIOPS_SIM_VENV cannot start the sim CLI (does main's cli/ import?)"
+  elif aiops_sim_venv_due; then
+    echo "stale: the sim venv at $AIOPS_SIM_VENV was built for other sim/ or cli/ dependencies than main's"
+  fi
+}
+
+# The AWS level of a Kiro job: the highest among its agent and every agent it can start, read from the agent files the
+# job runs (<worktree>/.kiro/agents). Prints full, read or none; fails if an agent's file is missing or unreadable.
+aiops_job_aws_level() {
+  python3 - "$1/.kiro/agents" "$2" <<'EOF'
+import json, re, sys
+from pathlib import Path
+folder, todo, seen = Path(sys.argv[1]), [sys.argv[2]], set()
+rank, best = {"none": 0, "read": 1, "full": 2}, "none"
+while todo:
+    name = todo.pop()
+    if name in seen:
+        continue
+    seen.add(name)
+    agent = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+    for hook in agent.get("hooks", []):
+        m = re.search(r"--aws=(full|read|none)\b", hook.get("action", {}).get("command", ""))
+        if m and rank[m.group(1)] > rank[best]:
+            best = m.group(1)
+    for rule in agent.get("permissions", {}).get("rules", []):
+        if rule.get("capability") == "subagent" and rule.get("effect") == "allow":
+            todo += rule.get("match", [])
+print(best)
+EOF
+}
+
 # What ~/.aws holds besides the AWS CLI's own session database (~/.aws/cli/cache/session.db and its SQLite side
 # files, which CLI v2 writes on first use and which hold no credentials). Anything else is refused: a config or
 # credentials file could hold static keys, run a command or name another identity, and the sso, login and cli caches

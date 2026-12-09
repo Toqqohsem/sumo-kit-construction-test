@@ -43,9 +43,12 @@ READ_ONLY = ["pwd", "ls*", "cat *", "head *", "tail *", "wc *", "grep *", "rg *"
              "tree*", "echo *", "printf *", "date*", "git status*", "git diff*", "git log*", "git show*",
              "git ls-files*", "git rev-parse*", "git branch*", "git blame*", "gh issue view*", "gh issue list*",
              "gh pr view*", "gh pr list*", "gh pr checks*", "gh run view*", "gh run list*"]
-# AWS through the instance role (Ahmad, 8 Dec 2026). Full use for the agents that build and record; reads for the
-# rest; none for triage. DENY_SHELL and guard.py keep the irreversible out; the role's policy is the limit.
-AWS_FULL = ["aws *"]
+# AWS through the instance role (Ahmad, 8 Dec 2026). Full use for the agents that build and record, with the study CLI
+# (`sim --stage dev study ...`); reads for the rest; none for triage. DENY_SHELL and guard.py keep the irreversible
+# out; the role's policy is the limit. In a Kiro job only `aws` and `sim` (ops/aiops/bin, first on the job's PATH)
+# reach the role: code finds no credentials (kiro.sh), so the python, pytest, node and npm entries in TESTS stay
+# runnable for every agent without being a way around its AWS level.
+AWS_FULL = ["aws *", "sim *"]
 AWS_READ = ["aws --version*", "aws sts get-caller-identity*", "aws s3 ls*", "aws * describe-*", "aws * list-*",
             "aws * get-*", "aws * head-*"]
 TESTS = ["cd *", "bash -n *", "docker info*", "id*", "uname*", "nproc*", "bash sim/tools/*", "bash lambdas/checks.sh*", "bash infra/scripts/ci-local.sh*",
@@ -64,7 +67,7 @@ DENY_SHELL = ["aws iam create*", "aws iam put*", "aws iam attach*", "aws iam upd
               "gh pr create*", "gh pr review*", "gh pr edit*", "gh issue edit*", "gh issue close*", "gh auth*",
               "gh secret*", "gh repo*", "gh label delete*", "sudo*", "su *", "systemctl*", "systemd-run*",
               "loginctl*", "crontab*", "kiro-cli*", "claude*", "*169.254.169.254*"]
-DENY_WRITE = ["~/.aws/**", "/home/ubuntu/.aws/**", "AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
+DENY_WRITE = ["~/.aws/**", "/home/ubuntu/.aws/**", "~/.aiops/venvs/**", "/home/ubuntu/.aiops/venvs/**", "AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
               ".github/**", "docs/20-specs/**", "ops/aiops/**", ".claude/**", ".git/**", "**/*.env", "**/*.pem",
               "**/*.key"]
 SECRET_PATHS = [".aiops/secrets.env", ".claude/**", ".config/gh/**", ".kiro/**", ".local/share/kiro-cli/**",

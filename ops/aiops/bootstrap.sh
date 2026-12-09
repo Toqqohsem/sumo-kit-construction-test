@@ -5,7 +5,8 @@
 #   bash ops/aiops/bootstrap.sh --install  also install missing tools (asks for sudo; downloads the official
 #                                           installers of Claude Code and Kiro CLI)
 # It never configures AWS: the agents use the instance role (AIOPS_AWS_ROLE), and it refuses static keys and AWS
-# files (all of ~/.aws but the CLI's own session database). Sign-ins stay with Ahmad
+# files (all of ~/.aws but the CLI's own session database). With AWS on, it builds the sim CLI's venv
+# (~/.aiops/venvs/sim; ops/aiops/bin/sim runs the CLI from it). Sign-ins stay with Ahmad
 # (README, "One-time setup"). When gh is signed in, it also creates the labels and the decisions digest issue.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -58,7 +59,21 @@ if [ -n "${AIOPS_AWS_ROLE:-}" ] && ! aws --version 2>&1 | grep -q '^aws-cli/2'; 
     echo "the AWS CLI v2 is missing (run with --install)"
   fi
 fi
-echo "ok (preflight.sh checks the attached role, its identity, and what its policy allows)"
+if [ -n "${AIOPS_AWS_ROLE:-}" ]; then   # the sim CLI for the agents with full AWS (ops/aiops/bin/sim)
+  if ! python3.12 -c 'import ensurepip, venv' >/dev/null 2>&1; then
+    if [ $install -eq 1 ]; then sudo apt-get update -y && sudo apt-get install -y python3.12 python3.12-venv
+    else echo "python3.12 and its venv module are missing (run with --install)"
+    fi
+  fi
+  if python3.12 -c 'import ensurepip, venv' >/dev/null 2>&1 && [ -n "$(aiops_sim_venv_problem)" ]; then
+    echo "== the sim CLI's venv $AIOPS_SIM_VENV (sim/ and cli/ of $AIOPS_REPO, editable)"
+    aiops_sim_venv_install || aiops_die "cannot build the sim venv $AIOPS_SIM_VENV"
+    problem="$(aiops_sim_venv_problem)"
+    [ -z "$problem" ] || aiops_die "$problem"
+    echo "built; check the route from the main checkout as README, Running it, shows"
+  fi
+fi
+echo "ok (preflight.sh checks the attached role, its identity, what its policy allows, and the agents' route to it)"
 
 echo "== state folder $AIOPS_HOME"
 mkdir -p "$AIOPS_HOME"/{logs,jobs,worktrees,briefs}

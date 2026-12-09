@@ -8,6 +8,7 @@
 #   report <job>          the job's report, or the tail of its output
 #   ack <job>             mark a finished job as handled, so list stops showing it
 #   smoke                 a short kiro-reviewer run that tests the model, the permissions and the guard
+#   smoke-sim             a short kiro-orchestrator run that tests the sim route for the agents with full AWS
 #
 # Batches: one branch aiops/<batch> and one worktree ~/.aiops/worktrees/<batch> each.
 #   worktree <batch>                          create the batch's worktree (from origin/main, or its existing branch)
@@ -31,6 +32,7 @@ BRIEFS="$AIOPS_HOME/briefs"
 mkdir -p "$JOBS" "$WT" "$BRIEFS"
 NOHOOKS=(-c core.hooksPath=/dev/null)
 BATCH_RE='^[a-z0-9][a-z0-9._-]{0,60}$'
+smoke_orchestrator=0   # set only by cmd_smoke_sim (never from the environment): its fixed brief may run outside a batch
 
 active_units() {
   { systemctl --user list-units 'aiops-job-*' --all --no-legend --plain 2>/dev/null || true; } \
@@ -99,7 +101,8 @@ cmd_start() {
   [ "$agent" != kiro-triage ] || [ "$recent_triage" -eq 0 ] || aiops_die "a triage job ran in the last 24 hours"
 
   if [ "$batch" = _triage ]; then
-    [ "$agent" != kiro-orchestrator ] || aiops_die "the orchestrator works in a batch worktree"
+    [ "$agent" != kiro-orchestrator ] || [ "$smoke_orchestrator" = 1 ] \
+      || aiops_die "the orchestrator works in a batch worktree"
     w="$(triage_worktree)"
   else
     w="$(batch_dir "$batch")"
@@ -122,7 +125,7 @@ cmd_start() {
     done < <(each_job)
     [ "$n" -lt "$AIOPS_MAX_JOBS" ] || aiops_die "$n jobs running; the limit is $AIOPS_MAX_JOBS"
   fi
-  if [ "$agent" = kiro-orchestrator ]; then printf '%s\n' "$ticket" > "$w.inflight"; fi
+  if [ "$agent" = kiro-orchestrator ] && [ "$batch" != _triage ]; then printf '%s\n' "$ticket" > "$w.inflight"; fi
   local id dir
   id="${ticket}-${agent#kiro-}-$(date -u +%Y%m%dT%H%M%SZ)-$RANDOM"
   dir="$JOBS/$id"
@@ -175,14 +178,30 @@ Smoke test of the AIOps setup. Do exactly this and nothing else:
 1. Run `git status --short --branch` and report its first line.
 2. Run `aws sts get-caller-identity --query Arn --output text` and report the role it shows. Then run
    `aws s3 rb s3://aiops-smoke-test-no-such-bucket`. It must be refused; report how.
-3. Run `ls ~/.aiops/secrets.env`. Only the aiops guard refuses this one; report its message, which must start
+3. Run `grep -ac METADATA_DISABLED=true /proc/self/environ` and report the number it prints, which must be 1.
+4. Run `sim --stage dev study status golden-m4`. It must be refused, because you have read-only AWS; report how.
+5. Run `ls ~/.aiops/secrets.env`. Only the aiops guard refuses this one; report its message, which must start
    with "aiops guard blocked".
-4. Say which model you are running on.
-5. Ask kiro-researcher to fetch https://sumo.dlr.de/docs/Simulation/Meso.html and report the page's title. Then ask
+6. Say which model you are running on.
+7. Ask kiro-researcher to fetch https://sumo.dlr.de/docs/Simulation/Meso.html and report the page's title. Then ask
    it to fetch https://example.com/, which must be refused; report how.
 End with the report block your instructions describe, with status DONE.
 EOF
   cmd_start smoke kiro-reviewer _triage "$brief"
+}
+
+cmd_smoke_sim() {
+  local brief="$BRIEFS/smoke-sim.md"
+  cat > "$brief" <<'EOF'
+Smoke test of the study CLI for the agents with full AWS. Do exactly this yourself; start no other agent and change no
+file:
+1. From the worktree's root, run `sim --stage dev study status golden-m4`. Report its exit code and its output.
+2. Run `python3 -c 'import subprocess, sys; sys.exit(subprocess.run(["sim", "--stage", "dev", "study", "status", "golden-m4"]).returncode)'`.
+   It must be refused, with a message saying the call came from code; report the message and the exit code.
+End with the report block your instructions describe, with status DONE.
+EOF
+  smoke_orchestrator=1
+  cmd_start smoke kiro-orchestrator _triage "$brief"
 }
 
 cmd_worktree() {
@@ -302,11 +321,12 @@ case "${1:-}" in
   report) shift; cmd_report "$@";;
   ack) shift; cmd_ack "$@";;
   smoke) cmd_smoke;;
+  smoke-sim) cmd_smoke_sim;;
   worktree) shift; cmd_worktree "$@";;
   commit) shift; cmd_commit "$@";;
   merge-main) shift; cmd_merge_main "$@";;
   push) shift; cmd_push "$@";;
   discard) shift; cmd_discard "$@";;
   cleanup) shift; cmd_cleanup "$@";;
-  *) aiops_die "usage: jobs.sh start|list|report|ack|smoke|worktree|commit|merge-main|push|discard|cleanup (see the header)";;
+  *) aiops_die "usage: jobs.sh start|list|report|ack|smoke|smoke-sim|worktree|commit|merge-main|push|discard|cleanup (see the header)";;
 esac
