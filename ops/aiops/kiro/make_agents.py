@@ -72,6 +72,14 @@ SECRET_PATHS = [".aiops/secrets.env", ".claude/**", ".config/gh/**", ".kiro/**",
 SECRETS = [f"~/{p}" for p in SECRET_PATHS] + [f"/home/ubuntu/{p}" for p in SECRET_PATHS]  # the agent host's user
 
 LEADS = ["kiro-spec-lead", "kiro-build-lead", "kiro-fix-lead", "kiro-worker-lead"]
+# Web access (Ahmad, 9 Dec 2026, ticket #45): fetch from documentation sites only, search allowed. Kiro matches web
+# fetch by domain (`*` is the only wildcard), so a path such as github.com/eclipse-sumo cannot be scoped; GitHub stays
+# out. A sub-agent's allow never grants more than its parent session allows, and a headless run refuses what the
+# parent has no rule for (kiro.dev/docs/permissions, "Sub-agents"). So every agent that can start a web agent carries
+# these rules too, without the `web` tool, which only the agents marked web in TABLE get.
+WEB_DOMAINS = ["sumo.dlr.de", "docs.aws.amazon.com"]
+WEB_RULES = [{"capability": "web_fetch", "match": WEB_DOMAINS, "effect": "allow"},
+             {"capability": "web_search", "effect": "allow"}]
 
 # name: (description, shell allow, write allow (None: no write), the sub-agents it may start, web)
 TABLE = {
@@ -117,6 +125,14 @@ TABLE = {
 }
 
 
+def starts_web_agent(name: str, seen: frozenset = frozenset()) -> bool:
+    """Whether `name` uses the web itself or can start, directly or through its sub-agents, an agent that does."""
+    if name in seen:
+        return False
+    _, _, _, subagents, web = TABLE[name]
+    return web or any(starts_web_agent(s, seen | {name}) for s in subagents)
+
+
 def agent(name: str) -> dict:
     description, shell, write, subagents, web = TABLE[name]
     tools = ["read", "shell"] + (["write"] if write else []) + (["web"] if web else []) + \
@@ -130,8 +146,8 @@ def agent(name: str) -> dict:
     ]
     if write:
         rules.insert(2, {"capability": "fs_write", "match": write, "effect": "allow"})
-    if web:
-        rules += [{"capability": "web_fetch", "effect": "allow"}, {"capability": "web_search", "effect": "allow"}]
+    if starts_web_agent(name):
+        rules += [dict(r) for r in WEB_RULES]
     if subagents:  # only these; headless Kiro denies anything not allowed (a blanket deny would beat this allow)
         rules.append({"capability": "subagent", "match": sorted(subagents), "effect": "allow"})
     else:

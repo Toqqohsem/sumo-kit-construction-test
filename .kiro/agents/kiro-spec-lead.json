@@ -222,6 +222,10 @@
       },
       {
         "capability": "web_fetch",
+        "match": [
+          "sumo.dlr.de",
+          "docs.aws.amazon.com"
+        ],
         "effect": "allow"
       },
       {
