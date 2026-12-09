@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# `aws` inside a Kiro job: kiro.sh puts this folder first on the job's PATH. The job runs with
+# AWS_EC2_METADATA_DISABLED=true, so Python, node, tests and the AWS CLI itself find no instance credentials; this
+# wrapper and ./sim are the only ways back to the instance role (ops/aiops/RULES.md, AWS).
+#
+# Before it starts the real AWS CLI, guard.py checks the arguments at the job's level (AIOPS_AWS_LEVEL, set by kiro.sh:
+# full for a kiro-orchestrator job, read for kiro-reviewer and kiro-triage jobs, none when AWS is off), with the rules
+# the guard hook applies to command lines. A call from code (an interpreter in the caller chain, or a process detached
+# from the job's shell) gets reads at most. The real CLI then runs in a clean environment: the instance role and the
+# Region, and nothing that could name a profile, a config file or an endpoint.
+set -euo pipefail
+# Fixed paths, never taken from the environment or PATH (test_aws_route.sh rewrites these two lines).
+AWS_CLIS=(/usr/local/bin/aws /usr/bin/aws)
+PYTHON=/usr/bin/python3
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+"$PYTHON" -I "$here/../guard.py" --aws="${AIOPS_AWS_LEVEL:-none}" --caller="$PPID" --argv aws "$@" || exit 2
+real=""
+for c in "${AWS_CLIS[@]}"; do if [ -x "$c" ]; then real="$c"; break; fi; done
+[ -n "$real" ] || { echo "aiops aws: no AWS CLI at ${AWS_CLIS[*]} (bash ops/aiops/bootstrap.sh --install)" >&2; exit 1; }
+home="$(getent passwd "$(id -u)" | cut -d: -f6)" || true   # not $HOME: a command may set that
+[ -n "$home" ] || { echo "aiops aws: cannot find this user's home folder" >&2; exit 1; }
+keep=("HOME=$home" "PATH=/usr/local/bin:/usr/bin:/bin" "LANG=C.UTF-8")
+for v in AWS_REGION AWS_DEFAULT_REGION AWS_PAGER TERM; do if [[ -v $v ]]; then keep+=("$v=${!v}"); fi; done
+exec env -i "${keep[@]}" "$real" "$@"

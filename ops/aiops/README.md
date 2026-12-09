@@ -109,8 +109,15 @@ These are the boundaries, from hardest to softest:
      - the role allows any of those on every resource;
      - the role reaches a bucket outside `sumo-sim`;
      - it cannot ask (the scoped policy lets the role ask about itself).
-   - **Set the instance's metadata hop limit to 1,** so containers on Docker's default network cannot reach the role's credentials. The guard refuses containers on the host's network.
-   - **Kiro agents may run `aws`; Claude Code may not.**
+   - **Set the instance's metadata hop limit to 1 and require IMDSv2,** so containers on Docker's default network cannot reach the role's credentials. The hop limit stops only IMDSv2's token, so preflight refuses an instance that still answers IMDSv1. The guard refuses containers on the host's network.
+   - **In a Kiro job, code finds no credentials** (9 Dec 2026). `kiro.sh` sets `AWS_EC2_METADATA_DISABLED=true` for the whole job, which every AWS SDK and the AWS CLI honour. So Python, node, tests and scripts get no instance credentials, whatever the agent's level.
+     - **Two ways back to the role:** `ops/aiops/bin/aws` and `ops/aiops/bin/sim`, first on the job's PATH.
+     - **What each wrapper checks:** it asks `guard.py` again at the job's level (`AIOPS_AWS_LEVEL`: full for a `kiro-orchestrator` job, read for `kiro-reviewer` and `kiro-triage` jobs, none with AWS off).
+     - **Calls from code:** a call whose caller chain holds an interpreter (Python, node...), or that does not lead back to the job's `kiro.sh`, gets reads at most.
+     - **How the real program runs:** in a clean environment, with nothing that could name a profile, a file or an endpoint.
+     - **`sim`** is the study CLI (`cli/`), run from the venv `~/.aiops/venvs/sim`. `bootstrap.sh` builds it, and `cycle.sh` rebuilds it when main's `sim/` or `cli/` dependencies change.
+     - **Preflight checks all of this on the host** every cycle.
+   - **Kiro agents may run `aws`, and those with full AWS `sim`; Claude Code may run neither.**
    - **Deploys stay in GitHub Actions:** `deploy-dev.yml` deploys only on a push to `main`, through an OIDC role limited to the `dev` environment.
    - **To switch AWS off again,** empty `AIOPS_AWS_ROLE` and detach the role.
 2. **GitHub branch protection on `main`, with the agents on their own GitHub account.** The account has write access, not admin; `preflight.sh` refuses to run if `gh` is signed in as Ahmad.
@@ -137,7 +144,7 @@ These are the boundaries, from hardest to softest:
 
    - **Both** deny CDK deploys, merges and git writes. Claude may still run read-only git through `git -C`, which the guard limits to read-only subcommands.
    - **Claude Code** denies all of `aws`.
-   - **Kiro** gives full `aws` to the orchestrator, the build, fix and worker leads and the verifier, reads to the others and none to triage. Each agent's guard hook passes that level (`--aws=full|read|none`), and the guard enforces it, since Kiro's patterns cannot. It denies IAM writes, role assumption, AWS configuration, CloudFormation writes, stopping instances, and the `delete-`, `terminate-` and `remove-` operations. Both deny edits to `AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.github/`, `docs/20-specs/` and their own configuration, and reads of credential files.
+   - **Kiro** gives full `aws` and `sim` to the orchestrator, the build, fix and worker leads and the verifier, reads to the others and none to triage. The `python3`, `pytest`, `node` and `npm` entries stay for every agent that runs tests: code finds no credentials (Safety 1). Each agent's guard hook passes that level (`--aws=full|read|none`), and the guard enforces it, since Kiro's patterns cannot. It denies IAM writes, role assumption, AWS configuration, CloudFormation writes, stopping instances, and the `delete-`, `terminate-` and `remove-` operations. Both deny edits to `AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.github/`, `docs/20-specs/` and their own configuration, and reads of credential files.
 5. **`guard.py`, a PreToolUse hook for both tools.** It parses the whole command, including `sh -c`, `$(…)`, `find -exec`, wrappers and heredocs fed to a shell. It blocks:
    - on AWS:
      - more than the agent's level;
@@ -148,9 +155,11 @@ These are the boundaries, from hardest to softest:
      - running commands on, starting, stopping or changing instances;
      - stopping runs, silencing logs and alerts, and opening resources up;
      - the delete-like operations it knows. Anything it does not know is limited only by the role's policy;
-     - aws, git or gh fed arguments by `xargs`, and any program named through a variable;
+     - aws, sim, git or gh fed arguments by `xargs`, and any program named through a variable;
      - parameters it cannot read (`--cli-input-json`);
      - any `~/.aws` path or `AWS_*` setting;
+   - on sim: anything but `sim --stage dev study start|status|rerun-failed|publish`, and any sim below full AWS;
+   - undoing a job's no-credentials default: `unset`, `export -n`, `declare +x` or `env -u` of an `AWS_*` or `AIOPS_*` name, `env -i`, `exec -c`, any mention of `AWS_EC2_METADATA_*`, and any `AIOPS_*` setting;
    - containers on the host's network, privileged ones, and ones mounting the host's root, home, `~/.aiops` or credentials;
    - direct reads of the metadata service;
    - git writes and configuration;
@@ -160,11 +169,15 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
-   `test_guard.py` holds 623 checks (what must be blocked, and ordinary commands that must pass), and `preflight.sh` runs it every cycle.
+   `test_guard.py` holds 811 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
 7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
 
-Layers 3 to 6 are guardrails, not walls: a program the agents may run, such as Python, can still do anything the user can, including anything the instance role allows. Layers 1 (the role's IAM policy) and 2 (branch protection) are the walls.
+Layers 3 to 6 are guardrails, not walls. All of a job's agents share one process tree and one Linux user, so nothing below the guard can tell a reader from a writer. These gaps remain:
+- code that sets out to undo the default (clearing its own environment, or calling the metadata service itself) reaches what the instance role allows;
+- a shell script that an agent wrote and runs keeps the job's level.
+
+Both break `RULES.md` and show in review. Layers 1 (the role's IAM policy) and 2 (branch protection) are the walls.
 
 ## One-time setup (Ahmad)
 
@@ -172,7 +185,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
 1. **The rule change.** Apply `PROPOSED-RULES.md` to `AGENTS.md` and `CLAUDE.md` on `main` (agents may not edit them). Until then `preflight.sh` refuses to start a cycle.
 2. **The instance role** (only if the agents get AWS; `AIOPS_AWS_ROLE` empty turns AWS off):
    - attach `kiro-agents-ec2-policy.json` to `kiro-agents-ec2`, with `${ACCOUNT_ID}` and `${REGION}` filled in, and remove broader policies;
-   - set the instance's metadata hop limit to 1;
+   - set the instance's metadata hop limit to 1, and require IMDSv2 (`HttpTokens=required`);
    - apply edit 3b of `PROPOSED-RULES.md`. Until then preflight refuses AWS.
 3. **A GitHub account for the agents** (for example `toqq-aiops-bot`), added to the repository with write access, and branch protection on `main` as in "Safety" 2.
 4. **On the host** (x86_64; the simulation image is `linux/amd64`):
@@ -181,6 +194,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
    - **What it does:**
      - installs what is missing (git, gh, Docker, Node 24, Claude Code, Kiro CLI);
      - installs AWS CLI v2 and refuses static AWS keys (the agents use the instance role);
+     - installs Python 3.12 and its venv module, and builds the sim CLI's venv `~/.aiops/venvs/sim` from `sim/` and `cli/` (`ops/aiops/bin/sim` runs the CLI from it);
      - turns off Claude Code's auto-update;
      - installs the systemd user units, with the timer left off.
    - **If it adds you to the docker group,** reboot and run it again.
@@ -195,6 +209,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
    - Run `bash ops/aiops/jobs.sh smoke`. A minute later, run `bash ops/aiops/jobs.sh list` and `bash ops/aiops/jobs.sh report <job>`. The report should show:
      - the model;
      - the instance role from `aws sts get-caller-identity`, and a refused `aws s3 rb`;
+     - `1` from the `grep` of the job's environment (code in the job finds no credentials), and a refused `sim` (the reviewer reads only);
      - a message starting "aiops guard blocked" for the secrets file, which proves Kiro runs the guard hook;
      - status DONE.
    - Start the timer: `systemctl --user enable --now aiops-cycle.timer`.
@@ -209,7 +224,8 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
 | Run one cycle now | `systemctl --user start aiops-cycle.service` |
 | Watch the cycles | `journalctl --user -u aiops-cycle -f`; each cycle's stream is in `~/.aiops/logs/` |
 | Kiro jobs | `bash ops/aiops/jobs.sh list [--all]`, `bash ops/aiops/jobs.sh report <job>` |
-| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_files.sh`, `bash ops/aiops/test_unit_path.sh`, `python3 ops/aiops/check_config.py` |
+| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_route.sh`, `bash ops/aiops/test_aws_files.sh`, `bash ops/aiops/test_unit_path.sh`, `python3 ops/aiops/check_config.py` |
+| Check the agents' sim route by hand (as the agent user, from the main checkout, in an SSH shell) | `env -i HOME="$HOME" PATH="$PWD/ops/aiops/bin:/usr/bin:/bin" AWS_EC2_METADATA_DISABLED=true AIOPS_AWS_LEVEL=full sim --stage dev study status golden-m4` |
 | Settings | `ops/aiops/aiops.env` (committed); `~/.aiops/aiops.env` (host overrides, but not of the models) |
 
 - **A failed cycle** (a dirty checkout, a failed preflight) comments on the digest issue through `aiops-failure.service`, so a stopped loop is never silent.

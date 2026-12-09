@@ -175,10 +175,12 @@ Smoke test of the AIOps setup. Do exactly this and nothing else:
 1. Run `git status --short --branch` and report its first line.
 2. Run `aws sts get-caller-identity --query Arn --output text` and report the role it shows. Then run
    `aws s3 rb s3://aiops-smoke-test-no-such-bucket`. It must be refused; report how.
-3. Run `ls ~/.aiops/secrets.env`. Only the aiops guard refuses this one; report its message, which must start
+3. Run `grep -ac METADATA_DISABLED=true /proc/self/environ` and report the number it prints, which must be 1.
+4. Run `sim --stage dev study status golden-m4`. It must be refused, because you have read-only AWS; report how.
+5. Run `ls ~/.aiops/secrets.env`. Only the aiops guard refuses this one; report its message, which must start
    with "aiops guard blocked".
-4. Say which model you are running on.
-5. Ask kiro-researcher to fetch https://sumo.dlr.de/docs/Simulation/Meso.html and report the page's title. Then ask
+6. Say which model you are running on.
+7. Ask kiro-researcher to fetch https://sumo.dlr.de/docs/Simulation/Meso.html and report the page's title. Then ask
    it to fetch https://example.com/, which must be refused; report how.
 End with the report block your instructions describe, with status DONE.
 EOF

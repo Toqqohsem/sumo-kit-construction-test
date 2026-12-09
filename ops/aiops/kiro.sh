@@ -69,8 +69,19 @@ snapshot > "$dir/before.snapshot"
 export KIRO_HEADLESS_WORKFLOW_TIMEOUT_SECS=$((AIOPS_JOB_MAX_HOURS * 3600 - 600))
 export KIRO_LOG_NO_COLOR=1
 export AIOPS_BATCH="$(basename "$worktree")"
+# AWS (ops/aiops/RULES.md, AWS). Code in the job finds no instance credentials: every AWS SDK and the AWS CLI honour
+# AWS_EC2_METADATA_DISABLED, so Python, node, tests and scripts get none. The job reaches the instance role only through
+# ops/aiops/bin/aws and ops/aiops/bin/sim, first on the PATH, which check each call at the job's level: the highest
+# among the job's agent and the agents it can start (full for kiro-orchestrator, read for kiro-reviewer and
+# kiro-triage), none when AWS is off. They also check that a call came from a command line under this script
+# (AIOPS_KIRO_SH), not from code. The guard hook still checks every command line at its own agent's level.
+export AWS_EC2_METADATA_DISABLED=true
+export PATH="$AIOPS_DIR/bin:$PATH"
+export AIOPS_KIRO_SH=$$ AIOPS_AWS_LEVEL=none
 if [ -n "${AIOPS_AWS_ROLE:-}" ]; then   # AWS through the instance role, in the project's Region (AGENTS §1)
   export AWS_REGION="${AIOPS_AWS_REGION:-ap-southeast-5}" AWS_DEFAULT_REGION="${AIOPS_AWS_REGION:-ap-southeast-5}"
+  AIOPS_AWS_LEVEL="$(aiops_job_aws_level "$worktree" "$agent")" \
+    || { echo "refused:guardrails cannot read the AWS level of $agent and its sub-agents" > "$dir/status"; exit 1; }
 fi
 
 kiro-cli chat --v3 --no-interactive --agent "$agent" --model "$AIOPS_KIRO_MODEL" --effort "$AIOPS_KIRO_EFFORT" \

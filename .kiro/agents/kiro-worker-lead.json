@@ -126,6 +126,7 @@
           "ruff*",
           "sed -n*",
           "sha256sum*",
+          "sim *",
           "sort *",
           "stat *",
           "tail *",

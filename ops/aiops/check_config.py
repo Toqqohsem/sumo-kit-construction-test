@@ -104,6 +104,8 @@ def main() -> int:
                  for m in r.get("match", [])}
         if want != "full" and "aws *" in allow:
             problems.append(f"{name}: may run any aws command; it gets AWS {want}")
+        if ("sim *" in allow) != (want == "full"):
+            problems.append(f"{name}: the sim CLI is for the agents with full AWS only, and all of them")
         if want == "none" and any(m.startswith("aws") for m in allow):
             problems.append(f"{name}: allows aws commands; it gets no AWS")
     for name in ("kiro-coder", "kiro-tester", "kiro-verifier", "kiro-doc-writer", "kiro-researcher"):
@@ -143,6 +145,19 @@ def main() -> int:
             problems.append(f"{script.relative_to(REPO)} uses --bare")
     if "KillSignal=SIGINT" not in (HERE / "systemd" / "aiops-cycle.service").read_text(encoding="utf-8"):
         problems.append("aiops-cycle.service: KillSignal=SIGINT is missing")
+
+    # The route to AWS in a Kiro job (RULES.md, AWS): code finds no credentials; only the two wrappers reach the role.
+    kiro_sh = (HERE / "kiro.sh").read_text(encoding="utf-8")
+    for must in ("export AWS_EC2_METADATA_DISABLED=true", 'export PATH="$AIOPS_DIR/bin:$PATH"',
+                 "export AIOPS_KIRO_SH=$$ AIOPS_AWS_LEVEL=none", 'AIOPS_AWS_LEVEL="$(aiops_job_aws_level'):
+        if must not in kiro_sh:
+            problems.append(f"kiro.sh: lacks {must!r}")
+    for name in ("aws", "sim"):
+        wrapper = HERE / "bin" / name
+        text = wrapper.read_text(encoding="utf-8") if wrapper.is_file() else ""
+        if f'--argv {name} "$@" || exit 2' not in text or "exec env -i" not in text:
+            problems.append(f"ops/aiops/bin/{name}: missing, or it does not check each call with guard.py and run "
+                            "the real program in a clean environment")
 
     for p in problems:
         print(f"config: {p}")
