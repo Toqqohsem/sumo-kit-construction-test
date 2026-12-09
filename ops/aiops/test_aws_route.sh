@@ -29,10 +29,10 @@ home="$(getent passwd "$(id -u)" | cut -d: -f6)"
 s3_write="s3://sumo-sim-1-ap-southeast-5/studies/x/y"
 
 job() {  # job <level> <command...>: a command line in a job at <level>, as kiro.sh sets it up, plus what an agent
-         # might add (its own HOME, AWS and Python settings)
+         # might add (its own HOME, AWS files, pager and Python settings)
   env -i HOME="$T/agent-home" PATH="$T/aiops/bin:/usr/bin:/bin" AWS_EC2_METADATA_DISABLED=true \
     AWS_REGION=ap-southeast-5 AIOPS_KIRO_SH=$$ AIOPS_AWS_LEVEL="$1" AWS_CONFIG_FILE=/tmp/cfg PYTHONPATH=/tmp/py \
-    "${@:2}" 2>&1
+    AWS_PAGER="python3 -c pass" "${@:2}" 2>&1
 }
 
 # 1. aws at full: the real CLI runs with the arguments intact, the instance role and the Region, and nothing else.
@@ -40,7 +40,8 @@ out="$(job full aws s3 ls "a b" s3://sumo-sim-1-ap-southeast-5/)"; rc=$?
 ok "aws at full runs the CLI" '[ $rc -eq 0 ] && has "arg:s3" && has "arg:a b" && has "arg:s3://sumo-sim-1-ap-southeast-5/"'
 ok "aws gets the metadata service back" 'lacks AWS_EC2_METADATA'
 ok "aws keeps the Region" 'has "env:AWS_REGION=ap-southeast-5"'
-ok "aws drops AWS files, Python and loop settings" 'lacks AWS_CONFIG_FILE && lacks PYTHONPATH && lacks env:AIOPS_'
+ok "aws reads no AWS file and starts no pager" 'has "env:AWS_CONFIG_FILE=/dev/null" && has "env:AWS_SHARED_CREDENTIALS_FILE=/dev/null" && has "env:AWS_PAGER=" && lacks /tmp/cfg'
+ok "aws drops Python and loop settings" 'lacks PYTHONPATH && lacks env:AIOPS_'
 ok "aws runs with the user's own home, not the command's" 'has "env:HOME=$home"'
 out="$(job full aws s3 cp f "$s3_write")"; rc=$?
 ok "aws write at full" '[ $rc -eq 0 ] && has "arg:cp"'
@@ -60,8 +61,8 @@ ok "aws s3 rm refused at full" '[ $rc -eq 2 ] && lacks "arg:"'
 # 3. sim at full: the venv's python, isolated, in a clean environment; refused below full and off the dev stage.
 out="$(job full sim --stage dev study status golden-m4)"; rc=$?
 ok "sim at full runs the venv's CLI" '[ $rc -eq 0 ] && [ "$(printf "%s\n" "$out" | grep "^arg:" | tr "\n" " ")" = "arg:-I arg:-m arg:simcli arg:--stage arg:dev arg:study arg:status arg:golden-m4 " ]'
-ok "sim gets the metadata service back, and no Python or AWS settings" 'lacks AWS_EC2_METADATA && lacks PYTHONPATH && lacks AWS_CONFIG_FILE && lacks env:AIOPS_'
-ok "sim runs with the venv owner's home" 'has "env:HOME=$T/home"'
+ok "sim gets the metadata service back, and no Python, AWS or loop settings" 'lacks AWS_EC2_METADATA && lacks PYTHONPATH && has "env:AWS_CONFIG_FILE=/dev/null" && lacks /tmp/cfg && lacks env:AIOPS_'
+ok "sim runs with the user's own home, not the command's" 'has "env:HOME=$home"'
 out="$(job read sim --stage dev study status golden-m4)"; rc=$?
 ok "sim refused at read" '[ $rc -eq 2 ] && lacks "arg:"'
 out="$(job full sim --stage prod study status golden-m4)"; rc=$?
@@ -86,10 +87,18 @@ for _ in $(seq 50); do [ -s "$T/rc" ] && break; sleep 0.1; done
 out="$(cat "$T/rc" 2>/dev/null)"; rc=0
 ok "aws write from a process detached from the job's shell refused" '[ "$out" = 2 ]'
 
-# 5. Through a link the wrappers still find guard.py; missing programs stop them.
+# 5. Through a link the wrappers still find guard.py; a guard that fails, or a missing program, stops them with exit 1
+#    (exit 2 means refused).
 ln -s "$T/aiops/bin/aws" "$T/link/aws"
 out="$(job full "$T/link/aws" s3 ls)"; rc=$?
 ok "aws through a link" '[ $rc -eq 0 ] && has "arg:ls"'
+mkdir -p "$T/broken/bin"
+cp "$T/aiops/bin/aws" "$T/aiops/bin/sim" "$T/broken/bin/"
+printf 'import sys\nsys.exit(3)\n' > "$T/broken/guard.py"
+out="$(job full "$T/broken/bin/aws" s3 ls)"; rc=$?
+ok "aws with a failing guard stops (exit 1, not 2)" '[ $rc -eq 1 ] && lacks "arg:" && echo "$out" | grep -q "guard.py failed (exit 3)"'
+out="$(job full "$T/broken/bin/sim" --stage dev study status golden-m4)"; rc=$?
+ok "sim with a failing guard stops (exit 1, not 2)" '[ $rc -eq 1 ] && lacks "arg:"'
 mv "$T/home/.aiops/venvs/sim" "$T/home/.aiops/venvs/gone"
 out="$(job full sim --stage dev study status golden-m4)"; rc=$?
 ok "sim with no venv stops" '[ $rc -eq 1 ] && echo "$out" | grep -q "no venv at"'

@@ -113,10 +113,14 @@ These are the boundaries, from hardest to softest:
    - **In a Kiro job, code finds no credentials** (9 Dec 2026). `kiro.sh` sets `AWS_EC2_METADATA_DISABLED=true` for the whole job, which every AWS SDK and the AWS CLI honour. So Python, node, tests and scripts get no instance credentials, whatever the agent's level.
      - **Two ways back to the role:** `ops/aiops/bin/aws` and `ops/aiops/bin/sim`, first on the job's PATH.
      - **What each wrapper checks:** it asks `guard.py` again at the job's level (`AIOPS_AWS_LEVEL`: full for a `kiro-orchestrator` job, read for `kiro-reviewer` and `kiro-triage` jobs, none with AWS off).
-     - **Calls from code:** a call whose caller chain holds an interpreter (Python, node...), or that does not lead back to the job's `kiro.sh`, gets reads at most.
-     - **How the real program runs:** in a clean environment, with nothing that could name a profile, a file or an endpoint.
-     - **`sim`** is the study CLI (`cli/`), run from the venv `~/.aiops/venvs/sim`. `bootstrap.sh` builds it, and `cycle.sh` rebuilds it when main's `sim/` or `cli/` dependencies change.
-     - **Preflight checks all of this on the host** every cycle.
+     - **Calls from code:** a call whose caller chain holds an interpreter (Python, node...), or that does not lead back to the job's `kiro.sh`, gets `aws` reads at most and no `sim`. This includes a call left running in the background after its shell has exited.
+     - **How the real program runs:** in a clean environment, with no AWS config or credentials file, profile, endpoint or pager.
+     - **`sim`** is the study CLI (`cli/`), run from the venv `~/.aiops/venvs/sim`.
+       - `bootstrap.sh` builds it.
+       - `cycle.sh` builds a new one beside it when main's `sim/` or `cli/` dependencies change, and swaps it in only once it works. Until then the old venv keeps serving, and preflight warns.
+       - The guard and the agents' write rules keep agents out of the venv.
+       - The venv's code, and the main checkout's, never runs where `cycle.sh` has loaded Claude Code's sign-in.
+     - **Preflight checks all of this on the host** every cycle. That includes `sim --stage dev study status` of a study that does not exist, run end to end through the wrapper.
    - **Kiro agents may run `aws`, and those with full AWS `sim`; Claude Code may run neither.**
    - **Deploys stay in GitHub Actions:** `deploy-dev.yml` deploys only on a push to `main`, through an OIDC role limited to the `dev` environment.
    - **To switch AWS off again,** empty `AIOPS_AWS_ROLE` and detach the role.
@@ -145,7 +149,7 @@ These are the boundaries, from hardest to softest:
    - **Both** deny CDK deploys, merges and git writes. Claude may still run read-only git through `git -C`, which the guard limits to read-only subcommands.
    - **Claude Code** denies all of `aws`.
    - **Kiro** gives full `aws` and `sim` to the orchestrator, the build, fix and worker leads and the verifier, reads to the others and none to triage. The `python3`, `pytest`, `node` and `npm` entries stay for every agent that runs tests: code finds no credentials (Safety 1). Each agent's guard hook passes that level (`--aws=full|read|none`), and the guard enforces it, since Kiro's patterns cannot. It denies IAM writes, role assumption, AWS configuration, CloudFormation writes, stopping instances, and the `delete-`, `terminate-` and `remove-` operations. Both deny edits to `AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.github/`, `docs/20-specs/` and their own configuration, and reads of credential files.
-5. **`guard.py`, a PreToolUse hook for both tools.** It parses the whole command, including `sh -c`, `$(…)`, `find -exec`, wrappers and heredocs fed to a shell. It blocks:
+5. **`guard.py`, a PreToolUse hook for both tools.** It parses the whole command, including shell keywords (`{ …; }`, `then`, `do`, `!`), `sh -c`, `$(…)`, `find -exec`, wrappers and heredocs fed to a shell. It blocks:
    - on AWS:
      - more than the agent's level;
      - anything outside `sumo-sim`;
@@ -159,7 +163,8 @@ These are the boundaries, from hardest to softest:
      - parameters it cannot read (`--cli-input-json`);
      - any `~/.aws` path or `AWS_*` setting;
    - on sim: anything but `sim --stage dev study start|status|rerun-failed|publish`, and any sim below full AWS;
-   - undoing a job's no-credentials default: `unset`, `export -n`, `declare +x` or `env -u` of an `AWS_*` or `AIOPS_*` name, `env -i`, `exec -c`, any mention of `AWS_EC2_METADATA_*`, and any `AIOPS_*` setting;
+   - undoing a job's no-credentials default: `unset`, `export -n`, `declare +x` or `env -u` of an `AWS_*` or `AIOPS_*` name, `declare -n`, `env -i` (also inside `env -S`), `exec -c`, any mention of `AWS_EC2_METADATA_*`, any `AIOPS_*` setting, and any path into the sim venv;
+   - commands nested deeper than it looks (fail closed);
    - containers on the host's network, privileged ones, and ones mounting the host's root, home, `~/.aiops` or credentials;
    - direct reads of the metadata service;
    - git writes and configuration;
@@ -169,15 +174,17 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
-   `test_guard.py` holds 811 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
+   `test_guard.py` holds 892 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
 7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
 
-Layers 3 to 6 are guardrails, not walls. All of a job's agents share one process tree and one Linux user, so nothing below the guard can tell a reader from a writer. These gaps remain:
-- code that sets out to undo the default (clearing its own environment, or calling the metadata service itself) reaches what the instance role allows;
-- a shell script that an agent wrote and runs keeps the job's level.
+Layers 3 to 6 are guardrails, not walls. All of a job's agents share one process tree and one Linux user, so nothing below the guard can tell a reader from a writer. Code that sets out to get past them reaches what the instance role allows. It can:
+- clear its own environment, or call the metadata service itself;
+- replace itself with `aws` or `sim` (exec), which leaves no interpreter in the caller chain;
+- set `AIOPS_AWS_LEVEL` and `AIOPS_KIRO_SH` for the wrappers;
+- run as a shell script an agent wrote, which keeps the job's level.
 
-Both break `RULES.md` and show in review. Layers 1 (the role's IAM policy) and 2 (branch protection) are the walls.
+All of these break `RULES.md`, and the ones in committed files show in review. Only running reviewer and triage jobs as another Linux user, one that cannot reach the metadata service, would make the levels a wall, and that user would need its own Kiro sign-in. Layers 1 (the role's IAM policy) and 2 (branch protection) are the walls.
 
 ## One-time setup (Ahmad)
 
@@ -211,6 +218,10 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
      - the instance role from `aws sts get-caller-identity`, and a refused `aws s3 rb`;
      - `1` from the `grep` of the job's environment (code in the job finds no credentials), and a refused `sim` (the reviewer reads only);
      - a message starting "aiops guard blocked" for the secrets file, which proves Kiro runs the guard hook;
+     - status DONE.
+   - Run `bash ops/aiops/jobs.sh smoke-sim`, then read its report the same way. It runs `kiro-orchestrator` under the real Kiro CLI. The report should show:
+     - `sim --stage dev study status golden-m4` with exit code 0 and the study's executions;
+     - the same call from Python refused with "called from code" and exit code 2;
      - status DONE.
    - Start the timer: `systemctl --user enable --now aiops-cycle.timer`.
 

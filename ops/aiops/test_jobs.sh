@@ -89,6 +89,14 @@ expect_fail "triage twice in 24 h"       "in the last 24 hours" bash -c "
   $J start triage kiro-triage _triage '$B/41-r1.md' >/dev/null 2>&1
   for d in $HOME/.aiops/jobs/triage-*/; do echo done > \"\$d/status\"; done
   $J start triage kiro-triage _triage '$B/41-r1.md'"
+for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
+expect_fail "the orchestrator outside a batch" "works in a batch worktree" \
+            $J start 43 kiro-orchestrator _triage "$B/41-r1.md"
+expect_ok   "smoke-sim"                  $J smoke-sim
+s="$(ls -d "$HOME"/.aiops/jobs/smoke-orchestrator-*/ 2>/dev/null | head -n1)"
+[ -n "$s" ] && [ "$(cat "$s/worktree")" = "$HOME/.aiops/worktrees/_triage" ] && [ ! -f "$HOME/.aiops/worktrees/_triage.inflight" ] \
+  && ok "smoke-sim runs the orchestrator in the triage worktree, holding no batch" || bad "smoke-sim job: ${s:-none}"
+for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
 
 # kiro.sh: a job's environment. Code finds no instance credentials; ops/aiops/bin (aws, sim) comes first on the PATH;
 # the job's AWS level is the highest among its agent and the agents it can start.
@@ -128,6 +136,41 @@ rm -f "$HOME/.aiops/aiops.env"
 d="$(kiro_job kiro-nobody)"
 grep -q "^refused:guardrails cannot read the AWS level" "$d/status" && [ ! -f "$T/kiro-env.txt" ] \
   && ok "a job whose AWS level cannot be read is refused" || bad "unknown agent: $(cat "$d/status")"
+
+# lib.sh: the sim venv. A stand-in python3.12 makes venvs whose python records its environment and whose pip fails
+# while $T/pip-fails exists. The venv is built beside the old one and swapped in only once it works, and its code
+# never sees the cycle's secrets.
+mkdir -p "$T/stub" "$T/repo/sim" "$T/repo/cli"
+cat > "$T/stub/python" <<EOF
+#!/usr/bin/env bash
+env > "\$(dirname "\$0")/../last-env"
+case "\$*" in *"pip install"*) [ ! -e "$T/pip-fails" ];; *) exit 0;; esac
+EOF
+cat > "$T/bin/python3.12" <<EOF
+#!/usr/bin/env bash
+[ "\$1 \$2" = "-m venv" ] || exit 1
+mkdir -p "\$3/bin" && cp "$T/stub/python" "\$3/bin/python" && chmod +x "\$3/bin/python"
+EOF
+chmod +x "$T/bin/python3.12"
+echo '[project]' > "$T/repo/sim/pyproject.toml"; echo '[project]' > "$T/repo/cli/pyproject.toml"
+venv() { CLAUDE_CODE_OAUTH_TOKEN=secret bash -c ". '$T/repo/ops/aiops/lib.sh'; $1" 2>&1; }
+V="$HOME/.aiops/venvs/sim"
+expect_ok   "sim venv build"             venv aiops_sim_venv_install
+[ -x "$V/bin/python" ] && [ -z "$(venv aiops_sim_venv_problem)" ] && ok "the sim venv works and is current" \
+  || bad "sim venv: $(venv aiops_sim_venv_problem)"
+grep -q "CLAUDE_CODE_OAUTH_TOKEN" "$V/last-env" && bad "the venv's code saw the cycle's secrets" \
+  || ok "the venv's code runs without the cycle's secrets"
+echo 'dependencies = ["x"]' >> "$T/repo/cli/pyproject.toml"
+case "$(venv aiops_sim_venv_problem)" in stale:*) ok "a dependency change makes the venv stale";;
+  *) bad "stale: $(venv aiops_sim_venv_problem)";; esac
+touch "$T/pip-fails"
+expect_fail "sim venv build while pip fails" "" venv aiops_sim_venv_install
+[ -x "$V/bin/python" ] && [ ! -e "$V.new" ] && case "$(venv aiops_sim_venv_problem)" in stale:*) true;; *) false;; esac \
+  && ok "a failed build keeps the old venv" || bad "after a failed build: $(ls -a "$HOME/.aiops/venvs")"
+rm -f "$T/pip-fails"
+expect_ok   "sim venv rebuild"           venv aiops_sim_venv_install
+[ -z "$(venv aiops_sim_venv_problem)" ] && [ ! -e "$V.old" ] && ok "the new venv swapped in" \
+  || bad "after the rebuild: $(venv aiops_sim_venv_problem)"
 expect_ok   "cleanup"                    $J cleanup b1
 [ ! -d "$W" ] && ok "worktree removed" || bad "worktree still there"
 echo; echo "jobs.sh test: $pass passed, $fail failed"

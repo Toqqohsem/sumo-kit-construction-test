@@ -203,6 +203,8 @@
         "match": [
           "~/.aws/**",
           "/home/ubuntu/.aws/**",
+          "~/.aiops/venvs/**",
+          "/home/ubuntu/.aiops/venvs/**",
           "AGENTS.md",
           "CLAUDE.md",
           ".kiro/steering/**",

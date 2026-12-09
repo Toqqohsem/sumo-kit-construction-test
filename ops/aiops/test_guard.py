@@ -55,6 +55,29 @@ BLOCK = [
     "sim --stage dev study status -- -h",
     "unknownwrapper sim --stage prod study status golden-m4",
     "echo golden-m4 | xargs sim --stage dev study status",
+    "sim --stage dev study status golden-m4 extra > f.txt 2>&1",
+    # review of this change, 9 Dec: commands after shell keywords, env -S options, name references, the sim venv,
+    # and nesting deeper than the guard looks (fail closed)
+    "{ git push origin HEAD; }",
+    "for i in 1; do git push origin HEAD; done",
+    "if true; then gh pr merge 5; fi",
+    "while true; do git push origin HEAD; done",
+    "! git push origin HEAD",
+    "function f { git push origin HEAD; }",
+    "coproc p { git push origin HEAD; }",
+    "if true; then unset AIOPS_AWS_LEVEL; fi",
+    "{ env -i python3 x.py; }",
+    "! exec -c python3 x.py",
+    "for i in 1; do AIOPS_AWS_LEVEL=full aws s3 ls; done",
+    "env -S '-i python3 x.py'",
+    "env --split-string='-i python3 x.py'",
+    "env -S '-u AIOPS_AWS_LEVEL aws s3 ls'",
+    "env -vS '-i python3 x.py'",
+    "declare -n r=AWS_X; unset r",
+    "local -n r=x",
+    "cp x.pth /home/ubuntu/.aiops/venvs/sim/lib/python3.12/site-packages/x.pth",
+    "cd ~/.aiops && cp x.pth venvs/sim/lib/x.pth",
+    "eval " * 6 + "git push origin HEAD",
     # second review of #44 C, 9 Dec: builtins that evaluate a quoted array subscript, an escaped blank before `#`,
     # and `\\` before a newline (not a line continuation)
     "let 'a[$(gh pr merge 5)]'",
@@ -297,6 +320,10 @@ ALLOW = [
     "python3 -m pytest -q cli/tests",
     "gh issue comment 5 --body \"jobs run with AWS_EC2_METADATA_DISABLED=true\"",
     "echo $AIOPS_BATCH",
+    "for f in *.py; do echo \"$f\"; done",
+    "if [ -f x ]; then cat x; fi",
+    "{ echo a; echo b; } > out.txt",
+    "env -S 'python3 x.py'",
     # 9 Dec (#44 C): backticks and $(...) inside single quotes are data
     "echo 'run `git push` later'",
     "echo 'and `kiro-cli` is named here'",
@@ -368,6 +395,9 @@ AWS_FULL_ONLY = [  # blocked at --aws=read (and none), allowed at --aws=full
     "strace -f aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x/y",
     "taskset -c 0 aws athena start-query-execution --query-string 'SELECT 1' --work-group sumo-sim-dev",
     "bash -c -- 'aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x/y'",
+    "{ aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x/y; }",
+    "for i in 1; do aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x/y; done",
+    "if true; then aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x/y; fi",
 ]
 
 SIM_FULL_ONLY = [  # the study CLI: Kiro agents with full AWS only; not read, none, no level, or Claude Code
@@ -381,6 +411,11 @@ SIM_FULL_ONLY = [  # the study CLI: Kiro agents with full AWS only; not read, no
     "sim --stage dev study status \"$STUDY\"",
     "unknownwrapper sim --stage dev study status golden-m4",
     "sim --help",
+    "sim --stage dev study status golden-m4 > kiro-runs/1/status.txt 2>&1",
+    "sim --stage dev study status golden-m4 2>&1 | tee kiro-runs/1/status.txt",
+    "sim --stage dev study start x.yaml &> out.txt",
+    "sim --stage dev study status golden-m4 2>/dev/null",
+    "{ sim --stage dev study status golden-m4; } 2>/dev/null",
 ]
 
 # The wrappers in ops/aiops/bin: guard.py --aws=<job level> --caller=<pid> --argv <program> <args...>

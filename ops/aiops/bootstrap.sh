@@ -70,6 +70,7 @@ if [ -n "${AIOPS_AWS_ROLE:-}" ]; then   # the sim CLI for the agents with full A
     aiops_sim_venv_install || aiops_die "cannot build the sim venv $AIOPS_SIM_VENV"
     problem="$(aiops_sim_venv_problem)"
     [ -z "$problem" ] || aiops_die "$problem"
+    echo "built; check the route from the main checkout as README, Running it, shows"
   fi
 fi
 echo "ok (preflight.sh checks the attached role, its identity, what its policy allows, and the agents' route to it)"

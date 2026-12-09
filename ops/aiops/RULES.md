@@ -39,8 +39,8 @@ These rules apply to every agent in the AIOps loop on the agent host: Claude Cod
     Run it from the worktree's root. The guard refuses any other stage or command.
   - **`aws` and `sim` are the only ways to AWS.** In a Kiro job, code finds no instance credentials: `kiro.sh` sets `AWS_EC2_METADATA_DISABLED=true`, so Python, node, tests and scripts get none.
     - Only `aws` and `sim` reach the role. They are wrappers in `ops/aiops/bin`, first on the job's PATH, and they check every call again at the job's level.
-    - A call from code gets reads at most.
-    - Never clear or change that setting or any `AIOPS_*` setting, never call the metadata service, and never start `aws` or `sim` from code to get past a refusal.
+    - A call from code gets `aws` reads at most, and no `sim`.
+    - Never clear or change that setting or any `AIOPS_*` setting, never call the metadata service, never touch the sim venv (`~/.aiops/venvs`), and never start `aws` or `sim` from code to get past a refusal.
   - **Never:**
     - deploy: `cdk deploy`, CloudFormation, Lambda, Step Functions or ECS changes (GitHub Actions deploys);
     - change IAM or the account, assume roles, or print credentials, secrets or tokens;

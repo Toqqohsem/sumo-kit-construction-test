@@ -33,11 +33,11 @@ fi
 # in their own units, and kiro.sh unsets it.
 if [ -f "$AIOPS_HOME/secrets.env" ]; then set -a; . "$AIOPS_HOME/secrets.env"; set +a; fi
 
-# The sim CLI's venv (ops/aiops/bin/sim) follows main: rebuilt when main's sim/ or cli/ dependencies changed.
-if [ -n "${AIOPS_AWS_ROLE:-}" ] && \
-   [ "$(cat "$AIOPS_SIM_VENV/aiops-stamp" 2>/dev/null || true)" != "$(aiops_sim_venv_stamp)" ]; then
-  echo "aiops: building the sim venv for main's sim/ and cli/ dependencies ($AIOPS_SIM_VENV)"
-  aiops_sim_venv_install || aiops_die "cannot build the sim venv $AIOPS_SIM_VENV (bash ops/aiops/bootstrap.sh --install)"
+# The sim CLI's venv (ops/aiops/bin/sim) follows main: rebuilt when main's sim/ or cli/ dependencies changed, or when
+# it does not work. A failed build keeps the old venv; preflight then warns, or stops the cycle if there is none.
+if [ -n "${AIOPS_AWS_ROLE:-}" ] && [ -n "$(aiops_sim_venv_problem)" ]; then
+  echo "aiops: building the sim venv for main's sim/ and cli/ ($AIOPS_SIM_VENV)"
+  aiops_sim_venv_install || echo "aiops: WARNING: cannot build the sim venv $AIOPS_SIM_VENV (preflight decides)"
 fi
 
 bash "$AIOPS_DIR/preflight.sh"

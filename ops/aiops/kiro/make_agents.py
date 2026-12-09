@@ -67,7 +67,7 @@ DENY_SHELL = ["aws iam create*", "aws iam put*", "aws iam attach*", "aws iam upd
               "gh pr create*", "gh pr review*", "gh pr edit*", "gh issue edit*", "gh issue close*", "gh auth*",
               "gh secret*", "gh repo*", "gh label delete*", "sudo*", "su *", "systemctl*", "systemd-run*",
               "loginctl*", "crontab*", "kiro-cli*", "claude*", "*169.254.169.254*"]
-DENY_WRITE = ["~/.aws/**", "/home/ubuntu/.aws/**", "AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
+DENY_WRITE = ["~/.aws/**", "/home/ubuntu/.aws/**", "~/.aiops/venvs/**", "/home/ubuntu/.aiops/venvs/**", "AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
               ".github/**", "docs/20-specs/**", "ops/aiops/**", ".claude/**", ".git/**", "**/*.env", "**/*.pem",
               "**/*.key"]
 SECRET_PATHS = [".aiops/secrets.env", ".claude/**", ".config/gh/**", ".kiro/**", ".local/share/kiro-cli/**",

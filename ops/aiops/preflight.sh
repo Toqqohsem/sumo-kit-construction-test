@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Checks the agent host before every cycle (cycle.sh) and after setup. Prints "preflight: ok" or stops on the first
 # problem. With AWS on (AIOPS_AWS_ROLE), it calls only sts:GetCallerIdentity and iam:SimulatePrincipalPolicy,
-# through the instance role in a clean environment, to check the role; then sts:GetCallerIdentity once more through
-# ops/aiops/bin/aws, in the environment a Kiro job gets, to check the agents' route to AWS.
+# through the instance role in a clean environment, to check the role. Then, in the environment a Kiro job gets, it
+# checks the agents' route to AWS: sts:GetCallerIdentity through ops/aiops/bin/aws, and `sim study status` of a study
+# that does not exist through ops/aiops/bin/sim (stack outputs, the study's executions and run records: reads only).
 # Usage: bash ops/aiops/preflight.sh
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -89,7 +90,11 @@ else
   # The route to AWS inside a Kiro job (kiro.sh; RULES.md, AWS): code finds no credentials, and only the wrappers in
   # ops/aiops/bin reach the role, with sim from its venv.
   problem="$(aiops_sim_venv_problem)"
-  [ -z "$problem" ] || fail "$problem (bash ops/aiops/bootstrap.sh)"
+  case "$problem" in
+    "") ;;
+    stale:*) note "WARNING: $problem; cycle.sh builds a new one, and until then sim runs with the old dependencies";;
+    *) fail "$problem (bash ops/aiops/bootstrap.sh)";;
+  esac
   job_env() {  # the environment kiro.sh gives a job whose agents have full AWS
     env -i HOME="$HOME" PATH="$AIOPS_DIR/bin:$PATH" AWS_REGION="$region" AWS_DEFAULT_REGION="$region" \
       AWS_EC2_METADATA_DISABLED=true AIOPS_AWS_LEVEL=full "$@"
@@ -102,12 +107,20 @@ else
   found="$(job_env aws sts get-caller-identity --query Arn --output text 2>&1)" \
     || fail "ops/aiops/bin/aws does not reach the instance role in a job's environment: $found"
   [ "$found" = "$arn" ] || fail "ops/aiops/bin/aws answers as $found, not $arn"
-  rc=0; job_env AIOPS_AWS_LEVEL=read sim --stage dev study status preflight-probe >/dev/null 2>&1 || rc=$?
-  [ "$rc" -eq 2 ] || fail "ops/aiops/bin/sim did not refuse a job without full AWS (exit $rc)"
-  rc=0
-  job_env "$AIOPS_SIM_VENV/bin/python" -I -c 'import subprocess, sys
-sys.exit(subprocess.run(["sim", "--stage", "dev", "study", "status", "preflight-probe"], capture_output=True).returncode)' || rc=$?
-  [ "$rc" -eq 2 ] || fail "ops/aiops/bin/sim did not refuse a call from code (exit $rc)"
+  # The whole route, end to end, from the main checkout (sim reads infra/config/ from its folder): a study that does
+  # not exist has no execution, and the CLI says so after reading the stacks, the executions and the bucket.
+  found="$(cd "$AIOPS_REPO" && job_env sim --stage dev study status preflight-probe 2>&1)" \
+    || fail "ops/aiops/bin/sim does not run the study CLI through the instance role: $found"
+  case "$found" in "study preflight-probe: no execution"*) ;;
+    *) fail "ops/aiops/bin/sim gave an unexpected answer: $found";; esac
+  found="$(cd "$AIOPS_REPO" && job_env AIOPS_AWS_LEVEL=read sim --stage dev study status preflight-probe 2>&1)" && rc=0 || rc=$?
+  [ "$rc" -eq 2 ] && [[ "$found" == *"aiops guard blocked this call: sim: only the agents with full AWS"* ]] \
+    || fail "ops/aiops/bin/sim did not refuse a job without full AWS (exit $rc): $found"
+  found="$(cd "$AIOPS_REPO" && job_env "$AIOPS_SIM_VENV/bin/python" -I -c 'import subprocess, sys
+sys.exit(subprocess.run(["sim", "--stage", "dev", "study", "status", "preflight-probe"]).returncode)' 2>&1)" \
+    && rc=0 || rc=$?
+  [ "$rc" -eq 2 ] && [[ "$found" == *"called from code: python"* ]] \
+    || fail "ops/aiops/bin/sim did not refuse a call from code (exit $rc): $found"
   note "AWS for Kiro agents as $arn in $region; code in a job finds no credentials; aws and sim reach the role"
 fi
 

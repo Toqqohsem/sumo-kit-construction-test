@@ -12,8 +12,8 @@ exits 2, with the reason on stderr, when a command could:
   with anything else;
 - undo the Kiro job's no-credentials default: code in a job finds no instance credentials (kiro.sh sets
   AWS_EC2_METADATA_DISABLED=true), and only the aws and sim wrappers in ops/aiops/bin reach the role. So `unset`,
-  `export -n`, `declare +x`, `env -u` of an AWS_* or AIOPS_* name, `env -i`, `exec -c`, and any AIOPS_* setting are
-  blocked;
+  `export -n`, `declare +x`, `env -u` of an AWS_* or AIOPS_* name, `declare -n`, `env -i`, `exec -c`, any AIOPS_*
+  setting, and any path into the sim venv (~/.aiops/venvs) are blocked;
 - deploy with CDK (only synth and other read-only cdk commands pass);
 - read the instance metadata service directly, or read or write AWS configuration (~/.aws) or AWS_* settings;
 - write to git, configure git, or make git run a program. Every git write the loop makes goes through
@@ -23,23 +23,26 @@ exits 2, with the reason on stderr, when a command could:
   container with the host's network, processes or home folder;
 - run another program through sed, awk, rg, sort, tar or find -delete.
 
-It looks inside `sh -c` (and `bash -lc`, `bash -c --`...), `eval`, `env -S`, `$(...)`, `<(...)`, backticks,
-`find -exec`, common wrapper programs (timeout, nice, strace, taskset...), and heredocs: a quoted heredoc's body is
-data; an unquoted one's substitutions run; a heredoc fed to a shell is a script. aws, git and gh fed arguments by
-xargs, and any program named through a variable or a substitution, are blocked (fail closed). An `aws` word inside
-another program's arguments, followed by a service, is checked as an aws call (against the deny lists, not the level).
-GitHub rules look at gh's subcommand and flags, so titles and bodies may say anything.
+It looks past shell keywords (`{ cmd; }`, `then cmd`, `do cmd`, `! cmd`) and inside `sh -c` (and `bash -lc`,
+`bash -c --`...), `eval`, `env -S`, `$(...)`, `<(...)`, backticks, `find -exec`, common wrapper programs (timeout,
+nice, strace, taskset...), and heredocs: a quoted heredoc's body is data; an unquoted one's substitutions run; a
+heredoc fed to a shell is a script. Commands nested deeper than it looks are blocked. aws, sim, git and gh fed
+arguments by xargs, and any program named through a variable or a substitution, are blocked (fail closed). An `aws`
+word inside another program's arguments, followed by a service, is checked as an aws call (against the deny lists, not
+the level); a `sim` word followed by `--stage` is checked as a sim call (level included). GitHub rules look at gh's
+subcommand and flags, so titles and bodies may say anything.
 
 With `--argv <program> <args...>` it checks one aws or sim call instead of a shell command: the wrappers in
 ops/aiops/bin run it before they start the real program, at the job's level (AIOPS_AWS_LEVEL), so an aws or sim
 started from a script or from code is checked too. A call whose caller chain (`--caller`, the wrapper's parent) holds
 an interpreter, such as Python or node, or that does not lead back to the job's kiro.sh (AIOPS_KIRO_SH), came from
-code: it gets reads at most.
+code: it gets aws reads at most, and no sim. A call in the background whose shell has already exited counts as such.
 
-It is a guardrail, not a wall: all of a job's agents share one process tree, and code that sets out to undo the
-default (clearing the environment, calling the metadata service itself) still reaches what the instance role allows.
-The walls are the role's own IAM policy (ops/aiops/kiro-agents-ec2-policy.json) and branch protection on `main`
-(ops/aiops/README.md, "Safety").
+It is a guardrail, not a wall: all of a job's agents share one process tree and one Linux user. Code that sets out to
+get past it still reaches what the instance role allows: by clearing its environment, calling the metadata service
+itself, replacing itself with aws or sim (exec, so no interpreter is left in the chain), or setting AIOPS_AWS_LEVEL and
+AIOPS_KIRO_SH for the wrappers. The walls are the role's own IAM policy (ops/aiops/kiro-agents-ec2-policy.json) and
+branch protection on `main` (ops/aiops/README.md, "Safety").
 """
 
 import json
@@ -212,6 +215,7 @@ def simple_commands(text: str, depth: int = 0):
     """Every simple command (argv list) in `text`, including those inside shells, eval, env -S, substitutions and
     find -exec. An argv may start with a marker: `__forbidden_env__` or `__xargs__`."""
     if depth > 4:
+        yield ["__too_deep__"]  # fail closed: nothing nested deeper goes unchecked
         return
     text = strip_heredocs(CONTINUATION.sub(r"\1", text))  # bash deletes a backslash-newline, not `\\` + newline
     for m in SUBSTITUTION.finditer(_substitution_text(text)):
@@ -232,33 +236,54 @@ def simple_commands(text: str, depth: int = 0):
         yield from _unwrap(argv, depth)
 
 
-def _env_clears(a: str, nxt: str) -> str | None:
-    """What an option of `env` drops from the environment the job set, if it drops anything: `-i`, `-`,
-    `--ignore-environment` (everything), `-u`/`--unset` of a guarded name. `nxt` is the word after `a`."""
+def _env_option(a: str, nxt: str) -> tuple[str | None, str | None, int]:
+    """One option of `env` (`nxt` is the word after it): what it drops from the environment the job set (`-i`, `-`,
+    `--ignore-environment`, or `-u`/`--unset` of a guarded name), the string `-S`/`--split-string` gives it, and how
+    many words it takes. Short options may be grouped (`-0iu NAME`); long ones abbreviated (`--uns NAME`)."""
     if a == "-" or a.startswith("--ignore-e"):
-        return a
-    base, eq, value = a.partition("=")
-    if base.startswith("--") and len(base) >= 3 and "--unset".startswith(base):
-        name = value if eq else nxt
-        return f"{base} {name}" if GUARDED_NAME.search(name) else None
-    if re.match(r"^-[^-]", a):
-        for k, c in enumerate(a[1:], 1):
-            if c == "i":
-                return a
+        return a, None, 1
+    if a.startswith("--"):
+        base, eq, value = a.partition("=")
+        for option, kind in (("--unset", "u"), ("--split-string", "S"), ("--chdir", "C")):
+            if len(base) >= 3 and option.startswith(base):
+                v, used = (value, 1) if eq else (nxt, 2)
+                if kind == "u":
+                    return (f"{option} {v}" if GUARDED_NAME.search(v) else None), None, used
+                return None, (v if kind == "S" else None), used
+        return None, None, 1
+    for k, c in enumerate(a[1:], 1):
+        if c == "i":
+            return a, None, 1
+        if c in "uCS":  # the rest of the word, or the next word, is the option's value
+            v, used = (a[k + 1:], 1) if a[k + 1:] else (nxt, 2)
             if c == "u":
-                name = a[k + 1:] or nxt
-                return f"-u {name}" if GUARDED_NAME.search(name) else None
-            if c in "CS":  # the rest is the option's value
-                return None
-    return None
+                return (f"-u {v}" if GUARDED_NAME.search(v) else None), None, used
+            return None, (v if c == "S" else None), used
+    return None, None, 1
+
+
+# Shell keywords a command may follow: `{ cmd; }`, `if x; then cmd; fi`, `while x; do cmd; done`, `! cmd`.
+SHELL_KEYWORDS = {"{", "}", "!", "if", "then", "else", "elif", "fi", "while", "until", "do", "done", "esac"}
 
 
 def _unwrap(argv: list[str], depth: int):
-    """Skip assignments and wrappers; recurse into shells' -c scripts, eval, env -S, watch, flock -c, script -c and
-    find -exec."""
+    """Skip shell keywords, assignments and wrappers; recurse into shells' -c scripts, eval, env -S, watch, flock -c,
+    script -c and find -exec."""
+    if depth > 6:
+        yield ["__too_deep__"]
+        return
     i = 0
     while i < len(argv):
         word = argv[i]
+        if word in SHELL_KEYWORDS:
+            i += 1
+            continue
+        if word == "function" or (word == "coproc" and i + 2 < len(argv) and argv[i + 2] == "{"):
+            i += 2  # `function NAME { ...`, `coproc NAME { ...`
+            continue
+        if word == "coproc":
+            i += 1
+            continue
         if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", word):
             if FORBIDDEN_ENV.match(word):
                 yield ["__forbidden_env__", word]
@@ -270,6 +295,8 @@ def _unwrap(argv: list[str], depth: int):
             # `export -n NAME`, `declare +x NAME`: the name stays, but programs started afterwards no longer get it
             unexport = any(re.fullmatch(r"-[A-Za-z]*n[A-Za-z]*" if name == "export" else r"\+[A-Za-z]*x[A-Za-z]*", a)
                            for a in rest)
+            if name != "export" and any(re.fullmatch(r"-[A-Za-z]*n[A-Za-z]*", a) for a in rest):
+                yield ["__aws_default__", f"{name} -n (a name reference can unset or change any variable)"]
             for a in rest:
                 if FORBIDDEN_ENV.match(a):
                     yield ["__forbidden_env__", a]
@@ -284,15 +311,6 @@ def _unwrap(argv: list[str], depth: int):
             j = i + 1
             while j < len(argv):
                 a = argv[j]
-                if a in ("-S", "--split-string") and j + 1 < len(argv):
-                    yield from simple_commands(argv[j + 1], depth + 1)
-                    return
-                if a.startswith("-S") and len(a) > 2:
-                    yield from simple_commands(a[2:], depth + 1)
-                    return
-                if a.startswith("--split-string="):
-                    yield from simple_commands(a.split("=", 1)[1], depth + 1)
-                    return
                 if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", a):
                     if FORBIDDEN_ENV.match(a):
                         yield ["__forbidden_env__", a]
@@ -300,10 +318,13 @@ def _unwrap(argv: list[str], depth: int):
                     continue
                 if not a.startswith("-"):
                     break
-                cleared = _env_clears(a, argv[j + 1] if j + 1 < len(argv) else "")
+                cleared, split, used = _env_option(a, argv[j + 1] if j + 1 < len(argv) else "")
                 if cleared:
                     yield ["__aws_default__", f"env {cleared}"]
-                j += 2 if a in WRAPPERS["env"] else 1
+                if split is not None:  # env splits the string into its own options, settings and command
+                    yield from _unwrap(["env", *shlex.split(split), *argv[j + used:]], depth + 1)
+                    return
+                j += used
             i = j
             continue
         if name == "xargs":
@@ -651,6 +672,24 @@ def _aws_problem(args: list[str]) -> str | None:
 
 SIM_STAGES = {"dev"}  # the stages the loop may submit to; another one is Ahmad's decision
 SIM_COMMANDS = {"start", "status", "rerun-failed", "publish"}  # cli/simcli/__main__.py
+SIM_VENV = re.compile(r"\.aiops/+venvs|(?:^|/)venvs/+sim(?:/|$)")  # ops/aiops/bin/sim runs its code with the role
+REDIRECTION = re.compile(r"[<>&|]*[<>][<>&|]*")  # >, >>, >&, &>, <, <<<, >| as the lexer gives them
+
+
+def _without_redirections(args: list[str]) -> list[str]:
+    """A command line's words without its redirections: each operator, its target, and a file descriptor number
+    before it (`2>&1` comes from the lexer as `2`, `>&`, `1`)."""
+    out, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif REDIRECTION.fullmatch(a):
+            skip = True
+            if out and out[-1].isdigit():
+                out.pop()
+        else:
+            out.append(a)
+    return out
 
 
 def _sim_problem(args: list[str], level: str, claude: bool = False) -> str | None:
@@ -754,6 +793,9 @@ def reasons(command: str, claude: bool = False, aws: str = "full") -> list[str]:
         if name == "__aws_default__":
             out.append(_default_problem(argv[1]))
             continue
+        if name == "__too_deep__":
+            out.append("commands nested too deep to check (fail closed)")
+            continue
         if name == "__xargs__":
             if os.path.basename(argv[1]) in ("aws", "sim", "git", "gh"):
                 out.append(f"{os.path.basename(argv[1])} with arguments from standard input (xargs; fail closed)")
@@ -772,14 +814,14 @@ def reasons(command: str, claude: bool = False, aws: str = "full") -> list[str]:
                     if hidden:
                         out.append(hidden)
                 if os.path.basename(argv[k]) == "sim" and nxt.startswith("--stage"):
-                    hidden = _sim_problem(argv[k + 1:], aws, claude)
+                    hidden = _sim_problem(_without_redirections(argv[k + 1:]), aws, claude)
                     if hidden:
                         out.append(hidden)
         if name == "aws":
             problem = "Claude Code runs no AWS (only Kiro agents do)" if claude else \
                 (_aws_level_problem(argv[1:], aws) or _aws_problem(argv[1:]))
         elif name == "sim":
-            problem = _sim_problem(argv[1:], aws, claude)
+            problem = _sim_problem(_without_redirections(argv[1:]), aws, claude)
         elif name == "git":
             problem = _git_problem(argv)
         elif name == "gh":
@@ -796,6 +838,8 @@ def reasons(command: str, claude: bool = False, aws: str = "full") -> list[str]:
             out.append("reading or writing credentials or AWS configuration")
         elif name == "gh" and any(CREDENTIALS.search(a) for a in argv if " " not in a):
             out.append("reading credentials")
+        if any(SIM_VENV.search(a) for a in argv if name != "gh" or " " not in a):
+            out.append("the sim venv (~/.aiops/venvs): ops/aiops/bin/sim runs its code with the instance role")
     return sorted(set(out))
 
 
@@ -861,7 +905,8 @@ def argv_problem(argv: list[str], level: str, caller: int | None, anchor: int | 
         problem = _aws_level_problem(argv[1:], level) or _aws_problem(argv[1:])
     else:
         problem = _sim_problem(argv[1:], level)
-    return f"{problem} (called from code: {code}, which gets AWS reads at most)" if problem and code else problem
+    return f"{problem} (called from code: {code}, which gets aws reads at most and no sim)" if problem and code \
+        else problem
 
 
 def main(argv: list[str] | None = None) -> int:

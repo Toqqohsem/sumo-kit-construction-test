@@ -43,31 +43,42 @@ aiops_sim_venv_stamp() {
   cat "$AIOPS_REPO/sim/pyproject.toml" "$AIOPS_REPO/cli/pyproject.toml" | sha256sum | cut -c1-16
 }
 
+# Runs a command with nothing of this shell's environment but HOME and PATH. The sim venv and the main checkout can be
+# written by the agents, so their code never runs where cycle.sh has loaded Claude Code's sign-in.
+aiops_clean_env() { env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 "$@"; }
+
 # Builds the sim venv: Python 3.12 (AGENTS §3), with sim/ and cli/ of the main checkout installed editable, so the code
 # follows main, which cycle.sh keeps current. botocore[crt] is left out: only `aws login` credentials need it, and the
-# venv uses the instance role.
+# venv uses the instance role. It is built beside the old one and swapped in only once it works, so a failed build
+# (PyPI out of reach, say) leaves the old venv in place, and a running job's sim keeps working meanwhile.
 aiops_sim_venv_install() {
-  local py
+  local py new="$AIOPS_SIM_VENV.new" old="$AIOPS_SIM_VENV.old"
   py="$(command -v python3.12 || true)"
   [ -n "$py" ] || { echo "aiops: python3.12 is not installed (bash ops/aiops/bootstrap.sh --install)" >&2; return 1; }
   mkdir -p "$(dirname "$AIOPS_SIM_VENV")"
-  "$py" -m venv --clear "$AIOPS_SIM_VENV" || return 1
-  "$AIOPS_SIM_VENV/bin/python" -m pip install --quiet --disable-pip-version-check \
-    -e "$AIOPS_REPO/sim" -e "$AIOPS_REPO/cli" || return 1
-  aiops_sim_venv_stamp > "$AIOPS_SIM_VENV/aiops-stamp"
+  rm -rf "$new" "$old"
+  aiops_clean_env "$py" -m venv "$new" || return 1
+  aiops_clean_env "$new/bin/python" -m pip install --quiet --disable-pip-version-check \
+    -e "$AIOPS_REPO/sim" -e "$AIOPS_REPO/cli" || { rm -rf "$new"; return 1; }
+  (cd / && aiops_clean_env "$new/bin/python" -I -m simcli --help >/dev/null) || { rm -rf "$new"; return 1; }
+  aiops_sim_venv_stamp > "$new/aiops-stamp"
+  if [ -e "$AIOPS_SIM_VENV" ]; then mv "$AIOPS_SIM_VENV" "$old"; fi
+  mv "$new" "$AIOPS_SIM_VENV"
+  rm -rf "$old"
 }
 
-# Prints what is wrong with the sim venv, or nothing.
+# Prints what is wrong with the sim venv, or nothing. A venv built for other dependencies than main's still works:
+# it is reported as stale (cycle.sh builds a new one; preflight only warns).
 aiops_sim_venv_problem() {
   local py="$AIOPS_SIM_VENV/bin/python"
   if [ ! -x "$py" ]; then
     echo "there is no sim venv at $AIOPS_SIM_VENV"
-  elif [ "$(cat "$AIOPS_SIM_VENV/aiops-stamp" 2>/dev/null || true)" != "$(aiops_sim_venv_stamp)" ]; then
-    echo "the sim venv at $AIOPS_SIM_VENV was built for other sim/ or cli/ dependencies than main's"
-  elif ! "$py" -I -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
+  elif ! aiops_clean_env "$py" -I -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
     echo "the sim venv at $AIOPS_SIM_VENV is not Python 3.12"
-  elif ! (cd / && "$py" -I -m simcli --help >/dev/null 2>&1); then
+  elif ! (cd / && aiops_clean_env "$py" -I -m simcli --help >/dev/null 2>&1); then
     echo "the sim venv at $AIOPS_SIM_VENV cannot run the sim CLI"
+  elif [ "$(cat "$AIOPS_SIM_VENV/aiops-stamp" 2>/dev/null || true)" != "$(aiops_sim_venv_stamp)" ]; then
+    echo "stale: the sim venv at $AIOPS_SIM_VENV was built for other sim/ or cli/ dependencies than main's"
   fi
 }
 

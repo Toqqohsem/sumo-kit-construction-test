@@ -155,7 +155,7 @@ def main() -> int:
     for name in ("aws", "sim"):
         wrapper = HERE / "bin" / name
         text = wrapper.read_text(encoding="utf-8") if wrapper.is_file() else ""
-        if f'--argv {name} "$@" || exit 2' not in text or "exec env -i" not in text:
+        if f'--argv {name} "$@" || check=$?' not in text or "exec env -i" not in text:
             problems.append(f"ops/aiops/bin/{name}: missing, or it does not check each call with guard.py and run "
                             "the real program in a clean environment")
 
