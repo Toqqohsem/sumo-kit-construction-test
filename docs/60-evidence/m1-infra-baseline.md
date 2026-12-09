@@ -1147,6 +1147,685 @@ sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
 exit 0
 ```
 
-## Not yet evidenced: the done-when checks (post-merge)
+## The done-when checks (post-merge)
 
-M1's done-when (CI deploys; a test task writes to S3 with no internet route) needs AWS, so it runs after the merge, by Ahmad, in README §5 steps 8–10. Their output goes into this file through a follow-up PR (OQ-16, default kept).
+M1's done-when (CI deploys; a test task writes to S3 with no internet route) needs AWS, so it runs after the merge, by Ahmad, in README §5 steps 8–10. Their output goes into this file through a follow-up PR (OQ-16, default kept). Steps 8 and 9 ran on 9 Dec 2026: see "Done-when checks: the first deploy and the smoke task" at the end of this file. Step 10 (Fargate Spot) has not run.
+
+## Post-merge fix: the deploy role's subject and README §5 (9 Dec 2026)
+
+Docs/50, "Post-merge fix: the first deploy", explains the change. Every block below ran on Ahmad's laptop (Windows 11, Git Bash) on branch `fix/m1-oidc-immutable-subject`, except the agent host's lines, which Ahmad pasted. No AWS call ran from the laptop: `gh` reads GitHub only, `grep` reads the CDK CLI's installed code, and the tests and the synth run with no AWS credentials.
+
+**What GitHub sends.** This repository's subject settings and its ids:
+
+```
+$ gh api repos/Toqqohsem/sumo-kit-construction-test/actions/oidc/customization/sub
+{"use_default":true,"use_immutable_subject":true,"sub_claim_prefix":"repo:Toqqohsem@87747350/sumo-kit-construction-test@1481547847"}
+exit 0
+$ gh api repos/Toqqohsem/sumo-kit-construction-test --jq '.full_name, .owner.id, .id'
+Toqqohsem/sumo-kit-construction-test
+87747350
+1481547847
+exit 0
+```
+
+**The failed first deploy** (run 48246808982, `workflow_dispatch` on `main` at 1eb3e26), its last log lines:
+
+```
+$ gh run view 48246808982 --repo Toqqohsem/sumo-kit-construction-test --log-failed | grep -E 'role-to-assume|attempt 12 of 12|##\[error\]' | cut -f3-
+2026-12-09T06:49:39.1783605Z   role-to-assume: arn:aws:iam::614817374855:role/sumo-sim-dev-github-deploy
+2026-12-09T06:51:07.5797032Z Retry AssumeRole: attempt 12 of 12 failed: Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity. Retrying after 49311ms.
+2026-12-09T06:51:07.5819023Z ##[error]Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity
+exit 0
+```
+
+**README §5 steps 5 and 6 on the agent host** (Ahmad's terminal as user `sumo-deploy`, pasted in chat; excerpts, verbatim). As written, after `npm ci`:
+
+```
+sumo-deploy@ip-172-31-12-177:~$ cd ~/sumo-sim-kit/infra && npm ci
+npx cdk bootstrap aws://614817374855/ap-southeast-5 aws://614817374855/ap-southeast-1 aws://614817374855/us-east-1 --qualifier sumosim --toolkit-stack-name CDKToolkit-sumosim
+npx cdk deploy -c stage=dev -c bootstrap=true --toolkit-stack-name CDKToolkit-sumosim sumo-sim-dev-bootstrap
+[npm ci output omitted]
+sumo-sim: pass the stage, for example: npx cdk synth -c stage=dev
+npx ts-node --prefer-ts-exts bin/sumo-sim.ts: Subprocess exited with error 1
+No stacks match the name(s) sumo-sim-dev-bootstrap
+```
+
+With the corrected commands (`-c stage=dev` on the bootstrap, `Bootstrap` as the selector), the deploy's last lines:
+
+```
+Stack Bootstrap (sumo-sim-dev-bootstrap)
+[IAM statement table omitted: sts:AssumeRoleWithWebIdentity for the OIDC provider, aud sts.amazonaws.com,
+ sub repo:Toqqohsem/sumo-kit-construction-test:environment:dev; sts:AssumeRole on role/cdk-sumosim-*]
+Do you wish to deploy these changes? (y/n) y
+Bootstrap (sumo-sim-dev-bootstrap): deploying... [1/1]
+
+✅  Bootstrap (sumo-sim-dev-bootstrap)
+
+Outputs:
+Bootstrap.DeployRoleArn = arn:aws:iam::614817374855:role/sumo-sim-dev-github-deploy
+```
+
+**Why, from the CDK CLI's own code** (the version `infra/package-lock.json` installs): `cdk bootstrap` runs the app whenever there is one, even with explicit environments; selectors match `hierarchicalId` (the construct id), not the stack name; `cdk ls` prints the id with the stack name in brackets.
+
+```
+$ node -p "require('./infra/node_modules/aws-cdk/package.json').version"
+2.1149.0
+exit 0
+$ grep -n 'cloudExecutable.hasApp' infra/node_modules/aws-cdk/lib/index.js | cut -c1-160
+324279:        if (globSpecs.length > 0 && !this.props.cloudExecutable.hasApp) {
+324293:        if (this.props.cloudExecutable.hasApp) {
+exit 0
+$ grep -n 'selects(stack.hierarchicalId)' infra/node_modules/aws-cdk/lib/index.js | cut -c1-160
+306250:        const matchedStacks = stacks.filter((stack) => selects(stack.hierarchicalId));
+exit 0
+$ grep -n 'this.displayName = this.stackName === artifactId' infra/node_modules/aws-cdk/lib/index.js | cut -c1-160
+7056:        this.displayName = this.stackName === artifactId ? this.hierarchicalId : `${this.hierarchicalId} (${this.stackName})`;
+117878:        this.displayName = this.stackName === artifactId ? this.hierarchicalId : `${this.hierarchicalId} (${this.stackName})`;
+exit 0
+```
+
+**Type check and the three changed test files**, from `infra/` (host Node):
+
+```
+$ node --version
+v26.13.1
+exit 0
+$ npx tsc --noEmit
+exit 0
+$ npx jest test/bootstrap.test.ts test/config.test.ts test/app.test.ts
+PASS test/config.test.ts
+  stage config
+    √ the fixture validates (4 ms)
+    √ the committed dev config validates and carries the answers from the spec review
+    √ budget.region defaults to the stage Region, and may not be us-east-1 (OQ-10, AGENTS §1)
+    √ Region defaults to ap-southeast-5 when omitted (R1.2) (1 ms)
+    √ us-east-1 is refused (R1.6)
+    √ account: a wrong or missing value fails with the field named (case 0) (1 ms)
+    √ account: a wrong or missing value fails with the field named (case 1)
+    √ availabilityZones: a wrong or missing value fails with the field named (case 2)
+    √ availabilityZones[1]: a wrong or missing value fails with the field named (case 3) (1 ms)
+    √ vpcCidr: a wrong or missing value fails with the field named (case 4)
+    √ vpcCidr: a wrong or missing value fails with the field named (case 5)
+    √ vpcCidr: a wrong or missing value fails with the field named (case 6) (1 ms)
+    √ network.s3PrefixListId: a wrong or missing value fails with the field named (case 7)
+    √ cdkQualifier: a wrong or missing value fails with the field named (case 8)
+    √ tags.owner: a wrong or missing value fails with the field named (case 9) (1 ms)
+    √ github.oidcProvider: a wrong or missing value fails with the field named (case 10)
+    √ github.oidcProvider: a wrong or missing value fails with the field named (case 11)
+    √ github.ownerId: a wrong or missing value fails with the field named (case 12)
+    √ github.ownerId: a wrong or missing value fails with the field named (case 13) (2 ms)
+    √ github.repoId: a wrong or missing value fails with the field named (case 14)
+    √ github.repoId: a wrong or missing value fails with the field named (case 15)
+    √ github.repoId: a wrong or missing value fails with the field named (case 16)
+    √ github.repoId: a wrong or missing value fails with the field named (case 17)
+    √ github.ownerId: a wrong or missing value fails with the field named (case 18)
+    √ fargateSpot: a wrong or missing value fails with the field named (case 19)
+    √ tasks.architecture: a wrong or missing value fails with the field named (case 20)
+    √ tasks.session: a wrong or missing value fails with the field named (case 21) (1 ms)
+    √ tasks.session.cpu: a wrong or missing value fails with the field named (case 22)
+    √ tasks.world: a wrong or missing value fails with the field named (case 23)
+    √ tasks.smoke: a wrong or missing value fails with the field named (case 24)
+    √ quotas.fargateSpotVcpu: a wrong or missing value fails with the field named (case 25)
+    √ logs.retentionDays: a wrong or missing value fails with the field named (case 26) (1 ms)
+    √ athena.bytesScannedCutoffGb: a wrong or missing value fails with the field named (case 27)
+    √ athena.resultsExpiryDays: a wrong or missing value fails with the field named (case 28)
+    √ budget.limitsUsd: a wrong or missing value fails with the field named (case 29)
+    √ budget.email: a wrong or missing value fails with the field named (case 30) (1 ms)
+    √ smoke.egressPort: a wrong or missing value fails with the field named (case 31)
+    √ an unknown field: a wrong or missing value fails with the field named (case 32)
+    √ an unknown nested field: a wrong or missing value fails with the field named (case 33)
+    √ a missing S3 prefix-list id fails and names the README §5 lookup command (OQ-17) (1 ms)
+    √ null is allowed for account, world size, budget email and Athena expiry
+    √ every valid Fargate size used by the spec is accepted, including the 32 vCPU sizes (1 ms)
+    √ every problem is reported at once, not only the first
+    √ loadConfig refuses a file whose stage field differs from its name (12 ms)
+  the study runner config (M4 design §8)
+    √ dev carries the workflow defaults and no separate alert address
+    √ childTimeoutSeconds 119 is refused; 120 accepts a margin of 60 (1 ms)
+    √ refuses a margin under 60 s
+    √ refuses a margin over half the timeout
+    √ refuses a tolerance over 100
+    √ refuses six Spot retries (1 ms)
+    √ refuses a retention CloudWatch lacks
+    √ refuses a zero cap
+    √ refuses an unknown workflow field
+    √ refuses no workflow block
+    √ refuses a bad alert address
+    √ alerts.email and budget.email both null are refused: no one would get the alerts
+    √ MaxConcurrency: the smaller quota while Spot is on, the on-demand quota while off, ÷ task vCPU, capped (R5.2) (1 ms)
+
+PASS test/bootstrap.test.ts
+  bootstrap stack
+    √ "create" makes the GitHub OIDC provider for sts.amazonaws.com, with no thumbprint (R6.6, OQ-3) (659 ms)
+    √ "import" creates no provider and trusts the one in the deploying account, with no ARN in config (OQ-3) (14 ms)
+    √ the deploy role trusts exactly aud = sts.amazonaws.com and GitHub’s immutable sub, repo:<owner>@<id>/<repo>@<id>:environment:dev (R6.3) (15 ms)
+    √ the committed dev config gives the subject GitHub reports for this repository (1 ms)
+    √ the deploy role may only assume this qualifier’s CDK roles in this account (R6.4) (16 ms)
+    √ the stack holds only the provider and the role, and outputs the role ARN (12 ms)
+
+PASS test/app.test.ts
+  the dev app
+    √ every stack synthesizes without the bootstrap context: network, data, compute, capacity, cost (R9.2) (121 ms)
+    √ with -c bootstrap=true the bootstrap stack is added, and only then (R6.5, R9.2)
+    √ every stack passes every guardrail (R9.1) (4 ms)
+    √ no stack needs a context lookup (R1.5)
+    √ every stack uses the project qualifier sumosim (OQ-2)
+    √ every stack is in the stage Region except the cost stack, which is in budget.region; none in us-east-1 (R1.6, OQ-10)
+    √ every taggable resource carries project, stage and owner, raw CfnResources included (R2.2) (1 ms)
+    √ every stack name, and every physical name M1 sets, starts with the sumo-sim prefix (R2.1)
+    √ the prefix allowance accepts exactly the Step Functions log group path, and nothing else new (OQ-21, P8)
+    √ the Glue tables are the five Parquet result tables plus runs, inside the sumo_sim database
+    √ no account id, ARN or Region literal in lib/ or bin/ (R1.3) (2 ms)
+    √ bin/sumo-sim.ts synthesizes the dev app as cdk synth runs it, and a bad stage fails with the file named (R1.4) (2235 ms)
+
+Test Suites: 3 passed, 3 total
+Tests:       75 passed, 75 total
+Snapshots:   0 total
+Time:        4.638 s, estimated 5 s
+Ran all test suites matching test/bootstrap.test.ts|test/config.test.ts|test/app.test.ts.
+exit 0
+```
+
+**CI-equivalent run on Node 24** (ci.yml's "CDK assertion tests and synth" step). Docker Desktop is down on this laptop, so `infra/scripts/ci-local.sh` could not run; the same two steps ran in WSL Ubuntu 22.04 instead. Step 1 copies the repository (no `.git`, `node_modules` or `cdk.out`) and runs `npm ci` with network. Step 2 runs in a new network namespace with no network (`unshare -rn`), an empty `HOME` and a cleared environment. The script (not committed):
+
+```
+#!/usr/bin/env bash
+# infra/scripts/ci-local.sh's two steps without Docker (Docker Desktop is down on this laptop):
+# WSL Ubuntu 22.04, Node 24 from nvm. Step 1 copies the repository (no .git, node_modules or cdk.out)
+# and runs npm ci with network. Step 2 runs npm test, cdk synth and the stack summary in a new network
+# namespace with no network (unshare -rn), an empty HOME and a clean environment, so no AWS credentials
+# and no route to AWS exist.
+# Usage (from Git Bash): MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 -- bash <this script> <repo path in WSL>
+set -euo pipefail
+src="$1"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export NVM_DIR="$HOME/.nvm"
+. "$NVM_DIR/nvm.sh" >/dev/null
+nvm use 24 >/dev/null
+nodebin="$(dirname "$(command -v node)")"
+show() { printf '$'; printf ' %q' "$@"; printf '\n'; "$@"; }
+
+echo "== step 1: copy the repository and npm ci (network; no AWS variables, empty HOME)"
+(cd "$src" && tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - .) | (cd "$work" && tar -xf -)
+mkdir "$work/home"
+cd "$work/infra"
+show env -i HOME="$work/home" PATH="$nodebin:/usr/bin:/bin" npm ci --no-audit --no-fund
+
+echo "== step 2: no network (unshare -rn), empty HOME, clean environment"
+show unshare -rn env -i HOME="$work/home" PATH="$nodebin:/usr/bin:/bin" CDK_DISABLE_CLI_TELEMETRY=true NO_COLOR=1 sh -exc '
+  node --version
+  npm --version
+  env | grep -c "^AWS_" || true
+  ls -d ~/.aws || true
+  npm test
+  npx cdk synth --quiet -c stage=dev
+  node scripts/synth-summary.js cdk.out'
+echo "exit $?"
+```
+
+Its output:
+
+```
+$ MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 -- bash ci-local-wsl.sh /mnt/f/Testing-construction/sumo-sim-kit
+== step 1: copy the repository and npm ci (network; no AWS variables, empty HOME)
+$ env -i HOME=/tmp/tmp.x6EQaeqMva/home PATH=/home/toqq/.nvm/versions/node/v24.22.2/bin:/usr/bin:/bin npm ci --no-audit --no-fund
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+added 313 packages in 11s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @parcel/watcher@2.6.0 (install: node scripts/build-from-source.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+== step 2: no network (unshare -rn), empty HOME, clean environment
+$ unshare -rn env -i HOME=/tmp/tmp.x6EQaeqMva/home PATH=/home/toqq/.nvm/versions/node/v24.22.2/bin:/usr/bin:/bin CDK_DISABLE_CLI_TELEMETRY=true NO_COLOR=1 sh -exc $'\n  node --version\n  npm --version\n  env | grep -c "^AWS_" || true\n  ls -d ~/.aws || true\n  npm test\n  npx cdk synth --quiet -c stage=dev\n  node scripts/synth-summary.js cdk.out'
++ node --version
+v24.22.2
++ npm --version
+11.19.1
++ env
++ grep -c ^AWS_
+0
++ true
++ ls -d /tmp/tmp.x6EQaeqMva/home/.aws
+ls: cannot access '/tmp/tmp.x6EQaeqMva/home/.aws': No such file or directory
++ true
++ npm test
+
+> sumo-sim-infra@0.1.0 test
+> jest
+
+PASS test/config.test.ts
+  stage config
+    ✓ the fixture validates (4 ms)
+    ✓ the committed dev config validates and carries the answers from the spec review (1 ms)
+    ✓ budget.region defaults to the stage Region, and may not be us-east-1 (OQ-10, AGENTS §1) (2 ms)
+    ✓ Region defaults to ap-southeast-5 when omitted (R1.2) (1 ms)
+    ✓ us-east-1 is refused (R1.6) (1 ms)
+    ✓ account: a wrong or missing value fails with the field named (case 0) (1 ms)
+    ✓ account: a wrong or missing value fails with the field named (case 1) (1 ms)
+    ✓ availabilityZones: a wrong or missing value fails with the field named (case 2) (3 ms)
+    ✓ availabilityZones[1]: a wrong or missing value fails with the field named (case 3)
+    ✓ vpcCidr: a wrong or missing value fails with the field named (case 4) (1 ms)
+    ✓ vpcCidr: a wrong or missing value fails with the field named (case 5) (1 ms)
+    ✓ vpcCidr: a wrong or missing value fails with the field named (case 6) (2 ms)
+    ✓ network.s3PrefixListId: a wrong or missing value fails with the field named (case 7)
+    ✓ cdkQualifier: a wrong or missing value fails with the field named (case 8) (1 ms)
+    ✓ tags.owner: a wrong or missing value fails with the field named (case 9)
+    ✓ github.oidcProvider: a wrong or missing value fails with the field named (case 10)
+    ✓ github.oidcProvider: a wrong or missing value fails with the field named (case 11) (1 ms)
+    ✓ github.ownerId: a wrong or missing value fails with the field named (case 12)
+    ✓ github.ownerId: a wrong or missing value fails with the field named (case 13) (1 ms)
+    ✓ github.repoId: a wrong or missing value fails with the field named (case 14)
+    ✓ github.repoId: a wrong or missing value fails with the field named (case 15)
+    ✓ github.repoId: a wrong or missing value fails with the field named (case 16) (1 ms)
+    ✓ github.repoId: a wrong or missing value fails with the field named (case 17)
+    ✓ github.ownerId: a wrong or missing value fails with the field named (case 18) (1 ms)
+    ✓ fargateSpot: a wrong or missing value fails with the field named (case 19) (1 ms)
+    ✓ tasks.architecture: a wrong or missing value fails with the field named (case 20)
+    ✓ tasks.session: a wrong or missing value fails with the field named (case 21) (1 ms)
+    ✓ tasks.session.cpu: a wrong or missing value fails with the field named (case 22)
+    ✓ tasks.world: a wrong or missing value fails with the field named (case 23) (1 ms)
+    ✓ tasks.smoke: a wrong or missing value fails with the field named (case 24) (1 ms)
+    ✓ quotas.fargateSpotVcpu: a wrong or missing value fails with the field named (case 25)
+    ✓ logs.retentionDays: a wrong or missing value fails with the field named (case 26) (1 ms)
+    ✓ athena.bytesScannedCutoffGb: a wrong or missing value fails with the field named (case 27)
+    ✓ athena.resultsExpiryDays: a wrong or missing value fails with the field named (case 28)
+    ✓ budget.limitsUsd: a wrong or missing value fails with the field named (case 29) (1 ms)
+    ✓ budget.email: a wrong or missing value fails with the field named (case 30)
+    ✓ smoke.egressPort: a wrong or missing value fails with the field named (case 31)
+    ✓ an unknown field: a wrong or missing value fails with the field named (case 32) (1 ms)
+    ✓ an unknown nested field: a wrong or missing value fails with the field named (case 33)
+    ✓ a missing S3 prefix-list id fails and names the README §5 lookup command (OQ-17) (1 ms)
+    ✓ null is allowed for account, world size, budget email and Athena expiry (1 ms)
+    ✓ every valid Fargate size used by the spec is accepted, including the 32 vCPU sizes (1 ms)
+    ✓ every problem is reported at once, not only the first
+    ✓ loadConfig refuses a file whose stage field differs from its name (12 ms)
+  the study runner config (M4 design §8)
+    ✓ dev carries the workflow defaults and no separate alert address (1 ms)
+    ✓ childTimeoutSeconds 119 is refused; 120 accepts a margin of 60 (2 ms)
+    ✓ refuses a margin under 60 s (1 ms)
+    ✓ refuses a margin over half the timeout
+    ✓ refuses a tolerance over 100
+    ✓ refuses six Spot retries
+    ✓ refuses a retention CloudWatch lacks (1 ms)
+    ✓ refuses a zero cap
+    ✓ refuses an unknown workflow field
+    ✓ refuses no workflow block
+    ✓ refuses a bad alert address
+    ✓ alerts.email and budget.email both null are refused: no one would get the alerts
+    ✓ MaxConcurrency: the smaller quota while Spot is on, the on-demand quota while off, ÷ task vCPU, capped (R5.2) (1 ms)
+
+PASS test/jsonata.test.ts
+  the Spot path (P12)
+    ✓ Catch output: StopCode SpotInterruption (5 ms)
+    ✓ Catch output: stopCode SpotInterruption (1 ms)
+    ✓ Catch output: EssentialContainerExited (exit 7) (1 ms)
+    ✓ Catch output: States.Timeout (1 ms)
+    ✓ Catch output: AmazonECS.Unknown with no Cause (1 ms)
+    ✓ Catch output: a Cause that is not JSON (1 ms)
+    ✓ the Catch keeps spot_attempt from the input (1 ms)
+    ✓ AfterSpotFailure sends work back to Spot until SpotRetries (2) (2 ms)
+    ✓ WaitBeforeSpot gives whole seconds in [1, 0] (485 ms)
+    ✓ WaitBeforeSpot gives whole seconds in [1, 1] (472 ms)
+    ✓ WaitBeforeSpot raises spot_attempt by one (1 ms)
+    ✓ under repeated interruptions a child goes Spot, Spot, then on-demand (2 ms)
+    ✓ the first child state follows SpotEnabled (1 ms)
+  Mode (D8, R1.3, R7.7)
+    ✓ start (28 ms)
+    ✓ rerun -a2 (3 ms)
+    ✓ rerun -a12 (2 ms)
+    ✓ publish -a3 (11 ms)
+    ✓ publish -a10 (2 ms)
+    ✓ id ending in -a with no digits (2 ms)
+    ✓ 64-character id (1 ms)
+    ✓ missing id (1 ms)
+    ✓ null id
+    ✓ numeric id
+    ✓ id ending in -a2
+    ✓ id with a quote
+    ✓ upper-case id (1 ms)
+    ✓ 65-character id
+    ✓ another name (1 ms)
+    ✓ name <id>-a
+    ✓ name <id>-a2x (1 ms)
+    ✓ name of a longer id (1 ms)
+    ✓ name shorter than the id
+    ✓ name <id>-a0
+    ✓ name <id>-a1 (1 ms)
+    ✓ name <id>-a01 (1 ms)
+    ✓ publish_only "true"
+    ✓ publish_only false
+    ✓ publish_only with variants_key (1 ms)
+    ✓ bare name with variants_key (1 ms)
+    ✓ bare name with publish_only (1 ms)
+    ✓ -a7 with a start input (1 ms)
+    ✓ -a2 with the -a3 list (2 ms)
+    ✓ -a2 with the full list (1 ms)
+    ✓ -a2 with another study's list (1 ms)
+    ✓ -a2 with a null variants_key (2 ms)
+    ✓ -a2 with a numeric variants_key (2 ms)
+  KpiQuery, the partitions and the events
+    ✓ ExecutionParameters are N quoted copies of the study id, taken from the execution context (1 ms)
+    ✓ the map reads the execution study id and writes its results under studies/<id>/map-results (1 ms)
+    ✓ a partition takes the table's storage descriptor with Location + study_id=<id>/ (D4) (1 ms)
+    ✓ PartitionErrors?: no Errors
+    ✓ PartitionErrors?: empty Errors
+    ✓ PartitionErrors?: AlreadyExists only
+    ✓ PartitionErrors?: another code
+    ✓ PartitionErrors?: both (1 ms)
+    ✓ Announce turns $summary into the event detail with numeric counts and the right status (1 ms)
+    ✓ AnnounceRefused turns $audit into the same detail with status refused and no late runs
+
+PASS test/compute.test.ts (24.321 s)
+  compute stack
+    ✓ every guardrail passes: the task role writes only under its four prefixes (R9.1) (2 ms)
+    ✓ one cluster named sumo-sim-<stage>-cluster with Container Insights off (R5.1) (3 ms)
+    ✓ the task log group keeps 14 days (R5.1)
+    ✓ only this account’s ECS tasks may assume the task and execution roles (1 ms)
+    ✓ the task role has exactly the three statements of design §7, and nothing else (R6.1) (1 ms)
+    ✓ the execution role can only pull this qualifier’s asset images and write the task log group (R6.2)
+    ✓ no other IAM policy is attached anywhere in the stack (no construct added its own grant)
+    ✓ the smoke task definition: smallest size, x86_64, both roles, logs to the task log group, its settings in env (R5.7, R5.8)
+    ✓ session and world are absent while sim/Dockerfile does not exist (D5) (1551 ms)
+    ✓ with sim/Dockerfile, the session task runs the sim image at the session size, with no command (R5.4, R5.6)
+    ✓ the world task is absent while tasks.world is null (R5.5, OQ-9)
+    ✓ with a world size, the world task exists, is tagged launch=on-demand and uses that size (R5.5) (10358 ms)
+    ✓ ARM64 in config makes every task definition ARM64 (R5.8) (2917 ms)
+    ✓ M4: the session container's SIMKIT_DEADLINE_S is childTimeoutSeconds - deadlineMarginSeconds; the world's has none (R3.5) (6121 ms)
+    ✓ outputs give the cluster, log group and task definitions (42 ms)
+
+  console.log
+    lambdas/expand/Dockerfile: 124 files, 691954 bytes staged
+
+      at Object.<anonymous> (test/workflow.test.ts:292:17)
+
+  console.log
+    lambdas/summary/Dockerfile: 124 files, 691954 bytes staged
+
+      at Object.<anonymous> (test/workflow.test.ts:292:17)
+
+PASS test/workflow.test.ts (28.29 s)
+  the workflow stack
+    ✓ DefinitionSubstitutions supply exactly the template placeholders (4 ms)
+    ✓ child timeout, Spot settings, tolerance and KpiParameterCount come from config and kpi.sql (2 ms)
+    ✓ the values design §6 takes from config follow config, away from their defaults (9130 ms)
+    ✓ MaxConcurrency follows R5.2: the smaller quota while Spot is on, the on-demand quota off, ÷ task vCPU, capped (11214 ms)
+    ✓ names start with the project prefix (R8.6) (1 ms)
+    ✓ log groups: the state machine at ERROR without execution data; each Lambda its own (R8.3, R8.6, OQ-21) (1 ms)
+    ✓ the state machine role holds exactly the statements of design §8 (R8.4, P13) (13 ms)
+    ✓ every state machine role statement has exactly the actions and resources of design §8 (9 ms)
+    ✓ every Lambda role statement has exactly the actions and resources of design §8 (R8.5) (8 ms)
+    ✓ each rule targets the alerts topic, and the topic policy names exactly those three rules
+    ✓ the Lambda roles reach only the keys their Lambdas read and write (R8.5) (8 ms)
+    ✓ the three rules: failed executions of this state machine, zero valid runs with none late, late runs (R9) (2 ms)
+    ✓ the topic emails the alert address, and only the three rules may publish to it (1 ms)
+    ✓ M1's guardrails pass on the workflow stack, and every resource carries the project tags (3 ms)
+    ✓ each Lambda image asset stages only the paths the root .dockerignore keeps (design §5, task 11) (846 ms)
+    ✓ the outputs the sim command reads
+
+  console.log
+    schema_version: bigint
+    status: string
+    variant_id: string
+    seed: bigint
+    variant: struct<study_id:string,variant_id:string,seed:bigint,baseline:boolean,scenario:struct<region:string,network_version:string,population:string,site:string,window:struct<start:string,end:string>,world_id:string,condition:string>,personas:string,deliveries:array<struct<fleet:string,count:bigint,origin:string,gate:string,first_departure:string,headway_min:double>>,closures:array<struct<id:string,enabled:boolean>>,render:boolean>
+    inputs: struct<network:struct<region:string,version:string,site:string,geo_referenced:boolean,sha256:map<string,string>>,world:struct<world_id:string,population_version:string,condition:string,depart_range_s:array<double>,sha256:map<string,string>,departures_before_begin:bigint>,cut:struct<session_network:string,cut:string>>
+    build: struct<sumo_version:string,image_digest:string,image_digest_source:string,simkit_version:string>
+    sumo: struct<model:string,sumocfg_sha256:string,run_config_sha256:string,run_config_source:string,options:map<string,string>,lateral_resolution_m:double,warmup_s:bigint,begin_s:bigint,end_s:bigint,output_path:string,e2_thresholds:struct<time_s:double,speed_mps:double,jam_m:double>,ssm:struct<device_probability:double,measures:array<string>,thresholds:map<string,double>>,ssm_results:string>
+    counts: struct<loaded:bigint,inserted:bigint,running:bigint,waiting:bigint,teleports:bigint,collisions:bigint,sumo_warnings:bigint,teleport_warnings:bigint>
+    tables: map<string,struct<key:string,rows:bigint,sha256:string,row_hash:string>>
+    quality_gate: struct<mode:string,valid:boolean,checks:array<struct<name:string,status:string,value:double,threshold:double,reason:string>>>
+    integrity_warnings: array<string>
+    timing: struct<started_at_utc:string,finished_at_utc:string,sumo_wall_s:double,total_wall_s:double,real_time_factor:double,peak_rss_mb:double>
+    scenario: struct<libraries:map<string,string>,generated:map<string,string>,calibrated:boolean,condition_window_s:array<bigint>,deliveries_planned:bigint,deliveries_due:bigint,closed_edge_crossings:bigint,closed_lanes:array<string>,sublane_params_active:boolean,fleet_mass_unknown:array<string>>
+
+      at Object.<anonymous> (test/glue-table.test.ts:162:13)
+
+PASS test/glue-table.test.ts
+  Glue tables from schema files
+    ✓ the fixture schema becomes a Parquet table partitioned by study_id, with every type mapped (R4.5) (3574 ms)
+    ✓ an unknown type fails synthesis with the file and the column named (22 ms)
+    ✓ a table file must be partitioned by study_id only, and may not carry study_id as a column (2 ms)
+    ✓ no schema files and no run-record schema → no tables (43 ms)
+    ✓ the runs table reads JSON run records under runs/ with the OpenX JSON SerDe (OQ-6) (39 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: two non-null alternatives (1 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: a free-form object (3 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: a tuple of mixed types (4 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: an array without items (1 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: a missing $ref (1 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: allOf
+    ✓ a schema construct with no obvious Glue type fails with its path named: null alone (1 ms)
+    ✓ a recursive $ref fails instead of looping (1 ms)
+    ✓ the repository's own schemas give the five Parquet tables plus runs, generated from M2's files (8 ms)
+    ✓ every runs column type in the real run record, printed for review (29 ms)
+
+PASS test/asl.test.ts
+  the study-runner template
+    ✓ every placeholder has a test value, and the substituted file parses with QueryLanguage JSONata (3 ms)
+    ✓ AGENTS §7: every Task has TimeoutSeconds and a full-jitter Retry; every Map has MaxConcurrency (11 ms)
+    ✓ the Distributed Map: tolerated failures, results to S3, STANDARD children, no Retry (R5.1)
+    ✓ only two states have a Catch: the Spot task (States.ALL) and batchCreatePartition (AlreadyExists only) (4 ms)
+    ✓ Mode: seven BadInput rules first, then publish to Audit, a variants_key to RunVariants, else Expand (D8, R7.7) (1 ms)
+    ✓ no top-level state after Mode reads $states.input.study_id
+    ✓ Refused? sends $audit.refused to AnnounceRefused and then a Fail; anything else to RegisterPartitions (1 ms)
+    ✓ both Announce states write the counts the alert rules read (R6.6)
+    ✓ KpiQuery binds ${KpiParameterCount} copies of the quoted study id, in the database context (R6.8) (1 ms)
+    ✓ both RunTask states propagate tags, pass only the two ids, and never retry States.TaskFailed
+    ✓ the only way back to Spot tests spot_interrupted and spot_attempt, through WaitBeforeSpot (P12) (1 ms)
+    ✓ the child holds no variable, so a redrive has nothing to restore beyond state data
+    ✓ the file holds no account id, Region or account-bearing ARN (3 ms)
+
+PASS test/network.test.ts
+  network stack
+    ✓ every guardrail passes; the task group has no ingress and no default allow-all egress (R9.1) (15 ms)
+    ✓ no NAT gateway, internet gateway, gateway attachment or egress-only gateway (R3.2) (1 ms)
+    ✓ one VPC with the configured CIDR and two isolated subnets in the configured zones (R3.1) (3 ms)
+    ✓ no route anywhere, so nothing reaches 0.0.0.0/0 or ::/0 (R3.2) (1 ms)
+    ✓ the S3 gateway endpoint is on every route table (R3.3) (1 ms)
+    ✓ three interface endpoints with private DNS: ecr.api, ecr.dkr and logs (R3.3) (1 ms)
+    ✓ the task security group has no ingress and exactly two egress rules: 443 to the endpoints and to S3 (R3.4)
+    ✓ the endpoint security group allows only 443 from the task security group (R3.5) (1 ms)
+    ✓ the default security group loses its rules (restrictDefaultSecurityGroup)
+    ✓ outputs give the subnet ids and the task security group for RunTask (1 ms)
+    ✓ nothing in the stack needs a context lookup (R1.5) (148 ms)
+
+PASS test/guardrails.test.ts
+  guardrails
+    ✓ every template of the dev app passes every guard (with the bootstrap stack too) (2650 ms)
+    ✓ a NAT gateway is caught (1 ms)
+    ✓ an internet gateway, its attachment and an egress-only gateway are caught
+    ✓ a public subnet is caught
+    ✓ a default route, IPv4 or IPv6, is caught
+    ✓ a bucket with a Block Public Access flag off, a public ACL, or an open Allow is caught (5 ms)
+    ✓ a bucket whose policy does not deny non-TLS requests is caught
+    ✓ a task role that can write to inputs/* is caught, and so is s3:* or a write on the whole bucket
+    ✓ ingress into the task security group is caught, inline or as its own resource
+    ✓ endpoint ingress other than 443 from a security group is caught (1 ms)
+    ✓ a security group with no inline egress (AWS default allow-all stays) is caught
+    ✓ egress to 0.0.0.0/0 or ::/0 is caught
+    ✓ a Glue crawler is caught
+    ✓ checkTemplate runs every guard and labels each violation (1 ms)
+
+PASS test/bootstrap.test.ts (12.832 s)
+  bootstrap stack
+    ✓ "create" makes the GitHub OIDC provider for sts.amazonaws.com, with no thumbprint (R6.6, OQ-3) (9423 ms)
+    ✓ "import" creates no provider and trusts the one in the deploying account, with no ARN in config (OQ-3) (50 ms)
+    ✓ the deploy role trusts exactly aud = sts.amazonaws.com and GitHub’s immutable sub, repo:<owner>@<id>/<repo>@<id>:environment:dev (R6.3) (16 ms)
+    ✓ the committed dev config gives the subject GitHub reports for this repository (1 ms)
+    ✓ the deploy role may only assume this qualifier’s CDK roles in this account (R6.4) (20 ms)
+    ✓ the stack holds only the provider and the role, and outputs the role ARN (32 ms)
+
+PASS test/data.test.ts (15.359 s)
+  data stack
+    ✓ every guardrail passes: no public bucket, TLS enforced, no crawler (R9.1) (2 ms)
+    ✓ the bucket is named sumo-sim-<account>-<region> (R4.1) (41 ms)
+    ✓ with no account in config, the bucket name takes the deploying account (204 ms)
+    ✓ versioning on, all four public access blocks on, SSE-S3, owner-enforced objects (R4.1)
+    ✓ the bucket policy denies every request that is not TLS (R4.1) (20 ms)
+    ✓ noncurrent versions expire after 30 days, and no other expiry unless configured (R4.1, OQ-5) (127 ms)
+    ✓ the bucket is kept when the stack is deleted, and nothing empties it (R4.2, D3)
+    ✓ the Glue database is sumo_sim, and there is no crawler (R4.3) (1 ms)
+    ✓ the Athena workgroup enforces its settings, writes results under athena-results/, and cuts off at 10 GB (R4.4) (3 ms)
+    ✓ outputs name the bucket, database and workgroup (2 ms)
+
+PASS test/cost.test.ts
+  cost stack
+    ✓ the cost stack deploys to budget.region, the nearest Region that has AWS::Budgets::Budget (OQ-10) (4 ms)
+    ✓ one monthly COST budget named sumo-sim-<stage>-monthly, limit = the largest configured amount (R7.1) (22 ms)
+    ✓ the budget is filtered on the project tag (R7.1)
+    ✓ two ACTUAL notifications, at USD 100 and 200, to the configured email (R7.1)
+    ✓ the budget is the only resource in its stack (R7.2, D4) (1 ms)
+    ✓ no cost stack is wanted when the email is null or the budget is disabled (design §9) (5 ms)
+
+PASS test/app.test.ts (45.228 s)
+  the dev app
+    ✓ every stack synthesizes without the bootstrap context: network, data, compute, capacity, cost (R9.2) (394 ms)
+    ✓ with -c bootstrap=true the bootstrap stack is added, and only then (R6.5, R9.2)
+    ✓ every stack passes every guardrail (R9.1) (6 ms)
+    ✓ no stack needs a context lookup (R1.5) (1 ms)
+    ✓ every stack uses the project qualifier sumosim (OQ-2)
+    ✓ every stack is in the stage Region except the cost stack, which is in budget.region; none in us-east-1 (R1.6, OQ-10) (1 ms)
+    ✓ every taggable resource carries project, stage and owner, raw CfnResources included (R2.2) (5 ms)
+    ✓ every stack name, and every physical name M1 sets, starts with the sumo-sim prefix (R2.1) (1 ms)
+    ✓ the prefix allowance accepts exactly the Step Functions log group path, and nothing else new (OQ-21, P8)
+    ✓ the Glue tables are the five Parquet result tables plus runs, inside the sumo_sim database
+    ✓ no account id, ARN or Region literal in lib/ or bin/ (R1.3) (8 ms)
+    ✓ bin/sumo-sim.ts synthesizes the dev app as cdk synth runs it, and a bad stage fails with the file named (R1.4) (17957 ms)
+
+PASS test/naming.test.ts
+  names and tags
+    ✓ prefixes follow sumo-sim-<stage> (1 ms)
+    ✓ a name part with upper case, spaces or underscores is refused (3 ms)
+    ✓ the Glue database uses an underscore, because Glue forbids hyphens (2 ms)
+    ✓ the bucket name is sumo-sim-<account>-<region>
+    ✓ project tags carry project, stage and owner from config (2 ms)
+    ✓ applyTags reaches a resource deep in the tree (1087 ms)
+
+PASS test/capacity.test.ts
+  capacity stack
+    ✓ fargateSpot: true associates FARGATE and FARGATE_SPOT (R5.2) (1877 ms)
+    ✓ fargateSpot: false associates FARGATE only (R5.2, OQ-14) (114 ms)
+    ✓ the default strategy is empty, so every RunTask must name its capacity (design §8) (90 ms)
+    ✓ the association is the only resource in its stack, so a Spot failure rolls back nothing else (R5.3, D4) (100 ms)
+
+Test Suites: 14 passed, 14 total
+Tests:       241 passed, 241 total
+Snapshots:   0 total
+Time:        48.727 s
+Ran all test suites.
++ npx cdk synth --quiet -c stage=dev
+WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference-strength) (Construct Annotations)
+   Compute
+   Acknowledge with 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong'
+Successfully synthesized to /tmp/tmp.x6EQaeqMva/infra/cdk.out
+Supply a stack id (Network, Data, Compute, Capacity, Workflow, Cost) to display its template.
+86 feature flags are not configured. Run 'cdk flags --unstable=flags' to learn more.
++ node scripts/synth-summary.js cdk.out
+sumo-sim-dev-network     aws://614817374855/ap-southeast-5     17 resources
+    EC2::VPC x1, EC2::Subnet x2, EC2::RouteTable x2, EC2::SubnetRouteTableAssociation x2, Custom::VpcRestrictDefaultSG x1, EC2::VPCEndpoint x4, IAM::Role x1, Lambda::Function x1, EC2::SecurityGroup x2, EC2::SecurityGroupIngress x1
+sumo-sim-dev-data        aws://614817374855/ap-southeast-5     10 resources
+    S3::Bucket x1, S3::BucketPolicy x1, Glue::Database x1, Athena::WorkGroup x1, Glue::Table x6
+sumo-sim-dev-compute     aws://614817374855/ap-southeast-5      6 resources
+    ECS::Cluster x1, Logs::LogGroup x1, IAM::Role x2, ECS::TaskDefinition x2
+sumo-sim-dev-capacity    aws://614817374855/ap-southeast-5      1 resources
+    ECS::ClusterCapacityProviderAssociations x1
+sumo-sim-dev-workflow    aws://614817374855/ap-southeast-5     15 resources
+    Logs::LogGroup x3, IAM::Role x3, Lambda::Function x2, StepFunctions::StateMachine x1, SNS::Topic x1, SNS::Subscription x1, SNS::TopicPolicy x1, Events::Rule x3
+sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
+    Budgets::Budget x1, CDK::Metadata x1
+exit 0
+```
+
+## Done-when checks: the first deploy and the smoke task (9 Dec 2026)
+
+README §5 steps 8 and 9. The first successful `deploy-dev`, run 48268291077, ran after two steps: PR #52 merged (the deploy role's subject, above), and Ahmad re-deployed `Bootstrap` from the agent host. Two earlier runs failed at sign-in:
+- 48246808982, the manual run before the fix (its log is above);
+- 48251145803, started by the merge of #52 while AWS still held the old trust, as expected.
+
+Read from GitHub on Ahmad's laptop:
+
+```
+$ gh run list --repo Toqqohsem/sumo-kit-construction-test --workflow deploy-dev.yml --limit 5 --json databaseId,event,createdAt,conclusion --jq '.[] | "\(.databaseId) \(.event) \(.createdAt) \(.conclusion)"'
+48268291077 workflow_dispatch 2026-12-09T09:12:05Z success
+48251145803 push 2026-12-09T07:20:18Z failure
+48246808982 workflow_dispatch 2026-12-09T06:49:30Z failure
+48212285302 push 2026-12-09T02:20:35Z skipped
+48212254784 push 2026-12-09T02:20:23Z skipped
+exit 0
+$ gh run view 48251145803 --repo Toqqohsem/sumo-kit-construction-test --log-failed | grep -m2 'Could not assume role'
+deploy	UNKNOWN STEP	2026-12-09T07:20:28.5784453Z Retry AssumeRole: attempt 1 of 12 failed: Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity. Retrying after 31ms.
+deploy	UNKNOWN STEP	2026-12-09T07:20:28.8038971Z Retry AssumeRole: attempt 2 of 12 failed: Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity. Retrying after 98ms.
+exit 0
+```
+
+**Step 8, the first deploy** (done-when, part 1). Read from GitHub on Ahmad's laptop; no AWS call. The run is green and the six stacks deployed. `Cost` deploys to `ap-southeast-1` (M1 open-question answers); the others to `ap-southeast-5`.
+
+```
+$ gh run view 48268291077 --repo Toqqohsem/sumo-kit-construction-test --json event,headSha,conclusion,createdAt,updatedAt
+{"conclusion":"success","createdAt":"2026-12-09T09:12:05Z","event":"workflow_dispatch","headSha":"a4818eedabbdf492bcce69499426deb6b98967eb","updatedAt":"2026-12-09T09:19:59Z"}
+exit 0
+
+$ gh run view 48268291077 --repo Toqqohsem/sumo-kit-construction-test --log | (strip the job/step/timestamp prefix) | grep -E '✅|Deployment time|Total time|^(Network|Data|Compute|Workflow)\.[A-Za-z]+ = ' | grep -v ExportsOutput
+✅  Network (sumo-sim-dev-network)
+✨  Deployment time: 100.9s
+Network.TaskSecurityGroupId = sg-07103d8ee0bc60aaa
+Network.TaskSubnetIds = subnet-09d2fc2482039cb49,subnet-029922935fa62b1e3
+✅  Data (sumo-sim-dev-data)
+✨  Deployment time: 33.15s
+Data.AthenaWorkGroupName = sumo-sim-dev
+Data.BucketName = sumo-sim-614817374855-ap-southeast-5
+Data.GlueDatabaseName = sumo_sim
+✅  Cost (sumo-sim-dev-cost)
+✨  Deployment time: 9.91s
+✅  Compute (sumo-sim-dev-compute)
+✨  Deployment time: 44.58s
+Compute.ClusterName = sumo-sim-dev-cluster
+Compute.SessionTaskDefinitionArn = arn:aws:ecs:ap-southeast-5:614817374855:task-definition/sumo-sim-dev-session:1
+Compute.SmokeTaskDefinitionArn = arn:aws:ecs:ap-southeast-5:614817374855:task-definition/sumo-sim-dev-smoke:1
+Compute.TaskLogGroupName = /sumo-sim/dev/tasks
+✅  Capacity (sumo-sim-dev-capacity)
+✨  Deployment time: 26.76s
+✅  Workflow (sumo-sim-dev-workflow)
+✨  Deployment time: 163.26s
+Workflow.AlertsTopicArn = arn:aws:sns:ap-southeast-5:614817374855:sumo-sim-dev-alerts
+Workflow.StudyRunnerArn = arn:aws:states:ap-southeast-5:614817374855:stateMachine:sumo-sim-dev-study-runner
+✨  Total time: 453.68s
+exit 0
+```
+
+**Step 9, the smoke task on Fargate** (done-when, part 2). Run by Ahmad on the agent host as `sumo-deploy`, with his own sign-in; pasted output:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ cd ~/sumo-sim-kit && git pull
+AWS_REGION=ap-southeast-5 infra/scripts/smoke-task.sh dev FARGATE
+Already up to date.
+cluster=sumo-sim-dev-cluster capacity=FARGATE region=ap-southeast-5
+task=arn:aws:ecs:ap-southeast-5:614817374855:task/sumo-sim-dev-cluster/c44e3a6f841d4e2fa26dfcd2cc3eafc0
+-------------------------------------------------------------------------------------------------------------------------------------
+|                                                           DescribeTasks                                                           |
++------------------+------------------+-----------+-------------+---------------------------+---------------------------------------+
+| capacityProvider | containerReason  | exitCode  | lastStatus  |         stopCode          |             stoppedReason             |
++------------------+------------------+-----------+-------------+---------------------------+---------------------------------------+
+|  FARGATE         |  None            |  0        |  STOPPED    |  EssentialContainerExited |  Essential container in task exited   |
++------------------+------------------+-----------+-------------+---------------------------+---------------------------------------+
+objects under s3://sumo-sim-614817374855-ap-southeast-5/runs/study_id=smoke-m1/:
+2026-12-09 09:23:30        293 c44e3a6f841d4e2fa26dfcd2cc3eafc0.json
+smoke container exit code: 0
+```
+
+The container exited 0 and one object is under `runs/study_id=smoke-m1/`. In `infra/smoke/smoke.py` the exit code is 0 only when `egress_blocked` is true (a connection to `1.1.1.1:443` failed) and the record was written; otherwise it is 1 or 2. The script prints neither the task log nor the record, so Ahmad read the 293-byte record from the bucket (agent host, `sumo-deploy`; pasted output):
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ aws s3 cp s3://sumo-sim-614817374855-ap-southeast-5/runs/study_id=smoke-m1/c44e3a6f841d4e2fa26dfcd2cc3eafc0.json -
+{"egress_blocked": true, "egress_target": "1.1.1.1:443", "image_id": "sha256:3404b40a61f194a5be94129aa20acda07a5923499bf0d37bd07022db49593a99", "task_arn": "arn:aws:ecs:ap-southeast-5:614817374855:task/sumo-sim-dev-cluster/c44e3a6f841d4e2fa26dfcd2cc3eafc0", "utc": "2026-12-09T09:23:22+00:00"}
+```
+
+`"egress_blocked": true` is in the record the task wrote; the README asks for it in the task log, and the record carries the same field from the same run (`smoke.py` writes the record from the result it logs). Done-when, part 2, is met.
+
+**Step 10, Fargate Spot:** not run. `fargateSpot` is still `false` in `infra/config/dev.json`.

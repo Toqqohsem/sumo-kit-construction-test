@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Checks the agent host before every cycle (cycle.sh) and after setup. Prints "preflight: ok" or stops on the first
 # problem. With AWS on (AIOPS_AWS_ROLE), it calls only sts:GetCallerIdentity and iam:SimulatePrincipalPolicy,
-# through the instance role in a clean environment, to check the role.
+# through the instance role in a clean environment, to check the role. Then, in the environment a Kiro job gets, it
+# checks the agents' route to AWS: sts:GetCallerIdentity through ops/aiops/bin/aws, and `sim study status` of a study
+# that does not exist through ops/aiops/bin/sim (stack outputs, the study's executions and run records: reads only).
 # Usage: bash ops/aiops/preflight.sh
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -81,7 +83,49 @@ else
     || fail "cannot check the instance role's policy ($allowed)"
   [ -z "$allowed" ] || [ "$allowed" = None ] \
     || fail "the instance role reaches buckets outside sumo-sim ($allowed); scope it (ops/aiops/kiro-agents-ec2-policy.json)"
-  note "AWS for Kiro agents as $arn in $region"
+  # The hop limit of 1 keeps only IMDSv2's token out of containers. With IMDSv1 on, code in any container on Docker's
+  # network could still read the role's credentials.
+  v1="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://169.254.169.254/latest/meta-data/ 2>/dev/null || true)"
+  [ "$v1" != 200 ] || fail "the instance answers IMDSv1, so containers reach the role's credentials despite the hop limit: require IMDSv2 (README, One-time setup 2)"
+  # The route to AWS inside a Kiro job (kiro.sh; RULES.md, AWS): code finds no credentials, and only the wrappers in
+  # ops/aiops/bin reach the role, with sim from its venv.
+  problem="$(aiops_sim_venv_problem)"
+  sim_runs=1
+  case "$problem" in
+    "") ;;
+    stale:*) note "WARNING: $problem; cycle.sh builds a new one, and until then sim runs with the old dependencies";;
+    unusable:*) note "WARNING: $problem; the agents have no sim until it starts again"; sim_runs=0;;
+    *) fail "$problem (bash ops/aiops/bootstrap.sh)";;
+  esac
+  job_env() {  # the environment kiro.sh gives a job whose agents have full AWS
+    env -i HOME="$HOME" PATH="$AIOPS_DIR/bin:$PATH" AWS_REGION="$region" AWS_DEFAULT_REGION="$region" \
+      AWS_EC2_METADATA_DISABLED=true AIOPS_AWS_LEVEL=full "$@"
+  }
+  method='import boto3; c = boto3.session.Session().get_credentials(); print(c.method if c else "none")'
+  found="$(job_env "$AIOPS_SIM_VENV/bin/python" -I -c "$method" 2>&1)" || fail "cannot run the sim venv's boto3: $found"
+  [ "$found" = none ] || fail "code in a Kiro job finds AWS credentials ($found): AWS_EC2_METADATA_DISABLED is not honoured"
+  found="$(env -i HOME="$HOME" AWS_REGION="$region" "$AIOPS_SIM_VENV/bin/python" -I -c "$method" 2>&1)" || true
+  [ "$found" = iam-role ] || fail "the sim venv's boto3 does not find the instance role through the metadata service ($found)"
+  found="$(job_env aws sts get-caller-identity --query Arn --output text 2>&1)" \
+    || fail "ops/aiops/bin/aws does not reach the instance role in a job's environment: $found"
+  [ "$found" = "$arn" ] || fail "ops/aiops/bin/aws answers as $found, not $arn"
+  # The whole route, end to end, from the main checkout (sim reads infra/config/ from its folder): a study that does
+  # not exist has no execution, and the CLI says so after reading the stacks, the executions and the bucket.
+  if [ "$sim_runs" = 1 ]; then
+    found="$(cd "$AIOPS_REPO" && job_env sim --stage dev study status preflight-probe 2>&1)" \
+      || fail "ops/aiops/bin/sim does not run the study CLI through the instance role: $found"
+    case "$found" in *"study preflight-probe: no execution"*) ;;
+      *) fail "ops/aiops/bin/sim gave an unexpected answer: $found";; esac
+  fi
+  found="$(cd "$AIOPS_REPO" && job_env AIOPS_AWS_LEVEL=read sim --stage dev study status preflight-probe 2>&1)" && rc=0 || rc=$?
+  [ "$rc" -eq 2 ] && [[ "$found" == *"aiops guard blocked this call: sim: only the agents with full AWS"* ]] \
+    || fail "ops/aiops/bin/sim did not refuse a job without full AWS (exit $rc): $found"
+  found="$(cd "$AIOPS_REPO" && job_env "$AIOPS_SIM_VENV/bin/python" -I -c 'import subprocess, sys
+sys.exit(subprocess.run(["sim", "--stage", "dev", "study", "status", "preflight-probe"]).returncode)' 2>&1)" \
+    && rc=0 || rc=$?
+  [ "$rc" -eq 2 ] && [[ "$found" == *"called from code: python"* ]] \
+    || fail "ops/aiops/bin/sim did not refuse a call from code (exit $rc): $found"
+  note "AWS for Kiro agents as $arn in $region; code in a job finds no credentials; aws and sim reach the role"
 fi
 
 # 2. Ahmad has applied the rule change the loop needs (ops/aiops/PROPOSED-RULES.md). Until then AGENTS.md says Kiro
@@ -115,6 +159,7 @@ aiops_kiro_model_available || fail "Kiro does not list $AIOPS_KIRO_MODEL for thi
 # 4. Configuration: every Kiro agent on the configured model, the guards in place, and they work.
 python3 "$AIOPS_DIR/check_config.py" || fail "configuration check (ops/aiops/check_config.py)"
 python3 "$AIOPS_DIR/test_guard.py" >/dev/null || fail "guard self-test (python3 ops/aiops/test_guard.py)"
+bash "$AIOPS_DIR/test_aws_route.sh" >/dev/null || fail "AWS route self-test (bash ops/aiops/test_aws_route.sh)"
 for agent in "$AIOPS_REPO"/.kiro/agents/*.json; do
   kiro-cli agent validate --path "$agent" >/dev/null 2>&1 || fail "kiro-cli agent validate --path $agent"
 done

@@ -43,9 +43,12 @@ READ_ONLY = ["pwd", "ls*", "cat *", "head *", "tail *", "wc *", "grep *", "rg *"
              "tree*", "echo *", "printf *", "date*", "git status*", "git diff*", "git log*", "git show*",
              "git ls-files*", "git rev-parse*", "git branch*", "git blame*", "gh issue view*", "gh issue list*",
              "gh pr view*", "gh pr list*", "gh pr checks*", "gh run view*", "gh run list*"]
-# AWS through the instance role (Ahmad, 8 Dec 2026). Full use for the agents that build and record; reads for the
-# rest; none for triage. DENY_SHELL and guard.py keep the irreversible out; the role's policy is the limit.
-AWS_FULL = ["aws *"]
+# AWS through the instance role (Ahmad, 8 Dec 2026). Full use for the agents that build and record, with the study CLI
+# (`sim --stage dev study ...`); reads for the rest; none for triage. DENY_SHELL and guard.py keep the irreversible
+# out; the role's policy is the limit. In a Kiro job only `aws` and `sim` (ops/aiops/bin, first on the job's PATH)
+# reach the role: code finds no credentials (kiro.sh), so the python, pytest, node and npm entries in TESTS stay
+# runnable for every agent without being a way around its AWS level.
+AWS_FULL = ["aws *", "sim *"]
 AWS_READ = ["aws --version*", "aws sts get-caller-identity*", "aws s3 ls*", "aws * describe-*", "aws * list-*",
             "aws * get-*", "aws * head-*"]
 TESTS = ["cd *", "bash -n *", "docker info*", "id*", "uname*", "nproc*", "bash sim/tools/*", "bash lambdas/checks.sh*", "bash infra/scripts/ci-local.sh*",
@@ -64,7 +67,7 @@ DENY_SHELL = ["aws iam create*", "aws iam put*", "aws iam attach*", "aws iam upd
               "gh pr create*", "gh pr review*", "gh pr edit*", "gh issue edit*", "gh issue close*", "gh auth*",
               "gh secret*", "gh repo*", "gh label delete*", "sudo*", "su *", "systemctl*", "systemd-run*",
               "loginctl*", "crontab*", "kiro-cli*", "claude*", "*169.254.169.254*"]
-DENY_WRITE = ["~/.aws/**", "/home/ubuntu/.aws/**", "AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
+DENY_WRITE = ["~/.aws/**", "/home/ubuntu/.aws/**", "~/.aiops/venvs/**", "/home/ubuntu/.aiops/venvs/**", "AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
               ".github/**", "docs/20-specs/**", "ops/aiops/**", ".claude/**", ".git/**", "**/*.env", "**/*.pem",
               "**/*.key"]
 SECRET_PATHS = [".aiops/secrets.env", ".claude/**", ".config/gh/**", ".kiro/**", ".local/share/kiro-cli/**",
@@ -72,6 +75,14 @@ SECRET_PATHS = [".aiops/secrets.env", ".claude/**", ".config/gh/**", ".kiro/**",
 SECRETS = [f"~/{p}" for p in SECRET_PATHS] + [f"/home/ubuntu/{p}" for p in SECRET_PATHS]  # the agent host's user
 
 LEADS = ["kiro-spec-lead", "kiro-build-lead", "kiro-fix-lead", "kiro-worker-lead"]
+# Web access (Ahmad, 9 Dec 2026, ticket #45): fetch from documentation sites only, search allowed. Kiro matches web
+# fetch by domain (`*` is the only wildcard), so a path such as github.com/eclipse-sumo cannot be scoped; GitHub stays
+# out. A sub-agent's allow never grants more than its parent session allows, and a headless run refuses what the
+# parent has no rule for (kiro.dev/docs/permissions, "Sub-agents"). So every agent that can start a web agent carries
+# these rules too, without the `web` tool, which only the agents marked web in TABLE get.
+WEB_DOMAINS = ["sumo.dlr.de", "docs.aws.amazon.com"]
+WEB_RULES = [{"capability": "web_fetch", "match": WEB_DOMAINS, "effect": "allow"},
+             {"capability": "web_search", "effect": "allow"}]
 
 # name: (description, shell allow, write allow (None: no write), the sub-agents it may start, web)
 TABLE = {
@@ -117,6 +128,14 @@ TABLE = {
 }
 
 
+def starts_web_agent(name: str, seen: frozenset = frozenset()) -> bool:
+    """Whether `name` uses the web itself or can start, directly or through its sub-agents, an agent that does."""
+    if name in seen:
+        return False
+    _, _, _, subagents, web = TABLE[name]
+    return web or any(starts_web_agent(s, seen | {name}) for s in subagents)
+
+
 def agent(name: str) -> dict:
     description, shell, write, subagents, web = TABLE[name]
     tools = ["read", "shell"] + (["write"] if write else []) + (["web"] if web else []) + \
@@ -130,8 +149,8 @@ def agent(name: str) -> dict:
     ]
     if write:
         rules.insert(2, {"capability": "fs_write", "match": write, "effect": "allow"})
-    if web:
-        rules += [{"capability": "web_fetch", "effect": "allow"}, {"capability": "web_search", "effect": "allow"}]
+    if starts_web_agent(name):
+        rules += [dict(r) for r in WEB_RULES]
     if subagents:  # only these; headless Kiro denies anything not allowed (a blanket deny would beat this allow)
         rules.append({"capability": "subagent", "match": sorted(subagents), "effect": "allow"})
     else:

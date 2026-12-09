@@ -9,7 +9,9 @@
   "tags": { "owner": "ahmad" },
   "github": {
     "owner": "Toqqohsem",
+    "ownerId": 87747350,
     "repo": "sumo-kit-construction-test",
+    "repoId": 1481547847,
     "environment": "dev",
     "oidcProvider": "create"
   },

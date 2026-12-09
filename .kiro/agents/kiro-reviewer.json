@@ -184,6 +184,8 @@
         "match": [
           "~/.aws/**",
           "/home/ubuntu/.aws/**",
+          "~/.aiops/venvs/**",
+          "/home/ubuntu/.aiops/venvs/**",
           "AGENTS.md",
           "CLAUDE.md",
           ".kiro/steering/**",
@@ -201,6 +203,18 @@
           "**"
         ],
         "effect": "deny"
+      },
+      {
+        "capability": "web_fetch",
+        "match": [
+          "sumo.dlr.de",
+          "docs.aws.amazon.com"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "web_search",
+        "effect": "allow"
       },
       {
         "capability": "subagent",

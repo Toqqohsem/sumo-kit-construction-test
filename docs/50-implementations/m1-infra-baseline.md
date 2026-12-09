@@ -177,6 +177,7 @@ Items the build prompt answered are not deviations; they are in the OQ table. It
 | 19 | 7 | Design §11 fields | The JSON line also carries `self_test` | It makes the self-test output unambiguous. |
 | 20 | 15 | README §5 (P4) | §5 rewritten as eleven steps. §7 now points to §5 instead of repeating it. §5 bootstraps three Regions (`ap-southeast-1` added, OQ-10) and orders the Spot test after `fargateSpot` is flipped (Needs attention 2). | The build prompt asked for exact first-deploy steps; two copies of them could drift apart. |
 | 21 | 15 | — | Three scripts in `infra/scripts/`: `ci-local.sh` (the CI-equivalent run, Task 15), `synth-summary.js` (stack list and resource counts from `cdk.out`) and `budget-regions.ts` (the OQ-10 probe) | Added after the Kiro review of this PR, so every evidence block comes from a committed command. None calls AWS. |
+| 22 | 11 | R6.3: `sub` = `repo:<owner>/<repo>:environment:dev` | `sub` = `repo:<owner>@<ownerId>/<repo>@<repoId>:environment:dev`, the ids from config (post-merge fix, 9 Dec 2026) | The repository uses GitHub's immutable subject, so the name-only form never matched and the first `deploy-dev` could not sign in. Ahmad chose this over turning the setting off. See "Post-merge fix: the first deploy". |
 
 ## Needs attention (Ahmad)
 
@@ -246,3 +247,35 @@ New in this build:
 ## SUMO options
 
 None added, removed or changed.
+
+## Post-merge fix: the first deploy (9 Dec 2026)
+
+Ahmad ran README §5 steps 5 and 6 on 9 Dec 2026, on the agent host as the Linux user `sumo-deploy`, signed in with his own IAM user (not the host's instance role). Steps 5 and 6 failed as written; corrected commands deployed `sumo-sim-dev-bootstrap`. The first `deploy-dev` run (48246808982) then failed at `configure-aws-credentials`: `Not authorized to perform sts:AssumeRoleWithWebIdentity`, twelve attempts. Nothing else was deployed.
+
+**Cause.** The repository uses GitHub's immutable OIDC subject. `gh api repos/Toqqohsem/sumo-kit-construction-test/actions/oidc/customization/sub` returns `use_immutable_subject: true` and the prefix `repo:Toqqohsem@87747350/sumo-kit-construction-test@1481547847`. So a `deploy-dev` job's token carries `sub` = `repo:Toqqohsem@87747350/sumo-kit-construction-test@1481547847:environment:dev`. The role trusted `repo:Toqqohsem/sumo-kit-construction-test:environment:dev` (R6.3, aws.md › IAM), which never matches.
+
+**Fix, as Ahmad chose (9 Dec 2026, in chat):** trust the immutable subject. It is also the stricter form: a repository that takes this name after a rename or a deletion carries other ids, so it cannot assume the role. The other option, turning the repository's immutable subject off, was declined.
+- `infra/config/dev.json`: `github.ownerId` and `github.repoId`, the numeric ids GitHub reports.
+- `infra/lib/config.ts`: both are required positive integers; a missing or wrong one fails with the field named (R1.4).
+- `infra/lib/bootstrap-stack.ts`: `githubSubject()` builds `repo:<owner>@<ownerId>/<repo>@<repoId>:environment:<environment>`, and the trust's `sub` condition uses it. `aud` and the rest of the stack are unchanged.
+- Tests: the trust test expects the new form; a new test checks that the committed dev config gives exactly the prefix GitHub reported; seven config cases cover the two ids (missing, a string, zero, a fraction, `null`, above 2^53); `app.test.ts` pins the construct id `Bootstrap` that README §5 step 6 selects.
+
+**Deviation 22 (R6.3).** R6.3 and aws.md › IAM specify `sub` = `repo:<owner>/<repo>:environment:dev`. The role now requires the immutable form instead. Proposed text: M1-P10.
+
+**README §5, corrected:**
+- Step 5: `cdk bootstrap` run from `infra/` runs the app first, and the app stops without a stage ("sumo-sim: pass the stage"). The command now carries `-c stage=dev`.
+- Step 6: the CDK CLI selects a stack by its construct id. `sumo-sim-dev-bootstrap` gave "No stacks match the name(s)"; `Bootstrap` deploys it. The step now also says how to check the subject GitHub sends, and that the same command updates the stack.
+- Step 8: M4 added `sumo-sim-dev-workflow`, so the first deploy makes six stacks, not five.
+- `infra/bin/sumo-sim.ts`'s header had the same stack name; corrected. The M1 design still shows the old commands (M1-P10).
+- The CLI's own code backs the first two (docs/60, same section): it runs the app whenever there is one, even for `cdk bootstrap` with explicit environments, and it matches selectors against `hierarchicalId`.
+
+**After the merge (Ahmad):** as `sumo-deploy`, `git pull` and run step 6 again to update the role's trust. Then `deploy-dev` (step 8). The `deploy-dev` run the merge itself starts fails the same way until the role is updated.
+
+## Proposed changes, added 9 Dec 2026
+
+- **M1-P10** The deploy role's subject and the first-deploy commands (spec and steering text; not edited here):
+  - R6.3: "`sub` = `repo:<owner>@<owner id>/<repo>@<repo id>:environment:dev` (GitHub's immutable subject), with owner, repo and their numeric ids taken from config".
+  - aws.md › IAM, the deploy role bullet: the same `sub` form.
+  - Design §3: add `github.ownerId` and `github.repoId` (positive integers, GitHub's numeric ids) to the config example and the field table.
+  - Design §10: the deploy command selects `Bootstrap`, not `sumo-sim-dev-bootstrap`; the `sub` bullet takes the immutable form.
+  - Design §12: step 3's `cdk bootstrap` carries `-c stage=dev`; step 4 selects `Bootstrap`; step 5's "five non-bootstrap stacks" becomes six (M4's workflow stack).

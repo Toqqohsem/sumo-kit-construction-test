@@ -9,7 +9,9 @@
   "tags": { "owner": "ahmad" },
   "github": {
     "owner": "example-owner",
+    "ownerId": 1000001,
     "repo": "example-repo",
+    "repoId": 2000002,
     "environment": "dev",
     "oidcProvider": "create"
   },

@@ -38,20 +38,21 @@ You run every step here from your own machine, with your own AWS credentials; ag
    If it prints another id, put that id in `network.s3PrefixListId` through a small PR.
 3. **Fargate quotas** in `ap-southeast-5` (they take time): Service Quotas → AWS Fargate → **Fargate On-Demand vCPU resource count** and **Fargate Spot vCPU resource count**, 200 each (about 200 runs in parallel). If the Spot quota is not listed, raise On-Demand only; the on-demand path runs everything. Put the granted figures in `quotas` in `infra/config/dev.json`.
 4. **Cost allocation tag.** In the payer account's Billing console → Cost allocation tags, activate `project`. Until then the budget (filtered on `project=sumo-sim`) sees no spend.
-5. **Bootstrap CDK** with this project's qualifier and its own toolkit stack, so nothing touches another POC's `CDKToolkit` stack:
+5. **Bootstrap CDK** with this project's qualifier and its own toolkit stack, so nothing touches another POC's `CDKToolkit` stack. Run from `infra/`, `cdk bootstrap` runs the app first, so it needs the stage too:
    ```
-   npx cdk bootstrap aws://614817374855/ap-southeast-5 aws://614817374855/ap-southeast-1 aws://614817374855/us-east-1 --qualifier sumosim --toolkit-stack-name CDKToolkit-sumosim
+   npx cdk bootstrap -c stage=dev aws://614817374855/ap-southeast-5 aws://614817374855/ap-southeast-1 aws://614817374855/us-east-1 --qualifier sumosim --toolkit-stack-name CDKToolkit-sumosim
    ```
-6. **Deploy the bootstrap stack** (the GitHub OIDC deploy role). CI never deploys it:
+6. **Deploy the bootstrap stack** (the GitHub OIDC deploy role). CI never deploys it. The CDK CLI selects a stack by its construct id, `Bootstrap`; its CloudFormation name is `sumo-sim-dev-bootstrap` (`npx cdk ls -c stage=dev -c bootstrap=true` lists both):
    ```
-   npx cdk deploy -c stage=dev -c bootstrap=true --toolkit-stack-name CDKToolkit-sumosim sumo-sim-dev-bootstrap
+   npx cdk deploy -c stage=dev -c bootstrap=true --toolkit-stack-name CDKToolkit-sumosim Bootstrap
    ```
    If it fails because the account already has the provider for `token.actions.githubusercontent.com`, set `"oidcProvider": "import"` under `github` in `infra/config/dev.json` and deploy again (commit that change through a PR).
+   The role trusts GitHub's immutable subject, `repo:<owner>@<ownerId>/<repo>@<repoId>:environment:dev`, with the ids from `github` in `infra/config/dev.json`. `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` shows the prefix GitHub sends; if it differs (a renamed owner or repository changes the names, not the ids), correct `owner`, `repo` or the ids under `github` through a PR and run this step again. The same command updates the stack.
    Note the `DeployRoleArn` output.
 7. **GitHub settings.**
    - Create the environment `dev`: deployment branches `main` only; add yourself as a required reviewer if you want to approve each deploy.
    - Set the **repository** variables (not environment variables: the deploy job reads them before it enters the environment) `AWS_DEPLOY_ROLE_ARN` = the `DeployRoleArn` output, and `AWS_REGION` = `ap-southeast-5`.
-8. **First deploy.** Actions → `deploy-dev` → Run workflow (or merge the next PR). It deploys `sumo-sim-dev-network`, `-data`, `-compute` and `-capacity` in `ap-southeast-5`, and `sumo-sim-dev-cost` in `ap-southeast-1`. **Done-when, part 1:** the run is green and the five stacks exist.
+8. **First deploy.** Actions → `deploy-dev` → Run workflow (or merge the next PR). It deploys `sumo-sim-dev-network`, `-data`, `-compute`, `-capacity` and `-workflow` (M4's study runner) in `ap-southeast-5`, and `sumo-sim-dev-cost` in `ap-southeast-1`. **Done-when, part 1:** the run is green and the six stacks exist.
 9. **Smoke task on Fargate** (no internet route, writes to S3):
    ```
    AWS_REGION=ap-southeast-5 infra/scripts/smoke-task.sh dev FARGATE

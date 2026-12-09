@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# `sim` inside a Kiro job: kiro.sh puts this folder first on the job's PATH. The study CLI (cli/: `sim --stage dev
+# study start|status|rerun-failed|publish`) for the agents with full AWS (ops/aiops/RULES.md, AWS).
+#
+# It runs the CLI from the venv bootstrap.sh builds at ~/.aiops/venvs/sim (sim/ and cli/ of the main checkout,
+# installed editable, so the code follows main), in Python's isolated mode and a clean environment: no config or
+# credentials file, and no PYTHON* settings. So the instance role is the CLI's only credential, and the worktree's own
+# code cannot stand in for the CLI. Like ./aws, it starts only after guard.py passes the arguments at the job's level
+# (AIOPS_AWS_LEVEL): a job whose agents have no full AWS, or a call from code, is refused. Exit 2: refused; exit 1:
+# could not run; otherwise the CLI's own exit code.
+set -euo pipefail
+home="$(getent passwd "$(id -u)" | cut -d: -f6)" || true   # not $HOME: a command may set that
+# Fixed paths, never taken from the environment or PATH (test_aws_route.sh rewrites these two lines).
+VENV="$home/.aiops/venvs/sim"
+PYTHON=/usr/bin/python3
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+check=0
+"$PYTHON" -I "$here/../guard.py" --aws="${AIOPS_AWS_LEVEL:-none}" --caller="$PPID" --argv sim "$@" || check=$?
+if [ "$check" -eq 2 ]; then exit 2; fi
+[ "$check" -eq 0 ] || { echo "aiops sim: guard.py failed (exit $check)" >&2; exit 1; }
+[ -n "$home" ] || { echo "aiops sim: cannot find this user's home folder" >&2; exit 1; }
+[ -x "$VENV/bin/python" ] || { echo "aiops sim: no venv at $VENV (bash ops/aiops/bootstrap.sh)" >&2; exit 1; }
+keep=("HOME=$home" "PATH=/usr/local/bin:/usr/bin:/bin" "LANG=C.UTF-8" "AWS_CONFIG_FILE=/dev/null"
+      "AWS_SHARED_CREDENTIALS_FILE=/dev/null")
+if [[ -v TERM ]]; then keep+=("TERM=$TERM"); fi
+exec env -i "${keep[@]}" "$VENV/bin/python" -I -m simcli "$@"

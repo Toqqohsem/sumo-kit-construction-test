@@ -102,3 +102,45 @@ Built by Claude Code from `.kiro/specs/m4-study-runner/tasks.md`, tasks 1–14 i
 ## Post-merge checklist
 
 Design §13, steps 1–9, unchanged. Two items do not exist yet: the golden site and its delivery origin, which stay open in CLAUDE.md.
+
+## Post-merge checks on AWS: results and findings (9 Dec 2026)
+
+Ahmad ran design §13 on the agent host as `sumo-deploy`, with his own sign-in, after the first successful `deploy-dev` (run 48268291077). The outputs are in `docs/60-evidence/m4-study-runner.md`, "Post-merge checks on AWS".
+
+| Step | Result |
+| --- | --- |
+| 1. Deploy, SNS subscription | Deployed. Whether the subscription was confirmed has not been reported. |
+| 2. Golden inputs | Uploaded: the network and the `golden-w1` and `golden-w1-overload` worlds, with M5b's two w2 worlds. |
+| 3. `golden-m4` | Passed. SUCCEEDED with 3 valid runs, 6 partitions, a results list and `late` 0. Athena read the registered partitions (OQ-13, first point). Task overhead was 62.5–69.3 s against the 300 s margin; RunTask to running took about 40 s of that. |
+| 4. Duplicate start | Passed. No second execution; `spec.yaml` has one version. |
+| 5. `golden-m4-twin` | Passed. The three records are identical apart from the four fields R7.5 allows, including every table's `sha256` and `row_hash`. Each KPI query read only its own study (R6.8), and Athena prunes on the `?` predicate: the twin scanned 17,390 bytes against `golden-m4`'s 17,300. |
+| 6. `golden-m4-redrive` | Passed. The Map Run failed at the first exit 2. Each redrive re-ran only failed and aborted children and wrote byte-identical tables; the succeeded run's record was left alone. `rerun-failed` started `-a2` with the 3 variants that had no record. `publish` was refused while `-a2` ran; after it ended, `-a3` wrote a summary with `failed` 3. The failed child went straight to on demand, `StopCode` `EssentialContainerExited`. Each failed attempt took 56.9–65.8 s (OQ-11). The failure emails have not been reported. |
+| 7. `golden-m4-overload`, late-runs event | The study ended with `valid 0`, so `study.completed` carried `valid_runs: 0`. EventBridge accepted the late-runs test event. Neither email has been reported. |
+| 8. Spot | Not run: `fargateSpot` is `false`. |
+| OQ-13, second point | Confirmed after the checks: publishing `golden-m4` again reported `AlreadyExistsException` for each of the six partitions, and the execution succeeded. |
+
+**Findings:**
+1. **`sim` cannot read `aws login` credentials without `botocore[crt]`.**
+   - botocore raises `MissingDependencyException` ("Using the login credential provider requires an additional dependency").
+   - The CLI pins `boto3==1.44.18`, which pulled in botocore 1.44.21. Ahmad added `botocore[crt]` at that version, which brought `awscrt` 0.38.0.
+   - **Fixed after these checks** (the fix PR `fix/m4-cli-botocore-crt`):
+     - `cli/pyproject.toml` pins `botocore[crt]==1.44.21`, so `pip install -e sim -e cli` (design §9) installs awscrt 0.38.0;
+     - `cli/tests/test_credentials.py` fails when `botocore.compat.EC`, the CRT class the login provider checks, is missing;
+     - evidence: "Post-merge fix: `botocore[crt]` for `aws login`".
+2. **An aborted child can leave a complete run record.** The closure-off runs `e76b07157b00` and `81446bd6b0cd` wrote their records and tables, and Step Functions aborted their executions afterwards:
+   - in the first run, 18–22 s after the records;
+   - in the first redrive, about 15 s after the tables (10:01:09–10, aborted at 10:01:25);
+   - for `81446bd6b0cd` in the second redrive, about 23 s after the tables (10:05:08, aborted at 10:05:31).
+
+   simkit writes the record right after the tables. Their tasks were probably still stopping: step 3 measured 23–27 s from container exit to stop. The design expected these runs to end SUCCEEDED or ABORTED depending on timing; it did not say that an aborted one may already have its record. Nothing goes wrong:
+   - the record is the audit trail (AGENTS §9);
+   - `rerun-failed` skips variants that have a record;
+   - the summary counts records;
+   - re-running such a variant wrote the same bytes (evidence, step 6).
+3. **Only the first closure-on run to fail ends FAILED.** Design §13 step 6 says "The closure-on runs end FAILED". In each of the four passes over the variants (the first run, the two redrives and `-a2`), one closure-on run failed and the Map Run aborted the others still running. That is how a Distributed Map stops once its tolerated failures are used up; only the step's wording is off.
+4. **The AIOps loop was not set up to run these checks.**
+   - RULES.md lets Kiro agents submit studies with `sim study start`, but no agent's shell allow list in `ops/aiops/kiro/make_agents.py` includes `sim`.
+   - The agents' user on the agent host has no CLI installed.
+   - Docker cannot stand in: the guard refuses `--network host`, which a container would need to reach the instance role.
+   - The allow lists of the agents built with `TESTS` do include `python3 *` and `python *`, and the guard does not inspect Python. So, for those agents, `python3 -m simcli` would pass once the package is installed. So would any boto3 call, whatever AWS level the agent has.
+   - Both belong to an ops change, not to M4.
