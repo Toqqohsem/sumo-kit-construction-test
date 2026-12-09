@@ -1718,3 +1718,515 @@ sumo-sim-summary 787489126 bytes
 simkit:ci before boto3 (M2's image): 1448833444 bytes
 public.ecr.aws/lambda/python:3.12@sha256:755c7aa5... (the Lambda base): 757752710 bytes
 ```
+
+## Post-merge checks on AWS (design §13, 9 Dec 2026)
+
+Ahmad ran every command below on the agent host (`ip-172-31-12-177`) as the Linux user `sumo-deploy`, signed in with his own `aws login --remote`. Each block is his pasted output; where a command's own lines were not pasted, the text says so. Claude Code ran no AWS, only the read-only `gh` commands shown.
+
+The CLI ran on `main` at `a4818ee`, from a Python 3.12.3 venv made with `pip install -e sim -e cli` (step 3). These are its versions, read after the checks:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ git -C ~/sumo-sim-kit log -1 --format='%h %s'; python3 --version
+~/.venvs/sim/bin/pip list 2>/dev/null | grep -iE '^(boto3|botocore|awscrt) '
+a4818ee Merge pull request #52 from Toqqohsem/fix/m1-oidc-immutable-subject
+Python 3.12.3
+awscrt            0.38.0
+boto3             1.44.18
+botocore          1.44.21
+```
+
+`deploy-dev` deployed once, before step 3, and not again during these checks. Every study ran on the image that one deploy built (step 3's records). Read from GitHub on Ahmad's laptop:
+
+```
+$ gh run list --repo Toqqohsem/sumo-kit-construction-test --workflow deploy-dev.yml --limit 5 --json databaseId,event,createdAt,conclusion --jq '.[] | "\(.databaseId) \(.event) \(.createdAt) \(.conclusion)"'
+48268291077 workflow_dispatch 2026-12-09T09:12:05Z success
+48251145803 push 2026-12-09T07:20:18Z failure
+48246808982 workflow_dispatch 2026-12-09T06:49:30Z failure
+48212285302 push 2026-12-09T02:20:35Z skipped
+48212254784 push 2026-12-09T02:20:23Z skipped
+exit 0
+```
+
+The variables the blocks use:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ cd ~/sumo-sim-kit && export PATH="$HOME/.venvs/sim/bin:$PATH" AWS_REGION=ap-southeast-5
+B=sumo-sim-614817374855-ap-southeast-5
+SM=arn:aws:states:ap-southeast-5:614817374855:stateMachine:sumo-sim-dev-study-runner
+X=arn:aws:states:ap-southeast-5:614817374855:execution:sumo-sim-dev-study-runner:golden-m4
+```
+
+### Step 1: deploy and the SNS subscription
+
+`deploy-dev` run 48268291077 (above) deployed the workflow stack with the other five. Ahmad has not yet reported whether he confirmed the subscription email, or which alert emails arrived (steps 6 and 7).
+
+### Step 2: the golden inputs
+
+`infra/scripts/upload-golden-inputs.sh dev`, pasted with M1's smoke task:
+
+```
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/inputs/net/golden/v1/manifest.json
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/inputs/net/golden/v1/net.net.xml.gz
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/inputs/net/golden/v1/sites/golden/gates.json
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w1-overload/manifest.json
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w1-overload/routes.rou.xml.gz
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w1/manifest.json
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w1/routes.rou.xml.gz
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w2-dry/manifest.json
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w2-dry/routes.rou.xml.gz
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w2-storm/manifest.json
+uploaded s3://sumo-sim-614817374855-ap-southeast-5/worlds/golden-w2-storm/routes.rou.xml.gz
+```
+
+### Step 3: the first study, `golden-m4`
+
+The CLI's install, and the first start, which stopped before it reached AWS. The first line is as pasted: its `umo-`/`ccd` typos come from copying, because the output shows `git pull` ran ("Already up to date.").
+
+```
+umo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ ccd ~/sumo-sim-kit && git pull
+python3 --version
+python3 -m venv ~/.venvs/sim
+~/.venvs/sim/bin/pip install -q -e sim -e cli
+export PATH="$HOME/.venvs/sim/bin:$PATH"
+sim --stage dev study start scenarios/studies/golden-m4.yaml
+Already up to date.
+Python 3.12.3
+Traceback (most recent call last):
+  File "/home/sumo-deploy/.venvs/sim/bin/sim", line 8, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/sumo-deploy/sumo-sim-kit/cli/simcli/__main__.py", line 42, in main
+    c = make_clients(args.stage)
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sumo-deploy/sumo-sim-kit/cli/simcli/__main__.py", line 19, in clients
+    t = config.targets(session.client("cloudformation"), stage)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sumo-deploy/.venvs/sim/lib/python3.12/site-packages/boto3/session.py", line 337, in client
+    return self._session.create_client(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sumo-deploy/.venvs/sim/lib/python3.12/site-packages/botocore/context.py", line 123, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sumo-deploy/.venvs/sim/lib/python3.12/site-packages/botocore/session.py", line 986, in create_client
+    credentials = self.get_credentials()
+                  ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sumo-deploy/.venvs/sim/lib/python3.12/site-packages/botocore/session.py", line 522, in get_credentials
+    ).load_credentials()
+      ^^^^^^^^^^^^^^^^^^
+  File "/home/sumo-deploy/.venvs/sim/lib/python3.12/site-packages/botocore/credentials.py", line 2272, in load_credentials
+    creds = provider.load()
+            ^^^^^^^^^^^^^^^
+  File "/home/sumo-deploy/.venvs/sim/lib/python3.12/site-packages/botocore/credentials.py", line 2786, in load
+    raise MissingDependencyException(
+botocore.exceptions.MissingDependencyException: Missing Dependency: Using the login credential provider requires an additional dependency. You will need to pip install "botocore[crt]" before proceeding.
+```
+
+Ahmad then followed his instructions: `~/.venvs/sim/bin/pip install -q "botocore[crt]==$(~/.venvs/sim/bin/python -c 'import botocore; print(botocore.__version__)')"`, then the start again. Neither command was pasted. The versions above show the result: `awscrt` 0.38.0 beside botocore 1.44.21. That output was not pasted, but the status below shows the execution. See docs/50, finding 1.
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study status golden-m4
+aws s3 cp s3://$B/viewer-data/golden-m4/summary.json - | jq -c .counts
+aws s3 ls s3://$B/studies/golden-m4/ --recursive
+for t in $(aws glue get-tables --database-name sumo_sim --query 'TableList[].Name' --output text); do echo "$t: $(aws glue get-partitions --database-name sumo_sim --table-name $t --expression "study_id='golden-m4'" --query 'length(Partitions)' --output text)"; done
+aws stepfunctions get-execution-history --execution-arn $X --query "events[?type=='TaskSucceeded'].taskSucceededEventDetails | [?resourceType=='athena'].output" --output text | jq -c '.QueryExecution | {id: .QueryExecutionId, state: .Status.State, scanned_bytes: .Statistics.DataScannedInBytes, engine_ms: .Statistics.EngineExecutionTimeInMillis}'
+MR=$(aws stepfunctions list-map-runs --execution-arn $X --query 'mapRuns[0].mapRunArn' --output text)
+for c in $(aws stepfunctions list-executions --map-run-arn $MR --query 'executions[].executionArn' --output text); do aws stepfunctions get-execution-history --execution-arn $c --query "events[?type=='TaskSucceeded'].taskSucceededEventDetails | [?resourceType=='ecs'].output" --output text | jq -c 'with_entries(select(.key | test("At$")))'; done
+execution golden-m4: SUCCEEDED
+  map run: total 3, succeeded 3, failed 0, aborted 0, running 0, pending 0
+run records: 3
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m4/summary.json (valid 3, late 0)
+{"planned":3,"completed":3,"valid":3,"invalid":0,"failed":0,"late":0}
+2026-12-09 09:35:40       2182 studies/golden-m4/map-results/ffcbbe35-2568-4db0-9077-c3e24bbe3883/SUCCEEDED_0.json
+2026-12-09 09:35:41        385 studies/golden-m4/map-results/ffcbbe35-2568-4db0-9077-c3e24bbe3883/manifest.json
+2026-12-09 09:34:20        434 studies/golden-m4/spec.yaml
+2026-12-09 09:34:23        969 studies/golden-m4/variants.jsonl
+conflicts: 1
+0
+edgedata: 1
+0
+gate_queue: 1
+0
+runs: 1
+0
+stats: 1
+0
+tripinfo: 1
+0
+{"id":"20acf802-a7ed-405a-8d26-0a477ae86e63","state":"SUCCEEDED","scanned_bytes":17300,"engine_ms":987}
+{"ConnectivityAt":1796808879232,"CreatedAt":1796808865410,"ExecutionStoppedAt":1796808910675,"PullStartedAt":1796808890601,"PullStoppedAt":1796808903879,"StartedAt":1796808907421,"StoppedAt":1796808937986,"StoppingAt":1796808920699}
+{"ConnectivityAt":1796808878595,"CreatedAt":1796808865454,"ExecutionStoppedAt":1796808908818,"PullStartedAt":1796808889060,"PullStoppedAt":1796808902237,"StartedAt":1796808905654,"StoppedAt":1796808931515,"StoppingAt":1796808918843}
+{"ConnectivityAt":1796808878568,"CreatedAt":1796808865409,"ExecutionStoppedAt":1796808908503,"PullStartedAt":1796808887570,"PullStoppedAt":1796808901310,"StartedAt":1796808905188,"StoppedAt":1796808931205,"StoppingAt":1796808918527}
+```
+
+The three run records, read after the checks:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ for k in $(aws s3 ls s3://$B/runs/study_id=golden-m4/ | awk '{print $4}'); do aws s3 cp s3://$B/runs/study_id=golden-m4/$k - | jq -c '{v: .variant_id, seed, build, counts: (.counts | {loaded, inserted, teleports, collisions}), valid: .quality_gate.valid, rows: (.tables | map_values(.rows))}'; done
+{"v":"266e04d88cf1","seed":1,"build":{"sumo_version":"1.28.0","image_digest":"sha256:f2fa81f9f0736110c73edbc59956c7a75839ef7faef5eff6daebd4ab4a7939d9","image_digest_source":"ecs-metadata","simkit_version":"0.1.0"},"counts":{"loaded":113,"inserted":113,"teleports":0,"collisions":0},"valid":true,"rows":{"tripinfo":113,"edgedata":36,"gate_queue":3,"stats":1}}
+{"v":"bf4ed23afb8a","seed":3,"build":{"sumo_version":"1.28.0","image_digest":"sha256:f2fa81f9f0736110c73edbc59956c7a75839ef7faef5eff6daebd4ab4a7939d9","image_digest_source":"ecs-metadata","simkit_version":"0.1.0"},"counts":{"loaded":113,"inserted":113,"teleports":0,"collisions":0},"valid":true,"rows":{"tripinfo":113,"edgedata":36,"gate_queue":3,"stats":1}}
+{"v":"e80119dedb04","seed":2,"build":{"sumo_version":"1.28.0","image_digest":"sha256:f2fa81f9f0736110c73edbc59956c7a75839ef7faef5eff6daebd4ab4a7939d9","image_digest_source":"ecs-metadata","simkit_version":"0.1.0"},"counts":{"loaded":113,"inserted":113,"teleports":0,"collisions":0},"valid":true,"rows":{"tripinfo":113,"edgedata":36,"gate_queue":3,"stats":1}}
+```
+
+Against step 3's list:
+- **SUCCEEDED and 3 valid runs**, a results list under `studies/golden-m4/map-results/`, and `counts.late` 0.
+- **The runs:** SUMO 1.28.0, 113 vehicles loaded and inserted, 0 teleports, 0 collisions, on image `sha256:f2fa81f9…` from ECS metadata. The variant ids, the seeds and the row counts (113, 36, 3 and 1) equal task 13's local run ("Task 13" above). The local run also had all three seeds valid.
+- **Six partitions,** one in each of `conflicts`, `edgedata`, `gate_queue`, `runs`, `stats` and `tripinfo`. The `0` lines are probably the AWS CLI applying `length(Partitions)` to an empty second page of `get-partitions`.
+- **Athena reads the registered partitions (OQ-13, first point):**
+  - the KPI query (`KpiQuery`) succeeded;
+  - `Summarize` then passed its row checks (R6.7, `check_rows` in `lambdas/summary/sumo_summary/kpi.py`): one KPI row per run record, with each `rows_<table>` equal to the record's row count;
+  - a failed row check fails the execution, because `Summarize` has no `Catch`;
+  - so Athena returned all three runs' rows from the partitions the state machine created.
+- **Bytes scanned: 17,300**, with an engine time of 987 ms. When this query ran, `golden-m4` was the only study registered, so the figure cannot show pruning on its own. Step 5 settles it.
+- **Task timing against the 300-second margin (§4.1).** The ECS timestamps are epoch milliseconds; all three tasks were created at 09:34:25 UTC.
+
+  | Task | RunTask to running (`CreatedAt` → `StartedAt`) | of which image pull | container ran (`StartedAt` → `ExecutionStoppedAt`) | container exit to stopped (`ExecutionStoppedAt` → `StoppedAt`) | overhead, start + stop |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 | 42.0 s | 13.3 s | 3.3 s | 27.3 s | 69.3 s |
+  | 2 | 40.2 s | 13.2 s | 3.2 s | 22.7 s | 62.9 s |
+  | 3 | 39.8 s | 13.7 s | 3.3 s | 22.7 s | 62.5 s |
+
+  - The design times the stop "from SUMO's end". These timestamps start from the container's exit, which comes after SUMO and simkit's uploads; those two together fit inside the container's 3.2–3.3 s.
+  - The overhead is 62.5 to 69.3 s, inside the 300 s margin.
+- **`Mode`:** the service evaluated it as the `jsonata` package did; the execution passed it and succeeded.
+
+### Step 4: duplicate start
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study start scenarios/studies/golden-m4.yaml
+aws stepfunctions list-executions --state-machine-arn $SM --query "executions[?starts_with(name, 'golden-m4')].[name,status]" --output text
+aws s3api list-object-versions --bucket $B --prefix studies/golden-m4/spec.yaml --query 'length(Versions)'
+spec studies/golden-m4/spec.yaml: unchanged
+execution golden-m4 already exists: SUCCEEDED (no second execution started)
+golden-m4       SUCCEEDED
+1
+```
+
+At that moment the only execution named `golden-m4…` was `golden-m4`, and `spec.yaml` had one object version (R7.1).
+
+### Step 5: repeated run, `golden-m4-twin`
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study start scenarios/studies/golden-m4-twin.yaml
+sim --stage dev study status golden-m4-twin
+spec studies/golden-m4-twin/spec.yaml: uploaded
+started arn:aws:states:ap-southeast-5:614817374855:execution:sumo-sim-dev-study-runner:golden-m4-twin
+execution golden-m4-twin: RUNNING
+run records: 0
+summary: none yet
+```
+
+A first comparison ran while the twin was still running. Each twin record was a 404, so `diff` printed the whole `golden-m4` record and the loop reported `DIFFERENT`. That output is not a result and is not reproduced here. After the twin had finished:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ for s in golden-m4-twin golden-m4-overload golden-m5b; do sim --stage dev study status $s; done
+execution golden-m4-twin: SUCCEEDED
+  map run: total 3, succeeded 3, failed 0, aborted 0, running 0, pending 0
+run records: 3
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m4-twin/summary.json (valid 3, late 0)
+execution golden-m4-overload: SUCCEEDED
+  map run: total 3, succeeded 3, failed 0, aborted 0, running 0, pending 0
+run records: 3
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m4-overload/summary.json (valid 0, late 0)
+execution golden-m5b: SUCCEEDED
+  map run: total 4, succeeded 4, failed 0, aborted 0, running 0, pending 0
+run records: 4
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m5b/summary.json (valid 4, late 0)
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ norm='del(.study_id, .variant.study_id, .timing) | .tables |= map_values(del(.key))'
+for k in $(aws s3 ls s3://$B/runs/study_id=golden-m4/ | awk '{print $4}'); do
+  if diff <(aws s3 cp s3://$B/runs/study_id=golden-m4/$k - | jq -S "$norm") <(aws s3 cp s3://$B/runs/study_id=golden-m4-twin/$k - | jq -S "$norm"); then echo "$k: same"; else echo "$k: DIFFERENT"; fi
+done
+aws s3 cp s3://$B/viewer-data/golden-m4-twin/summary.json - | jq -c .counts
+266e04d88cf1.json: same
+bf4ed23afb8a.json: same
+e80119dedb04.json: same
+{"planned":3,"completed":3,"valid":3,"invalid":0,"failed":0,"late":0}
+```
+
+The bytes each later KPI query scanned, read after the checks:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ for s in golden-m4-twin golden-m4-overload golden-m5b golden-m4-redrive-a3; do echo "$s $(aws stepfunctions get-execution-history --execution-arn ${SM/stateMachine/execution}:$s --query "events[?type=='TaskSucceeded'].taskSucceededEventDetails | [?resourceType=='athena'].output" --output text | jq -c '.QueryExecution.Statistics.DataScannedInBytes')"; done
+golden-m4-twin 17390
+golden-m4-overload 17882
+golden-m5b 26127
+golden-m4-redrive-a3 17565
+```
+
+- **Byte-identical runs (R7.5).** The twin's variant ids equal `golden-m4`'s. Remove `study_id`, `variant.study_id`, `timing` and each `tables.<t>.key`, and each pair of records is identical. That covers `build.image_digest` and every table's `sha256`, `row_hash` and `rows`, so each table's Parquet object is byte-identical across the two studies.
+- **Each KPI query reads only its own study (R6.8):**
+  - the twin's runs share `golden-m4`'s variant ids;
+  - a query that also read `golden-m4` would return two KPI rows per variant, and twice the row counts;
+  - `check_rows` would then fail `Summarize`, and with it the execution;
+  - the twin's execution succeeded, and its summary counts 3 runs.
+- **Athena prunes on the `?` predicate (§6, step 3).**
+  - The twin's tables are the same size as `golden-m4`'s: the same bytes apart from the study id.
+  - Its query scanned 17,390 bytes, about `golden-m4`'s 17,300, not about twice that.
+  - The 90-byte difference matches the twin's study id being 5 characters longer, in the 6 places each of its 3 run records holds it.
+  - The queries of `golden-m4-overload`, `golden-m5b` and `golden-m4-redrive-a3` each scanned a single study's worth too, although by then several studies were registered.
+
+### Step 6: redrive and the failure alarm, `golden-m4-redrive`
+
+The start and the first `FAILED` status were not pasted. The six children after the first failure:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ XR=arn:aws:states:ap-southeast-5:614817374855:execution:sumo-sim-dev-study-runner:golden-m4-redrive
+MR=$(aws stepfunctions list-map-runs --execution-arn $XR --query 'mapRuns[0].mapRunArn' --output text)
+for c in $(aws stepfunctions list-executions --map-run-arn $MR --query 'executions[].executionArn' --output text); do aws stepfunctions describe-execution --execution-arn $c --output json | jq -c '{name, status, variant: (.input | fromjson | .variant_id), start: .startDate, stop: .stopDate}'; done
+for k in $(aws s3 ls s3://$B/runs/study_id=golden-m4-redrive/ | awk '{print $4}'); do echo "$k $(aws s3 cp s3://$B/runs/study_id=golden-m4-redrive/$k - | jq -c .timing)"; done
+c=$(aws stepfunctions list-executions --map-run-arn $MR --status-filter FAILED --max-items 1 --query 'executions[0].executionArn' --output text | head -1)
+aws stepfunctions get-execution-history --execution-arn $c --query "events[?stateEnteredEventDetails].[timestamp, stateEnteredEventDetails.name]" --output text
+aws stepfunctions get-execution-history --execution-arn $c --query "events[?type=='TaskFailed'].taskFailedEventDetails.cause" --output text | jq -c '{StopCode, StoppedReason, exit: [.Containers[].ExitCode]}'
+{"name":"055a91f8-91c3-34f4-ae4f-b8da38edaf84","status":"SUCCEEDED","variant":"f9d12e5d7c37","start":"2026-12-09T09:57:26.033000+00:00","stop":"2026-12-09T09:58:31.860000+00:00"}
+{"name":"82cf2910-7285-3fc5-a56d-f48ea6a657f8","status":"ABORTED","variant":"e76b07157b00","start":"2026-12-09T09:57:26.020000+00:00","stop":"2026-12-09T09:58:32.228000+00:00"}
+{"name":"088cfc8c-8c88-38f2-877b-001eb3398185","status":"ABORTED","variant":"f135d53b41b8","start":"2026-12-09T09:57:25.999000+00:00","stop":"2026-12-09T09:58:32.232000+00:00"}
+{"name":"5d7d894c-8abf-33fd-bd50-ce0d5f6fb7dc","status":"ABORTED","variant":"81446bd6b0cd","start":"2026-12-09T09:57:25.997000+00:00","stop":"2026-12-09T09:58:32.226000+00:00"}
+{"name":"824ee036-7c78-3ffb-9af9-c6de71e3cad5","status":"ABORTED","variant":"138081d54ad0","start":"2026-12-09T09:57:25.997000+00:00","stop":"2026-12-09T09:58:32.219000+00:00"}
+{"name":"16f557b2-cd81-39fb-a404-9a3ca7dbc227","status":"FAILED","variant":"b2ad0a0f2c40","start":"2026-12-09T09:57:25.996000+00:00","stop":"2026-12-09T09:58:31.830000+00:00"}
+81446bd6b0cd.json {"started_at_utc":"2026-12-09T09:58:12Z","finished_at_utc":"2026-12-09T09:58:14Z","sumo_wall_s":0.766,"total_wall_s":2.023,"real_time_factor":4639.18,"peak_rss_mb":96.7}
+e76b07157b00.json {"started_at_utc":"2026-12-09T09:58:08Z","finished_at_utc":"2026-12-09T09:58:10Z","sumo_wall_s":0.715,"total_wall_s":1.966,"real_time_factor":4639.18,"peak_rss_mb":96.3}
+f9d12e5d7c37.json {"started_at_utc":"2026-12-09T09:58:05Z","finished_at_utc":"2026-12-09T09:58:07Z","sumo_wall_s":0.715,"total_wall_s":1.933,"real_time_factor":4761.9,"peak_rss_mb":96.5}
+2026-12-09T09:57:26.012000+00:00        SpotOrOnDemand
+2026-12-09T09:57:26.012000+00:00        RunOnDemand
+{"StopCode":"EssentialContainerExited","StoppedReason":"Essential container in task exited","exit":[2]}
+```
+
+- **The Map Run failed at its first failure.** A tolerance of 5% of 6 runs allows none. The closure-on run `b2ad0a0f2c40` exited 2 and its child failed at 09:58:31.830. `f9d12e5d7c37` succeeded 30 ms after that, and Step Functions stopped the four children still running. The children ended 1 SUCCEEDED, 1 FAILED and 4 ABORTED. The Map Run's own counts for that moment were not pasted.
+- **The three closure-off runs** are the three variants with a run record: `f9d12e5d7c37`, `e76b07157b00` and `81446bd6b0cd`.
+  - `e76b07157b00` and `81446bd6b0cd` wrote their records at 09:58:10 and 09:58:14, and their executions were aborted at 09:58:32.
+  - Step 3 measured 23 to 27 s from container exit to task stop, so their tasks were probably still stopping when the abort came. No `StoppedAt` was read for them.
+  - See docs/50, finding 2.
+- **Two closure-on runs ended ABORTED, not FAILED.** `f135d53b41b8` and `138081d54ad0` were aborted with no record. The design says "The closure-on runs end FAILED". Only the first one to fail does; the Map Run stops the rest.
+- **The failed child ran on demand with no Spot attempt** (Spot off in `dev`; P12). `SpotOrOnDemand` went straight to `RunOnDemand`. Its `Cause` carries `StopCode` `EssentialContainerExited` and exit code 2, which confirms where `<SpotInterrupted>` looks (§6).
+
+**The redrive.** The redrive command and the snapshot taken before it were not pasted. The execution was redriven twice, at 10:00:28 and at 10:04:26 (the attempt history below). The state after the second redrive:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study status golden-m4-redrive
+for c in $(aws stepfunctions list-executions --map-run-arn $MR --query 'executions[].executionArn' --output text); do aws stepfunctions describe-execution --execution-arn $c --output json | jq -c '{status, variant: (.input | fromjson | .variant_id), redrives: .redriveCount, start: .startDate, stop: .stopDate}'; done
+snap
+execution golden-m4-redrive: FAILED
+  map run: total 6, succeeded 2, failed 1, aborted 3, running 0, pending 0
+run records: 3
+summary: none yet
+{"status":"SUCCEEDED","variant":"f9d12e5d7c37","redrives":0,"start":"2026-12-09T09:57:26.033000+00:00","stop":"2026-12-09T09:58:31.860000+00:00"}
+{"status":"SUCCEEDED","variant":"e76b07157b00","redrives":2,"start":"2026-12-09T09:57:26.020000+00:00","stop":"2026-12-09T10:05:28.968000+00:00"}
+{"status":"ABORTED","variant":"f135d53b41b8","redrives":2,"start":"2026-12-09T09:57:25.999000+00:00","stop":"2026-12-09T10:05:31.279000+00:00"}
+{"status":"ABORTED","variant":"81446bd6b0cd","redrives":2,"start":"2026-12-09T09:57:25.997000+00:00","stop":"2026-12-09T10:05:31.274000+00:00"}
+{"status":"FAILED","variant":"138081d54ad0","redrives":2,"start":"2026-12-09T09:57:25.997000+00:00","stop":"2026-12-09T10:05:30.702000+00:00"}
+{"status":"ABORTED","variant":"b2ad0a0f2c40","redrives":2,"start":"2026-12-09T09:57:25.996000+00:00","stop":"2026-12-09T10:05:31.280000+00:00"}
+81446bd6b0cd.json {"started":"2026-12-09T10:05:06Z","tables":{"tripinfo":"84f377b25ae7","edgedata":"3f28edca1335","gate_queue":"9179b169437f","stats":"dd4cb7bb7762"}}
+e76b07157b00.json {"started":"2026-12-09T10:05:03Z","tables":{"tripinfo":"19d193a26fab","edgedata":"75c9546de438","gate_queue":"36891c0d150a","stats":"684faffd0250"}}
+f9d12e5d7c37.json {"started":"2026-12-09T09:58:05Z","tables":{"tripinfo":"68ecfb3312eb","edgedata":"ae8e09535a52","gate_queue":"bab985af10da","stats":"a38a4e462748"}}
+```
+
+`snap` is the shell function from the instructions Ahmad followed; its definition was not pasted. It prints each record's `timing.started_at_utc` and the first 12 hex characters of each table's `sha256`:
+`snap() { for k in $(aws s3 ls s3://$B/runs/study_id=golden-m4-redrive/ | awk '{print $4}'); do echo "$k $(aws s3 cp s3://$B/runs/study_id=golden-m4-redrive/$k - | jq -c '{started: .timing.started_at_utc, tables: (.tables | map_values(.sha256[0:12]))}')"; done; }`
+
+- **No succeeded child ran again.** `f9d12e5d7c37` shows `redrives: 0`, and its record keeps `started_at_utc` 09:58:05.
+- **The failed and aborted children ran again.** In each redrive, one closure-on run failed (`138081d54ad0` both times), and the Map Run stopped the rest. Only the first run's `Cause` was read, so the redrives' exit codes are not shown.
+  - In the first redrive, `e76b07157b00` and `81446bd6b0cd` wrote their tables at 10:01:09–10 and were aborted at 10:01:25.
+  - After the second redrive, `e76b07157b00` had succeeded.
+  - `81446bd6b0cd` was aborted again, at 10:05:31. Its tables were written at 10:05:08, and simkit writes the record after the tables.
+  - The Map Run's counts after the second redrive: 2 succeeded, 1 failed, 3 aborted.
+
+**A re-run writes the same bytes.** S3 versioning kept every write. The `rerun-failed` line was pasted together with this loop and ran after it:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ for v in e76b07157b00 81446bd6b0cd f9d12e5d7c37; do for t in tripinfo edgedata gate_queue stats; do aws s3api list-object-versions --bucket $B --prefix "results/$t/study_id=golden-m4-redrive/$v.parquet" --query 'Versions[].[LastModified,ETag]' --output text | sed "s|^|$v $t |"; done; done
+sim --stage dev study rerun-failed golden-m4-redrive
+e76b07157b00 tripinfo 2026-12-09T10:05:05+00:00 "3f24316bfae0132c1c5a3385c63b6cdf"
+e76b07157b00 tripinfo 2026-12-09T10:01:09+00:00 "3f24316bfae0132c1c5a3385c63b6cdf"
+e76b07157b00 tripinfo 2026-12-09T09:58:11+00:00 "3f24316bfae0132c1c5a3385c63b6cdf"
+e76b07157b00 edgedata 2026-12-09T10:05:05+00:00 "2ab12ca4819d7b6b093cbba77cd80f3a"
+e76b07157b00 edgedata 2026-12-09T10:01:09+00:00 "2ab12ca4819d7b6b093cbba77cd80f3a"
+e76b07157b00 edgedata 2026-12-09T09:58:11+00:00 "2ab12ca4819d7b6b093cbba77cd80f3a"
+e76b07157b00 gate_queue 2026-12-09T10:05:05+00:00       "b6e07762be106769998437bde5f70513"
+e76b07157b00 gate_queue 2026-12-09T10:01:09+00:00       "b6e07762be106769998437bde5f70513"
+e76b07157b00 gate_queue 2026-12-09T09:58:11+00:00       "b6e07762be106769998437bde5f70513"
+e76b07157b00 stats 2026-12-09T10:05:05+00:00    "5aed85ce9563594313a67317ab8082ca"
+e76b07157b00 stats 2026-12-09T10:01:09+00:00    "5aed85ce9563594313a67317ab8082ca"
+e76b07157b00 stats 2026-12-09T09:58:11+00:00    "5aed85ce9563594313a67317ab8082ca"
+81446bd6b0cd tripinfo 2026-12-09T10:05:08+00:00 "90121fa8d96e6fa39cb10fc17ed9ffb9"
+81446bd6b0cd tripinfo 2026-12-09T10:01:10+00:00 "90121fa8d96e6fa39cb10fc17ed9ffb9"
+81446bd6b0cd tripinfo 2026-12-09T09:58:14+00:00 "90121fa8d96e6fa39cb10fc17ed9ffb9"
+81446bd6b0cd edgedata 2026-12-09T10:05:08+00:00 "47a63fbfc15f46b97fbd0793b3d50e1d"
+81446bd6b0cd edgedata 2026-12-09T10:01:10+00:00 "47a63fbfc15f46b97fbd0793b3d50e1d"
+81446bd6b0cd edgedata 2026-12-09T09:58:14+00:00 "47a63fbfc15f46b97fbd0793b3d50e1d"
+81446bd6b0cd gate_queue 2026-12-09T10:05:08+00:00       "91294c53375c6bc7ef8726a62ba49989"
+81446bd6b0cd gate_queue 2026-12-09T10:01:10+00:00       "91294c53375c6bc7ef8726a62ba49989"
+81446bd6b0cd gate_queue 2026-12-09T09:58:14+00:00       "91294c53375c6bc7ef8726a62ba49989"
+81446bd6b0cd stats 2026-12-09T10:05:08+00:00    "aebcfcff6d4d62f79543a4eb0bda0a3d"
+81446bd6b0cd stats 2026-12-09T10:01:10+00:00    "aebcfcff6d4d62f79543a4eb0bda0a3d"
+81446bd6b0cd stats 2026-12-09T09:58:15+00:00    "aebcfcff6d4d62f79543a4eb0bda0a3d"
+f9d12e5d7c37 tripinfo 2026-12-09T09:58:08+00:00 "3042af8893950adc5d01a7fdc176c796"
+f9d12e5d7c37 edgedata 2026-12-09T09:58:08+00:00 "81be2b63a54b17e424fb8133fc2e4e42"
+f9d12e5d7c37 gate_queue 2026-12-09T09:58:08+00:00       "2e1d54f89a9d24846d586a97ddf403ca"
+f9d12e5d7c37 stats 2026-12-09T09:58:08+00:00    "b3250d62c99dd031db60c4a2652aee55"
+started arn:aws:states:ap-southeast-5:614817374855:execution:sumo-sim-dev-study-runner:golden-m4-redrive-a2: 3 variants without a run record (studies/golden-m4-redrive/variants-a2.jsonl)
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study publish golden-m4-redrive
+sim: execution golden-m4-redrive-a2 of study golden-m4-redrive is still running: runs in flight have no record yet and would start twice. Wait for it to end.
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study status golden-m4-redrive
+execution golden-m4-redrive: FAILED
+  map run: total 6, succeeded 2, failed 1, aborted 3, running 0, pending 0
+execution golden-m4-redrive-a2: RUNNING
+  map run: total 3, succeeded 0, failed 0, aborted 0, running 3, pending 0
+run records: 3
+summary: none yet
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study status golden-m4-redrive
+execution golden-m4-redrive: FAILED
+  map run: total 6, succeeded 2, failed 1, aborted 3, running 0, pending 0
+execution golden-m4-redrive-a2: FAILED
+  map run: total 3, succeeded 0, failed 1, aborted 2, running 0, pending 0
+run records: 3
+summary: none yet
+```
+
+- **One ETag per table.** Each variant's table has one ETag across its three writes (09:58, 10:01 and 10:05). simkit writes each table with one `PutObject` (`S3Store`, `sim/simkit/store.py`), and the bucket uses SSE-S3, so each ETag is the MD5 of the object's bytes: every re-run wrote the same bytes (AGENTS §4). `f9d12e5d7c37` has a single version of each table.
+- **`rerun-failed`** started `-a2` with the three variants that had no record, all closure-on. As before, the Map Run failed at the first failure (1 failed, 2 aborted), and `-a2` wrote no summary.
+- **`publish` refused while `-a2` was running.**
+
+The second `publish`, after `-a2` ended, was not pasted. Its result:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study status golden-m4-redrive
+aws s3 cp s3://$B/viewer-data/golden-m4-redrive/summary.json - | jq -c .counts
+execution golden-m4-redrive: FAILED
+  map run: total 6, succeeded 2, failed 1, aborted 3, running 0, pending 0
+execution golden-m4-redrive-a2: FAILED
+  map run: total 3, succeeded 0, failed 1, aborted 2, running 0, pending 0
+execution golden-m4-redrive-a3: SUCCEEDED
+run records: 3
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m4-redrive/summary.json (valid 3, late 0)
+{"planned":6,"completed":3,"valid":3,"invalid":0,"failed":3,"late":0}
+```
+
+`-a3`, publish-only, wrote `summary.json` for the whole study. Its failed count, 3, equals the variants with no record (D3, R7.6).
+
+**Every attempt's time (OQ-11),** read after the checks from each child's history:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ for x in golden-m4-redrive golden-m4-redrive-a2; do for mr in $(aws stepfunctions list-map-runs --execution-arn ${SM/stateMachine/execution}:$x --query 'mapRuns[].mapRunArn' --output text); do for c in $(aws stepfunctions list-executions --map-run-arn $mr --query 'executions[].executionArn' --output text); do v=$(aws stepfunctions describe-execution --execution-arn $c --query input --output text | jq -r .variant_id); aws stepfunctions get-execution-history --execution-arn $c --query "events[?type=='TaskScheduled' || type=='TaskFailed' || type=='TaskSucceeded' || type=='ExecutionRedriven' || type=='ExecutionAborted' || type=='ExecutionFailed'].[timestamp,type]" --output text | sed "s|^|$x $v |"; done; done; done
+golden-m4-redrive f9d12e5d7c37 2026-12-09T09:57:26.049000+00:00 TaskScheduled
+golden-m4-redrive f9d12e5d7c37 2026-12-09T09:58:31.818000+00:00 TaskSucceeded
+golden-m4-redrive e76b07157b00 2026-12-09T09:57:26.034000+00:00 TaskScheduled
+golden-m4-redrive e76b07157b00 2026-12-09T09:58:32.228000+00:00 ExecutionAborted
+golden-m4-redrive e76b07157b00 2026-12-09T10:00:28.203000+00:00 ExecutionRedriven
+golden-m4-redrive e76b07157b00 2026-12-09T10:00:28.214000+00:00 TaskScheduled
+golden-m4-redrive e76b07157b00 2026-12-09T10:01:25.671000+00:00 ExecutionAborted
+golden-m4-redrive e76b07157b00 2026-12-09T10:04:26.719000+00:00 ExecutionRedriven
+golden-m4-redrive e76b07157b00 2026-12-09T10:04:26.737000+00:00 TaskScheduled
+golden-m4-redrive e76b07157b00 2026-12-09T10:05:28.934000+00:00 TaskSucceeded
+golden-m4-redrive f135d53b41b8 2026-12-09T09:57:26.019000+00:00 TaskScheduled
+golden-m4-redrive f135d53b41b8 2026-12-09T09:58:32.232000+00:00 ExecutionAborted
+golden-m4-redrive f135d53b41b8 2026-12-09T10:00:28.203000+00:00 ExecutionRedriven
+golden-m4-redrive f135d53b41b8 2026-12-09T10:00:28.221000+00:00 TaskScheduled
+golden-m4-redrive f135d53b41b8 2026-12-09T10:01:25.681000+00:00 ExecutionAborted
+golden-m4-redrive f135d53b41b8 2026-12-09T10:04:26.742000+00:00 ExecutionRedriven
+golden-m4-redrive f135d53b41b8 2026-12-09T10:04:26.757000+00:00 TaskScheduled
+golden-m4-redrive f135d53b41b8 2026-12-09T10:05:31.279000+00:00 ExecutionAborted
+golden-m4-redrive 81446bd6b0cd 2026-12-09T09:57:26.012000+00:00 TaskScheduled
+golden-m4-redrive 81446bd6b0cd 2026-12-09T09:58:32.226000+00:00 ExecutionAborted
+golden-m4-redrive 81446bd6b0cd 2026-12-09T10:00:28.205000+00:00 ExecutionRedriven
+golden-m4-redrive 81446bd6b0cd 2026-12-09T10:00:28.218000+00:00 TaskScheduled
+golden-m4-redrive 81446bd6b0cd 2026-12-09T10:01:25.668000+00:00 ExecutionAborted
+golden-m4-redrive 81446bd6b0cd 2026-12-09T10:04:26.712000+00:00 ExecutionRedriven
+golden-m4-redrive 81446bd6b0cd 2026-12-09T10:04:26.726000+00:00 TaskScheduled
+golden-m4-redrive 81446bd6b0cd 2026-12-09T10:05:31.274000+00:00 ExecutionAborted
+golden-m4-redrive 138081d54ad0 2026-12-09T09:57:26.012000+00:00 TaskScheduled
+golden-m4-redrive 138081d54ad0 2026-12-09T09:58:32.219000+00:00 ExecutionAborted
+golden-m4-redrive 138081d54ad0 2026-12-09T10:00:28.205000+00:00 ExecutionRedriven
+golden-m4-redrive 138081d54ad0 2026-12-09T10:00:28.220000+00:00 TaskScheduled
+golden-m4-redrive 138081d54ad0 2026-12-09T10:01:25.073000+00:00 TaskFailed
+golden-m4-redrive 138081d54ad0 2026-12-09T10:01:25.104000+00:00 ExecutionFailed
+golden-m4-redrive 138081d54ad0 2026-12-09T10:04:26.708000+00:00 ExecutionRedriven
+golden-m4-redrive 138081d54ad0 2026-12-09T10:04:26.726000+00:00 TaskScheduled
+golden-m4-redrive 138081d54ad0 2026-12-09T10:05:30.663000+00:00 TaskFailed
+golden-m4-redrive 138081d54ad0 2026-12-09T10:05:30.702000+00:00 ExecutionFailed
+golden-m4-redrive b2ad0a0f2c40 2026-12-09T09:57:26.012000+00:00 TaskScheduled
+golden-m4-redrive b2ad0a0f2c40 2026-12-09T09:58:31.794000+00:00 TaskFailed
+golden-m4-redrive b2ad0a0f2c40 2026-12-09T09:58:31.830000+00:00 ExecutionFailed
+golden-m4-redrive b2ad0a0f2c40 2026-12-09T10:00:28.205000+00:00 ExecutionRedriven
+golden-m4-redrive b2ad0a0f2c40 2026-12-09T10:00:28.216000+00:00 TaskScheduled
+golden-m4-redrive b2ad0a0f2c40 2026-12-09T10:01:25.667000+00:00 ExecutionAborted
+golden-m4-redrive b2ad0a0f2c40 2026-12-09T10:04:26.717000+00:00 ExecutionRedriven
+golden-m4-redrive b2ad0a0f2c40 2026-12-09T10:04:26.730000+00:00 TaskScheduled
+golden-m4-redrive b2ad0a0f2c40 2026-12-09T10:05:31.280000+00:00 ExecutionAborted
+golden-m4-redrive-a2 138081d54ad0 2026-12-09T10:09:39.117000+00:00      TaskScheduled
+golden-m4-redrive-a2 138081d54ad0 2026-12-09T10:10:39.911000+00:00      TaskFailed
+golden-m4-redrive-a2 138081d54ad0 2026-12-09T10:10:39.952000+00:00      ExecutionFailed
+golden-m4-redrive-a2 b2ad0a0f2c40 2026-12-09T10:09:39.117000+00:00      TaskScheduled
+golden-m4-redrive-a2 b2ad0a0f2c40 2026-12-09T10:10:41.050000+00:00      ExecutionAborted
+golden-m4-redrive-a2 f135d53b41b8 2026-12-09T10:09:39.118000+00:00      TaskScheduled
+golden-m4-redrive-a2 f135d53b41b8 2026-12-09T10:10:41.049000+00:00      ExecutionAborted
+```
+
+The four failed attempts, timed from `TaskScheduled` to `TaskFailed`:
+
+| Execution | Variant | Attempt | Time |
+| --- | --- | --- | --- |
+| `golden-m4-redrive` | `b2ad0a0f2c40` | first run | 65.8 s |
+| `golden-m4-redrive` | `138081d54ad0` | first redrive | 56.9 s |
+| `golden-m4-redrive` | `138081d54ad0` | second redrive | 63.9 s |
+| `golden-m4-redrive-a2` | `138081d54ad0` | `rerun-failed` | 60.8 s |
+
+A failed attempt costs about a minute, about as long as a successful one: 65.8 s for `f9d12e5d7c37` and 62.2 s for `e76b07157b00`'s last attempt. Most of that minute is Fargate's start and stop, not the run. Every other attempt was aborted by its Map Run.
+
+**The failure emails** (one per FAILED execution) have not been reported yet.
+
+### Step 7: zero-valid alarm, `golden-m4-overload`, and the late-runs alarm
+
+The start was not pasted. The status is in step 5's block: SUCCEEDED, 3 runs completed, `valid 0`. All three runs are invalid, as in M2's evidence for this world, so `study.completed` went out with `valid_runs: 0`.
+
+The late-runs alarm. The design names the EventBridge console's "Send events"; `aws events put-events` sends the same event:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ aws events put-events --entries '[{"Source":"sumo-sim.dev","DetailType":"study.completed","EventBusName":"default","Detail":"{\"study_id\":\"golden-m4\",\"execution\":\"golden-m4\",\"status\":\"completed\",\"valid_runs\":3,\"invalid_runs\":0,\"failed_runs\":0,\"late_runs\":1}"}]'
+{
+    "FailedEntryCount": 0,
+    "Entries": [
+        {
+            "EventId": "5781ac18-f3ce-9981-d94b-502c3dd0834f"
+        }
+    ]
+}
+```
+
+EventBridge accepted the event. Whether the zero-valid and late-runs emails arrived has not been reported yet.
+
+### Step 8: Spot
+
+Not run: `fargateSpot` is `false` in `infra/config/dev.json` (M1 README §5 step 10 turns it on).
+
+### OQ-13, second point: registering a study's partitions again
+
+No step above registered one study twice. The redrive and `-a2` both failed at the Map, before `RegisterPartitions`, and `-a3` was `golden-m4-redrive`'s first registration. So after the checks Ahmad published `golden-m4` again, which registers its six partitions a second time:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study publish golden-m4
+started arn:aws:states:ap-southeast-5:614817374855:execution:sumo-sim-dev-study-runner:golden-m4-a2: audit, partitions, KPI query and summary for the whole study
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study status golden-m4
+execution golden-m4: SUCCEEDED
+  map run: total 3, succeeded 3, failed 0, aborted 0, running 0, pending 0
+execution golden-m4-a2: RUNNING
+run records: 3
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m4/summary.json (valid 3, late 0)
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study status golden-m4
+execution golden-m4: SUCCEEDED
+  map run: total 3, succeeded 3, failed 0, aborted 0, running 0, pending 0
+execution golden-m4-a2: SUCCEEDED
+run records: 3
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m4/summary.json (valid 3, late 0)
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study status golden-m4
+for x in golden-m4 golden-m4-a2; do echo "$x $(aws stepfunctions get-execution-history --execution-arn ${SM/stateMachine/execution}:$x --query "events[?type=='TaskSucceeded'].taskSucceededEventDetails | [?contains(resource, 'CreatePartition')].output" --output text | jq -c '[.Errors[].ErrorDetail.ErrorCode]' | tr '\n' ' ')"; done
+execution golden-m4: SUCCEEDED
+  map run: total 3, succeeded 3, failed 0, aborted 0, running 0, pending 0
+execution golden-m4-a2: SUCCEEDED
+run records: 3
+summary: s3://sumo-sim-614817374855-ap-southeast-5/viewer-data/golden-m4/summary.json (valid 3, late 0)
+golden-m4 [] [] [] [] [] []
+golden-m4-a2 ["AlreadyExistsException"] ["AlreadyExistsException"] ["AlreadyExistsException"] ["AlreadyExistsException"] ["AlreadyExistsException"] ["AlreadyExistsException"]
+```
+
+- **The first registration** (`golden-m4`) returned no errors for any of the six tables.
+- **The second** (`golden-m4-a2`) returned one `AlreadyExistsException` per table. `batchCreatePartition` reports it in its `Errors` list, not as a task failure. `PartitionErrors?` accepted it, and the execution succeeded with the same summary counts.
+- **OQ-13's second point is confirmed,** with no fallback needed.
