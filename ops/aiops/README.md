@@ -160,7 +160,7 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
-   `test_guard.py` holds 517 checks (what must be blocked, and ordinary commands that must pass), and `preflight.sh` runs it every cycle.
+   `test_guard.py` holds 623 checks (what must be blocked, and ordinary commands that must pass), and `preflight.sh` runs it every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
 7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
 
