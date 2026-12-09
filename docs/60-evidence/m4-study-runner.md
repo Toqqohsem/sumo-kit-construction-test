@@ -2230,3 +2230,66 @@ golden-m4-a2 ["AlreadyExistsException"] ["AlreadyExistsException"] ["AlreadyExis
 - **The first registration** (`golden-m4`) returned no errors for any of the six tables.
 - **The second** (`golden-m4-a2`) returned one `AlreadyExistsException` per table. `batchCreatePartition` reports it in its `Errors` list, not as a task failure. `PartitionErrors?` accepted it, and the execution succeeded with the same summary counts.
 - **OQ-13's second point is confirmed,** with no fallback needed.
+
+## Post-merge fix: `botocore[crt]` for `aws login` (9 Dec 2026)
+
+Docs/50, post-merge finding 1:
+- **The cause.** botocore's login credential provider raises `MissingDependencyException` when `botocore.compat.EC` is None. `EC` is set only when awscrt 0.28.4 or later imports and `BOTO_DISABLE_CRT` is not `true`. The CLI did not install awscrt.
+- **The fix.** `cli/pyproject.toml` pins `botocore[crt]==1.44.21`, the version the agent host resolved for `boto3==1.44.18`, and `cli/tests/test_credentials.py` asserts `EC is not None`.
+
+Every block ran on Ahmad's laptop (Windows 11, Git Bash), in a new Python 3.12 venv under the session's scratch folder, with `pip install -e "sim[dev]" -e "cli[dev]"`. No AWS call ran.
+
+**Before the pin** (the test added, `cli/pyproject.toml` as on `main`):
+
+```
+$ python -m pip list | grep -iE "^(boto3|botocore|awscrt) "
+boto3             1.44.18
+botocore          1.44.21
+$ python -m pytest cli -q
+================================== FAILURES ===================================
+___________________ test_aws_login_credentials_have_the_crt ___________________
+
+    def test_aws_login_credentials_have_the_crt():
+>       assert EC is not None, (
+            "botocore.compat.EC is None: install botocore[crt] (pinned in cli/pyproject.toml), "
+            "or `sim` cannot read aws login credentials"
+        )
+E       AssertionError: botocore.compat.EC is None: install botocore[crt] (pinned in cli/pyproject.toml), or `sim` cannot read aws login credentials
+E       assert None is not None
+
+cli\tests\test_credentials.py:12: AssertionError
+=========================== short test summary info ===========================
+FAILED cli\tests\test_credentials.py::test_aws_login_credentials_have_the_crt
+1 failed, 44 passed in 1.92s
+exit 1
+```
+
+**After the pin:**
+
+```
+$ python -m pip install -q -e "cli[dev]"
+
+exit 0
+$ python -m pip list | grep -iE "^(boto3|botocore|awscrt) "
+awscrt            0.38.0
+boto3             1.44.18
+botocore          1.44.21
+$ python -m pytest cli -q
+.............................................                            [100%]
+45 passed in 0.91s
+exit 0
+$ python -m pip check
+No broken requirements found.
+exit 0
+```
+
+**The pin resolves on Linux** (CI and the agent host) to the same versions the agent host used, with wheels only, and the new test passes lint:
+
+```
+$ python -m pip install --dry-run --ignore-installed --target <tmp> --platform manylinux2014_x86_64 --python-version 3.12 --only-binary=:all: ./cli | grep "Would install"
+Would install PyYAML-6.0.4 annotated-types-0.8.0 awscrt-0.38.0 boto3-1.44.18 botocore-1.44.21 jmespath-1.1.0 pydantic-2.14.4 pydantic_core-2.50.5 python-dateutil-2.9.0.post0 s3transfer-0.19.3 six-1.17.0 sumo-sim-cli-0.1.0 typing-inspection-0.4.5 typing_extensions-4.16.0 urllib3-2.8.0
+exit 0
+$ ruff check cli/tests/test_credentials.py
+All checks passed!
+exit 0
+```
