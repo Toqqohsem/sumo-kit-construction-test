@@ -1758,7 +1758,7 @@ X=arn:aws:states:ap-southeast-5:614817374855:execution:sumo-sim-dev-study-runner
 
 ### Step 1: deploy and the SNS subscription
 
-`deploy-dev` run 48268291077 (above) deployed the workflow stack with the other five. Ahmad has not yet reported whether he confirmed the subscription email, or which alert emails arrived (steps 6 and 7).
+`deploy-dev` run 48268291077 (above) deployed the workflow stack with the other five. The SNS subscription and the alert emails: see "The alert emails", below.
 
 ### Step 2: the golden inputs
 
@@ -2171,7 +2171,7 @@ The four failed attempts, timed from `TaskScheduled` to `TaskFailed`:
 
 A failed attempt costs about a minute, about as long as a successful one: 65.8 s for `f9d12e5d7c37` and 62.2 s for `e76b07157b00`'s last attempt. Most of that minute is Fargate's start and stop, not the run. Every other attempt was aborted by its Map Run.
 
-**The failure emails** (one per FAILED execution) have not been reported yet.
+**The failure emails:** see "The alert emails", below.
 
 ### Step 7: zero-valid alarm, `golden-m4-overload`, and the late-runs alarm
 
@@ -2191,11 +2191,11 @@ sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ aws events put-events --entries '[{
 }
 ```
 
-EventBridge accepted the event. Whether the zero-valid and late-runs emails arrived has not been reported yet.
+EventBridge accepted the event. The zero-valid and late-runs emails: see "The alert emails", below.
 
 ### Step 8: Spot
 
-Not run on 9 Dec: `fargateSpot` was `false` in `infra/config/dev.json`. It ran on 10 Dec: see "Step 8: Spot", the last section.
+Not run on 9 Dec: `fargateSpot` was `false` in `infra/config/dev.json`. It ran on 10 Dec: see "Step 8: Spot", below.
 
 ### OQ-13, second point: registering a study's partitions again
 
@@ -2351,7 +2351,30 @@ The variant ids are `golden-m4-redrive`'s, because it is the same spec under ano
 - **The Map Run failed at the first child to fail.** `f135d53b41b8` exited 2 again on `FARGATE`, after another 67.2 s. The other two were aborted during their on-demand attempts. The counts are 3 succeeded, 1 failed, 2 aborted.
 - **The Spot states' JSONata ran in AWS for the first time:** the `Catch` output on `RunOnSpot` and the condition in `AfterSpotFailure`.
 - **Not exercised:** `WaitBeforeSpot` and the Spot retries. They need a real interruption, which cannot be forced (design §13 step 8).
-- **The failure email** for this execution has not been reported yet.
+- **The failure email:** see the next section.
+
+## The alert emails (steps 1, 6, 7 and 8; 10 Dec 2026)
+
+On 10 Dec 2026, after `golden-m4-spot`, Ahmad was asked in chat whether any of the AWS alert emails had reached the budget address. He answered: "Yes, they arrived". The question had listed these alerts:
+- the failure alerts for `golden-m4-redrive` and `golden-m4-spot`;
+- the zero-valid alert for `golden-m4-overload`;
+- the late-runs alert from the test event.
+
+This is his report, not command output. He then sent a screenshot of one of them, the failure alert for `golden-m4-spot`:
+
+```
+AWS Notification Message
+From: sumo-sim dev alerts <no-reply@sns.amazonaws.com>
+Thu 2026-12-10 10:55 AM
+
+"sumo-sim dev: study execution golden-m4-spot ended FAILED. Look at it in the Step Functions console, then redrive it, or run sim study rerun-failed or sim study publish."
+```
+
+The block is typed from the screenshot. It leaves out the recipient and the standard footer, whose unsubscribe link would let anyone switch the alerts off.
+
+- **The failure alarm works from end to end.** The first child failed at 02:55:33 UTC, which is 10:55:33 in Malaysia, and the email is stamped 10:55. It names the execution and the commands to use next.
+- **The SNS subscription is confirmed,** because SNS sends no alerts to an unconfirmed email address.
+- **The zero-valid, late-runs and `golden-m4-redrive` alerts** rest on Ahmad's answer alone. Their text was not recorded.
 
 ## Post-merge fix: retry ECS throttling at RunTask (11 Dec 2026)
 
