@@ -15,7 +15,7 @@
     "environment": "dev",
     "oidcProvider": "create"
   },
-  "fargateSpot": false,
+  "fargateSpot": true,
   "tasks": {
     "architecture": "X86_64",
     "session": { "cpu": 1024, "memoryMiB": 4096 },

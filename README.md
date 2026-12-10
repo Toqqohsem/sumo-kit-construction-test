@@ -58,11 +58,20 @@ You run every step here from your own machine, with your own AWS credentials; ag
    AWS_REGION=ap-southeast-5 infra/scripts/smoke-task.sh dev FARGATE
    ```
    **Done-when, part 2:** exit 0, `"egress_blocked": true` in the task log, and one object under `runs/study_id=smoke-m1/`.
-10. **One Fargate Spot test task.** `fargateSpot` is `false` for the first deploy, and a Spot task can run only once `FARGATE_SPOT` is associated with the cluster. So: set `"fargateSpot": true` in `infra/config/dev.json` through a small PR, let `deploy-dev` deploy it, then run
+10. **One Fargate Spot test task.** `fargateSpot` is `false` for the first deploy (the committed `dev.json` has had it on since this step, so set it to `false` before building a stage from scratch), and a Spot task can run only once `FARGATE_SPOT` is associated with the cluster. So: set `"fargateSpot": true` in `infra/config/dev.json` through a small PR, let `deploy-dev` deploy it, then run
     ```
     AWS_REGION=ap-southeast-5 infra/scripts/smoke-task.sh dev FARGATE_SPOT
     ```
-    Exit 0 confirms Fargate Spot in `ap-southeast-5`. If `sumo-sim-dev-capacity` fails to deploy, or the task fails for lack of Spot capacity, set `fargateSpot` back to `false`: only the capacity stack is affected.
+    Exit 0 confirms Fargate Spot in `ap-southeast-5`.
+
+    The switch changes two stacks: the capacity stack associates `FARGATE_SPOT`, and the workflow stack's study runner tries Spot first. A run that Spot interrupts tries Spot again, at most twice; after that, or after any other Spot failure, it runs on-demand. A Spot task that is accepted but never gets capacity can hold its run for up to 2 hours first (`workflow.childTimeoutSeconds`).
+
+    **If the script ends with exit 255 after about 10 minutes,** the task has not stopped, probably because it is waiting for capacity. The script leaves it there. Look at it, then stop it, with the ARN from the script's `task=` line:
+    ```
+    aws ecs describe-tasks --region ap-southeast-5 --cluster sumo-sim-dev-cluster --tasks <task ARN>
+    aws ecs stop-task --region ap-southeast-5 --cluster sumo-sim-dev-cluster --task <task ARN>
+    ```
+    **If Spot is not available** (`sumo-sim-dev-capacity` fails to deploy, or the task gets no capacity), set `fargateSpot` back to `false` through a PR, soon: while the capacity stack fails, `deploy-dev` stops there and does not update the workflow stack. Stop any Spot task first, because ECS does not remove a capacity provider that a task is using.
 11. **Evidence.** Paste the output of steps 8–10 into `docs/60-evidence/m1-infra-baseline.md` through a follow-up PR.
 
 ### 6. First wave: specs for M1, M2 and M3 in parallel

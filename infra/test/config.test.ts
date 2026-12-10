@@ -34,7 +34,7 @@ describe('stage config', () => {
     expect(c.github.oidcProvider).toBe('create'); // OQ-3
     expect(c.tasks.architecture).toBe('X86_64'); // OQ-11
     expect(c.vpcCidr).toBe('10.0.0.0/16'); // OQ-12
-    expect(c.fargateSpot).toBe(false); // OQ-14
+    expect(c.fargateSpot).toBe(true); // OQ-14: false for the first deploy, then on for the Spot test (README §5 step 10)
     expect(c.network.s3PrefixListId).toMatch(/^pl-/); // OQ-17
     expect(c.budget.email).not.toBeNull(); // OQ-1
     expect(c.budget.region).toBe('ap-southeast-1'); // OQ-10: nearest Region with AWS::Budgets::Budget (AGENTS §1)
