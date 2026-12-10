@@ -2,10 +2,11 @@
 # Behaviour test of ops/aiops/jobs.sh: run `bash ops/aiops/test_jobs.sh` (Linux or Git Bash; needs git, no network).
 # It builds a scratch origin and clone holding the AIOps files, stubs systemctl, systemd-run and docker, and checks:
 # worktrees, starting jobs, one ticket in flight, commits (and the verify-commit limits), tamper refusals, discard,
-# main moving on without counting as tampering, merge-main, push, the 24-hour triage limit, the environment kiro.sh
-# gives a job (no instance credentials for code, ops/aiops/bin first on the PATH, the job's AWS level) and cleanup.
+# main moving on without counting as tampering, merge-main (also beside a ticket's uncommitted work), push, the 24-hour
+# triage limit, the environment kiro.sh gives a job (no instance credentials for code, ops/aiops/bin first on the PATH,
+# the job's AWS level) and cleanup.
 set -u
-SRC="$(cd "$(dirname "$0")/../.." && pwd)"
+SRC="$(CDPATH= cd "$(dirname "$0")/../.." && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin" "$T/home"
@@ -17,9 +18,9 @@ expect_fail() { local what="$1" pat="$2"; shift 2; if out="$("$@" 2>&1)"; then b
                 elif echo "$out" | grep -q "$pat"; then ok "$what"; else bad "$what: wrong error: $out"; fi; }
 
 # stubs
-printf '#!/usr/bin/env bash\nexit 0\n' > "$T/bin/systemctl"
+printf '#!/usr/bin/env bash\ncat "%s/units" 2>/dev/null\nexit 0\n' "$T" > "$T/bin/systemctl"   # $T/units: the units it lists
 printf '#!/usr/bin/env bash\necho "$@" >> "%s/systemd-run.log"\nexit 0\n' "$T" > "$T/bin/systemd-run"
-printf '#!/usr/bin/env bash\nexit 0\n' > "$T/bin/docker"
+printf '#!/usr/bin/env bash\necho "$@" >> "%s/docker.log"\nexit 0\n' "$T" > "$T/bin/docker"
 chmod +x "$T/bin/"*
 export PATH="$T/bin:$PATH" HOME="$T/home"
 
@@ -85,6 +86,154 @@ expect_ok   "merge-main"                 $J merge-main b1
 grep -q "main update" "$W/ops/aiops/RULES.md" && ok "main's change reached the batch" || bad "merge"
 expect_ok   "push"                       $J push b1
 git --git-dir="$T/origin.git" rev-parse -q --verify refs/heads/aiops/b1 >/dev/null && ok "aiops/b1 on origin" || bad "push"
+
+# merge-main beside a ticket's uncommitted work (#49 A). Every refusal leaves the batch's head and the work as they were.
+on_main() {  # on_main <path> <line>: main gains a commit that appends <line> to <path>
+  mkdir -p "$(dirname "$T/repo/$1")"; echo "$2" >> "$T/repo/$1"
+  git -C "$T/repo" add -A && git -C "$T/repo" commit -qm "main: $1" && git -C "$T/repo" push -q origin main
+}
+fingerprint() {  # every file of a worktree with its content, its git state and its head
+  (cd "$1" && find . -name .git -prune -o -type f -print0 | sort -z | xargs -0 sha256sum)
+  git -C "$1" status --porcelain --ignored; git -C "$1" rev-parse HEAD; git -C "$1" rev-parse -q --verify MERGE_HEAD
+}
+refused() {  # refused <what> <pattern>: merge-main b2 refuses, and changes nothing
+  local before
+  before="$(fingerprint "$W2")"
+  expect_fail "$1" "$2" $J merge-main b2
+  [ "$(fingerprint "$W2")" = "$before" ] && ok "  and nothing changed" || bad "  $1 changed the worktree"
+}
+expect_ok   "worktree b2"                $J worktree b2
+W2="$HOME/.aiops/worktrees/b2"
+echo "work of 44" > "$W2/sim/c0.py"; echo 44 > "$W2.inflight"; on_main sim/other.py "x"
+expect_ok   "merge-main beside the first ticket's work (a fast-forward)" $J merge-main b2
+[ "$(git -C "$W2" rev-parse HEAD)" = "$(git -C "$T/repo" rev-parse origin/main)" ] && [ -f "$W2/sim/c0.py" ] \
+  && ok "a batch with no commits is at main, with the work" || bad "fast-forward"
+rm "$W2/sim/c0.py"; mkdir -p "$W2/sim/pkg"; echo p > "$W2/sim/pkg/p.py"; echo f > "$W2/sim/f"
+echo "committed in b2" > "$W2/sim/c.py"; echo 44 > "$W2.inflight"
+expect_ok   "commit 44"                  $J commit b2 44 "$B/41.msg"
+echo "work of 45" >> "$W2/sim/a.py"; echo "new in 45" > "$W2/sim/new.py"
+on_main ops/aiops/RULES.md "# guardrail fix"
+refused     "work of no ticket"          "uncommitted changes of no ticket"
+echo verify-b2 > "$W2.inflight"
+refused     "a verify job's docs"        "uncommitted changes of verify-b2"
+echo merge > "$W2.inflight"
+refused     "a conflict being resolved"  "uncommitted changes of merge"
+echo 45 > "$W2.inflight"
+d="$HOME/.aiops/jobs/45-orchestrator-x"; mkdir -p "$d"; echo kiro-orchestrator > "$d/agent"; echo 45 > "$d/ticket"
+echo "$W2" > "$d/worktree"; echo "aiops-job-45-orchestrator-x.service loaded active running x" > "$T/units"
+refused     "while a job runs"           "a job is still running"
+rm -f "$T/units"; echo done > "$d/status"
+git -C "$W2" add sim/new.py
+refused     "staged changes"             "staged changes"
+git -C "$W2" reset -q
+git -C "$W2" update-ref MERGE_HEAD origin/main
+refused     "a merge in progress"        "a merge is in progress"
+git -C "$W2" update-ref -d MERGE_HEAD
+echo "# tampered" >> "$W2/ops/aiops/guard.py"
+refused     "a protected path changed"   "changed protected paths: ops/aiops/guard.py"
+git -C "$W2" checkout -q -- ops/aiops/guard.py
+expect_ok   "merge-main beside ticket 45's work" $J merge-main b2
+grep -q -- "-v $W2:/w .*chown" "$T/docker.log" && ok "files a container made as root are handed back first" || bad "hand_back"
+grep -q "guardrail fix" "$W2/ops/aiops/RULES.md" && git -C "$W2" merge-base --is-ancestor origin/main HEAD \
+  && ok "the guardrail fix reached the ticket in flight" || bad "main did not reach b2"
+grep -q "work of 45" "$W2/sim/a.py" && [ "$(cat "$W2/sim/new.py")" = "new in 45" ] && [ "$(cat "$W2.inflight")" = 45 ] \
+  && [ "$(git -C "$W2" status --porcelain | tr '\n' ' ')" = " M sim/a.py ?? sim/new.py " ] \
+  && ok "ticket 45's work is intact, uncommitted and still in flight" || bad "work: $(git -C "$W2" status --porcelain)"
+expect_ok   "the next round of 45 starts" $J start 45 kiro-orchestrator b2 "$B/41-r1.md"
+for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
+# the remote branch moved too (GitHub's "Update branch", or a push by hand)
+on_remote() {  # on_remote <path> <line>: origin's aiops/b2 gains a commit
+  (cd "$T/other" && git fetch -q && git checkout -q -B aiops/b2 origin/aiops/b2 && mkdir -p "$(dirname "$1")" \
+    && echo "$2" >> "$1" && git add -A && git commit -qm "remote: $1" && git push -q origin aiops/b2)
+}
+git clone -q "$T/origin.git" "$T/other" 2>/dev/null; git -C "$T/other" config user.name t; git -C "$T/other" config user.email t@t
+git -C "$W2" push -q origin HEAD:refs/heads/aiops/b2
+on_remote sim/remote.py "from the remote branch"; on_main sim/both.py "from main"
+expect_ok   "merge-main takes the remote branch and main beside the work" $J merge-main b2
+[ -f "$W2/sim/remote.py" ] && [ -f "$W2/sim/both.py" ] && grep -q "work of 45" "$W2/sim/a.py" \
+  && git -C "$W2" merge-base --is-ancestor origin/aiops/b2 HEAD && git -C "$W2" merge-base --is-ancestor origin/main HEAD \
+  && ok "both are in, and the work is intact" || bad "two refs: $(git -C "$W2" log --oneline -4)"
+git -C "$W2" push -q origin HEAD:refs/heads/aiops/b2
+on_main .gitignore "*.parquet"; echo data > "$W2/sim/x.parquet"
+refused     "main would ignore the work's new file" "changes ignore rules: .gitignore"
+git -C "$T/repo" rm -q .gitignore; on_main sim/.gitignore "*.parquet"
+refused     "the same from a folder's ignore file" "changes ignore rules: sim/.gitignore"
+git -C "$T/repo" rm -q sim/.gitignore; git -C "$T/repo" commit -qm "no ignore"; git -C "$T/repo" push -q origin main
+rm "$W2/sim/x.parquet"
+rm -r "$W2/sim/pkg"; echo "a file now" > "$W2/sim/pkg"; on_main sim/pkg/r.py "r"
+refused     "main adds to a folder the work made a file" "both change: .*sim/pkg"
+rm "$W2/sim/pkg"; git -C "$W2" checkout -q -- sim/pkg
+rm "$W2/sim/f"; mkdir "$W2/sim/f"; echo "kept" > "$W2/sim/f/k.py"; mkdir -p "$W2/sim/g"; echo g > "$W2/sim/g/g.py"; on_main sim/g "a file"
+refused     "main adds a file where the work has a folder" "both change: sim/g/g.py"
+rm -r "$W2/sim/g"
+expect_ok   "merge-main beside a file the work made a folder" $J merge-main b2
+[ "$(cat "$W2/sim/f/k.py")" = kept ] && ok "the folder is intact" || bad "the folder's file is gone"
+rm -r "$W2/sim/f"; git -C "$W2" checkout -q -- sim/f
+echo "*.keep" >> "$(git -C "$W2" rev-parse --path-format=absolute --git-common-dir)/info/exclude"
+echo "local" > "$W2/sim/i.keep"; echo "main's" > "$T/repo/sim/i.keep"
+git -C "$T/repo" add -f sim/i.keep; git -C "$T/repo" commit -qm "i.keep"; git -C "$T/repo" push -q origin main
+refused     "main tracks a file the worktree ignores" "git refused to merge"
+rm "$W2/sim/i.keep"
+git -C "$W2" push -q origin HEAD:refs/heads/aiops/b2
+on_remote AGENTS.md "an edit that is not main's"
+refused     "the remote branch changed a protected path" "protected paths that are not main's: AGENTS.md"
+git -C "$T/other" push -q --force origin "$(git -C "$W2" rev-parse HEAD):refs/heads/aiops/b2"
+on_remote sim/remote2.py "fine by itself"
+on_main sim/new.py "main's own new.py"
+refused     "main adds a file the work holds untracked" "both change: sim/new.py"
+rm "$W2/sim/new.py"
+on_main sim/a.py "main's line"
+refused     "main changes a file the work changed" "both change: sim/a.py"
+git -C "$W2" checkout -q -- sim/a.py; echo "more work" > "$W2/sim/d.py"
+on_main sim/c.py "main's own c.py"
+refused     "main conflicts with the batch's commits" "origin/main conflicts with"
+rm "$W2/sim/d.py" "$W2.inflight"
+$J merge-main b2 >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 3 ] && [ "$(cat "$W2.inflight")" = merge ] && ok "in a clean worktree the conflict is left for a fix ticket (exit 3)" \
+  || bad "clean conflict: exit $rc, inflight $(cat "$W2.inflight" 2>/dev/null)"
+expect_ok   "discard the conflict"       $J discard b2
+expect_ok   "cleanup b2"                 $J cleanup b2
+
+# main moves while merge-main runs (a fetch elsewhere; the worktrees share the refs): its late commit is not undone
+mkdir -p "$T/repo/sim/ro"; on_main sim/ro/r.py "r"
+expect_ok   "worktree b3"                $J worktree b3
+W3="$HOME/.aiops/worktrees/b3"
+echo "b3" > "$W3/sim/b3.py"; echo 46 > "$W3.inflight"
+expect_ok   "commit 46"                  $J commit b3 46 "$B/41.msg"
+echo "work of 47" > "$W3/sim/w47.py"; echo 47 > "$W3.inflight"
+on_main sim/early.py "early"
+(cd "$T/other" && git fetch -q && git checkout -q -B main origin/main && echo late > sim/late.py && git add -A && git commit -qm late)
+git_real="$(command -v git)"
+cat > "$T/bin/git" <<EOF
+#!/usr/bin/env bash
+"$git_real" "\$@"; rc=\$?
+case " \$* " in *" merge-tree "*) if [ -e "$T/race" ]; then rm "$T/race"
+  { "$git_real" -C "$T/other" push -q origin main; "$git_real" -C "$T/repo" fetch -q origin; } >/dev/null 2>&1; fi;; esac
+exit \$rc
+EOF
+chmod +x "$T/bin/git"; hash -r; touch "$T/race"
+expect_ok   "merge-main while main moves" $J merge-main b3
+rm "$T/bin/git"; hash -r
+[ ! -e "$T/race" ] && [ -f "$W3/sim/early.py" ] && ! git -C "$W3" merge-base --is-ancestor origin/main HEAD \
+  && ok "the batch holds the main it merged, and not the late commit" || bad "the race: $(git -C "$W3" log --oneline -3)"
+expect_ok   "merge-main again"           $J merge-main b3
+[ -f "$W3/sim/late.py" ] && [ -f "$W3/sim/w47.py" ] && ok "the late commit arrives with the next merge" || bad "main's late commit is undone"
+# a write that fails during the fast-forward
+git -C "$T/repo" pull -q origin main
+echo x >> "$T/repo/sim/early.py"; on_main sim/ro/r.py "changed"
+if [ "$(id -u)" -ne 0 ]; then
+  chmod a-w "$W3/sim/ro"
+  expect_fail "a merge that stops halfway says so" "stopped halfway; these changes are not the ticket's: .*sim/early.py" $J merge-main b3
+  chmod u+w "$W3/sim/ro"
+  [ "$(cat "$W3/sim/w47.py")" = "work of 47" ] && ok "  and the work is intact" || bad "  the work is gone"
+fi
+expect_ok   "discard b3"                 $J discard b3
+expect_ok   "cleanup b3"                 $J cleanup b3
+
+# an exported CDPATH does not double the folder lib.sh finds (#49 D)
+out="$(cd "$T/repo" && CDPATH=. bash -c '. ops/aiops/lib.sh; echo "$AIOPS_DIR"')"
+[ "$out" = "$T/repo/ops/aiops" ] && ok "lib.sh under an exported CDPATH" || bad "AIOPS_DIR under CDPATH: $out"
+
 expect_fail "triage twice in 24 h"       "in the last 24 hours" bash -c "
   $J start triage kiro-triage _triage '$B/41-r1.md' >/dev/null 2>&1
   for d in $HOME/.aiops/jobs/triage-*/; do echo done > \"\$d/status\"; done
@@ -100,6 +249,8 @@ expect_ok   "smoke-sim"                  $J smoke-sim
 s="$(ls -d "$HOME"/.aiops/jobs/smoke-orchestrator-*/ 2>/dev/null | head -n1)"
 [ -n "$s" ] && [ "$(cat "$s/worktree")" = "$HOME/.aiops/worktrees/_triage" ] && [ ! -f "$HOME/.aiops/worktrees/_triage.inflight" ] \
   && ok "smoke-sim runs the orchestrator in the triage worktree, holding no batch" || bad "smoke-sim job: ${s:-none}"
+for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
+expect_ok   "smoke-leads"                $J smoke-leads
 for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
 
 # kiro.sh: a job's environment. Code finds no instance credentials; ops/aiops/bin (aws, sim) comes first on the PATH;

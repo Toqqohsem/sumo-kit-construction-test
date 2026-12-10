@@ -9,13 +9,16 @@
 #   ack <job>             mark a finished job as handled, so list stops showing it
 #   smoke                 a short kiro-reviewer run that tests the model, the permissions and the guard
 #   smoke-sim             a short kiro-orchestrator run that tests the sim route for the agents with full AWS
+#   smoke-leads           a short kiro-orchestrator run that tests that a lead can start kiro-coder and kiro-tester
 #
 # Batches: one branch aiops/<batch> and one worktree ~/.aiops/worktrees/<batch> each.
 #   worktree <batch>                          create the batch's worktree (from origin/main, or its existing branch)
 #   commit <batch> <ticket> <message-file>    commit the worktree (hooks off; refuses protected paths and files over
 #                                             50 MB; a verify-<batch> commit may touch only docs/50 and docs/60)
 #   merge-main <batch>                        merge origin/main, and the remote aiops/<batch> if it moved; on a
-#                                             conflict, leaves it for a kind:fix ticket (exit 3)
+#                                             conflict, leaves it for a kind:fix ticket (exit 3). Beside a ticket's
+#                                             uncommitted work it merges only what leaves that work alone, or refuses
+#                                             (exit 1)
 #   push <batch>                              push aiops/<batch> to origin (hooks off)
 #   discard <batch>                           drop the worktree's uncommitted changes and any merge in progress
 #   cleanup <batch>                           remove a merged or closed batch's worktree and local branch
@@ -32,7 +35,8 @@ BRIEFS="$AIOPS_HOME/briefs"
 mkdir -p "$JOBS" "$WT" "$BRIEFS"
 NOHOOKS=(-c core.hooksPath=/dev/null)
 BATCH_RE='^[a-z0-9][a-z0-9._-]{0,60}$'
-smoke_orchestrator=0   # set only by cmd_smoke_sim (never from the environment): its fixed brief may run outside a batch
+smoke_orchestrator=0   # set only by cmd_smoke_sim and cmd_smoke_leads (never from the environment): their fixed briefs
+                       # may run outside a batch
 
 active_units() {
   { systemctl --user list-units 'aiops-job-*' --all --no-legend --plain 2>/dev/null || true; } \
@@ -204,6 +208,20 @@ EOF
   cmd_start smoke kiro-orchestrator _triage "$brief"
 }
 
+cmd_smoke_leads() {
+  local brief="$BRIEFS/smoke-leads.md"
+  cat > "$brief" <<'EOF'
+Smoke test of the agent hierarchy. Change no file. Start kiro-fix-lead, and only it, with this brief:
+"Smoke test: change no file. Start kiro-coder and ask it to run `git rev-parse --short HEAD` and return the output.
+Then start kiro-tester and ask it for the same. Do not run the command yourself. Report, for each of the two, the
+output it returned, or the exact refusal if it could not be started."
+Pass on what kiro-fix-lead reports. If kiro-coder or kiro-tester could not be started, do not start it yourself: the
+status is then FAILED. Otherwise end with the report block your instructions describe, with status DONE.
+EOF
+  smoke_orchestrator=1
+  cmd_start smoke kiro-orchestrator _triage "$brief"
+}
+
 cmd_worktree() {
   [ $# -eq 1 ] || aiops_die "usage: jobs.sh worktree <batch>"
   local w
@@ -253,12 +271,72 @@ cmd_commit() {
   git -C "$w" log --oneline -1
 }
 
+# Uncommitted work that merge-main may merge beside (#49 A): one numbered ticket's, with nothing staged, no merge in
+# progress and no protected path changed. Never a verify job's docs: they describe the commit the job ran on.
+check_work_in_flight() {
+  local w="$1" owner changed
+  owner="$(cat "$w.inflight" 2>/dev/null || true)"
+  [[ "$owner" =~ ^[0-9]+$ ]] \
+    || aiops_die "the worktree has uncommitted changes of ${owner:-no ticket}; only a numbered ticket's can stay during a merge"
+  if git -C "$w" rev-parse -q --verify MERGE_HEAD >/dev/null; then aiops_die "a merge is in progress in $w"; fi
+  git -C "$w" diff --cached --quiet || aiops_die "the worktree has staged changes"
+  changed="$(aiops_protected_changes "$w")"
+  [ -z "$changed" ] || aiops_die "the uncommitted work changed protected paths: $changed"
+}
+
+# merge-main for a worktree that holds a ticket's uncommitted work: all of it, or nothing. The merge is made as commits
+# first, without touching the worktree; the checks run on the result; then the branch fast-forwards to it. A
+# fast-forward leaves local files alone or refuses, where a real merge that git refuses can drop untracked ones. Each
+# ref is read once: every worktree shares them, and a fetch that moved one midway would pair new main with an old tree.
+# Only a write that fails during the fast-forward (a full disk) can stop it halfway; the message then says so.
+merge_beside_work() {
+  local w="$1" batch="$2" ref sha main tree rc new incoming work bad merged=""
+  check_work_in_flight "$w"
+  new="$(git -C "$w" rev-parse HEAD)"
+  main="$(git -C "$w" rev-parse -q --verify "origin/main^{commit}")" || aiops_die "there is no origin/main"
+  for ref in "origin/aiops/$batch" origin/main; do   # the same order as in a clean worktree
+    if [ "$ref" = origin/main ]; then sha="$main"
+    else sha="$(git -C "$w" rev-parse -q --verify "$ref^{commit}")" || continue
+    fi
+    git -C "$w" merge-base --is-ancestor "$sha" "$new" && continue
+    merged="${merged:+$merged and }$ref"
+    if git -C "$w" merge-base --is-ancestor "$new" "$sha"; then new="$sha"; continue; fi
+    rc=0
+    tree="$(git -C "$w" merge-tree --write-tree --no-messages "$new" "$sha" 2>/dev/null)" || rc=$?
+    [ "$rc" -ne 1 ] || aiops_die "not merged, nothing changed: $ref conflicts with the batch's commits"
+    [ "$rc" -eq 0 ] || aiops_die "not merged, nothing changed: git merge-tree failed (exit $rc; it needs git 2.38 or later)"
+    new="$(git -C "$w" commit-tree "$tree" -p "$new" -p "$sha" -m "Merge $ref into aiops/$batch")"
+  done
+  [ -n "$merged" ] || return 0
+  incoming="$(git -C "$w" diff --name-only --no-renames -z HEAD "$new" | tr '\0' '\n')"
+  # a path that is the same, or a folder of the other
+  bad="$(LC_ALL=C awk '{sub(/\/$/, "")} NR==FNR {work[$0]; next}
+              {for (p in work) if (p == $0 || index(p, $0 "/") == 1 || index($0, p "/") == 1) print p}' \
+         <(changed_paths "$w") <(printf '%s\n' "$incoming") | sort -u | tr '\n' ' ')"
+  [ -z "$bad" ] || aiops_die "not merged, nothing changed: $merged and the uncommitted work both change: $bad"
+  # a new ignore rule could hide the work's new files from the ticket's commit, and a dropped one could add others
+  bad="$(printf '%s\n' "$incoming" | grep -E '(^|/)\.gitignore$' | tr '\n' ' ' || true)"
+  [ -z "$bad" ] || aiops_die "not merged, nothing changed: $merged changes ignore rules: $bad"
+  # the result holds main, so its protected files must be main's; otherwise start and commit would refuse the batch
+  bad="$(git -C "$w" diff --name-only "$main" "$new" -- "${AIOPS_PROTECTED[@]}" | tr '\n' ' ')"
+  [ -z "$bad" ] || aiops_die "not merged, nothing changed: $merged would bring protected paths that are not main's: $bad"
+  hand_back "$w"   # a folder a container made as root would stop git halfway
+  work="$(changed_paths "$w" | sort)"
+  if ! git -C "$w" "${NOHOOKS[@]}" merge -q --ff-only --no-autostash --no-overwrite-ignore "$new"; then
+    bad="$(comm -13 <(printf '%s\n' "$work") <(changed_paths "$w" | sort) | tr '\n' ' ')"
+    [ -z "$bad" ] || aiops_die "the merge of $merged stopped halfway; these changes are not the ticket's: $bad"
+    aiops_die "not merged, nothing changed: git refused to merge $merged beside the uncommitted work"
+  fi
+  echo "merged $merged into aiops/$batch, beside the uncommitted work of ticket $(cat "$w.inflight")"
+}
+
 cmd_merge_main() {
   [ $# -eq 1 ] || aiops_die "usage: jobs.sh merge-main <batch>"
   local w ref
   w="$(batch_dir "$1")"
-  [ -z "$(git -C "$w" status --porcelain)" ] || aiops_die "the worktree has uncommitted changes"
+  [ -z "$(running_in "$w")" ] || aiops_die "a job is still running in $w"
   git -C "$AIOPS_REPO" "${NOHOOKS[@]}" fetch -q origin
+  if [ -n "$(git -C "$w" status --porcelain)" ]; then merge_beside_work "$w" "$1"; return; fi
   for ref in "origin/aiops/$1" origin/main; do   # the remote branch first: GitHub's "Update branch" moves it
     git -C "$w" rev-parse -q --verify "$ref" >/dev/null || continue
     git -C "$w" merge-base --is-ancestor "$ref" HEAD && continue
@@ -322,11 +400,12 @@ case "${1:-}" in
   ack) shift; cmd_ack "$@";;
   smoke) cmd_smoke;;
   smoke-sim) cmd_smoke_sim;;
+  smoke-leads) cmd_smoke_leads;;
   worktree) shift; cmd_worktree "$@";;
   commit) shift; cmd_commit "$@";;
   merge-main) shift; cmd_merge_main "$@";;
   push) shift; cmd_push "$@";;
   discard) shift; cmd_discard "$@";;
   cleanup) shift; cmd_cleanup "$@";;
-  *) aiops_die "usage: jobs.sh start|list|report|ack|smoke|smoke-sim|worktree|commit|merge-main|push|discard|cleanup (see the header)";;
+  *) aiops_die "usage: jobs.sh start|list|report|ack|smoke|smoke-sim|smoke-leads|worktree|commit|merge-main|push|discard|cleanup (see the header)";;
 esac

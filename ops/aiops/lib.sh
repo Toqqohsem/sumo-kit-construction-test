@@ -3,7 +3,8 @@
 # Kiro permission rules name that path). Reads aiops.env, then the host's ~/.aiops/aiops.env, as NAME=value lines:
 # never executed. Secrets (~/.aiops/secrets.env) are read by cycle.sh and preflight.sh only, never in a Kiro job.
 
-AIOPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# CDPATH= because cd prints the folder it finds through an exported CDPATH, and $(...) would hold it twice.
+AIOPS_DIR="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AIOPS_REPO="$( (git -C "$AIOPS_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true) \
   | sed 's#/\.git$##')"
 [ -n "$AIOPS_REPO" ] || AIOPS_REPO="$(cd "$AIOPS_DIR/../.." && pwd)"

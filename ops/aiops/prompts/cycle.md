@@ -34,11 +34,11 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - **Orchestrator, state `done`.** Route on the report's status:
      - **`DONE`:** review the change yourself (`git -C <worktree> status --short`, `git -C <worktree> diff`). Check it against the ticket's acceptance criteria, the spec, and the code of the modules it depends on. Look for silent failures (AGENTS §9), tests that cannot fail, and claims without output. Then write a review brief and start `kiro-reviewer` on the same batch. Label the ticket `aiops:review`, and comment with a summary of Kiro's report and your own findings.
      - **`NEEDS-AHMAD`:** park the ticket with Kiro's question (parking is described below), and run `jobs.sh discard <batch>`, so the batch's other tickets can go on. Say in the ticket that the work was discarded and will be redone once answered.
-     - **`BLOCKED`:** answer it in a new brief if the answer is in the spec or the code; otherwise park.
+     - **`BLOCKED`:** answer it in a new brief if the answer is in the spec or the code (first bring in `main`, as step 5 says); otherwise park.
      - **`FAILED`:** treat it as `failed:*` below.
    - **Reviewer, state `done`.** Put its findings next to yours.
      - **Both clean:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit.
-     - **Findings:** write the next round's brief, listing every finding, and start `kiro-orchestrator`. Label it `aiops:kiro`.
+     - **Findings:** bring in `main`, as step 5 says. Then write the next round's brief, listing every finding, and start `kiro-orchestrator`. Label it `aiops:kiro`.
      - **After `AIOPS_REVIEW_ROUNDS` rounds that are still not clean:** park it with a summary of what is left.
    - **Triage, state `done`:** its tickets arrive as `aiops:new`; step 4 handles them.
    - **`failed:*` or `lost`:** read the tail.
@@ -78,8 +78,16 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - Run `jobs.sh worktree <batch>`.
 
    A ticket that needs a change to a protected path (`AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.kiro/agents/`, `.kiro/settings/`, `.github/`, `docs/20-specs/`, `ops/aiops/`, `.claude/`) is parked as a `module:ops` proposal: agents cannot edit those files.
-5. **Dispatch.** While fewer jobs run than the header's limit, and a batch has an `aiops:ready` ticket and no job running, and its worktree is clean or holds a merge conflict (`.inflight` is `merge`), which only that batch's `kind:fix` ticket may take:
-   - If `origin/main` has moved since the batch last merged it (`git -C <worktree> merge-base --is-ancestor origin/main HEAD` fails), run `jobs.sh merge-main <batch>` first, so guardrail and code updates reach the batch. Exit 3 means a conflict: make it the batch's next `kind:fix` ticket.
+5. **Dispatch.** While fewer jobs run than the header's limit, and a batch has an `aiops:ready` ticket and no job running, and its worktree is in one of these states:
+   - clean;
+   - holding that same ticket's uncommitted work (`.inflight` is its number), as when Ahmad has answered a parked ticket;
+   - holding a merge conflict (`.inflight` is `merge`), which only that batch's `kind:fix` ticket may take.
+
+   Then:
+   - If `origin/main` has moved since the batch last merged it (`git -C <worktree> merge-base --is-ancestor origin/main HEAD` fails), run `jobs.sh merge-main <batch>` first, so guardrail and code updates reach the batch.
+     - **Exit 3** means a conflict: make it the batch's next `kind:fix` ticket.
+     - **Exit 1 beside a ticket's uncommitted work** means it did not merge. Never discard the work for that: start the round without the merge, and give the reason in the ticket. The one exception is the message "stopped halfway": files that are not the ticket's are now in the worktree, so start nothing in that batch, and park the ticket with the message.
+     - **If it merged beside uncommitted work,** give the new head in the brief, and ask for the evidence measured before the merge to be measured again.
    - Write the brief from `ops/aiops/prompts/brief.md`.
    - Run `jobs.sh start <n> kiro-orchestrator <batch> <brief>`.
    - Label the ticket `aiops:kiro`, and comment with the brief.

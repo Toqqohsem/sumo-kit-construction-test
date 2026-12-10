@@ -37,7 +37,7 @@ systemd user timer (2 h after the last cycle ends)
   - `check_config.py` (run by `preflight.sh`) fails if any agent names another model;
   - `lib.sh` refuses a host override of the model or the effort;
   - `kiro.sh` refuses to start a job if this Kiro account does not list Fable 5.2 (headless Kiro would warn and carry on with another model), and marks it refused if Kiro warns that it could not set the model.
-- **Sub-agents.** Each agent may start only the sub-agents shown under it.
+- **Sub-agents.** Each agent may start only the sub-agents shown under it, at any depth. Kiro refuses a sub-agent that the session's own agent may not start, so the orchestrator's list also names its leads' specialists; its prompt sends the work through a lead. `check_config.py` checks the lists, and `jobs.sh smoke-leads` tests them under the real Kiro CLI.
 - **How they talk:**
   - Claude writes a brief and Kiro answers with a report. Both are files in the job's folder.
   - Claude posts each brief, report and review summary on the ticket, so the whole exchange can be read on GitHub.
@@ -141,7 +141,7 @@ These are the boundaries, from hardest to softest:
 
    Claude Code cannot run `git add|commit|merge|push|config` itself.
 
-   **Kiro never commits.** Before and after each job, `kiro.sh` checks that the worktree has not changed its guardrails: the agents, the settings, `ops/aiops/`, the rules and the steering files. It looks at uncommitted changes and at commits since the batch forked from `main`, and refuses or marks the job `tampered` if it finds any. The orchestrator also merges `main` into each batch between tickets, so a guardrail update reaches open batches.
+   **Kiro never commits.** Before and after each job, `kiro.sh` checks that the worktree has not changed its guardrails: the agents, the settings, `ops/aiops/`, the rules and the steering files. It looks at uncommitted changes and at commits since the batch forked from `main`, and refuses or marks the job `tampered` if it finds any. The orchestrator also merges `main` into each batch between tickets, and before another round of a ticket in flight, so a guardrail update reaches open batches. Beside uncommitted work, `jobs.sh merge-main` merges everything or nothing: it refuses on a conflict, and when the merge would touch the ticket's files, change a `.gitignore`, or bring protected files that are not `main`'s. If a failed write stops it halfway, it names the files that are not the ticket's. It never merges under a verify job's docs, which describe the commit they ran on.
 4. **Permission rules:**
    - Kiro: `permissions.rules` in each `.kiro/agents/*.json`; in headless mode anything not allowed is denied.
    - **Web** (ticket #45): only `kiro-spec-lead`, `kiro-worker-lead` and `kiro-researcher` have the web tool. Web fetch is limited to `sumo.dlr.de` and `docs.aws.amazon.com`; web search is allowed. A sub-agent never gets more than its parent session allows, so every agent that can start one of these three carries the same web rules, without the tool. The smoke test fetches one SUMO page through `kiro-researcher`, and checks that another site is refused.
@@ -175,7 +175,7 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
-   `test_guard.py` holds 898 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
+   `test_guard.py` holds 902 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
 7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
 
@@ -224,6 +224,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
      - `sim --stage dev study status golden-m4` with exit code 0 and the study's executions;
      - the same call from Python refused with "called from code" and exit code 2;
      - status DONE.
+   - Run `bash ops/aiops/jobs.sh smoke-leads`, then read its report the same way. It should show the commit that `kiro-coder` and `kiro-tester` each returned to `kiro-fix-lead`, and status DONE.
    - Start the timer: `systemctl --user enable --now aiops-cycle.timer`.
 
 ## Running it

@@ -2,7 +2,7 @@
 # Self-test for aiops_unit_path (ops/aiops/lib.sh), the PATH bootstrap.sh writes into the systemd units:
 # bash ops/aiops/test_unit_path.sh. Builds a fake home with nvm's node, claude and kiro-cli; run it on Linux.
 set -u
-repo="$(cd "$(dirname "$0")/../.." && pwd)"
+repo="$(CDPATH= cd "$(dirname "$0")/../.." && pwd)"
 fn="$(sed -n '/^aiops_unit_path() {/,/^}/p' "$repo/ops/aiops/lib.sh")"
 pass=0 failed=0
 ok() { if eval "$2"; then pass=$((pass + 1)); else failed=$((failed + 1)); echo "FAIL $1"; fi; }
