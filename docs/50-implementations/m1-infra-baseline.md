@@ -299,3 +299,5 @@ README §5 step 10. OQ-14's answer was `false` for the first deploy, then `true`
 - **`smoke-task.sh` is unchanged, and weak in these cases:** it stops waiting after about 10 minutes (exit 255) without showing the task or stopping it, and it does not print RunTask's `failures`. README §5 step 10 gives the commands to run by hand.
 
 **After the merge (Ahmad),** once `deploy-dev` is green: `smoke-task.sh dev FARGATE_SPOT` (README §5 step 10). Only if it exits 0, M4's `golden-m4-spot` (M4 design §13 step 8), which is meant to end FAILED and send the failure email. Their output goes into each module's docs/60.
+
+**Result (10 Dec 2026).** PR #60 deployed cleanly, and the Spot smoke task exited 0 on `FARGATE_SPOT`. Fargate Spot works in `ap-southeast-5`, so `fargateSpot` stays `true` in `dev`, and OQ-14 is settled. None of the "Spot is missing" cases above happened.

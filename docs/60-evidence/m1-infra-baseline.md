@@ -1149,7 +1149,7 @@ exit 0
 
 ## The done-when checks (post-merge)
 
-M1's done-when (CI deploys; a test task writes to S3 with no internet route) needs AWS, so it runs after the merge, by Ahmad, in README §5 steps 8–10. Their output goes into this file through a follow-up PR (OQ-16, default kept). Steps 8 and 9 ran on 9 Dec 2026: see "Done-when checks: the first deploy and the smoke task" at the end of this file. Step 10 (Fargate Spot) has not run.
+M1's done-when (CI deploys; a test task writes to S3 with no internet route) needs AWS, so it runs after the merge, by Ahmad, in README §5 steps 8–10. Their output goes into this file through a follow-up PR (OQ-16, default kept). Steps 8 and 9 ran on 9 Dec 2026: see "Done-when checks: the first deploy and the smoke task" below. Step 10 (Fargate Spot) ran on 10 Dec 2026: see "Fargate Spot confirmed", the last section.
 
 ## Post-merge fix: the deploy role's subject and README §5 (9 Dec 2026)
 
@@ -1828,7 +1828,7 @@ sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ aws s3 cp s3://sumo-sim-61481737485
 
 `"egress_blocked": true` is in the record the task wrote; the README asks for it in the task log, and the record carries the same field from the same run (`smoke.py` writes the record from the result it logs). Done-when, part 2, is met.
 
-**Step 10, Fargate Spot:** not run. `fargateSpot` is still `false` in `infra/config/dev.json`.
+**Step 10, Fargate Spot:** not run on 9 Dec, when `fargateSpot` was `false` in `infra/config/dev.json`. It ran on 10 Dec: see "Fargate Spot confirmed", the last section.
 
 ## Fargate Spot turned on for the Spot test (10 Dec 2026)
 
@@ -1972,4 +1972,48 @@ differs: Workflow.template.json
 exit 0
 ```
 
-Only `Capacity` and `Workflow` differ, by one value each. The Spot smoke task itself has not run: it needs this change deployed.
+Only `Capacity` and `Workflow` differ, by one value each. The Spot smoke task had not run at this point, because it needed this change deployed. Its result is in the next section.
+
+## Fargate Spot confirmed in `ap-southeast-5` (README §5 step 10, 10 Dec 2026)
+
+**The deploy.** PR #60 merged, and `deploy-dev` run 48458245017 updated the capacity association and the state machine. The other four stacks had no changes. Read from GitHub on Ahmad's laptop:
+
+```
+$ gh run view 48458245017 --repo Toqqohsem/sumo-kit-construction-test --json headSha,conclusion,createdAt,updatedAt
+{"conclusion":"success","createdAt":"2026-12-10T02:39:34Z","headSha":"6d3f96d8c89b3a802299fa90c4770b9a59d5a58e","updatedAt":"2026-12-10T02:41:41Z"}
+$ gh run view 48458245017 --repo Toqqohsem/sumo-kit-construction-test --log | (strip the job/step/timestamp prefix) | grep -E '✅|UPDATE_COMPLETE.*(Capacity|StudyRunner)|Total time'
+✅  Network (sumo-sim-dev-network) (no changes)
+✅  Data (sumo-sim-dev-data) (no changes)
+✅  Cost (sumo-sim-dev-cost) (no changes)
+✅  Compute (sumo-sim-dev-compute) (no changes)
+sumo-sim-dev-capacity | 1/3 | 2:40:55 AM | UPDATE_COMPLETE         | AWS::ECS::ClusterCapacityProviderAssociations | Capacity/CapacityProviders (CapacityProviders) 
+✅  Capacity (sumo-sim-dev-capacity)
+sumo-sim-dev-workflow | 1/5 | 2:41:35 AM | UPDATE_COMPLETE         | AWS::StepFunctions::StateMachine | Workflow/StudyRunner (StudyRunner725440DA) 
+✅  Workflow (sumo-sim-dev-workflow)
+✨  Total time: 109.44s
+```
+
+**The Spot smoke task.** Run by Ahmad on the agent host as `sumo-deploy`, with his own sign-in; pasted output:
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ cd ~/sumo-sim-kit && git pull
+AWS_REGION=ap-southeast-5 infra/scripts/smoke-task.sh dev FARGATE_SPOT
+Already up to date.
+cluster=sumo-sim-dev-cluster capacity=FARGATE_SPOT region=ap-southeast-5
+task=arn:aws:ecs:ap-southeast-5:614817374855:task/sumo-sim-dev-cluster/6f43422b91bf4201a664c406d6d40888
+-------------------------------------------------------------------------------------------------------------------------------------
+|                                                           DescribeTasks                                                           |
++------------------+------------------+-----------+-------------+---------------------------+---------------------------------------+
+| capacityProvider | containerReason  | exitCode  | lastStatus  |         stopCode          |             stoppedReason             |
++------------------+------------------+-----------+-------------+---------------------------+---------------------------------------+
+|  FARGATE_SPOT    |  None            |  0        |  STOPPED    |  EssentialContainerExited |  Essential container in task exited   |
++------------------+------------------+-----------+-------------+---------------------------+---------------------------------------+
+objects under s3://sumo-sim-614817374855-ap-southeast-5/runs/study_id=smoke-m1/:
+2026-12-10 02:45:07        293 6f43422b91bf4201a664c406d6d40888.json
+2026-12-09 09:23:30        293 c44e3a6f841d4e2fa26dfcd2cc3eafc0.json
+smoke container exit code: 0
+```
+
+- The task ran on `FARGATE_SPOT` and exited 0, which confirms Fargate Spot in `ap-southeast-5`.
+- `infra/smoke/smoke.py` exits 0 only when egress is blocked and the S3 write worked. The new record is there (293 bytes); its content was not pasted.
+- This is one task at one moment. It says nothing about how much Spot capacity there is, or how often it is interrupted.
