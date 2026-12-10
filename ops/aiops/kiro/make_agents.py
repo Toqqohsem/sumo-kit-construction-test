@@ -41,7 +41,7 @@ def guard(aws: str) -> dict:
 READ_ONLY = ["pwd", "ls*", "cat *", "head *", "tail *", "wc *", "grep *", "rg *", "find *", "sort *", "uniq *",
              "cut *", "sed -n*", "diff *", "sha256sum*", "zcat *", "gzip -dc*", "jq *", "file *", "stat *", "du *",
              "tree*", "echo *", "printf *", "date*", "git status*", "git diff*", "git log*", "git show*",
-             "git ls-files*", "git rev-parse*", "git branch*", "git blame*", "gh issue view*", "gh issue list*",
+             "git ls-files*", "git check-attr*", "git rev-parse*", "git branch*", "git blame*", "gh issue view*", "gh issue list*",
              "gh pr view*", "gh pr list*", "gh pr checks*", "gh run view*", "gh run list*"]
 # AWS through the instance role (Ahmad, 8 Dec 2026). Full use for the agents that build and record, with the study CLI
 # (`sim --stage dev study ...`); reads for the rest; none for triage. DENY_SHELL and guard.py keep the irreversible
@@ -74,6 +74,9 @@ SECRET_PATHS = [".aiops/secrets.env", ".claude/**", ".config/gh/**", ".kiro/**",
                 ".aws/**", ".ssh/**", ".git-credentials", ".docker/config.json"]
 SECRETS = [f"~/{p}" for p in SECRET_PATHS] + [f"/home/ubuntu/{p}" for p in SECRET_PATHS]  # the agent host's user
 
+# A headless run refuses a sub-agent that the session's own agent may not start, even when a lead asks for it (seen in
+# #36's job, ticket #49 B). So the orchestrator's list names every specialist its leads use; its prompt still sends the
+# work through a lead. check_config.py checks this for every agent.
 LEADS = ["kiro-spec-lead", "kiro-build-lead", "kiro-fix-lead", "kiro-worker-lead"]
 # Web access (Ahmad, 9 Dec 2026, ticket #45): fetch from documentation sites only, search allowed. Kiro matches web
 # fetch by domain (`*` is the only wildcard), so a path such as github.com/eclipse-sumo cannot be scoped; GitHub stays
@@ -89,7 +92,8 @@ TABLE = {
     "kiro-orchestrator": ("Secondary orchestrator: takes one ticket brief from Claude Code, picks the lead, "
                           "integrates and verifies the result, and reports.",
                           READ_ONLY + TESTS + EDITS + AWS_FULL, ["**"],
-                          LEADS + ["kiro-verifier", "kiro-doc-writer", "kiro-reviewer", "kiro-researcher"], False),
+                          LEADS + ["kiro-coder", "kiro-tester", "kiro-verifier", "kiro-doc-writer", "kiro-reviewer",
+                                   "kiro-researcher"], False),
     "kiro-spec-lead": ("Writes a module's stage 30/40 spec (.kiro/specs/<module>/) from the full spec, with "
                        "specialists; never invents answers to open questions.",
                        READ_ONLY + TESTS + EDITS + AWS_READ, [".kiro/specs/**"], ["kiro-researcher", "kiro-reviewer"],

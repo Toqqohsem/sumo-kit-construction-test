@@ -4,7 +4,7 @@
 # wrappers whose fixed paths point at stand-ins (an AWS CLI and the sim venv's python that print their arguments and
 # environment), in the environment kiro.sh gives a job, with this shell standing in for the job's kiro.sh.
 set -u
-SRC="$(cd "$(dirname "$0")" && pwd)"
+SRC="$(CDPATH= cd "$(dirname "$0")" && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 pass=0 failed=0

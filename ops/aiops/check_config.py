@@ -90,6 +90,17 @@ def main() -> int:
         if reaches_web and not has_rules:
             problems.append(f"{name}: starts a web agent but has no web rules; headless Kiro would refuse its calls")
 
+    # Sub-agents of sub-agents (#49 B): a headless run refuses a sub-agent the session's own agent may not start, so an
+    # agent's list must hold everything the agents on it can start.
+    starts = {name: {m for r in a.get("permissions", {}).get("rules", []) if r.get("capability") == "subagent"
+                     and r.get("effect") == "allow" for m in r.get("match", [])} for name, a in loaded.items()}
+    for name, subs in starts.items():
+        for s in sorted(subs):
+            missing = sorted(starts.get(s, set()) - subs)
+            if missing:
+                problems.append(f"{name}: may start {s} but not {', '.join(missing)}, which {s} starts; headless Kiro "
+                                "would refuse them")
+
     # AWS levels (ops/aiops/RULES.md, AWS): the guard enforces the level each agent's hook passes.
     full = {"kiro-orchestrator", "kiro-build-lead", "kiro-fix-lead", "kiro-worker-lead", "kiro-verifier"}
     for path in agents:

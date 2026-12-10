@@ -88,6 +88,7 @@
           "gh run view*",
           "git blame*",
           "git branch*",
+          "git check-attr*",
           "git checkout -- *",
           "git diff*",
           "git log*",
@@ -232,11 +233,13 @@
         "capability": "subagent",
         "match": [
           "kiro-build-lead",
+          "kiro-coder",
           "kiro-doc-writer",
           "kiro-fix-lead",
           "kiro-researcher",
           "kiro-reviewer",
           "kiro-spec-lead",
+          "kiro-tester",
           "kiro-verifier",
           "kiro-worker-lead"
         ],

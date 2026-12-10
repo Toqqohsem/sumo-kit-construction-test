@@ -80,7 +80,7 @@ FORBIDDEN_ENV = re.compile(r"^(GIT_|AWS_(?!REGION=|DEFAULT_REGION=|PAGER=)|AIOPS
 GUARDED_NAME = re.compile(r"^(?:AWS_(?!(?:REGION|DEFAULT_REGION|PAGER)$)|AIOPS_)|[$`*?\[!{]")
 # Read-only git subcommands any agent may run. Writes go through ops/aiops/jobs.sh.
 GIT_READ = {"status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "rev-list", "fetch", "blame", "grep",
-            "describe", "cat-file", "merge-base", "shortlog", "name-rev", "for-each-ref", "restore"}
+            "describe", "cat-file", "check-attr", "merge-base", "shortlog", "name-rev", "for-each-ref", "restore"}
 GIT_RUNS_PROGRAM = ("--upload-pack", "--receive-pack", "--open-files-in-pager", "--output", "--ext-diff", "--exec",
                     "--textconv", "--filters")
 GIT_BRANCH_READ = {"--list", "-l", "-a", "--all", "-r", "--remotes", "--show-current", "-v", "-vv", "--contains",

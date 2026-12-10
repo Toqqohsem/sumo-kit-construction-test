@@ -84,6 +84,7 @@
           "gh run view*",
           "git blame*",
           "git branch*",
+          "git check-attr*",
           "git diff*",
           "git log*",
           "git ls-files*",

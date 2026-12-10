@@ -345,6 +345,8 @@ ALLOW = [
     "git -C /home/ubuntu/.aiops/worktrees/m4b-spec diff --stat",
     "git log --grep push --oneline",
     "git branch --show-current",
+    "git check-attr -a -- sim/tools/host_checks.sh",
+    "git -C /home/ubuntu/.aiops/worktrees/x check-attr text eol -- sim/Dockerfile",
     "git worktree list",
     "git checkout -- sim/simkit/x.py",
     "git restore sim/simkit/x.py",

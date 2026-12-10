@@ -3,7 +3,7 @@
 # ~/.aws: bash ops/aiops/test_aws_files.sh. Each case builds a sample home folder; nothing touches the real ~/.aws.
 # Run it on Linux: Git Bash on Windows copies instead of linking, so the two symlink cases fail there.
 set -u
-repo="$(cd "$(dirname "$0")/../.." && pwd)"
+repo="$(CDPATH= cd "$(dirname "$0")/../.." && pwd)"
 fn="$(sed -n '/^aiops_aws_files() {/,/^}/p' "$repo/ops/aiops/lib.sh")"
 pass=0 failed=0
 
