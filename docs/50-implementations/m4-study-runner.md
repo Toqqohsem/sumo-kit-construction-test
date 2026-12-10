@@ -116,7 +116,7 @@ Ahmad ran design §13 on the agent host as `sumo-deploy`, with his own sign-in, 
 | 5. `golden-m4-twin` | Passed. The three records are identical apart from the four fields R7.5 allows, including every table's `sha256` and `row_hash`. Each KPI query read only its own study (R6.8), and Athena prunes on the `?` predicate: the twin scanned 17,390 bytes against `golden-m4`'s 17,300. |
 | 6. `golden-m4-redrive` | Passed. The Map Run failed at the first exit 2. Each redrive re-ran only failed and aborted children and wrote byte-identical tables; the succeeded run's record was left alone. `rerun-failed` started `-a2` with the 3 variants that had no record. `publish` was refused while `-a2` ran; after it ended, `-a3` wrote a summary with `failed` 3. The failed child went straight to on demand, `StopCode` `EssentialContainerExited`. Each failed attempt took 56.9–65.8 s (OQ-11). The failure emails have not been reported. |
 | 7. `golden-m4-overload`, late-runs event | The study ended with `valid 0`, so `study.completed` carried `valid_runs: 0`. EventBridge accepted the late-runs test event. Neither email has been reported. |
-| 8. Spot | Not run: `fargateSpot` is `false`. |
+| 8. `golden-m4-spot` | Passed on 10 Dec 2026, after PR #60 turned Spot on. The three closure-off runs succeeded on `FARGATE_SPOT`. The three closure-on runs failed there and went straight to on-demand, with no wait (P12). `WaitBeforeSpot` still waits for a real interruption. The failure email has not been reported. |
 | OQ-13, second point | Confirmed after the checks: publishing `golden-m4` again reported `AlreadyExistsException` for each of the six partitions, and the execution succeeded. |
 
 **Findings:**

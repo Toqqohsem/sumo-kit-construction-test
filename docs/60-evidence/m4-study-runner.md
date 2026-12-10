@@ -2195,7 +2195,7 @@ EventBridge accepted the event. Whether the zero-valid and late-runs emails arri
 
 ### Step 8: Spot
 
-Not run: `fargateSpot` is `false` in `infra/config/dev.json` (M1 README §5 step 10 turns it on).
+Not run on 9 Dec: `fargateSpot` was `false` in `infra/config/dev.json`. It ran on 10 Dec: see "Step 8: Spot", the last section.
 
 ### OQ-13, second point: registering a study's partitions again
 
@@ -2293,3 +2293,62 @@ $ ruff check cli/tests/test_credentials.py
 All checks passed!
 exit 0
 ```
+
+## Step 8: Spot, `golden-m4-spot` (design §13, 10 Dec 2026)
+
+PR #60 turned `fargateSpot` on in `dev`. `deploy-dev` run 48458245017 deployed it, and the Spot smoke task passed. Ahmad then ran this on the agent host as `sumo-deploy`, with his own sign-in. The block is his pasted output. The start's output was not pasted, nor was `XS`, the ARN of the execution `golden-m4-spot`.
+
+```
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ sim --stage dev study status golden-m4-spot
+execution golden-m4-spot: FAILED
+  map run: total 6, succeeded 3, failed 1, aborted 2, running 0, pending 0
+run records: 3
+summary: none yet
+sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ hist() { jq -r --arg v "$1" '.events[] | if .stateEnteredEventDetails then [$v, .timestamp, "entered", .stateEnteredEventDetails.name] elif (.type == "TaskSucceeded" or .type == "TaskFailed") then ((.taskSucceededEventDetails.output // .taskFailedEventDetails.cause) | (. as $r | try fromjson catch {StopCode: $r})) as $t | [$v, .timestamp, .type, $t.CapacityProviderName, $t.StopCode, "exit \($t.Containers[0].ExitCode)"] elif (.type == "ExecutionAborted" or .type == "ExecutionFailed" or .type == "ExecutionSucceeded") then [$v, .timestamp, .type] else empty end | @tsv'; }
+MS=$(aws stepfunctions list-map-runs --execution-arn $XS --query 'mapRuns[0].mapRunArn' --output text)
+for c in $(aws stepfunctions list-executions --map-run-arn $MS --query 'executions[].executionArn' --output text); do v=$(aws stepfunctions describe-execution --execution-arn $c --query input --output text | jq -r .variant_id); aws stepfunctions get-execution-history --execution-arn $c --output json | hist $v; done
+f9d12e5d7c37    2026-12-10T02:53:27.574000+00:00        entered SpotOrOnDemand
+f9d12e5d7c37    2026-12-10T02:53:27.574000+00:00        entered RunOnSpot
+f9d12e5d7c37    2026-12-10T02:54:26.936000+00:00        TaskSucceeded   FARGATE_SPOT    EssentialContainerExited        exit 0
+f9d12e5d7c37    2026-12-10T02:54:26.945000+00:00        entered Done
+f9d12e5d7c37    2026-12-10T02:54:26.974000+00:00        ExecutionSucceeded
+f135d53b41b8    2026-12-10T02:53:27.570000+00:00        entered SpotOrOnDemand
+f135d53b41b8    2026-12-10T02:53:27.570000+00:00        entered RunOnSpot
+f135d53b41b8    2026-12-10T02:54:26.044000+00:00        TaskFailed      FARGATE_SPOT    EssentialContainerExited        exit 2
+f135d53b41b8    2026-12-10T02:54:26.056000+00:00        entered AfterSpotFailure
+f135d53b41b8    2026-12-10T02:54:26.056000+00:00        entered RunOnDemand
+f135d53b41b8    2026-12-10T02:55:33.237000+00:00        TaskFailed      FARGATE EssentialContainerExited        exit 2
+f135d53b41b8    2026-12-10T02:55:33.280000+00:00        ExecutionFailed
+81446bd6b0cd    2026-12-10T02:53:27.568000+00:00        entered SpotOrOnDemand
+81446bd6b0cd    2026-12-10T02:53:27.568000+00:00        entered RunOnSpot
+81446bd6b0cd    2026-12-10T02:54:29.557000+00:00        TaskSucceeded   FARGATE_SPOT    EssentialContainerExited        exit 0
+81446bd6b0cd    2026-12-10T02:54:29.566000+00:00        entered Done
+81446bd6b0cd    2026-12-10T02:54:29.596000+00:00        ExecutionSucceeded
+b2ad0a0f2c40    2026-12-10T02:53:27.560000+00:00        entered SpotOrOnDemand
+b2ad0a0f2c40    2026-12-10T02:53:27.560000+00:00        entered RunOnSpot
+b2ad0a0f2c40    2026-12-10T02:54:31.057000+00:00        TaskFailed      FARGATE_SPOT    EssentialContainerExited        exit 2
+b2ad0a0f2c40    2026-12-10T02:54:31.067000+00:00        entered AfterSpotFailure
+b2ad0a0f2c40    2026-12-10T02:54:31.067000+00:00        entered RunOnDemand
+b2ad0a0f2c40    2026-12-10T02:55:33.660000+00:00        ExecutionAborted
+e76b07157b00    2026-12-10T02:53:27.560000+00:00        entered SpotOrOnDemand
+e76b07157b00    2026-12-10T02:53:27.560000+00:00        entered RunOnSpot
+e76b07157b00    2026-12-10T02:54:21.124000+00:00        TaskSucceeded   FARGATE_SPOT    EssentialContainerExited        exit 0
+e76b07157b00    2026-12-10T02:54:21.134000+00:00        entered Done
+e76b07157b00    2026-12-10T02:54:21.169000+00:00        ExecutionSucceeded
+138081d54ad0    2026-12-10T02:53:27.562000+00:00        entered SpotOrOnDemand
+138081d54ad0    2026-12-10T02:53:27.562000+00:00        entered RunOnSpot
+138081d54ad0    2026-12-10T02:54:25.947000+00:00        TaskFailed      FARGATE_SPOT    EssentialContainerExited        exit 2
+138081d54ad0    2026-12-10T02:54:25.959000+00:00        entered AfterSpotFailure
+138081d54ad0    2026-12-10T02:54:25.959000+00:00        entered RunOnDemand
+138081d54ad0    2026-12-10T02:55:33.661000+00:00        ExecutionAborted
+```
+
+The variant ids are `golden-m4-redrive`'s, because it is the same spec under another study id. There, `f9d12e5d7c37`, `e76b07157b00` and `81446bd6b0cd` are the closure-off runs, and the other three are closure-on.
+
+- **Every child tried Spot first.** `SpotOrOnDemand` went to `RunOnSpot` in all six.
+- **The three closure-off runs succeeded on `FARGATE_SPOT`,** in 53.6 to 62.0 s each. They are the first study runs to complete on Spot.
+- **The three closure-on runs went `RunOnSpot` → `AfterSpotFailure` → `RunOnDemand`, with no wait (P12).** Each exited 2 on `FARGATE_SPOT` after 58.4 to 63.5 s. None entered `WaitBeforeSpot`, because the stop code was `EssentialContainerExited`, not `SpotInterruption`.
+- **The Map Run failed at the first child to fail.** `f135d53b41b8` exited 2 again on `FARGATE`, after another 67.2 s. The other two were aborted during their on-demand attempts. The counts are 3 succeeded, 1 failed, 2 aborted.
+- **The Spot states' JSONata ran in AWS for the first time:** the `Catch` output on `RunOnSpot` and the condition in `AfterSpotFailure`.
+- **Not exercised:** `WaitBeforeSpot` and the Spot retries. They need a real interruption, which cannot be forced (design §13 step 8).
+- **The failure email** for this execution has not been reported yet.
