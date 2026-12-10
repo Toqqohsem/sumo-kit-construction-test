@@ -279,3 +279,23 @@ Ahmad ran README §5 steps 5 and 6 on 9 Dec 2026, on the agent host as the Linux
   - Design §3: add `github.ownerId` and `github.repoId` (positive integers, GitHub's numeric ids) to the config example and the field table.
   - Design §10: the deploy command selects `Bootstrap`, not `sumo-sim-dev-bootstrap`; the `sub` bullet takes the immutable form.
   - Design §12: step 3's `cdk bootstrap` carries `-c stage=dev`; step 4 selects `Bootstrap`; step 5's "five non-bootstrap stacks" becomes six (M4's workflow stack).
+
+## Fargate Spot turned on for the Spot test (10 Dec 2026)
+
+README §5 step 10. OQ-14's answer was `false` for the first deploy, then `true` "after one Spot test task succeeds". The test needs the switch on first (Needs attention 2), so this change comes before it. The first deploy and the on-demand smoke task passed on 9 Dec, and Ahmad asked for this PR on 10 Dec, in chat.
+
+- **`infra/config/dev.json`:** `fargateSpot` is `true`. `config.test.ts` pins the committed value, so its expectation changes with it.
+- **What it changes** (docs/60, same heading: both values synthesised and compared):
+  - the capacity stack associates `FARGATE_SPOT` beside `FARGATE`;
+  - the workflow stack's `SpotEnabled` becomes `true`, so every study run in `dev` tries Spot first (M4 R5.3);
+  - the other four stacks are identical. `MaxConcurrency` stays the same, because both vCPU quotas in the config are 200.
+- **README §5 step 10, corrected.** It said "only the capacity stack is affected", which stopped being true when M4 added the workflow stack. It now also says what to do when the Spot task never stops.
+- **If Spot is missing in `ap-southeast-5`.** None of these cases has been seen on AWS; they come from the template, the CDK CLI and the AWS documentation.
+  - **The association fails:** `deploy-dev` stops at the capacity stack, before the workflow stack, so `SpotEnabled` stays `false` and studies keep running on-demand. Every later deploy stops at the same place until the switch is reverted.
+  - **RunTask is refused:** the run goes on to on-demand, after up to six retries if ECS reports a failure rather than an error.
+  - **The task is stopped with `SpotInterruption`,** which ECS also uses when there is no Spot capacity: the run tries Spot again, at most twice, then on-demand (P12).
+  - **The task is accepted but never placed or stopped:** only the 2-hour `TimeoutSeconds` ends the attempt, then on-demand. AWS documents that Spot tasks can be delayed, and gives no limit. A study could be held up for hours this way.
+- **The way back** is `fargateSpot: false` through a PR. ECS removes a capacity provider only when no task uses it, so stop any Spot task first.
+- **`smoke-task.sh` is unchanged, and weak in these cases:** it stops waiting after about 10 minutes (exit 255) without showing the task or stopping it, and it does not print RunTask's `failures`. README §5 step 10 gives the commands to run by hand.
+
+**After the merge (Ahmad),** once `deploy-dev` is green: `smoke-task.sh dev FARGATE_SPOT` (README §5 step 10). Only if it exits 0, M4's `golden-m4-spot` (M4 design §13 step 8), which is meant to end FAILED and send the failure email. Their output goes into each module's docs/60.

@@ -1829,3 +1829,147 @@ sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ aws s3 cp s3://sumo-sim-61481737485
 `"egress_blocked": true` is in the record the task wrote; the README asks for it in the task log, and the record carries the same field from the same run (`smoke.py` writes the record from the result it logs). Done-when, part 2, is met.
 
 **Step 10, Fargate Spot:** not run. `fargateSpot` is still `false` in `infra/config/dev.json`.
+
+## Fargate Spot turned on for the Spot test (10 Dec 2026)
+
+Run on Ahmad's laptop on branch `config/m1-fargate-spot`, with no AWS call. Docker Desktop is down, so this is `ci-local.sh`'s work in WSL. After the tests and the synth, the script sets `fargateSpot` back to `false` in its own copy, synthesises again and compares the templates (`<` is `false`, `>` is `true`).
+
+The script:
+
+```
+#!/usr/bin/env bash
+# infra/scripts/ci-local.sh's steps without Docker (Docker Desktop is down on this laptop), in WSL Ubuntu 22.04 with
+# Node 24 from nvm, plus a second synth with fargateSpot false, to show what the switch changes in the templates.
+# Step 2 has no network (unshare -rn), an empty HOME and a clean environment: no AWS credentials, no route to AWS.
+set -euo pipefail
+src="$1"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export NVM_DIR="$HOME/.nvm"
+. "$NVM_DIR/nvm.sh" >/dev/null
+nvm use 24 >/dev/null
+nodebin="$(dirname "$(command -v node)")"
+echo "== step 1: copy the repository and npm ci (network; no AWS variables, empty HOME)"
+(cd "$src" && tar --exclude=./.git --exclude=./.claude --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - .) | (cd "$work" && tar -xf -)
+mkdir "$work/home"
+cd "$work/infra"
+env -i HOME="$work/home" PATH="$nodebin:/usr/bin:/bin" npm ci --no-audit --no-fund 2>&1 | tail -3
+echo "== step 2: no network (unshare -rn), empty HOME, clean environment"
+unshare -rn env -i HOME="$work/home" PATH="$nodebin:/usr/bin:/bin" CDK_DISABLE_CLI_TELEMETRY=true NO_COLOR=1 sh -exc '
+  node --version
+  env | grep -c "^AWS_" || true
+  grep fargateSpot\" config/dev.json
+  npm test
+  npx cdk synth --quiet -c stage=dev
+  node scripts/synth-summary.js cdk.out
+  sed -i "s/\"fargateSpot\": true/\"fargateSpot\": false/" config/dev.json
+  grep fargateSpot\" config/dev.json
+  npx cdk synth --quiet -c stage=dev -o cdk.off
+  for t in cdk.off/*.template.json; do n=$(basename $t); cmp -s $t cdk.out/$n && echo "same: $n" || { echo "differs: $n"; diff $t cdk.out/$n || true; }; done'
+echo "exit $?"
+```
+
+Its output:
+
+```
+$ MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 -- bash <the script> /mnt/f/Testing-construction/sumo-sim-kit
+== step 1: copy the repository and npm ci (network; no AWS variables, empty HOME)
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+== step 2: no network (unshare -rn), empty HOME, clean environment
++ node --version
+v24.22.2
++ env
++ grep -c ^AWS_
+0
++ true
++ grep fargateSpot" config/dev.json
+  "fargateSpot": true,
++ npm test
+
+> sumo-sim-infra@0.1.0 test
+> jest
+[315 lines left out: each test file and test name, all passing, and the tests' console output]
+Test Suites: 14 passed, 14 total
+Tests:       241 passed, 241 total
+Snapshots:   0 total
+Time:        11.776 s
+Ran all test suites.
++ npx cdk synth --quiet -c stage=dev
+WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference-strength) (Construct Annotations)
+   Compute
+   Acknowledge with 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong'
+Successfully synthesized to /tmp/tmp.174cU0ZTL6/infra/cdk.out
+Supply a stack id (Network, Data, Compute, Capacity, Workflow, Cost) to display its template.
+86 feature flags are not configured. Run 'cdk flags --unstable=flags' to learn more.
++ node scripts/synth-summary.js cdk.out
+sumo-sim-dev-network     aws://614817374855/ap-southeast-5     17 resources
+    EC2::VPC x1, EC2::Subnet x2, EC2::RouteTable x2, EC2::SubnetRouteTableAssociation x2, Custom::VpcRestrictDefaultSG x1, EC2::VPCEndpoint x4, IAM::Role x1, Lambda::Function x1, EC2::SecurityGroup x2, EC2::SecurityGroupIngress x1
+sumo-sim-dev-data        aws://614817374855/ap-southeast-5     10 resources
+    S3::Bucket x1, S3::BucketPolicy x1, Glue::Database x1, Athena::WorkGroup x1, Glue::Table x6
+sumo-sim-dev-compute     aws://614817374855/ap-southeast-5      6 resources
+    ECS::Cluster x1, Logs::LogGroup x1, IAM::Role x2, ECS::TaskDefinition x2
+sumo-sim-dev-capacity    aws://614817374855/ap-southeast-5      1 resources
+    ECS::ClusterCapacityProviderAssociations x1
+sumo-sim-dev-workflow    aws://614817374855/ap-southeast-5     15 resources
+    Logs::LogGroup x3, IAM::Role x3, Lambda::Function x2, StepFunctions::StateMachine x1, SNS::Topic x1, SNS::Subscription x1, SNS::TopicPolicy x1, Events::Rule x3
+sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
+    Budgets::Budget x1, CDK::Metadata x1
++ sed -i s/"fargateSpot": true/"fargateSpot": false/ config/dev.json
++ grep fargateSpot" config/dev.json
+  "fargateSpot": false,
++ npx cdk synth --quiet -c stage=dev -o cdk.off
+WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference-strength) (Construct Annotations)
+   Compute
+   Acknowledge with 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong'
+Successfully synthesized to /tmp/tmp.174cU0ZTL6/infra/cdk.off
+Supply a stack id (Network, Data, Compute, Capacity, Workflow, Cost) to display its template.
+86 feature flags are not configured. Run 'cdk flags --unstable=flags' to learn more.
++ basename cdk.off/Capacity.template.json
++ n=Capacity.template.json
++ cmp -s cdk.off/Capacity.template.json cdk.out/Capacity.template.json
++ echo differs: Capacity.template.json
+differs: Capacity.template.json
++ diff cdk.off/Capacity.template.json cdk.out/Capacity.template.json
+8c8,9
+<      "FARGATE"
+---
+>      "FARGATE",
+>      "FARGATE_SPOT"
++ true
++ basename cdk.off/Compute.template.json
++ n=Compute.template.json
++ cmp -s cdk.off/Compute.template.json cdk.out/Compute.template.json
+same: Compute.template.json
++ echo same: Compute.template.json
++ basename cdk.off/Cost.template.json
++ n=Cost.template.json
++ cmp -s cdk.off/Cost.template.json cdk.out/Cost.template.json
++ echo same: Cost.template.json
+same: Cost.template.json
++ basename cdk.off/Data.template.json
++ n=Data.template.json
++ cmp -s cdk.off/Data.template.json cdk.out/Data.template.json
+same: Data.template.json
++ echo same: Data.template.json
++ basename cdk.off/Network.template.json
++ n=Network.template.json
++ cmp -s cdk.off/Network.template.json cdk.out/Network.template.json
++ echo same: Network.template.json
+same: Network.template.json
++ basename cdk.off/Workflow.template.json
++ n=Workflow.template.json
++ cmp -s cdk.off/Workflow.template.json cdk.out/Workflow.template.json
+differs: Workflow.template.json
++ echo differs: Workflow.template.json
++ diff cdk.off/Workflow.template.json cdk.out/Workflow.template.json
+1032c1032
+<      "SpotEnabled": "false",
+---
+>      "SpotEnabled": "true",
++ true
+exit 0
+```
+
+Only `Capacity` and `Workflow` differ, by one value each. The Spot smoke task itself has not run: it needs this change deployed.
