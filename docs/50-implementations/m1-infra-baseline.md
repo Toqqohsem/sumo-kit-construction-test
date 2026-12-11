@@ -222,7 +222,7 @@ Items the build prompt answered are not deviations; they are in the OQ table. It
 
 **Risks the review raised, for Ahmad** (not changed in this PR):
 
-1. **ARM64 is not usable yet.** `sim/Dockerfile` pins `FROM --platform=linux/amd64`. Setting `tasks.architecture: ARM64` would give ARM64 session and world tasks with an amd64 image, which fails at start ("exec format error"). The ARM64 test checks the task definitions only. M2 would need a multi-platform base first.
+1. **ARM64 is not usable yet.** `sim/Dockerfile` pins `FROM --platform=linux/amd64`. Setting `tasks.architecture: ARM64` would give ARM64 session and world tasks with an amd64 image, which fails at start ("exec format error"). The ARM64 test checks the task definitions only. M2 would need a multi-platform base first. Since 11 Dec 2026 synthesis refuses that pair: see "Ticket #40: synthesis refuses a task architecture the simulation image is not built for", below.
 2. **The Spot flip updates the capacity association in place.** If `FARGATE_SPOT` is refused, CloudFormation rolls that one resource back to its previous state (`FARGATE` only). This is not tested; README §5 step 10 is where it would show.
 3. **Any task can overwrite `worlds/` and `results/`.** The task role writes `worlds/*` and `results/*`, as aws.md › IAM specifies, so any session could overwrite a cached world or another study's results. IAM does not enforce AGENTS §8's "never overwrite". A spec question for M4/M4b: per-study conditions, or a separate world role?
 4. **The image can change on redeploy.** `deploy-dev` rebuilds `sim/` on every merge, and `sim/Dockerfile` runs `apt-get update` and then installs six Debian packages without version pins (M2 deviation 1 records the versions seen, but does not pin them). So the image digest can change between builds, and a changed digest changes `world_id`. Worth a look before M4b.
@@ -318,3 +318,85 @@ README §5 step 3 says to put the granted quotas in `infra/config/dev.json`. On 
   - **Quota is not Spot capacity.** One Spot task has been proven. If Spot capacity runs short at this scale, tasks stop with `SpotInterruption`, retry Spot twice (P12), then run on-demand, at on-demand price.
   - **Polling.** Step Functions waits for each task by polling ECS (`ecs:DescribeTasks`), which counts against the account's ECS read limits, also shared. How often it polls per task is not documented.
   - **How to limit it:** `workflow.maxConcurrency`, now `null`, caps the map below the quota without touching it. A retry for ECS throttling under its documented name, `ThrottlingException`, would be an M4 change.
+
+## Ticket #40: synthesis refuses a task architecture the simulation image is not built for (11 Dec 2026)
+
+This is about risk 1 of the PR #9 review, "ARM64 is not usable yet". That risk stays: ARM64 is still not usable. The guard only stops the pair (ARM64 tasks with an amd64 image) at synthesis, instead of at task start. Built in the AIOps loop on the agent host, with no AWS call. The command output is in docs/60, under the same heading.
+
+**What was accepted before.** `infra/lib/config.ts` takes `tasks.architecture: ARM64`. The task definitions and the Docker asset then ask for ARM64. `sim/Dockerfile` line 4 pins `FROM --platform=linux/amd64`. A `--platform` on `FROM` decides that stage's platform whatever the build asks for, so the image stays amd64.
+- **That behaviour of Docker is the ticket's statement.** It could not be measured on the agent host: its Docker has only the legacy builder, and its store holds only the amd64 content of the base image. One build was tried: that `FROM`, built with `--platform linux/arm64`. Its image is `linux/amd64`. That agrees with the statement but shows nothing either way, because no build without the pin could be compared with it (docs/60, "Extra: a build with a pinned `FROM`").
+- **Nothing caught the pair.** With `main`'s code, synthesis accepts it: the refusal tests below all fail there with "nothing was thrown". The first sign would have been at task start ("exec format error", design §13).
+
+**The rule, as built.** When the simulation image folder holds a `Dockerfile`, `ComputeStack` calls `checkImagePlatform` before it builds the session and world task definitions. The guard takes the `--platform=` value of the Dockerfile's last `FROM`. It compares the value's first two parts, split on `/`, with `assetPlatform(tasks.architecture).platform` (`linux/amd64` or `linux/arm64`). The asset takes its platform from the same function, so the guard and the asset cannot drift.
+- **Equal:** accepted. `linux/arm64/v8` is accepted for `ARM64`.
+- **A literal value that differs:** refused, also one that is neither, such as `linux/arm/v7`.
+- **No `--platform` on the last `FROM`:** accepted with either architecture.
+- **A value that starts with `$`** (a build variable, such as `$BUILDPLATFORM`): accepted, because it cannot be compared.
+- **A folder with no `Dockerfile`:** as before, no simulation task definitions and no error.
+
+**The refusal** is a `ConfigError` with one line, thrown while the stack is built. `bin/sumo-sim.ts` already prints a `ConfigError` and exits 1, so it is unchanged. With `ARM64` put into a copy of `dev.json`, `cdk synth -c stage=dev` exits 1 and prints:
+
+```
+sumo-sim: the stage config is not valid:
+config/dev.json: tasks.architecture: is ARM64 (linux/arm64) but /w/sim/Dockerfile pins --platform=linux/amd64 on its last FROM: the image would be built for that platform, and the tasks would stop at start ("exec format error")
+```
+
+`cdk.out` then holds two staged `asset.*` folders, and no template.
+
+**How the Dockerfile is read.** The smallest reading that follows Docker's own:
+- lines are split on LF or CRLF;
+- comment lines (first non-blank character `#`) and blank lines are dropped, also inside a continued instruction;
+- a line that ends in a backslash, with or without spaces or tabs after it, is joined with the next kept line;
+- the `FROM` instructions are the joined lines whose first word is `FROM`, in any letter case. The last one counts, because the last stage is the image that is built;
+- its platform is the value of the `--platform=` word in it, up to the next blank.
+
+Of these steps, the ticket's rule names only the last `FROM` instruction, written in any letter case, and the platform pinned on it. Every other step is how Docker itself delimits an instruction: line ends, comment lines, blank lines and continuations. The guard needs them to find the same `FROM` as Docker does. Without the comment, blank-line and continuation steps it can misread a file and accept a mismatch: a `FROM` whose platform is on a continuation line, for one, would be read as having no platform. The agent host's Docker reads a `FROM` continued across a blank after the backslash, a comment line and an empty line as one instruction (docs/60, "Extra: how Docker reads a continued `FROM`").
+
+**Cases the rule does not settle,** and what the code does. None of these has a test.
+- **Compared as written, so refused:** a quoted value; a value with a variable after its start (`linux/$TARGETARCH`); other spellings Docker accepts (`linux/x86_64`, `linux/aarch64`, upper case, a bare `amd64`); an empty value.
+- **A last stage that builds on an earlier named stage** (`FROM base`) inherits that stage's platform. The last `FROM` has no flag, so it is accepted.
+- **No `FROM` at all:** nothing to compare, so accepted. The build itself fails.
+- **Not handled:** the `# escape=` directive, heredoc bodies, and a line that ends in two backslashes (read as continued). In each of the three the guard can take another line for the last `FROM` than Docker does. A mismatch can then be accepted, and a matching pair refused. `sim/Dockerfile` uses none of the three.
+
+**Files changed.**
+- `infra/lib/constructs/platform.ts`: `checkImagePlatform`, next to `assetPlatform`.
+- `infra/lib/compute-stack.ts`: its import, and one call inside the existing `if (fs.existsSync(...))` block.
+- `infra/test/platform.test.ts`: new.
+- Nothing under `infra/bin/`, no other lib file, no existing test, not `sim/Dockerfile`, not `infra/config/dev.json`.
+
+**Tests added:** one suite, `infra/test/platform.test.ts`, with 26 tests: 14 expect a refusal and 12 expect none. No existing test is changed. All 15 suites and 268 tests pass, and `tsc --noEmit` passes.
+- **How they reach the guard:** only through `ComputeStack`, and once through `buildApp`.
+- **Dockerfiles used:** the real `sim/Dockerfile`, the `FROM scratch` fixture, and texts written to temporary folders. None is built.
+- **A refusal test** checks that the error is a `ConfigError` with one line, and that the line names `tasks.architecture` with its value, the Dockerfile's path, and the pinned platform as `--platform=<value> on its last FROM`.
+- **An acceptance test** checks that the session task definition is in the template with the architecture asked for. A wrong folder path gives no task definition and no error, so it would otherwise pass.
+- **Cases:**
+  - the real `sim/Dockerfile` with `ARM64` (refused, also through `buildApp`) and with `X86_64` (accepted);
+  - a pin that matches or differs, in both directions;
+  - no platform, and a build variable, with both architectures;
+  - a folder with no `Dockerfile`;
+  - a two-stage file, where only the last `FROM` counts;
+  - a commented-out `FROM` after the real one;
+  - a lower-case `from`;
+  - `linux/arm64/v8` and `linux/arm/v7`;
+  - a continued `RUN` whose next line starts with `from`;
+  - a `FROM` whose platform is on its continuation line, also with a blank after the backslash, a comment line and an empty line in between;
+  - CRLF line endings.
+- **Before and after:** against `main`'s `infra/lib/`, the 14 refusal tests fail with "nothing was thrown: the pair was accepted", and the other 12 pass. With the guard, all 26 pass.
+- **Each reading rule broken in turn,** in a container's copy of the guard (eleven changes, one at a time): every change makes at least one of the 26 tests fail.
+
+**What this does not do.**
+- **No ARM64 support.** M1 OQ-11 is answered `X86_64`. Whether tasks ever run on ARM64 is Ahmad's decision.
+- **Only the simulation image is guarded.** `assetPlatform(tasks.architecture)` also builds the smoke image and the two Lambda images. The same mismatch can reach an image in two ways: a `--platform` on its `FROM`, which is the case this guard knows, or a base digest that names a single platform.
+  - **The smoke image** (`infra/smoke/Dockerfile`):
+    - its `FROM`, on line 4, has no `--platform` flag, so the first case does not apply today. A flag added later would not be caught;
+    - its base is the digest `sim/Dockerfile` uses. In the agent host's Docker store that digest is an OCI image index that lists eight platforms, among them `linux/amd64` and `linux/arm64/v8`, so it does not name a single platform;
+    - not checked: an ARM64 build of it. The store holds content for `linux/amd64` only.
+  - **The expand Lambda image** (`lambdas/expand/Dockerfile`):
+    - its `FROM`, on line 5, has no `--platform` flag. A flag added later would not be caught;
+    - its base is the Lambda Python image, pinned by digest. The file's comment calls that digest a multi-architecture index;
+    - that could not be checked: the image is not in the agent host's Docker store, and no registry lookup was made.
+  - **The summary Lambda image** (`lambdas/summary/Dockerfile`): the same on every point. Its `FROM` is on line 5 too, with the same base digest and the same comment.
+
+**Proposed spec changes (M1-P11; not made here).** M1 design §13, the row "Image built for the wrong CPU architecture | task start (`exec format error`) | task fails loudly | asset `platform` follows `tasks.architecture` (R5.8)":
+- for the simulation image, a platform pinned on the last `FROM` of its Dockerfile that differs from `tasks.architecture` is now caught at synthesis, which fails with the field and the file named;
+- the row stays as it is for the smoke and Lambda images, and for a simulation image whose platform comes from somewhere the guard does not read (a single-platform base digest, an earlier stage).
