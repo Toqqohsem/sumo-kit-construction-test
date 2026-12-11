@@ -1758,7 +1758,7 @@ X=arn:aws:states:ap-southeast-5:614817374855:execution:sumo-sim-dev-study-runner
 
 ### Step 1: deploy and the SNS subscription
 
-`deploy-dev` run 48268291077 (above) deployed the workflow stack with the other five. Ahmad has not yet reported whether he confirmed the subscription email, or which alert emails arrived (steps 6 and 7).
+`deploy-dev` run 48268291077 (above) deployed the workflow stack with the other five. The SNS subscription and the alert emails: see "The alert emails", below.
 
 ### Step 2: the golden inputs
 
@@ -2171,7 +2171,7 @@ The four failed attempts, timed from `TaskScheduled` to `TaskFailed`:
 
 A failed attempt costs about a minute, about as long as a successful one: 65.8 s for `f9d12e5d7c37` and 62.2 s for `e76b07157b00`'s last attempt. Most of that minute is Fargate's start and stop, not the run. Every other attempt was aborted by its Map Run.
 
-**The failure emails** (one per FAILED execution) have not been reported yet.
+**The failure emails:** see "The alert emails", below.
 
 ### Step 7: zero-valid alarm, `golden-m4-overload`, and the late-runs alarm
 
@@ -2191,11 +2191,11 @@ sumo-deploy@ip-172-31-12-177:~/sumo-sim-kit$ aws events put-events --entries '[{
 }
 ```
 
-EventBridge accepted the event. Whether the zero-valid and late-runs emails arrived has not been reported yet.
+EventBridge accepted the event. The zero-valid and late-runs emails: see "The alert emails", below.
 
 ### Step 8: Spot
 
-Not run on 9 Dec: `fargateSpot` was `false` in `infra/config/dev.json`. It ran on 10 Dec: see "Step 8: Spot", the last section.
+Not run on 9 Dec: `fargateSpot` was `false` in `infra/config/dev.json`. It ran on 10 Dec: see "Step 8: Spot", below.
 
 ### OQ-13, second point: registering a study's partitions again
 
@@ -2351,4 +2351,276 @@ The variant ids are `golden-m4-redrive`'s, because it is the same spec under ano
 - **The Map Run failed at the first child to fail.** `f135d53b41b8` exited 2 again on `FARGATE`, after another 67.2 s. The other two were aborted during their on-demand attempts. The counts are 3 succeeded, 1 failed, 2 aborted.
 - **The Spot states' JSONata ran in AWS for the first time:** the `Catch` output on `RunOnSpot` and the condition in `AfterSpotFailure`.
 - **Not exercised:** `WaitBeforeSpot` and the Spot retries. They need a real interruption, which cannot be forced (design §13 step 8).
-- **The failure email** for this execution has not been reported yet.
+- **The failure email:** see the next section.
+
+## The alert emails (steps 1, 6, 7 and 8; 10 Dec 2026)
+
+On 10 Dec 2026, after `golden-m4-spot`, Ahmad was asked in chat whether any of the AWS alert emails had reached the budget address. He answered: "Yes, they arrived". The question had listed these alerts:
+- the failure alerts for `golden-m4-redrive` and `golden-m4-spot`;
+- the zero-valid alert for `golden-m4-overload`;
+- the late-runs alert from the test event.
+
+This is his report, not command output. He then sent a screenshot of one of them, the failure alert for `golden-m4-spot`:
+
+```
+AWS Notification Message
+From: sumo-sim dev alerts <no-reply@sns.amazonaws.com>
+Thu 2026-12-10 10:55 AM
+
+"sumo-sim dev: study execution golden-m4-spot ended FAILED. Look at it in the Step Functions console, then redrive it, or run sim study rerun-failed or sim study publish."
+```
+
+The block is typed from the screenshot. It leaves out the recipient and the standard footer, whose unsubscribe link would let anyone switch the alerts off.
+
+- **The failure alarm works from end to end.** The first child failed at 02:55:33 UTC, which is 10:55:33 in Malaysia, and the email is stamped 10:55. It names the execution and the commands to use next.
+- **The SNS subscription is confirmed,** because SNS sends no alerts to an unconfirmed email address.
+- **The zero-valid, late-runs and `golden-m4-redrive` alerts** rest on Ahmad's answer alone. Their text was not recorded.
+
+## Post-merge fix: retry ECS throttling at RunTask (11 Dec 2026)
+
+Docs/50, same heading. Every block below ran on Ahmad's laptop on branch `fix/m4-ecs-throttling-retry`, with no AWS call, except the scan, which Ahmad ran on the agent host.
+
+**The scan for throttling in `golden-m5b-seeds10`** (agent host, `sumo-deploy`, his own sign-in). It was given to Ahmad as:
+
+```
+cd ~/sumo-sim-kit && export AWS_REGION=ap-southeast-5
+X=arn:aws:states:ap-southeast-5:614817374855:execution:sumo-sim-dev-study-runner:golden-m5b-seeds10
+scan() { jq -r '.events[] | if .type == "TaskFailed" then "TaskFailed\t\(.taskFailedEventDetails.error)\t\((.taskFailedEventDetails.cause // "")[0:150])" elif (.stateEnteredEventDetails.name // "") == "RunOnDemand" then "entered\tRunOnDemand" else empty end' | sed -E 's/Request ID: [^;)]*//g; s/(arn:aws:ecs:[^"]*task\/[^/"]*\/)[0-9a-f]{32}/\1<id>/g'; }
+for mr in $(aws stepfunctions list-map-runs --execution-arn $X --query 'mapRuns[].mapRunArn' --output text); do for c in $(aws stepfunctions list-executions --map-run-arn $mr --query 'executions[].executionArn' --output text); do aws stepfunctions get-execution-history --execution-arn $c --output json | scan; done; done | sort | uniq -c | sort -rn
+```
+
+Ahmad reported "No output". His terminal output was not pasted. Docs/50 explains why this settles nothing.
+
+**The new test fails before the fix** (the test added, the template as on `main`). The script:
+
+```
+#!/usr/bin/env bash
+# Run one jest file of infra/ in WSL Ubuntu 22.04 with Node 24 from nvm (Docker Desktop is down on this laptop).
+# Step 1 copies the repository and runs npm ci with network; step 2 runs jest with no network (unshare -rn),
+# an empty HOME and a clean environment, so no AWS credentials and no route to AWS exist.
+set -euo pipefail
+src="$1"; shift
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export NVM_DIR="$HOME/.nvm"
+. "$NVM_DIR/nvm.sh" >/dev/null
+nvm use 24 >/dev/null
+nodebin="$(dirname "$(command -v node)")"
+(cd "$src" && tar --exclude=./.git --exclude=./.claude --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - .) | (cd "$work" && tar -xf -)
+mkdir "$work/home"
+cd "$work/infra"
+env -i HOME="$work/home" PATH="$nodebin:/usr/bin:/bin" npm ci --no-audit --no-fund >/dev/null 2>&1
+echo "\$ npx jest $*"
+set +e
+unshare -rn env -i HOME="$work/home" PATH="$nodebin:/usr/bin:/bin" CI=true NO_COLOR=1 npx jest "$@" 2>&1
+code=$?
+echo "exit $code"
+```
+
+```
+$ MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 -- bash <the script> /mnt/f/Testing-construction/sumo-sim-kit test/asl.test.ts
+$ npx jest test/asl.test.ts
+FAIL test/asl.test.ts
+  the study-runner template
+    ✓ every placeholder has a test value, and the substituted file parses with QueryLanguage JSONata (2 ms)
+    ✓ AGENTS §7: every Task has TimeoutSeconds and a full-jitter Retry; every Map has MaxConcurrency (2 ms)
+    ✓ the Distributed Map: tolerated failures, results to S3, STANDARD children, no Retry (R5.1)
+    ✓ only two states have a Catch: the Spot task (States.ALL) and batchCreatePartition (AlreadyExists only) (1 ms)
+    ✓ Mode: seven BadInput rules first, then publish to Audit, a variants_key to RunVariants, else Expand (D8, R7.7)
+    ✓ no top-level state after Mode reads $states.input.study_id (1 ms)
+    ✓ Refused? sends $audit.refused to AnnounceRefused and then a Fail; anything else to RegisterPartitions (1 ms)
+    ✓ both Announce states write the counts the alert rules read (R6.6) (1 ms)
+    ✓ KpiQuery binds ${KpiParameterCount} copies of the quoted study id, in the database context (R6.8)
+    ✓ both RunTask states propagate tags, pass only the two ids, and never retry States.TaskFailed (1 ms)
+    ✕ both RunTask states retry the RunTask call errors, ECS throttling included (R8.2; design §6) (2 ms)
+    ✓ the only way back to Spot tests spot_interrupted and spot_attempt, through WaitBeforeSpot (P12)
+    ✓ the child holds no variable, so a redrive has nothing to restore beyond state data (1 ms)
+    ✓ the file holds no account id, Region or account-bearing ARN
+
+  ● the study-runner template › both RunTask states retry the RunTask call errors, ECS throttling included (R8.2; design §6)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 0
+
+      Array [
+        "AmazonECS.Unknown",
+        "ECS.AmazonECSException",
+        "ECS.ServerException",
+    -   "ECS.ThrottlingException",
+      ]
+
+      126 |     for (const name of ['RunOnSpot', 'RunOnDemand']) {
+      127 |       expect(child[name].Retry).toHaveLength(1);
+    > 128 |       expect(child[name].Retry[0].ErrorEquals).toEqual(
+          |                                                ^
+      129 |         ['AmazonECS.Unknown', 'ECS.AmazonECSException', 'ECS.ServerException', 'ECS.ThrottlingException']);
+      130 |     }
+      131 |   });
+
+      at Object.<anonymous> (test/asl.test.ts:128:48)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 13 passed, 14 total
+Snapshots:   0 total
+Time:        0.471 s
+Ran all test suites matching test/asl.test.ts.
+exit 1
+```
+
+**The fix:**
+
+```
+$ git diff -- workflows/study-runner.asl.json
+diff --git a/workflows/study-runner.asl.json b/workflows/study-runner.asl.json
+index 9e74bef..667b562 100644
+--- a/workflows/study-runner.asl.json
++++ b/workflows/study-runner.asl.json
+@@ -169,7 +169,8 @@
+                 "ErrorEquals": [
+                   "AmazonECS.Unknown",
+                   "ECS.AmazonECSException",
+-                  "ECS.ServerException"
++                  "ECS.ServerException",
++                  "ECS.ThrottlingException"
+                 ],
+                 "IntervalSeconds": 5,
+                 "MaxAttempts": 6,
+@@ -251,7 +252,8 @@
+                 "ErrorEquals": [
+                   "AmazonECS.Unknown",
+                   "ECS.AmazonECSException",
+-                  "ECS.ServerException"
++                  "ECS.ServerException",
++                  "ECS.ThrottlingException"
+                 ],
+                 "IntervalSeconds": 5,
+                 "MaxAttempts": 6,
+```
+
+**After the fix:** every infra test, `cdk synth`, and a second synth with `main`'s template, to compare. The script:
+
+```
+#!/usr/bin/env bash
+# infra/scripts/ci-local.sh's steps without Docker (Docker Desktop is down on this laptop), in WSL Ubuntu 22.04 with
+# Node 24 from nvm, plus a second synth with main's study-runner template, to show what the change does to the
+# templates. Step 2 has no network (unshare -rn), an empty HOME and a clean environment: no AWS credentials.
+set -euo pipefail
+src="$1"; mainasl="$2"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export NVM_DIR="$HOME/.nvm"
+. "$NVM_DIR/nvm.sh" >/dev/null
+nvm use 24 >/dev/null
+nodebin="$(dirname "$(command -v node)")"
+echo "== step 1: copy the repository and npm ci (network; no AWS variables, empty HOME)"
+(cd "$src" && tar --exclude=./.git --exclude=./.claude --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - .) | (cd "$work" && tar -xf -)
+cp "$mainasl" "$work/main.asl.json"
+mkdir "$work/home"
+cd "$work/infra"
+env -i HOME="$work/home" PATH="$nodebin:/usr/bin:/bin" npm ci --no-audit --no-fund 2>&1 | tail -3
+echo "== step 2: no network (unshare -rn), empty HOME, clean environment"
+unshare -rn env -i HOME="$work/home" PATH="$nodebin:/usr/bin:/bin" CDK_DISABLE_CLI_TELEMETRY=true NO_COLOR=1 sh -exc '
+  node --version
+  env | grep -c "^AWS_" || true
+  npm test
+  npx cdk synth --quiet -c stage=dev
+  node scripts/synth-summary.js cdk.out
+  cp ../main.asl.json ../workflows/study-runner.asl.json
+  npx cdk synth --quiet -c stage=dev -o cdk.off
+  for t in cdk.off/*.template.json; do n=$(basename $t); cmp -s $t cdk.out/$n && echo "same: $n" || { echo "differs: $n"; diff $t cdk.out/$n || true; }; done'
+echo "exit $?"
+```
+
+```
+$ MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-22.04 -- bash <the script> /mnt/f/Testing-construction/sumo-sim-kit <main's study-runner.asl.json>
+== step 1: copy the repository and npm ci (network; no AWS variables, empty HOME)
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+== step 2: no network (unshare -rn), empty HOME, clean environment
++ node --version
+v24.22.2
++ env
++ grep -c ^AWS_
+0
++ true
++ npm test
+
+> sumo-sim-infra@0.1.0 test
+> jest
+[316 lines left out: each test file and test name, all passing, and the tests' console output]
+Test Suites: 14 passed, 14 total
+Tests:       242 passed, 242 total
+Snapshots:   0 total
+Time:        22.523 s
+Ran all test suites.
++ npx cdk synth --quiet -c stage=dev
+WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference-strength) (Construct Annotations)
+   Compute
+   Acknowledge with 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong'
+Successfully synthesized to /tmp/tmp.9xvwn3CSRS/infra/cdk.out
+Supply a stack id (Network, Data, Compute, Capacity, Workflow, Cost) to display its template.
+86 feature flags are not configured. Run 'cdk flags --unstable=flags' to learn more.
++ node scripts/synth-summary.js cdk.out
+sumo-sim-dev-network     aws://614817374855/ap-southeast-5     17 resources
+    EC2::VPC x1, EC2::Subnet x2, EC2::RouteTable x2, EC2::SubnetRouteTableAssociation x2, Custom::VpcRestrictDefaultSG x1, EC2::VPCEndpoint x4, IAM::Role x1, Lambda::Function x1, EC2::SecurityGroup x2, EC2::SecurityGroupIngress x1
+sumo-sim-dev-data        aws://614817374855/ap-southeast-5     10 resources
+    S3::Bucket x1, S3::BucketPolicy x1, Glue::Database x1, Athena::WorkGroup x1, Glue::Table x6
+sumo-sim-dev-compute     aws://614817374855/ap-southeast-5      6 resources
+    ECS::Cluster x1, Logs::LogGroup x1, IAM::Role x2, ECS::TaskDefinition x2
+sumo-sim-dev-capacity    aws://614817374855/ap-southeast-5      1 resources
+    ECS::ClusterCapacityProviderAssociations x1
+sumo-sim-dev-workflow    aws://614817374855/ap-southeast-5     15 resources
+    Logs::LogGroup x3, IAM::Role x3, Lambda::Function x2, StepFunctions::StateMachine x1, SNS::Topic x1, SNS::Subscription x1, SNS::TopicPolicy x1, Events::Rule x3
+sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
+    Budgets::Budget x1, CDK::Metadata x1
++ cp ../main.asl.json ../workflows/study-runner.asl.json
++ npx cdk synth --quiet -c stage=dev -o cdk.off
+WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference-strength) (Construct Annotations)
+   Compute
+   Acknowledge with 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong'
+Successfully synthesized to /tmp/tmp.9xvwn3CSRS/infra/cdk.off
+Supply a stack id (Network, Data, Compute, Capacity, Workflow, Cost) to display its template.
+86 feature flags are not configured. Run 'cdk flags --unstable=flags' to learn more.
++ basename cdk.off/Capacity.template.json
++ n=Capacity.template.json
++ cmp -s cdk.off/Capacity.template.json cdk.out/Capacity.template.json
+same: Capacity.template.json
++ echo same: Capacity.template.json
++ basename cdk.off/Compute.template.json
++ n=Compute.template.json
++ cmp -s cdk.off/Compute.template.json cdk.out/Compute.template.json
+same: Compute.template.json
++ echo same: Compute.template.json
++ basename cdk.off/Cost.template.json
++ n=Cost.template.json
++ cmp -s cdk.off/Cost.template.json cdk.out/Cost.template.json
+same: Cost.template.json
++ echo same: Cost.template.json
++ basename cdk.off/Data.template.json
++ n=Data.template.json
++ cmp -s cdk.off/Data.template.json cdk.out/Data.template.json
+same: Data.template.json
++ echo same: Data.template.json
++ basename cdk.off/Network.template.json
++ n=Network.template.json
++ cmp -s cdk.off/Network.template.json cdk.out/Network.template.json
+same: Network.template.json
++ echo same: Network.template.json
++ basename cdk.off/Workflow.template.json
++ n=Workflow.template.json
++ cmp -s cdk.off/Workflow.template.json cdk.out/Workflow.template.json
+differs: Workflow.template.json
++ echo differs: Workflow.template.json
++ diff cdk.off/Workflow.template.json cdk.out/Workflow.template.json
+992c992
+<      "Key": "42e09b4e48a8e3e7570118d6a2c3378287031e042da0b95f93582b2b723998a3.json"
+---
+>      "Key": "2cb9ca6c7ebc1f4abac1a33d3a69a56cfa1c63762abf0d8bdde810c7c7d6d63b.json"
++ true
+exit 0
+```
+
+Only `Workflow` differs: the state machine's definition is a CDK asset, so its S3 key changes with the template. The template's own change is the `git diff` above.
