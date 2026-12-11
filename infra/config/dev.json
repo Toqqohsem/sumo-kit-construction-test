@@ -22,7 +22,7 @@
     "world": null,
     "smoke": { "cpu": 256, "memoryMiB": 512 }
   },
-  "quotas": { "fargateSpotVcpu": 200, "fargateOnDemandVcpu": 200 },
+  "quotas": { "fargateSpotVcpu": 512, "fargateOnDemandVcpu": 512 },
   "logs": { "retentionDays": 14 },
   "athena": { "bytesScannedCutoffGb": 10, "resultsExpiryDays": null },
   "budget": { "enabled": true, "limitsUsd": [100, 200], "email": "hilman@pepperlabs.my", "region": "ap-southeast-1" },

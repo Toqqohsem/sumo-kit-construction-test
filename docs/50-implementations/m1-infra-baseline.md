@@ -288,7 +288,7 @@ README §5 step 10. OQ-14's answer was `false` for the first deploy, then `true`
 - **What it changes** (docs/60, same heading: both values synthesised and compared):
   - the capacity stack associates `FARGATE_SPOT` beside `FARGATE`;
   - the workflow stack's `SpotEnabled` becomes `true`, so every study run in `dev` tries Spot first (M4 R5.3);
-  - the other four stacks are identical. `MaxConcurrency` stays the same, because both vCPU quotas in the config are 200.
+  - the other four stacks are identical. `MaxConcurrency` stays the same, because both vCPU quotas in the config are 200 (until 11 Dec, below).
 - **README §5 step 10, corrected.** It said "only the capacity stack is affected", which stopped being true when M4 added the workflow stack. It now also says what to do when the Spot task never stops.
 - **If Spot is missing in `ap-southeast-5`.** None of these cases has been seen on AWS; they come from the template, the CDK CLI and the AWS documentation.
   - **The association fails:** `deploy-dev` stops at the capacity stack, before the workflow stack, so `SpotEnabled` stays `false` and studies keep running on-demand. Every later deploy stops at the same place until the switch is reverted.
@@ -301,3 +301,20 @@ README §5 step 10. OQ-14's answer was `false` for the first deploy, then `true`
 **After the merge (Ahmad),** once `deploy-dev` is green: `smoke-task.sh dev FARGATE_SPOT` (README §5 step 10). Only if it exits 0, M4's `golden-m4-spot` (M4 design §13 step 8), which is meant to end FAILED and send the failure email. Their output goes into each module's docs/60.
 
 **Result (10 Dec 2026).** PR #60 deployed cleanly, and the Spot smoke task exited 0 on `FARGATE_SPOT`. Fargate Spot works in `ap-southeast-5`, so `fargateSpot` stays `true` in `dev`, and OQ-14 is settled. None of the "Spot is missing" cases above happened.
+
+## Fargate quotas set to the granted 512 (11 Dec 2026)
+
+README §5 step 3 says to put the granted quotas in `infra/config/dev.json`. On 11 Dec 2026 Ahmad read them in `ap-southeast-5` (docs/60, same heading): 512 vCPU for Fargate on-demand and 512 for Fargate Spot. The config said 200 each, the figure README §5 asks to request.
+
+- **Ahmad's choice, 11 Dec 2026, in chat:** raise both to 512, rather than keep 200.
+- **The effect** (docs/60, both values synthesised and compared): the study runner's `MaxConcurrency` goes from 200 to 512. Each session run takes 1 vCPU, and Spot is on, so this is `min(512, 512) / 1` (M4 R5.2; M4 design §6, `${MaxConcurrency}`). No other template changes.
+- **What to watch.** None of this has been seen on AWS yet: the golden studies ran 3 to 40 runs.
+  - **ECS limits how fast tasks start, per account and Region.**
+    - Both reviews read AWS's limit on RunTask as well under 200 launches at once, but they read different figures, so the exact rate in `ap-southeast-5` is unverified. 200 was already far above it; 512 makes that gap bigger, it does not create it.
+    - `RunOnSpot` and `RunOnDemand` retry `AmazonECS.Unknown`, `ECS.AmazonECSException` and `ECS.ServerException`, 6 times from 5 s, about 5 minutes at most. Which error name ECS throttling arrives as is to be confirmed by the first large study (M4 design §6, "Retries of the API call").
+    - On Spot, a launch still refused after the retries, or refused with an error the list does not name, goes to on-demand. There it is tried again, and if it still fails, the run fails.
+    - A failed run counts against `toleratedFailurePercentage` (5). Past that, the Map Run fails, and with it the whole study, which sends the failure email (M4 design §10). If throttling does not match the retry list, a large study can fail in its first wave.
+  - **The quota is per account and Region, and shared.** At 200 there were 312 vCPU spare in each quota; at 512 there are none. While anything else holds Fargate vCPU in `ap-southeast-5`, some of this study's tasks cannot be placed. That includes the other POCs, a second study of this project, a smoke task, or M4b's world tasks later. On Spot those runs go to on-demand; on on-demand they fail, with the same 5% rule.
+  - **Quota is not Spot capacity.** One Spot task has been proven. If Spot capacity runs short at this scale, tasks stop with `SpotInterruption`, retry Spot twice (P12), then run on-demand, at on-demand price.
+  - **Polling.** Step Functions waits for each task by polling ECS (`ecs:DescribeTasks`), which counts against the account's ECS read limits, also shared. How often it polls per task is not documented.
+  - **How to limit it:** `workflow.maxConcurrency`, now `null`, caps the map below the quota without touching it. A retry for ECS throttling under its documented name, `ThrottlingException`, would be an M4 change.
