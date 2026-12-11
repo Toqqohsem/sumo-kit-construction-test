@@ -1,19 +1,19 @@
 # M5a Population generator: tasks
 
-Stage 40 (plan, part 2). Execute in order, and run each task's verification before starting the next (AGENTS §6). Each verification uses only what this task and earlier ones built. Paste every verification's real output into `docs/60-evidence/m5a-population.md`. Record deviations, with reasons, in `docs/50-implementations/m5a-population.md`.
+Stage 40 (plan, part 2). Execute in order, with one exception: task 15, added by the revision of 10 Dec 2026, runs before task 13 (see task 13's "Depends on"). Run each task's verification before starting the next (AGENTS §6). Each verification uses only what this task and earlier ones built. Paste every verification's real output into `docs/60-evidence/m5a-population.md`. Record deviations, with reasons, in `docs/50-implementations/m5a-population.md`.
 
 Conventions:
-- **Start condition.** This spec's PR is merged, and M2 is merged (D1). M3 is needed only from task 13 on.
+- **Start condition.** This spec's PR is merged, and M2 is merged (D1). M3 is needed only from task 13 on. Task 15 also needs the spec revision of 10 Dec 2026 merged (AGENTS §2).
 - **Commands.** They run from the repository root in a POSIX shell. A verification is one command line; `&&` chains are allowed. Host tests run in `sim/tools/host_checks.sh`'s container (`python:3.12-slim`, as CI's host), which is how this Windows build host runs them. In Git Bash, `docker run` commands need `MSYS_NO_PATHCONV=1` and `$(pwd -W)` for `$PWD`, as M2's deviation 3 records.
 - **No AWS.** No task calls AWS. Only task 11 needs network access, and it is Kiro's (D3).
 - **Flagged** tasks are the ones this plan is least sure of. Stop and ask whenever reality departs from `design.md`.
 - **Synthetic until task 12.** Tasks 1–10 use only the synthetic region (D7). No real figure enters the repository before Kiro's source task, and every fixture says it is invented.
-- **Three deliveries.**
+- **Three deliveries, and a fourth.**
   1. The build PR carries tasks 1–10, proven on the synthetic region.
   2. Tasks 11 and 13 are Kiro worker tasks, written after the build PR merges.
   3. Tasks 12 and 14 are Claude Code PRs.
 
-  The build PR says this split plainly (AGENTS §12). Trips wait for OQ-9–OQ-11 in any case.
+  The build PR says this split plainly (AGENTS §12). Trips wait for OQ-9–OQ-11 in any case. The revision of 10 Dec 2026 adds a fourth delivery: task 15, a build PR of its own (code, docs/50 and docs/60).
 
 ---
 
@@ -181,7 +181,7 @@ Conventions:
     - Confirm the settings' spellings, years and state substitutions against `inspect.txt`.
     - Run `check-sources`. Any licence question goes to Ahmad first.
   - Files: `scenarios/population/{sources.yaml,klang-valley.yaml}`, `scenarios/population/sources/*`, `docs/60-evidence/m5a-population.md`
-  - Depends on: 11; OQ-17 answered (it decides how the raw population table is kept)
+  - Depends on: 11; OQ-17, answered by Ahmad on 9 Dec 2026 (ticket #42): `population_district.parquet` is committed as published, with its `ethnicity` column, and the reader keeps dropping that column on import (R1.3)
   - Verify: `docker build -q -t simkit:dev sim && docker run --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop check-sources --settings scenarios/population/klang-valley.yaml` (exits 0; prints each table's rows, years and districts; it does not read the polygons file, which may not exist until M3's task 14)
   - Requirements: R1.1–R1.6
 
@@ -193,13 +193,13 @@ Conventions:
 
     On exit 9, or an out-of-memory kill, it reports and stops. It never changes a source or a setting to pass.
   - Files (Kiro's PR): `kiro-runs/<issue>/{checks.json,manifest.json,build-metrics.json,figures.txt}`, `docs/60-evidence/kiro-<issue>.md`
-  - Depends on: 12; M3 task 14
+  - Depends on: 12; M3 task 14; 15, because a version is never rewritten (R4.3), so the first real manifest must carry `code_sha256` as design §9 now defines it, not the narrower hash
   - Before building: the polygons entry in the settings is filled with the hash and network version of the committed `klang-valley.geojson` (task 12's PR, or a small follow-up), so the build can verify it.
   - Verify, in order:
     1. `mkdir -p "$HOME/popstore" "$HOME/popstore2" "$HOME/popwork" && docker build -q -t simkit:dev sim`
     2. `docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/w:ro" -v "$HOME/popstore:/store" -v "$HOME/popwork:/work" -w /w simkit:dev simkit pop build --settings scenarios/population/klang-valley.yaml --version klv-2024-v1 --trip-model scenarios/population/trip-model.yaml --out /store --work /work/klv-2024-v1`
     3. the same with `$HOME/popstore2` as `/store` and `--work /work/klv-2024-v1-b`
-    4. `cmp "$HOME/popstore/inputs/population/klang-valley/klv-2024-v1/manifest.json" "$HOME/popstore2/inputs/population/klang-valley/klv-2024-v1/manifest.json" && sha256sum "$HOME/popstore/inputs/population/klang-valley/klv-2024-v1/manifest.json"`
+    4. `diff -q "$HOME/popstore/inputs/population/klang-valley/klv-2024-v1/manifest.json" "$HOME/popstore2/inputs/population/klang-valley/klv-2024-v1/manifest.json" && sha256sum "$HOME/popstore/inputs/population/klang-valley/klv-2024-v1/manifest.json"` (`diff -q` compares the two files byte for byte; the AIOps loop's shell lists, in `ops/aiops/kiro/make_agents.py`, have `diff` and no `cmp`)
   - Flag: memory for Petaling (about 2.4 million persons) is unmeasured. An out-of-memory kill is a finding for Ahmad, not a failure of the task.
   - Requirements: R2.1–R2.9, R5.1–R5.5, done-when
 
@@ -211,3 +211,18 @@ Conventions:
   - Depends on: 13
   - Verify: `grep -q "<the manifest SHA-256 from Kiro's evidence>" docs/60-evidence/m5a-population.md` (the issue's real hash, written into the command when the task runs)
   - Requirements: done-when
+
+- [ ] 15. **`code_sha256` covers the four files design §9 adds** (added by the revision of 10 Dec 2026; runs before task 13)
+  - Action:
+    - In `bundle.code_sha256`, hash the seven items of design §9: every `*.py` file of `simkit/pop`, `simkit/rng.py` and `simkit/timewin.py`, as today, and now also `simkit/outputs/rowhash.py`, `simkit/models.py`, `simkit/errors.py` and `simkit/__init__.py`. The sort order and what each file contributes stay as they are. Bring the function's docstring into line.
+    - Tests, in `test_pop_bundle_checks.py`:
+      - the scratch package of `test_code_sha256_ignores_pyc` holds all seven items, and its hash still equals the installed package's. The test keeps its present assertions: `.pyc` files leave the hash unchanged, and a byte added to a file of `simkit/pop` changes it;
+      - the scratch package's hash equals one the test computes itself, as `bundle.py` does today: for each file, in the order of its POSIX path relative to the `simkit` package, the path, a newline, the length in bytes as a decimal number, a newline, then the bytes. So the order and the framing cannot change unnoticed;
+      - a byte added to each of the four new files changes the hash, one case each (each case fails on the code as it is before this task);
+      - a `*.py` file outside the seven leaves the hash unchanged, two cases: `simkit/outputs/__init__.py` changed in the scratch package (design §9 names it as not hashed), and a new file added under `simkit/` (the list is exact; it is not every file of simkit).
+    - Committed values: none to update. On 10 Dec 2026 a search of the whole repository, `sim/tests`, `scenarios` and `docs` included, found the name `code_sha256` only in this spec, `bundle.py`, the test file, a comment in `sim/tools/upload_population.sh`, docs/50 (prose) and docs/60 (a test name), and no committed population manifest. Repeat the search (`grep -rn code_sha256 --exclude-dir=.git --exclude-dir=node_modules .`) before building; if a file now holds a value, stop and ask.
+    - Record in docs/50 that design §9's change is built and that the value of `code_sha256` changed with it. Paste the verification's output into docs/60. CI fails a code change that does not carry both files.
+  - Files: `sim/simkit/pop/bundle.py`, `sim/tests/unit/pop/test_pop_bundle_checks.py`, `docs/50-implementations/m5a-population.md`, `docs/60-evidence/m5a-population.md`
+  - Depends on: 7, 8; the spec revision of 10 Dec 2026 merged by Ahmad (AGENTS §2: no build before its spec merges)
+  - Verify: `bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_bundle_checks.py sim/tests/unit/pop/test_pop_end_to_end.py`
+  - Requirements: R4.4; D14; design §9
