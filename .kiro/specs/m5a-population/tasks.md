@@ -199,7 +199,7 @@ Conventions:
     1. `mkdir -p "$HOME/popstore" "$HOME/popstore2" "$HOME/popwork" && docker build -q -t simkit:dev sim`
     2. `docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/w:ro" -v "$HOME/popstore:/store" -v "$HOME/popwork:/work" -w /w simkit:dev simkit pop build --settings scenarios/population/klang-valley.yaml --version klv-2024-v1 --trip-model scenarios/population/trip-model.yaml --out /store --work /work/klv-2024-v1`
     3. the same with `$HOME/popstore2` as `/store` and `--work /work/klv-2024-v1-b`
-    4. `cmp "$HOME/popstore/inputs/population/klang-valley/klv-2024-v1/manifest.json" "$HOME/popstore2/inputs/population/klang-valley/klv-2024-v1/manifest.json" && sha256sum "$HOME/popstore/inputs/population/klang-valley/klv-2024-v1/manifest.json"`
+    4. `diff -q "$HOME/popstore/inputs/population/klang-valley/klv-2024-v1/manifest.json" "$HOME/popstore2/inputs/population/klang-valley/klv-2024-v1/manifest.json" && sha256sum "$HOME/popstore/inputs/population/klang-valley/klv-2024-v1/manifest.json"` (`diff -q` compares the two files byte for byte; the AIOps loop's shell lists, in `ops/aiops/kiro/make_agents.py`, have `diff` and no `cmp`)
   - Flag: memory for Petaling (about 2.4 million persons) is unmeasured. An out-of-memory kill is a finding for Ahmad, not a failure of the task.
   - Requirements: R2.1–R2.9, R5.1–R5.5, done-when
 
