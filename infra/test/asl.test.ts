@@ -120,6 +120,16 @@ describe('the study-runner template', () => {
     expect(child.RunOnDemand.Catch).toBeUndefined();
   });
 
+  test('both RunTask states retry the RunTask call errors, ECS throttling included (R8.2; design §6)', () => {
+    // ECS documents its throttling error code, ThrottlingException; the name Step Functions gives it is not
+    // documented, so the documented code is kept beside the other undocumented candidates (docs/50, M4).
+    for (const name of ['RunOnSpot', 'RunOnDemand']) {
+      expect(child[name].Retry).toHaveLength(1);
+      expect(child[name].Retry[0].ErrorEquals).toEqual(
+        ['AmazonECS.Unknown', 'ECS.AmazonECSException', 'ECS.ServerException', 'ECS.ThrottlingException']);
+    }
+  });
+
   test('the only way back to Spot tests spot_interrupted and spot_attempt, through WaitBeforeSpot (P12)', () => {
     const after = child.AfterSpotFailure;
     expect(after.Choices).toHaveLength(1);

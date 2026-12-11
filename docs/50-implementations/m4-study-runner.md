@@ -144,3 +144,29 @@ Ahmad ran design §13 on the agent host as `sumo-deploy`, with his own sign-in, 
    - Docker cannot stand in: the guard refuses `--network host`, which a container would need to reach the instance role.
    - The allow lists of the agents built with `TESTS` do include `python3 *` and `python *`, and the guard does not inspect Python. So, for those agents, `python3 -m simcli` would pass once the package is installed. So would any boto3 call, whatever AWS level the agent has.
    - Both belong to an ops change, not to M4.
+
+## Post-merge fix: retry ECS throttling at RunTask (11 Dec 2026)
+
+ECS limits how fast RunTask can be called: its throttling page gives a bucket of 100 calls and 40 a second for that group of actions. `main` already lets up to 200 children call RunTask at once, and PR #69, open, would raise that to 512. `RunOnSpot` and `RunOnDemand` retry `AmazonECS.Unknown`, `ECS.AmazonECSException` and `ECS.ServerException` (design §6). On 11 Dec 2026 Ahmad asked, in chat, for a retry on ECS throttling too.
+
+**What is documented, and what is not:**
+- ECS documents its throttling error code: "If you exceed an API throttling quota, you get the `ThrottlingException` error code" (docs.aws.amazon.com/AmazonECS/latest/APIReference/request-throttling.html).
+- Step Functions documents one ECS error name: "If a non-empty `Failures` field is encountered, the task is failed with an `AmazonECS.Unknown` error" (docs.aws.amazon.com/step-functions/latest/dg/connect-ecs.html). That name is already retried.
+- The name Step Functions gives a thrown RunTask throttle is not documented. `ECS.AmazonECSException`, already retried, may be it: ECS's throttling page shows the SDK class `AmazonECSException`. That is an inference.
+- **The scan settles nothing.** Ahmad scanned every child of `golden-m5b-seeds10` for `TaskFailed` events and for runs that entered `RunOnDemand`, and reported that it printed nothing. The study's spec, date and size are not recorded in the repository: by `golden-m5b.yaml`'s 4 runs per seed, 10 seeds would be 40 runs. Nor is it recorded whether `fargateSpot` was on (PR #60 deployed it on 10 Dec). The empty output has three readings:
+  - the scan found no children, which is the only reading if Spot was off, because every child would then have entered `RunOnDemand`;
+  - no launch failed;
+  - a refused RunTask call is recorded under another event type, such as `TaskSubmitFailed` or `TaskStartFailed`, which the scan did not look at.
+
+  The scan command is in docs/60, same heading.
+
+**The fix.** Both RunTask states also retry `ECS.ThrottlingException`, ECS's documented code under the `ECS.` prefix that design §6 uses for thrown errors. It changes nothing if the name never occurs, and is kept for the same reason design §6 keeps the other two undocumented names. Which name ECS throttling arrives under is still to be confirmed by the first study with more runs than the golden ones. To look in that study's history, count its children and list every failed task event:
+`jq -r '.events[] | select(.type | test("^Task(Submit|Start)?Failed$")) | [.type, (.taskFailedEventDetails // .taskSubmitFailedEventDetails // .taskStartFailedEventDetails).error] | @tsv'` on each child's `get-execution-history`.
+- `workflows/study-runner.asl.json`: `ECS.ThrottlingException` in both `Retry` lists. The retry settings are unchanged: 6 retries from 5 s, full jitter.
+- `infra/test/asl.test.ts`: a test that both lists are exactly the four names. It fails before the fix (docs/60).
+
+**Deviation 17 (design §6).** Design §6 lists three error names for these retries; the template now has four. Ahmad asked for the change. Proposed text: P14.
+
+**Proposed change P14 (design §6; not edited here):**
+- The `Retry` example: `"ErrorEquals": ["AmazonECS.Unknown", "ECS.AmazonECSException", "ECS.ServerException", "ECS.ThrottlingException"]`.
+- The bullet on a RunTask call that still fails after its retries: "`ECS.AmazonECSException`, `ECS.ServerException` and `ECS.ThrottlingException` are not documented as Step Functions error names (`ThrottlingException` is ECS's documented throttling code) and are kept in case the API errors surface that way."

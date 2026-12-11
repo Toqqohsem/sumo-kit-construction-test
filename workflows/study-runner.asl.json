@@ -169,7 +169,8 @@
                 "ErrorEquals": [
                   "AmazonECS.Unknown",
                   "ECS.AmazonECSException",
-                  "ECS.ServerException"
+                  "ECS.ServerException",
+                  "ECS.ThrottlingException"
                 ],
                 "IntervalSeconds": 5,
                 "MaxAttempts": 6,
@@ -251,7 +252,8 @@
                 "ErrorEquals": [
                   "AmazonECS.Unknown",
                   "ECS.AmazonECSException",
-                  "ECS.ServerException"
+                  "ECS.ServerException",
+                  "ECS.ThrottlingException"
                 ],
                 "IntervalSeconds": 5,
                 "MaxAttempts": 6,
