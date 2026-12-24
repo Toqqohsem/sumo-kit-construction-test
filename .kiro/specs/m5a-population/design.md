@@ -9,6 +9,13 @@ Revised on 10 Dec 2026 (ticket #41), after tasks 1–10 were built (PR #26). The
 
 This revision covers only the passages named above, and the three notes at the top of `tasks.md` that task 15 needs (the order, the start condition, the fourth delivery). Deviations 2, 4, 8, 9, 11, 13, 15 and 16 of the completion report also leave text that differs from the code: 2 in this design's first paragraph and in §5 item 2, 4 in §7, 8 in §6, 9 in §5 item 6, 11 in §11, 13 in §6 and §10, 15 in §9, and 16 in §7 (the template's bins). The report does not put them on its revision list, and this revision does not decide them.
 
+Revised on 24 Dec 2026 (ticket #42), after task 11's sources were fetched:
+- **OQ-15 is answered:** household size comes from DOSM's *Special Report: Living Quarters Malaysia*, Table 3 (Census 2020). The source id `census2020_kf_district` becomes `living_quarters_2020_t3` in §3 and §4. Its average is worked out from two printed counts, which §4 now allows for this one measure. In `requirements.md`, § Source facts, R5.2, D3, D8, OQ-1, OQ-3, OQ-15 and M5a-P2 follow.
+- **Transcriptions commit figures, not report pages** (Ahmad, 24 Dec 2026): §4, D3 and task 11.
+- **One correction:** the Excel file of the Amenities report has the table on sheet `3.8`, not "Table 3" (§4).
+- **`published_mean` becomes `source_mean`** in the `household_size` check of `checks.json` (§11), because this average is worked out and not published. The income check keeps its `published_mean`.
+- **Not built yet:** task 12 makes the matching changes to the settings, one test, the check's key and the lineage text.
+
 ## 1. Overview
 
 ```
@@ -94,11 +101,14 @@ districts:                           # region districts -> each table's spelling
   - {name: "Klang", code: klg, state: Selangor, names: {default: "Klang"}}
   - {name: "Kuala Langat", code: klt, state: Selangor, names: {default: "Kuala Langat"}}
   - {name: "Kuala Lumpur", code: kul, state: "W.P. Kuala Lumpur",
-     names: {default: "W.P. Kuala Lumpur", amenities_2024_t3_8: "Kuala Lumpur"},
+     names: {default: "W.P. Kuala Lumpur", amenities_2024_t3_8: "Kuala Lumpur",
+             living_quarters_2020_t3: "W.P. KUALA LUMPUR"},
      state_tables: [labour, income, poverty]}                      # D4
   - {name: "Petaling", code: pet, state: Selangor, names: {default: "Petaling"}}
   - {name: "Putrajaya", code: pjy, state: "W.P. Putrajaya",
-     names: {default: "W.P. Putrajaya", amenities_2024_t3_8: "Putrajaya"}, state_tables: [labour, income, poverty]}
+     names: {default: "W.P. Putrajaya", amenities_2024_t3_8: "Putrajaya",
+             living_quarters_2020_t3: "W.P. PUTRAJAYA"},
+     state_tables: [labour, income, poverty]}
   - {name: "Sepang", code: sep, state: Selangor, names: {default: "Sepang"}}
 attributes:                          # which source feeds which attribute, for which year
   persons:        {source: population_district, year: 2024}
@@ -109,7 +119,7 @@ attributes:                          # which source feeds which attribute, for w
   poverty:        {source: hh_poverty_district, year: 2024, state_source: hh_poverty_state}
   national_income: {source: hh_income, year: 2024}                                 # the national median, for relative poverty
   vehicles:       {source: amenities_2024_t3_8, year: 2024}
-  household_size: {source: census2020_kf_district, year: 2020}                     # OQ-15
+  household_size: {source: living_quarters_2020_t3, year: 2020}                    # OQ-15
 methods:
   household_size: zero_truncated_poisson         # D8, OQ-3
   head_min_age_band: "20-24"                     # D8, OQ-3
@@ -148,8 +158,8 @@ Each entry: `id`, `url` (the file downloaded, or for a transcription the documen
 | `hh_income` | the Parquet link on https://open.dosm.gov.my/data-catalogue/hh_income | `hh_income` (national) |
 | `hh_poverty_district` | https://storage.dosm.gov.my/hies/hh_poverty_district.parquet | `hh_poverty` (district) |
 | `hh_poverty_state` | the Parquet link on https://open.dosm.gov.my/data-catalogue/hh_poverty_state | `hh_poverty` (state) |
-| `amenities_2024_t3_8` | the report's district table in Excel, https://www.dosm.gov.my/uploads/release-content/file_20260330112356.xlsx (Table 3), checked against the PDF, https://www.dosm.gov.my/uploads/release-content/file_20260330113350.pdf (Table 3.8, pp. 86, 88) | `transcribed` |
-| `census2020_kf_district` | https://www.dosm.gov.my/portal-main/release-content/key-findings-population-and-housing-census-of-malaysia-2020-administrative-district (the table with average household size) | `transcribed` |
+| `amenities_2024_t3_8` | the report's district table in Excel, https://www.dosm.gov.my/uploads/release-content/file_20260330112356.xlsx (sheet `3.8`), checked against the PDF, https://www.dosm.gov.my/uploads/release-content/file_20260330113350.pdf (Table 3.8, pp. 86, 88) | `transcribed` |
+| `living_quarters_2020_t3` | https://www.dosm.gov.my/uploads/release-content/file_20260423103829.pdf (*Special Report: Living Quarters Malaysia*, Table 3, "Housing unit" rows, 2020: PDF pp. 239–242, 283, 284, printed 223–226, 267, 268) | `transcribed` |
 
 "The Parquet link on <page>" is the page's own download link. Kiro copies it from the page and reports it; it does not choose a source.
 
@@ -159,13 +169,14 @@ Each entry: `id`, `url` (the file downloaded, or for a transcription the documen
 | --- | --- | --- |
 | `amenities_2024_t3_8` | `households_owning_car` | `percent_of_households` |
 | `amenities_2024_t3_8` | `households_owning_motorcycle` | `percent_of_households` |
-| `census2020_kf_district` | `average_household_size` | `persons` |
+| `living_quarters_2020_t3` | `average_household_size` | `persons` |
 
-- Values are written as printed, with the same decimals.
+- Values are written as printed, with the same decimals. The one exception is `average_household_size`, which the report does not print: it is population ÷ households of the district's "Housing unit" row for 2020, rounded half up to four decimals. Task 11's evidence must show both counts for each district.
 - `district` is spelled as printed; the settings' name map maps it.
 - The provenance lives in `sources.yaml`, not in the CSV.
+- The reports' pages are not committed. The evidence gives each report's SHA-256 and the page numbers read.
 
-**Licence.** Every source must carry a licence. The bundle's `ATTRIBUTION.txt` lists each source with its publisher, URL and licence, and the polygons with "© OpenStreetMap contributors; ODbL 1.0" and the network version they came from. If a report states no reuse licence, task 11 reports it and task 12 asks Ahmad before the file is used.
+**Licence.** Every source must carry a licence. The bundle's `ATTRIBUTION.txt` lists each source with its publisher, URL and licence, and the polygons with "© OpenStreetMap contributors; ODbL 1.0" and the network version they came from. If a report states no reuse licence, task 11 reports it and task 12 asks Ahmad before the file is used. Both transcribed reports say "All rights reserved", while DOSM's site terms allow reuse of its data with the source named. Ahmad was told of both and chose, on 24 Dec 2026, to commit the figures only, with DOSM credited.
 
 ## 5. Import (R1)
 
@@ -199,7 +210,7 @@ Each entry: `id`, `url` (the file downloaded, or for a transcription the documen
   - Persons are created in sex and band order, then shuffled with `persons:<code>`.
   - The published district total is the row `sex=both, age=overall, ethnicity=overall`.
 - **Households (D8).**
-  1. Solve λ for the zero-truncated Poisson whose mean λ / (1 − e^−λ) equals the published average size m, by bisection in (0, m) to 1e-12. The build stops if m ≤ 1.
+  1. Solve λ for the zero-truncated Poisson whose mean λ / (1 − e^−λ) equals the district's average size m (OQ-15), by bisection in (0, m) to 1e-12. The build stops if m ≤ 1.
   2. Draw sizes by inversion of the zero-truncated Poisson distribution (`hhsize:<code>`), until they reach the district's persons; the last household takes the remainder.
   3. Seed each household with one person from the band `head_min_age_band` or older (`heads:<code>`).
   4. Fill the remaining places from the remaining persons, shuffled (`fill:<code>`).
@@ -422,7 +433,7 @@ Each check says whether it is **independent** (it can catch a real problem) or *
   {"name": "forbidden_columns", "kind": "independent", "passed": true,
    "measured": {"dropped_at_import": ["ethnicity"], "in_bundle": []}},
   {"name": "household_size", "kind": "by construction", "passed": null,
-   "measured": {"Petaling": {"generated_mean": 0.0, "published_mean": 0.0}}},
+   "measured": {"Petaling": {"generated_mean": 0.0, "source_mean": 0.0}}},
   {"name": "relative_poverty", "kind": "independent", "passed": null,
    "measured": {"Sepang": {"below_half_national_median": 0.0, "below_half_district_median": 0.0, "published": 0.0}}},
   {"name": "absolute_poverty", "kind": "independent", "passed": null, "measured": "not evaluated: OQ-4"},
