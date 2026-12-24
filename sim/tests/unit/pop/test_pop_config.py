@@ -8,6 +8,7 @@ import yaml
 
 from simkit.errors import InvalidInput
 from simkit.pop import config
+from simkit.pop import sources as pop_sources
 
 ROOT = Path(__file__).resolve().parents[4]
 KV = ROOT / "scenarios" / "population"
@@ -20,7 +21,10 @@ def test_klang_valley_settings_and_sources_load_and_agree():
     sources = config.load_sources(KV / "sources.yaml")
     config.check_against_sources(settings, sources)
     assert [d.code for d in settings.districts_by_code()] == ["gom", "hlg", "klg", "klt", "kul", "pet", "pjy", "sep"]
-    assert settings.polygons.sha256 is None and all(s.sha256 is None for s in sources.sources)
+    assert all(s.sha256 for s in sources.sources)  # pinned by task 12
+    assert all(s.transcribed.document_sha256 for s in sources.sources if s.transcribed is not None)
+    assert set(pop_sources.verify(settings, sources, KV)) == settings.source_ids()  # the committed files match
+    assert settings.polygons.sha256 is None  # until M3's task 14 commits the polygons
     hulu = next(d for d in settings.districts if d.name == "Hulu Langat")
     assert hulu.spelling("lfs_district", 2019) == "Hulu Langat"
     assert hulu.spelling("lfs_district", 2024) == "Ulu Langat"
@@ -28,6 +32,7 @@ def test_klang_valley_settings_and_sources_load_and_agree():
     kul = next(d for d in settings.districts if d.name == "Kuala Lumpur")
     assert kul.spelling("amenities_2024_t3_8", 2024) == "Kuala Lumpur" and kul.state_tables == ["labour", "income",
                                                                                                   "poverty"]
+    assert kul.spelling("living_quarters_2020_t3", 2020) == "W.P. KUALA LUMPUR"
 
 
 @needs_scenarios

@@ -32,11 +32,12 @@ def build(settings: Settings, substitutions: dict, polygons: dict, model: TripMo
         "households.household_id": {**gen, "method": "<code>h<7 digits>, numbered from 1 within a district (R2.9)"},
         "households.district": district,
         "households.size": {**_attr(s, "household_size", substitutions),
-                            "method": "zero-truncated Poisson whose mean is the published average household size, "
-                                      "drawn by inversion; one head aged "
+                            "method": "zero-truncated Poisson whose mean is the district's average household size in "
+                                      "this source (Klang Valley: worked out from the census's population and "
+                                      "household counts for housing units, OQ-15), drawn by inversion; one head aged "
                                       f"{s.methods.head_min_age_band} or older, then a random fill",
-                            "assumption": "D8 (OQ-3): no published size distribution; the published average covers "
-                                          "private households, the persons include people in institutions"},
+                            "assumption": "D8 (OQ-3): no published size distribution; the Klang Valley average "
+                                          "covers housing units, the persons include people in institutions"},
         "households.income_rm_per_month": {**_attr(s, "income", substitutions),
                                            "method": "log-normal fitted to the district mean and median "
                                                      "(mu = ln median, sigma = sqrt(2 ln(mean/median))), whole RM",

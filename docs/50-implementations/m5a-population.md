@@ -87,3 +87,25 @@ Every open question in requirements.md ships its default, as the spec states: OQ
   - design §7: the gate rules of deviations 5–7;
   - design §9: widen `code_sha256` to the other simkit code that shapes the bundle: `simkit/outputs/rowhash.py` (its `_clean` is part of the row hash), `simkit/models.py`, `simkit/errors.py` and `simkit/__init__.py`. Today a change there would alter `row_hashes` or behaviour without changing `code_sha256`. The manifest would still differ, so D14's check holds; only the diagnosis is weaker.
 - **For M3 (merged in PR #25; a fix belongs in its own PR):** `sim/tools/upload_network.sh` has the weakness deviation 15 fixes here: a listed file that is a symlink passes its hash check but is never uploaded, while the manifest still goes up last.
+
+## Task 12: the Klang Valley sources (24 Dec 2026)
+
+Built on `main` at `6e80d42`, after the spec revision that answers OQ-15 (PR #80) and task 11's three deliveries (PRs #77 to #79).
+
+**What was built**
+- **The twelve source files** are in `scenarios/population/sources/`, byte for byte as in `kiro-runs/42/sources/`, each pinned by SHA-256 in `sources.yaml`.
+- **The settings follow design §3 and §4:** `census2020_kf_district` is now `living_quarters_2020_t3`, and Kuala Lumpur and Putrajaya have their names in it. Both transcribed entries carry their document's hash, their pages, and the licence text task 11 found.
+- **Household size is no longer called published.** The lineage text of `households.size` and the docstring of `households.py` say that the Klang Valley's average is worked out from the census's counts for housing units. In `checks.json`, the `household_size` check writes `source_mean` in place of `published_mean`. The income check keeps its `published_mean`. No figure or draw changes.
+- **The values were checked again:** the three report files were fetched again from DOSM and have the pinned hashes, and both scripts in `docs/60-evidence/kiro-42.md` give the same two CSV files.
+
+**Beyond the task's text**
+1. **One more assertion in the test.** `test_klang_valley_settings_and_sources_load_and_agree` also runs `sources.verify` on the committed files, so CI fails if a source file and its pin ever disagree. `check-sources` itself does not run in CI.
+2. **`by` and `checked_by`** are filled for both transcriptions: Claude Code transcribed them, and an independent Claude reviewer checked them. Task 11 was written for Kiro; `docs/60-evidence/kiro-42.md` says why it ran here.
+3. **`sources/README.md`** is rewritten. It said the folder was empty.
+
+**What changes for the sections above**
+- OQ-15 and OQ-17 are answered. The other open questions still ship their defaults.
+- Task 11's sources are delivered. Two of its checks stay open on ticket #42: the search of the Labour Force Survey report, and `docker info` with `inspect` inside the image.
+- `code_sha256` changes with this task, because three files of `simkit/pop` change. No population has been built from real data yet, so no committed manifest is affected. Task 15 changes it again, before task 13.
+
+**Still to do before task 13:** task 15; M3's task 14, which commits the district polygons; and the polygons' hash and network version in `klang-valley.yaml`.
