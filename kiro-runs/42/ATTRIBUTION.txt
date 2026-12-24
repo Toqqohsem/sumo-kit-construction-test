@@ -1,0 +1,4 @@
+Source: Department of Statistics Malaysia (OpenDOSM), https://open.dosm.gov.my
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Files: the ten Parquet tables in sources/, unchanged, downloaded on 24 Dec 2026.
+Each table's page is https://open.dosm.gov.my/data-catalogue/<file name without .parquet>.
