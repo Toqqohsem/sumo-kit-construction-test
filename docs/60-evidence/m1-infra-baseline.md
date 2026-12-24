@@ -2167,3 +2167,1297 @@ exit 0
 ```
 
 Only `Workflow` differs: `MaxConcurrency` goes from 200 to 512.
+
+## Ticket #40: synthesis refuses a task architecture the simulation image is not built for (11 Dec 2026)
+
+Run on the agent host, in the AIOps loop, in the batch's worktree (branch `aiops/m1-fix`) at head `a0b265b`, with the changes uncommitted. No AWS call was made. Node runs only in the `node:24-bookworm-slim` container (Node v24.24.0), which holds no `AWS_*` variable and no `~/.aws` folder, as the output shows. Every command ran from the worktree's root with its output redirected to a file in `/tmp/aiops-40/`. Each output block below is one such file, whole, put here by a script.
+
+The head commit is also `origin/main`:
+
+```
+git rev-parse HEAD origin/main > /tmp/aiops-40/head.txt 2>&1
+```
+
+Exit code: 0.
+
+Output (`/tmp/aiops-40/head.txt`, whole; line ends trimmed: 0):
+
+```
+a0b265b20735ea1c3cb138ff13c0e571d1d2a799
+a0b265b20735ea1c3cb138ff13c0e571d1d2a799
+```
+
+**Two runs.** The "Before" and "After" blocks, the output just above and "After the two Docker builds" are from a second run, made after the review. It repeated the before-and-after with the worktree's state recorded each time. The other blocks are from the first run. The two lib files are the same in both runs: the first run saved them as `*.fixed`, and the "After" block shows their hashes.
+
+**What the script changes in the output:**
+- spaces and tabs at line ends are removed, on 12 lines in all (each block gives its own count), because `git diff --check` must print nothing;
+- in one block only, "Extra: how Docker reads a continued `FROM`", 4 ANSI colour codes are removed;
+- in both Docker build outputs, the line `Sending build context to Docker daemon` ends in two carriage returns before its line end (4 in all). Each is shown as a line end, so an empty line follows that line in the block.
+
+Nothing else is changed. Where a shell trace (`+ ...`) and a command's output went to the same file at once, their lines are in the order the file has them.
+
+### Before: the new tests against `main`'s `infra/lib/`
+
+`infra/lib/constructs/platform.ts` and `infra/lib/compute-stack.ts` were first replaced with `origin/main`'s versions, kept as `/tmp/aiops-40/platform.ts.main` and `/tmp/aiops-40/compute-stack.ts.main` (`cp`). The worktree's state with them in place:
+
+```
+git status --short --untracked-files=all > /tmp/aiops-40/swap.txt 2>&1
+sha256sum infra/lib/constructs/platform.ts /tmp/aiops-40/platform.ts.main infra/lib/compute-stack.ts /tmp/aiops-40/compute-stack.ts.main >> /tmp/aiops-40/swap.txt 2>&1
+```
+
+Exit codes: 0, 0.
+
+Output (`/tmp/aiops-40/swap.txt`, whole; line ends trimmed: 0):
+
+```
+ M docs/50-implementations/m1-infra-baseline.md
+ M docs/60-evidence/m1-infra-baseline.md
+?? infra/test/platform.test.ts
+87fa0326f15d748141a07f8574bf6c5e018acf6754df12b2e9f635c623075d2a  infra/lib/constructs/platform.ts
+87fa0326f15d748141a07f8574bf6c5e018acf6754df12b2e9f635c623075d2a  /tmp/aiops-40/platform.ts.main
+4919ea67dc543e082e38a7ac79233ddb6eb344cf6b39f33d968b4fca8ca13efc  infra/lib/compute-stack.ts
+4919ea67dc543e082e38a7ac79233ddb6eb344cf6b39f33d968b4fca8ca13efc  /tmp/aiops-40/compute-stack.ts.main
+```
+
+- **The first three lines** are `git status`. It lists no file under `infra/lib/`, so both files are the head commit's, which is `origin/main`. `infra/test/platform.test.ts` is the new file, as it is in this change.
+- **The four hash lines:** each of the two files has the hash of its `.main` copy.
+
+The test command:
+
+```
+docker run --rm -e NO_COLOR=1 -e CDK_DISABLE_CLI_TELEMETRY=true -v "$PWD:/src:ro" node:24-bookworm-slim sh -exc 'node --version; env | grep -c "^AWS_" || true; ls -d ~/.aws || true; mkdir /w; cd /src; tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - . | tar -xf - -C /w; cd /w/infra; npm ci --no-audit --no-fund; set +e; npm test -- test/platform.test.ts; rc=$?; echo "npm test exit code: $rc"; exit $rc' > /tmp/aiops-40/v1-before.txt 2>&1
+```
+
+Exit code: 1.
+
+Output (`/tmp/aiops-40/v1-before.txt`, whole; line ends trimmed: 0):
+
+```
++ node --version
+v24.24.0
++ env
++ grep -c ^AWS_
+0
++ true
++ ls -d /root/.aws
+ls: cannot access '/root/.aws': No such file or directory
++ true
++ mkdir /w
++ cd /src
++ tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - .
++ tar -xf - -C /w
++ cd /w/infra
++ npm ci --no-audit --no-fund
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+added 313 packages in 4s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @parcel/watcher@2.6.0 (install: node scripts/build-from-source.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
++ set +e
++ npm test -- test/platform.test.ts
+
+> sumo-sim-infra@0.1.0 test
+> jest test/platform.test.ts
+
+FAIL test/platform.test.ts
+  the simulation image platform and tasks.architecture (ticket #40)
+    the repository’s sim/Dockerfile
+      ✕ with ARM64 it is refused: it pins --platform=linux/amd64 (814 ms)
+      ✓ with X86_64 it is accepted (135 ms)
+      ✕ buildApp refuses it with ARM64, with a ConfigError that names the architecture, the file and the pin (136 ms)
+    a platform pinned on the only FROM
+      ✕ linux/arm64 with X86_64 is refused (87 ms)
+      ✓ linux/amd64 with X86_64 is accepted (89 ms)
+      ✓ linux/arm64 with ARM64 is accepted (92 ms)
+      ✕ a lower-case from is read too: linux/arm64 with X86_64 is refused (80 ms)
+    nothing to compare
+      ✓ a Dockerfile with no platform is accepted with either architecture (168 ms)
+      ✓ a build variable as the platform is accepted with either architecture (311 ms)
+      ✓ a folder with no Dockerfile gives no error and no session task definition, as before (74 ms)
+    only the last FROM counts
+      ✓ a first stage on linux/arm64 and a last stage on linux/amd64 is accepted with X86_64 (75 ms)
+      ✕ a first stage on linux/arm64 and a last stage on linux/amd64 is refused with ARM64, naming linux/amd64 (76 ms)
+      ✓ a commented-out FROM after the real one is ignored: accepted with X86_64 (74 ms)
+      ✕ a commented-out FROM after the real one is ignored: refused with ARM64, naming linux/amd64 (74 ms)
+    the platform is compared as written, by its first two parts
+      ✓ linux/arm64/v8 with ARM64 is accepted (75 ms)
+      ✕ linux/arm64/v8 with X86_64 is refused, naming linux/arm64/v8 in full (74 ms)
+      ✕ linux/arm/v7 is refused with X86_64 (74 ms)
+      ✕ linux/arm/v7 is refused with ARM64 (76 ms)
+    continued lines
+      ✓ a continued RUN whose next line starts with "from" is not a FROM: accepted with X86_64 (73 ms)
+      ✕ a continued RUN whose next line starts with "from" is not a FROM: refused with ARM64, naming linux/amd64 (75 ms)
+      ✕ a platform on the continuation line of a FROM is read: refused with X86_64 (75 ms)
+      ✓ a platform on the continuation line of a FROM is read: accepted with ARM64 (73 ms)
+      ✕ a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64 (73 ms)
+    CRLF line endings
+      ✕ a pinned FROM is refused with X86_64, and the named platform holds no carriage return (76 ms)
+      ✓ a pinned FROM is accepted with ARM64 (73 ms)
+      ✕ a platform on the continuation line of a FROM is still read: refused with X86_64 (73 ms)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › the repository’s sim/Dockerfile › with ARM64 it is refused: it pins --platform=linux/amd64
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:101:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › the repository’s sim/Dockerfile › buildApp refuses it with ARM64, with a ConfigError that names the architecture, the file and the pin
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at Object.<anonymous> (test/platform.test.ts:109:21)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › a platform pinned on the only FROM › linux/arm64 with X86_64 is refused
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:117:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › a platform pinned on the only FROM › a lower-case from is read too: linux/arm64 with X86_64 is refused
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:132:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › only the last FROM counts › a first stage on linux/arm64 and a last stage on linux/amd64 is refused with ARM64, naming linux/amd64
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:174:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › only the last FROM counts › a commented-out FROM after the real one is ignored: refused with ARM64, naming linux/amd64
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:184:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › the platform is compared as written, by its first two parts › linux/arm64/v8 with X86_64 is refused, naming linux/arm64/v8 in full
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:196:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › the platform is compared as written, by its first two parts › linux/arm/v7 is refused with X86_64
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:201:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › the platform is compared as written, by its first two parts › linux/arm/v7 is refused with ARM64
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:206:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › continued lines › a continued RUN whose next line starts with "from" is not a FROM: refused with ARM64, naming linux/amd64
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:220:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › continued lines › a platform on the continuation line of a FROM is read: refused with X86_64
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:226:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › continued lines › a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at expectRefused (test/platform.test.ts:87:5)
+      at Object.<anonymous> (test/platform.test.ts:239:7)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › CRLF line endings › a pinned FROM is refused with X86_64, and the named platform holds no carriage return
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at Object.<anonymous> (test/platform.test.ts:246:21)
+
+  ● the simulation image platform and tasks.architecture (ticket #40) › CRLF line endings › a platform on the continuation line of a FROM is still read: refused with X86_64
+
+    nothing was thrown: the pair was accepted
+
+      70 |     return e;
+      71 |   }
+    > 72 |   throw new Error('nothing was thrown: the pair was accepted');
+         |         ^
+      73 | }
+      74 |
+      75 | /** Refused: one ConfigError line naming the architecture, the Dockerfile and the platform it pins. */
+
+      at thrownBy (test/platform.test.ts:72:9)
+      at Object.<anonymous> (test/platform.test.ts:259:21)
+
+Test Suites: 1 failed, 1 total
+Tests:       14 failed, 12 passed, 26 total
+Snapshots:   0 total
+Time:        3.688 s
+Ran all test suites matching test/platform.test.ts.
+npm test exit code: 1
++ rc=1
++ echo npm test exit code: 1
++ exit 1
+```
+
+The 14 tests that fail are the 14 that expect a refusal, each with "nothing was thrown: the pair was accepted". The other 12 pass.
+
+### After: the new tests with the guard
+
+The two files were then copied back from their saved versions, `/tmp/aiops-40/platform.ts.fixed` and `/tmp/aiops-40/compute-stack.ts.fixed` (`cp`). The worktree's state with them back:
+
+```
+git status --short --untracked-files=all > /tmp/aiops-40/restore.txt 2>&1
+sha256sum infra/lib/constructs/platform.ts /tmp/aiops-40/platform.ts.fixed infra/lib/compute-stack.ts /tmp/aiops-40/compute-stack.ts.fixed >> /tmp/aiops-40/restore.txt 2>&1
+```
+
+Exit codes: 0, 0.
+
+Output (`/tmp/aiops-40/restore.txt`, whole; line ends trimmed: 0):
+
+```
+ M docs/50-implementations/m1-infra-baseline.md
+ M docs/60-evidence/m1-infra-baseline.md
+ M infra/lib/compute-stack.ts
+ M infra/lib/constructs/platform.ts
+?? infra/test/platform.test.ts
+5c80522c8c30a840ea28ca10ce56a93c93cd53f78d719c64e416ada6fd616a5e  infra/lib/constructs/platform.ts
+5c80522c8c30a840ea28ca10ce56a93c93cd53f78d719c64e416ada6fd616a5e  /tmp/aiops-40/platform.ts.fixed
+38ad7e203c2439d9d2b0d003c13d9a8c46b2d2248d8fbb3717fa250a20b99093  infra/lib/compute-stack.ts
+38ad7e203c2439d9d2b0d003c13d9a8c46b2d2248d8fbb3717fa250a20b99093  /tmp/aiops-40/compute-stack.ts.fixed
+```
+
+- **The first five lines** are `git status`: the two files are listed as changed again, beside the two reports and the new test file.
+- **The four hash lines:** each of the two files has the hash of its `.fixed` copy.
+
+The same test command, with the guard in place:
+
+```
+docker run --rm -e NO_COLOR=1 -e CDK_DISABLE_CLI_TELEMETRY=true -v "$PWD:/src:ro" node:24-bookworm-slim sh -exc 'node --version; env | grep -c "^AWS_" || true; ls -d ~/.aws || true; mkdir /w; cd /src; tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - . | tar -xf - -C /w; cd /w/infra; npm ci --no-audit --no-fund; set +e; npm test -- test/platform.test.ts; rc=$?; echo "npm test exit code: $rc"; exit $rc' > /tmp/aiops-40/v1-after.txt 2>&1
+```
+
+Exit code: 0.
+
+Output (`/tmp/aiops-40/v1-after.txt`, whole; line ends trimmed: 0):
+
+```
++ node --version
+v24.24.0
++ env
++ grep -c ^AWS_
+0
++ true
++ ls -d /root/.aws
+ls: cannot access '/root/.aws': No such file or directory
++ true
++ mkdir /w
++ cd /src
++ tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - .
++ tar -xf - -C /w
++ cd /w/infra
++ npm ci --no-audit --no-fund
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+added 313 packages in 4s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @parcel/watcher@2.6.0 (install: node scripts/build-from-source.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
++ set +e
++ npm test -- test/platform.test.ts
+
+> sumo-sim-infra@0.1.0 test
+> jest test/platform.test.ts
+
+PASS test/platform.test.ts
+  the simulation image platform and tasks.architecture (ticket #40)
+    the repository’s sim/Dockerfile
+      ✓ with ARM64 it is refused: it pins --platform=linux/amd64 (255 ms)
+      ✓ with X86_64 it is accepted (574 ms)
+      ✓ buildApp refuses it with ARM64, with a ConfigError that names the architecture, the file and the pin (33 ms)
+    a platform pinned on the only FROM
+      ✓ linux/arm64 with X86_64 is refused (16 ms)
+      ✓ linux/amd64 with X86_64 is accepted (101 ms)
+      ✓ linux/arm64 with ARM64 is accepted (91 ms)
+      ✓ a lower-case from is read too: linux/arm64 with X86_64 is refused (25 ms)
+    nothing to compare
+      ✓ a Dockerfile with no platform is accepted with either architecture (181 ms)
+      ✓ a build variable as the platform is accepted with either architecture (317 ms)
+      ✓ a folder with no Dockerfile gives no error and no session task definition, as before (78 ms)
+    only the last FROM counts
+      ✓ a first stage on linux/arm64 and a last stage on linux/amd64 is accepted with X86_64 (75 ms)
+      ✓ a first stage on linux/arm64 and a last stage on linux/amd64 is refused with ARM64, naming linux/amd64 (13 ms)
+      ✓ a commented-out FROM after the real one is ignored: accepted with X86_64 (75 ms)
+      ✓ a commented-out FROM after the real one is ignored: refused with ARM64, naming linux/amd64 (15 ms)
+    the platform is compared as written, by its first two parts
+      ✓ linux/arm64/v8 with ARM64 is accepted (75 ms)
+      ✓ linux/arm64/v8 with X86_64 is refused, naming linux/arm64/v8 in full (13 ms)
+      ✓ linux/arm/v7 is refused with X86_64 (13 ms)
+      ✓ linux/arm/v7 is refused with ARM64 (14 ms)
+    continued lines
+      ✓ a continued RUN whose next line starts with "from" is not a FROM: accepted with X86_64 (77 ms)
+      ✓ a continued RUN whose next line starts with "from" is not a FROM: refused with ARM64, naming linux/amd64 (13 ms)
+      ✓ a platform on the continuation line of a FROM is read: refused with X86_64 (13 ms)
+      ✓ a platform on the continuation line of a FROM is read: accepted with ARM64 (77 ms)
+      ✓ a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64 (13 ms)
+    CRLF line endings
+      ✓ a pinned FROM is refused with X86_64, and the named platform holds no carriage return (13 ms)
+      ✓ a pinned FROM is accepted with ARM64 (74 ms)
+      ✓ a platform on the continuation line of a FROM is still read: refused with X86_64 (13 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       26 passed, 26 total
+Snapshots:   0 total
+Time:        2.756 s
+Ran all test suites matching test/platform.test.ts.
++ rc=0
++ echo npm test exit code: 0
++ exit 0
+npm test exit code: 0
+```
+
+### Type-check
+
+Command (`npm run build` is `tsc --noEmit`):
+
+```
+docker run --rm -e NO_COLOR=1 -v "$PWD:/src:ro" node:24-bookworm-slim sh -exc 'node --version; mkdir /w; cd /src; tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - . | tar -xf - -C /w; cd /w/infra; npm ci --no-audit --no-fund; npm run build' > /tmp/aiops-40/typecheck.txt 2>&1
+```
+
+Exit code: 0.
+
+Output (`/tmp/aiops-40/typecheck.txt`, whole; line ends trimmed: 0):
+
+```
++ node --version
+v24.24.0
++ mkdir /w
++ cd /src
++ tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - .
++ tar -xf - -C /w
++ cd /w/infra
++ npm ci --no-audit --no-fund
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+added 313 packages in 4s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @parcel/watcher@2.6.0 (install: node scripts/build-from-source.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
++ npm run build
+
+> sumo-sim-infra@0.1.0 build
+> tsc --noEmit
+
+```
+
+### All suites and `cdk synth` (`infra/scripts/ci-local.sh`)
+
+Command:
+
+```
+bash infra/scripts/ci-local.sh > /tmp/aiops-40/v2.txt 2>&1
+```
+
+Exit code: 0.
+
+Output (`/tmp/aiops-40/v2.txt`, whole; line ends trimmed: 2):
+
+```
+$ docker pull -q node:24-bookworm-slim
+docker.io/library/node:24-bookworm-slim
+image digest: node@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+$ docker run --rm -v /home/ubuntu/.aiops/worktrees/m1-fix:/src:ro -v sumo-sim-ci-local-3783721:/w node:24-bookworm-slim sh -ec
+  cd /src
+  tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - . | (cd /w && tar -xf -)
+  cd /w/infra
+  npm ci --no-audit --no-fund
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+added 313 packages in 13s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @parcel/watcher@2.6.0 (install: node scripts/build-from-source.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+$ docker run --rm --network none -e CDK_DISABLE_CLI_TELEMETRY=true -e NO_COLOR=1 -v sumo-sim-ci-local-3783721:/w -w /w/infra node:24-bookworm-slim sh -exc
+  node --version
+  npm --version
+  env | grep -c "^AWS_" || true
+  ls -d ~/.aws || true
+  npm test
+  npx cdk synth --quiet -c stage=dev
+  node scripts/synth-summary.js cdk.out
++ node --version
+v24.24.0
++ npm --version
+11.21.3
++ env
++ grep -c ^AWS_
+0
++ true
++ ls -d /root/.aws
+ls: cannot access '/root/.aws': No such file or directory
++ true
++ npm test
+
+> sumo-sim-infra@0.1.0 test
+> jest
+
+PASS test/asl.test.ts
+  the study-runner template
+    ✓ every placeholder has a test value, and the substituted file parses with QueryLanguage JSONata (5 ms)
+    ✓ AGENTS §7: every Task has TimeoutSeconds and a full-jitter Retry; every Map has MaxConcurrency (4 ms)
+    ✓ the Distributed Map: tolerated failures, results to S3, STANDARD children, no Retry (R5.1) (1 ms)
+    ✓ only two states have a Catch: the Spot task (States.ALL) and batchCreatePartition (AlreadyExists only) (2 ms)
+    ✓ Mode: seven BadInput rules first, then publish to Audit, a variants_key to RunVariants, else Expand (D8, R7.7) (1 ms)
+    ✓ no top-level state after Mode reads $states.input.study_id (1 ms)
+    ✓ Refused? sends $audit.refused to AnnounceRefused and then a Fail; anything else to RegisterPartitions (1 ms)
+    ✓ both Announce states write the counts the alert rules read (R6.6) (2 ms)
+    ✓ KpiQuery binds ${KpiParameterCount} copies of the quoted study id, in the database context (R6.8)
+    ✓ both RunTask states propagate tags, pass only the two ids, and never retry States.TaskFailed (2 ms)
+    ✓ both RunTask states retry the RunTask call errors, ECS throttling included (R8.2; design §6)
+    ✓ the only way back to Spot tests spot_interrupted and spot_attempt, through WaitBeforeSpot (P12) (1 ms)
+    ✓ the child holds no variable, so a redrive has nothing to restore beyond state data (1 ms)
+    ✓ the file holds no account id, Region or account-bearing ARN (1 ms)
+
+PASS test/config.test.ts
+  stage config
+    ✓ the fixture validates (6 ms)
+    ✓ the committed dev config validates and carries the answers from the spec review (5 ms)
+    ✓ budget.region defaults to the stage Region, and may not be us-east-1 (OQ-10, AGENTS §1) (1 ms)
+    ✓ Region defaults to ap-southeast-5 when omitted (R1.2) (1 ms)
+    ✓ us-east-1 is refused (R1.6)
+    ✓ account: a wrong or missing value fails with the field named (case 0) (1 ms)
+    ✓ account: a wrong or missing value fails with the field named (case 1)
+    ✓ availabilityZones: a wrong or missing value fails with the field named (case 2)
+    ✓ availabilityZones[1]: a wrong or missing value fails with the field named (case 3) (1 ms)
+    ✓ vpcCidr: a wrong or missing value fails with the field named (case 4)
+    ✓ vpcCidr: a wrong or missing value fails with the field named (case 5)
+    ✓ vpcCidr: a wrong or missing value fails with the field named (case 6)
+    ✓ network.s3PrefixListId: a wrong or missing value fails with the field named (case 7)
+    ✓ cdkQualifier: a wrong or missing value fails with the field named (case 8)
+    ✓ tags.owner: a wrong or missing value fails with the field named (case 9) (1 ms)
+    ✓ github.oidcProvider: a wrong or missing value fails with the field named (case 10)
+    ✓ github.oidcProvider: a wrong or missing value fails with the field named (case 11)
+    ✓ github.ownerId: a wrong or missing value fails with the field named (case 12) (1 ms)
+    ✓ github.ownerId: a wrong or missing value fails with the field named (case 13)
+    ✓ github.repoId: a wrong or missing value fails with the field named (case 14)
+    ✓ github.repoId: a wrong or missing value fails with the field named (case 15) (1 ms)
+    ✓ github.repoId: a wrong or missing value fails with the field named (case 16)
+    ✓ github.repoId: a wrong or missing value fails with the field named (case 17)
+    ✓ github.ownerId: a wrong or missing value fails with the field named (case 18) (1 ms)
+    ✓ fargateSpot: a wrong or missing value fails with the field named (case 19)
+    ✓ tasks.architecture: a wrong or missing value fails with the field named (case 20)
+    ✓ tasks.session: a wrong or missing value fails with the field named (case 21)
+    ✓ tasks.session.cpu: a wrong or missing value fails with the field named (case 22) (1 ms)
+    ✓ tasks.world: a wrong or missing value fails with the field named (case 23)
+    ✓ tasks.smoke: a wrong or missing value fails with the field named (case 24)
+    ✓ quotas.fargateSpotVcpu: a wrong or missing value fails with the field named (case 25) (1 ms)
+    ✓ logs.retentionDays: a wrong or missing value fails with the field named (case 26)
+    ✓ athena.bytesScannedCutoffGb: a wrong or missing value fails with the field named (case 27)
+    ✓ athena.resultsExpiryDays: a wrong or missing value fails with the field named (case 28)
+    ✓ budget.limitsUsd: a wrong or missing value fails with the field named (case 29)
+    ✓ budget.email: a wrong or missing value fails with the field named (case 30)
+    ✓ smoke.egressPort: a wrong or missing value fails with the field named (case 31)
+    ✓ an unknown field: a wrong or missing value fails with the field named (case 32) (1 ms)
+    ✓ an unknown nested field: a wrong or missing value fails with the field named (case 33)
+    ✓ a missing S3 prefix-list id fails and names the README §5 lookup command (OQ-17) (1 ms)
+    ✓ null is allowed for account, world size, budget email and Athena expiry
+    ✓ every valid Fargate size used by the spec is accepted, including the 32 vCPU sizes (1 ms)
+    ✓ every problem is reported at once, not only the first
+    ✓ loadConfig refuses a file whose stage field differs from its name (10 ms)
+  the study runner config (M4 design §8)
+    ✓ dev carries the workflow defaults and no separate alert address (1 ms)
+    ✓ childTimeoutSeconds 119 is refused; 120 accepts a margin of 60
+    ✓ refuses a margin under 60 s (1 ms)
+    ✓ refuses a margin over half the timeout
+    ✓ refuses a tolerance over 100
+    ✓ refuses six Spot retries (1 ms)
+    ✓ refuses a retention CloudWatch lacks
+    ✓ refuses a zero cap
+    ✓ refuses an unknown workflow field
+    ✓ refuses no workflow block (1 ms)
+    ✓ refuses a bad alert address
+    ✓ alerts.email and budget.email both null are refused: no one would get the alerts
+    ✓ MaxConcurrency: the smaller quota while Spot is on, the on-demand quota while off, ÷ task vCPU, capped (R5.2) (1 ms)
+
+PASS test/bootstrap.test.ts
+  bootstrap stack
+    ✓ "create" makes the GitHub OIDC provider for sts.amazonaws.com, with no thumbprint (R6.6, OQ-3) (497 ms)
+    ✓ "import" creates no provider and trusts the one in the deploying account, with no ARN in config (OQ-3) (21 ms)
+    ✓ the deploy role trusts exactly aud = sts.amazonaws.com and GitHub’s immutable sub, repo:<owner>@<id>/<repo>@<id>:environment:dev (R6.3) (11 ms)
+    ✓ the committed dev config gives the subject GitHub reports for this repository
+    ✓ the deploy role may only assume this qualifier’s CDK roles in this account (R6.4) (12 ms)
+    ✓ the stack holds only the provider and the role, and outputs the role ARN (14 ms)
+
+PASS test/naming.test.ts
+  names and tags
+    ✓ prefixes follow sumo-sim-<stage> (3 ms)
+    ✓ a name part with upper case, spaces or underscores is refused (8 ms)
+    ✓ the Glue database uses an underscore, because Glue forbids hyphens
+    ✓ the bucket name is sumo-sim-<account>-<region>
+    ✓ project tags carry project, stage and owner from config (2 ms)
+    ✓ applyTags reaches a resource deep in the tree (575 ms)
+
+PASS test/cost.test.ts
+  cost stack
+    ✓ the cost stack deploys to budget.region, the nearest Region that has AWS::Budgets::Budget (OQ-10) (5 ms)
+    ✓ one monthly COST budget named sumo-sim-<stage>-monthly, limit = the largest configured amount (R7.1) (4 ms)
+    ✓ the budget is filtered on the project tag (R7.1)
+    ✓ two ACTUAL notifications, at USD 100 and 200, to the configured email (R7.1) (2 ms)
+    ✓ the budget is the only resource in its stack (R7.2, D4)
+    ✓ no cost stack is wanted when the email is null or the budget is disabled (design §9) (8 ms)
+
+  console.log
+    schema_version: bigint
+    status: string
+    variant_id: string
+    seed: bigint
+    variant: struct<study_id:string,variant_id:string,seed:bigint,baseline:boolean,scenario:struct<region:string,network_version:string,population:string,site:string,window:struct<start:string,end:string>,world_id:string,condition:string>,personas:string,deliveries:array<struct<fleet:string,count:bigint,origin:string,gate:string,first_departure:string,headway_min:double>>,closures:array<struct<id:string,enabled:boolean>>,render:boolean>
+    inputs: struct<network:struct<region:string,version:string,site:string,geo_referenced:boolean,sha256:map<string,string>>,world:struct<world_id:string,population_version:string,condition:string,depart_range_s:array<double>,sha256:map<string,string>,departures_before_begin:bigint>,cut:struct<session_network:string,cut:string>>
+    build: struct<sumo_version:string,image_digest:string,image_digest_source:string,simkit_version:string>
+    sumo: struct<model:string,sumocfg_sha256:string,run_config_sha256:string,run_config_source:string,options:map<string,string>,lateral_resolution_m:double,warmup_s:bigint,begin_s:bigint,end_s:bigint,output_path:string,e2_thresholds:struct<time_s:double,speed_mps:double,jam_m:double>,ssm:struct<device_probability:double,measures:array<string>,thresholds:map<string,double>>,ssm_results:string>
+    counts: struct<loaded:bigint,inserted:bigint,running:bigint,waiting:bigint,teleports:bigint,collisions:bigint,sumo_warnings:bigint,teleport_warnings:bigint>
+    tables: map<string,struct<key:string,rows:bigint,sha256:string,row_hash:string>>
+    quality_gate: struct<mode:string,valid:boolean,checks:array<struct<name:string,status:string,value:double,threshold:double,reason:string>>>
+    integrity_warnings: array<string>
+    timing: struct<started_at_utc:string,finished_at_utc:string,sumo_wall_s:double,total_wall_s:double,real_time_factor:double,peak_rss_mb:double>
+    scenario: struct<libraries:map<string,string>,generated:map<string,string>,calibrated:boolean,condition_window_s:array<bigint>,deliveries_planned:bigint,deliveries_due:bigint,closed_edge_crossings:bigint,closed_lanes:array<string>,sublane_params_active:boolean,fleet_mass_unknown:array<string>>
+
+      at Object.<anonymous> (test/glue-table.test.ts:162:13)
+
+PASS test/glue-table.test.ts
+  Glue tables from schema files
+    ✓ the fixture schema becomes a Parquet table partitioned by study_id, with every type mapped (R4.5) (617 ms)
+    ✓ an unknown type fails synthesis with the file and the column named (13 ms)
+    ✓ a table file must be partitioned by study_id only, and may not carry study_id as a column (2 ms)
+    ✓ no schema files and no run-record schema → no tables (32 ms)
+    ✓ the runs table reads JSON run records under runs/ with the OpenX JSON SerDe (OQ-6) (27 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: two non-null alternatives (1 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: a free-form object
+    ✓ a schema construct with no obvious Glue type fails with its path named: a tuple of mixed types (1 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: an array without items
+    ✓ a schema construct with no obvious Glue type fails with its path named: a missing $ref (1 ms)
+    ✓ a schema construct with no obvious Glue type fails with its path named: allOf
+    ✓ a schema construct with no obvious Glue type fails with its path named: null alone (1 ms)
+    ✓ a recursive $ref fails instead of looping
+    ✓ the repository's own schemas give the five Parquet tables plus runs, generated from M2's files (3 ms)
+    ✓ every runs column type in the real run record, printed for review (16 ms)
+
+PASS test/network.test.ts
+  network stack
+    ✓ every guardrail passes; the task group has no ingress and no default allow-all egress (R9.1) (7 ms)
+    ✓ no NAT gateway, internet gateway, gateway attachment or egress-only gateway (R3.2) (1 ms)
+    ✓ one VPC with the configured CIDR and two isolated subnets in the configured zones (R3.1) (5 ms)
+    ✓ no route anywhere, so nothing reaches 0.0.0.0/0 or ::/0 (R3.2)
+    ✓ the S3 gateway endpoint is on every route table (R3.3) (1 ms)
+    ✓ three interface endpoints with private DNS: ecr.api, ecr.dkr and logs (R3.3) (1 ms)
+    ✓ the task security group has no ingress and exactly two egress rules: 443 to the endpoints and to S3 (R3.4) (1 ms)
+    ✓ the endpoint security group allows only 443 from the task security group (R3.5)
+    ✓ the default security group loses its rules (restrictDefaultSecurityGroup)
+    ✓ outputs give the subnet ids and the task security group for RunTask (1 ms)
+    ✓ nothing in the stack needs a context lookup (R1.5) (61 ms)
+
+PASS test/data.test.ts
+  data stack
+    ✓ every guardrail passes: no public bucket, TLS enforced, no crawler (R9.1) (6 ms)
+    ✓ the bucket is named sumo-sim-<account>-<region> (R4.1) (4 ms)
+    ✓ with no account in config, the bucket name takes the deploying account (93 ms)
+    ✓ versioning on, all four public access blocks on, SSE-S3, owner-enforced objects (R4.1) (1 ms)
+    ✓ the bucket policy denies every request that is not TLS (R4.1) (2 ms)
+    ✓ noncurrent versions expire after 30 days, and no other expiry unless configured (R4.1, OQ-5) (84 ms)
+    ✓ the bucket is kept when the stack is deleted, and nothing empties it (R4.2, D3)
+    ✓ the Glue database is sumo_sim, and there is no crawler (R4.3) (1 ms)
+    ✓ the Athena workgroup enforces its settings, writes results under athena-results/, and cuts off at 10 GB (R4.4)
+    ✓ outputs name the bucket, database and workgroup (1 ms)
+
+PASS test/jsonata.test.ts
+  the Spot path (P12)
+    ✓ Catch output: StopCode SpotInterruption (5 ms)
+    ✓ Catch output: stopCode SpotInterruption (1 ms)
+    ✓ Catch output: EssentialContainerExited (exit 7) (1 ms)
+    ✓ Catch output: States.Timeout
+    ✓ Catch output: AmazonECS.Unknown with no Cause
+    ✓ Catch output: a Cause that is not JSON (1 ms)
+    ✓ the Catch keeps spot_attempt from the input (1 ms)
+    ✓ AfterSpotFailure sends work back to Spot until SpotRetries (2) (2 ms)
+    ✓ WaitBeforeSpot gives whole seconds in [1, 0] (386 ms)
+    ✓ WaitBeforeSpot gives whole seconds in [1, 1] (506 ms)
+    ✓ WaitBeforeSpot raises spot_attempt by one (1 ms)
+    ✓ under repeated interruptions a child goes Spot, Spot, then on-demand (2 ms)
+    ✓ the first child state follows SpotEnabled (1 ms)
+  Mode (D8, R1.3, R7.7)
+    ✓ start (2 ms)
+    ✓ rerun -a2 (2 ms)
+    ✓ rerun -a12 (1 ms)
+    ✓ publish -a3 (2 ms)
+    ✓ publish -a10 (1 ms)
+    ✓ id ending in -a with no digits (1 ms)
+    ✓ 64-character id (1 ms)
+    ✓ missing id (1 ms)
+    ✓ null id
+    ✓ numeric id
+    ✓ id ending in -a2
+    ✓ id with a quote (1 ms)
+    ✓ upper-case id
+    ✓ 65-character id
+    ✓ another name (1 ms)
+    ✓ name <id>-a
+    ✓ name <id>-a2x (1 ms)
+    ✓ name of a longer id
+    ✓ name shorter than the id (1 ms)
+    ✓ name <id>-a0 (1 ms)
+    ✓ name <id>-a1
+    ✓ name <id>-a01 (1 ms)
+    ✓ publish_only "true"
+    ✓ publish_only false (1 ms)
+    ✓ publish_only with variants_key (1 ms)
+    ✓ bare name with variants_key (1 ms)
+    ✓ bare name with publish_only
+    ✓ -a7 with a start input (1 ms)
+    ✓ -a2 with the -a3 list (2 ms)
+    ✓ -a2 with the full list (1 ms)
+    ✓ -a2 with another study's list (1 ms)
+    ✓ -a2 with a null variants_key (1 ms)
+    ✓ -a2 with a numeric variants_key (1 ms)
+  KpiQuery, the partitions and the events
+    ✓ ExecutionParameters are N quoted copies of the study id, taken from the execution context (2 ms)
+    ✓ the map reads the execution study id and writes its results under studies/<id>/map-results
+    ✓ a partition takes the table's storage descriptor with Location + study_id=<id>/ (D4) (1 ms)
+    ✓ PartitionErrors?: no Errors
+    ✓ PartitionErrors?: empty Errors (1 ms)
+    ✓ PartitionErrors?: AlreadyExists only
+    ✓ PartitionErrors?: another code
+    ✓ PartitionErrors?: both (1 ms)
+    ✓ Announce turns $summary into the event detail with numeric counts and the right status
+    ✓ AnnounceRefused turns $audit into the same detail with status refused and no late runs (1 ms)
+
+PASS test/capacity.test.ts
+  capacity stack
+    ✓ fargateSpot: true associates FARGATE and FARGATE_SPOT (R5.2) (923 ms)
+    ✓ fargateSpot: false associates FARGATE only (R5.2, OQ-14) (128 ms)
+    ✓ the default strategy is empty, so every RunTask must name its capacity (design §8) (102 ms)
+    ✓ the association is the only resource in its stack, so a Spot failure rolls back nothing else (R5.3, D4) (99 ms)
+
+PASS test/guardrails.test.ts
+  guardrails
+    ✓ every template of the dev app passes every guard (with the bootstrap stack too) (1237 ms)
+    ✓ a NAT gateway is caught (1 ms)
+    ✓ an internet gateway, its attachment and an egress-only gateway are caught (6 ms)
+    ✓ a public subnet is caught (1 ms)
+    ✓ a default route, IPv4 or IPv6, is caught
+    ✓ a bucket with a Block Public Access flag off, a public ACL, or an open Allow is caught (1 ms)
+    ✓ a bucket whose policy does not deny non-TLS requests is caught
+    ✓ a task role that can write to inputs/* is caught, and so is s3:* or a write on the whole bucket (1 ms)
+    ✓ ingress into the task security group is caught, inline or as its own resource
+    ✓ endpoint ingress other than 443 from a security group is caught
+    ✓ a security group with no inline egress (AWS default allow-all stays) is caught (1 ms)
+    ✓ egress to 0.0.0.0/0 or ::/0 is caught
+    ✓ a Glue crawler is caught
+    ✓ checkTemplate runs every guard and labels each violation
+
+PASS test/compute.test.ts
+  compute stack
+    ✓ every guardrail passes: the task role writes only under its four prefixes (R9.1) (6 ms)
+    ✓ one cluster named sumo-sim-<stage>-cluster with Container Insights off (R5.1) (4 ms)
+    ✓ the task log group keeps 14 days (R5.1) (1 ms)
+    ✓ only this account’s ECS tasks may assume the task and execution roles (1 ms)
+    ✓ the task role has exactly the three statements of design §7, and nothing else (R6.1) (2 ms)
+    ✓ the execution role can only pull this qualifier’s asset images and write the task log group (R6.2) (1 ms)
+    ✓ no other IAM policy is attached anywhere in the stack (no construct added its own grant)
+    ✓ the smoke task definition: smallest size, x86_64, both roles, logs to the task log group, its settings in env (R5.7, R5.8) (1 ms)
+    ✓ session and world are absent while sim/Dockerfile does not exist (D5) (132 ms)
+    ✓ with sim/Dockerfile, the session task runs the sim image at the session size, with no command (R5.4, R5.6) (1 ms)
+    ✓ the world task is absent while tasks.world is null (R5.5, OQ-9)
+    ✓ with a world size, the world task exists, is tagged launch=on-demand and uses that size (R5.5) (124 ms)
+    ✓ ARM64 in config makes every task definition ARM64 (R5.8) (109 ms)
+    ✓ M4: the session container's SIMKIT_DEADLINE_S is childTimeoutSeconds - deadlineMarginSeconds; the world's has none (R3.5) (94 ms)
+    ✓ outputs give the cluster, log group and task definitions (1 ms)
+
+  console.log
+    lambdas/expand/Dockerfile: 124 files, 688449 bytes staged
+
+      at Object.<anonymous> (test/workflow.test.ts:292:17)
+
+  console.log
+    lambdas/summary/Dockerfile: 124 files, 688449 bytes staged
+
+      at Object.<anonymous> (test/workflow.test.ts:292:17)
+
+PASS test/workflow.test.ts
+  the workflow stack
+    ✓ DefinitionSubstitutions supply exactly the template placeholders (4 ms)
+    ✓ child timeout, Spot settings, tolerance and KpiParameterCount come from config and kpi.sql (1 ms)
+    ✓ the values design §6 takes from config follow config, away from their defaults (225 ms)
+    ✓ MaxConcurrency follows R5.2: the smaller quota while Spot is on, the on-demand quota off, ÷ task vCPU, capped (526 ms)
+    ✓ names start with the project prefix (R8.6) (1 ms)
+    ✓ log groups: the state machine at ERROR without execution data; each Lambda its own (R8.3, R8.6, OQ-21) (1 ms)
+    ✓ the state machine role holds exactly the statements of design §8 (R8.4, P13) (1 ms)
+    ✓ every state machine role statement has exactly the actions and resources of design §8 (5 ms)
+    ✓ every Lambda role statement has exactly the actions and resources of design §8 (R8.5) (3 ms)
+    ✓ each rule targets the alerts topic, and the topic policy names exactly those three rules
+    ✓ the Lambda roles reach only the keys their Lambdas read and write (R8.5)
+    ✓ the three rules: failed executions of this state machine, zero valid runs with none late, late runs (R9)
+    ✓ the topic emails the alert address, and only the three rules may publish to it (1 ms)
+    ✓ M1's guardrails pass on the workflow stack, and every resource carries the project tags (1 ms)
+    ✓ each Lambda image asset stages only the paths the root .dockerignore keeps (design §5, task 11) (181 ms)
+    ✓ the outputs the sim command reads (1 ms)
+
+PASS test/platform.test.ts
+  the simulation image platform and tasks.architecture (ticket #40)
+    the repository’s sim/Dockerfile
+      ✓ with ARM64 it is refused: it pins --platform=linux/amd64 (359 ms)
+      ✓ with X86_64 it is accepted (791 ms)
+      ✓ buildApp refuses it with ARM64, with a ConfigError that names the architecture, the file and the pin (36 ms)
+    a platform pinned on the only FROM
+      ✓ linux/arm64 with X86_64 is refused (18 ms)
+      ✓ linux/amd64 with X86_64 is accepted (105 ms)
+      ✓ linux/arm64 with ARM64 is accepted (108 ms)
+      ✓ a lower-case from is read too: linux/arm64 with X86_64 is refused (18 ms)
+    nothing to compare
+      ✓ a Dockerfile with no platform is accepted with either architecture (183 ms)
+      ✓ a build variable as the platform is accepted with either architecture (325 ms)
+      ✓ a folder with no Dockerfile gives no error and no session task definition, as before (80 ms)
+    only the last FROM counts
+      ✓ a first stage on linux/arm64 and a last stage on linux/amd64 is accepted with X86_64 (77 ms)
+      ✓ a first stage on linux/arm64 and a last stage on linux/amd64 is refused with ARM64, naming linux/amd64 (13 ms)
+      ✓ a commented-out FROM after the real one is ignored: accepted with X86_64 (78 ms)
+      ✓ a commented-out FROM after the real one is ignored: refused with ARM64, naming linux/amd64 (14 ms)
+    the platform is compared as written, by its first two parts
+      ✓ linux/arm64/v8 with ARM64 is accepted (75 ms)
+      ✓ linux/arm64/v8 with X86_64 is refused, naming linux/arm64/v8 in full (13 ms)
+      ✓ linux/arm/v7 is refused with X86_64 (13 ms)
+      ✓ linux/arm/v7 is refused with ARM64 (16 ms)
+    continued lines
+      ✓ a continued RUN whose next line starts with "from" is not a FROM: accepted with X86_64 (76 ms)
+      ✓ a continued RUN whose next line starts with "from" is not a FROM: refused with ARM64, naming linux/amd64 (15 ms)
+      ✓ a platform on the continuation line of a FROM is read: refused with X86_64 (13 ms)
+      ✓ a platform on the continuation line of a FROM is read: accepted with ARM64 (78 ms)
+      ✓ a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64 (14 ms)
+    CRLF line endings
+      ✓ a pinned FROM is refused with X86_64, and the named platform holds no carriage return (13 ms)
+      ✓ a pinned FROM is accepted with ARM64 (75 ms)
+      ✓ a platform on the continuation line of a FROM is still read: refused with X86_64 (17 ms)
+
+PASS test/app.test.ts
+  the dev app
+    ✓ every stack synthesizes without the bootstrap context: network, data, compute, capacity, cost (R9.2) (147 ms)
+    ✓ with -c bootstrap=true the bootstrap stack is added, and only then (R6.5, R9.2)
+    ✓ every stack passes every guardrail (R9.1) (3 ms)
+    ✓ no stack needs a context lookup (R1.5) (1 ms)
+    ✓ every stack uses the project qualifier sumosim (OQ-2)
+    ✓ every stack is in the stage Region except the cost stack, which is in budget.region; none in us-east-1 (R1.6, OQ-10) (1 ms)
+    ✓ every taggable resource carries project, stage and owner, raw CfnResources included (R2.2) (1 ms)
+    ✓ every stack name, and every physical name M1 sets, starts with the sumo-sim prefix (R2.1) (1 ms)
+    ✓ the prefix allowance accepts exactly the Step Functions log group path, and nothing else new (OQ-21, P8)
+    ✓ the Glue tables are the five Parquet result tables plus runs, inside the sumo_sim database
+    ✓ no account id, ARN or Region literal in lib/ or bin/ (R1.3) (3 ms)
+    ✓ bin/sumo-sim.ts synthesizes the dev app as cdk synth runs it, and a bad stage fails with the file named (R1.4) (1920 ms)
+
+Test Suites: 15 passed, 15 total
+Tests:       268 passed, 268 total
+Snapshots:   0 total
+Time:        4.203 s
+Ran all test suites.
++ npx cdk synth --quiet -c stage=dev
+WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference-strength) (Construct Annotations)
+   Compute
+   Acknowledge with 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong'
+Successfully synthesized to /w/infra/cdk.out
+Supply a stack id (Network, Data, Compute, Capacity, Workflow, Cost) to display its template.
+86 feature flags are not configured. Run 'cdk flags --unstable=flags' to learn more.
++ node scripts/synth-summary.js cdk.out
+sumo-sim-dev-network     aws://614817374855/ap-southeast-5     17 resources
+    EC2::VPC x1, EC2::Subnet x2, EC2::RouteTable x2, EC2::SubnetRouteTableAssociation x2, Custom::VpcRestrictDefaultSG x1, EC2::VPCEndpoint x4, IAM::Role x1, Lambda::Function x1, EC2::SecurityGroup x2, EC2::SecurityGroupIngress x1
+sumo-sim-dev-data        aws://614817374855/ap-southeast-5     10 resources
+    S3::Bucket x1, S3::BucketPolicy x1, Glue::Database x1, Athena::WorkGroup x1, Glue::Table x6
+sumo-sim-dev-compute     aws://614817374855/ap-southeast-5      6 resources
+    ECS::Cluster x1, Logs::LogGroup x1, IAM::Role x2, ECS::TaskDefinition x2
+sumo-sim-dev-capacity    aws://614817374855/ap-southeast-5      1 resources
+    ECS::ClusterCapacityProviderAssociations x1
+sumo-sim-dev-workflow    aws://614817374855/ap-southeast-5     15 resources
+    Logs::LogGroup x3, IAM::Role x3, Lambda::Function x2, StepFunctions::StateMachine x1, SNS::Topic x1, SNS::Subscription x1, SNS::TopicPolicy x1, Events::Rule x3
+sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
+    Budgets::Budget x1, CDK::Metadata x1
+```
+
+15 suites and 268 tests pass. One suite and 26 tests are new (`test/platform.test.ts`); no existing test file is changed. `cdk synth -c stage=dev` succeeds: `dev.json` has `X86_64`, and `sim/Dockerfile` pins `linux/amd64`.
+
+### The smoke and Lambda base images
+
+Commands, on the agent host, with no network use:
+
+```
+docker image inspect python:3.12-slim --format '{{json .RepoDigests}} {{.Os}}/{{.Architecture}} {{json .Descriptor}}' > /tmp/aiops-40/images.txt 2>&1
+docker image ls --tree python:3.12-slim >> /tmp/aiops-40/images.txt 2>&1
+docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' >> /tmp/aiops-40/images.txt 2>&1
+```
+
+Exit codes: 0, 0, 0.
+
+Output (`/tmp/aiops-40/images.txt`, whole; line ends trimmed: 9):
+
+```
+["python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"] linux/amd64 {"mediaType":"application/vnd.oci.image.index.v1+json","digest":"sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016","size":10373}
+WARNING: This output is designed for human readability. For machine-readable output, please use --format.
+IMAGE                   ID             DISK USAGE   CONTENT SIZE   EXTRA
+python:3.12-slim        5b5fe805d367        179MB         45.4MB
+├─ linux/amd64          4a68d3169325        177MB         43.3MB
+├─ linux/arm/v5         3f059b963e35           0B             0B
+├─ linux/arm/v7         396d12c50697           0B             0B
+├─ linux/arm64/v8       d85015f061f0           0B             0B
+├─ linux/386            e135dd05bcfc           0B             0B
+├─ linux/ppc64le        916d9f5fca00           0B             0B
+├─ linux/riscv64        7f4e4d01586c           0B             0B
+└─ linux/s390x          77346265aa7a           0B             0B
+
+simkit:ci 5acf6b9e69b0
+simkit:dev 5acf6b9e69b0
+node:24-bookworm-slim 115c0283a426
+python:3.12-slim 5b5fe805d367
+```
+
+- **Line 1** is the first command: the digest that `infra/smoke/Dockerfile` and `sim/Dockerfile` pin is an OCI image index (`application/vnd.oci.image.index.v1+json`).
+- **The tree** is the second command: that index lists eight platforms, among them `linux/amd64` and `linux/arm64/v8`. Only `linux/amd64` has content in the store.
+- **The last four lines** are the third command: every image in the store. The Lambda Python base image is not among them, so its digest could not be inspected here.
+
+### Extra: `cdk synth` with `ARM64`, in a copy of `dev.json`
+
+`sed` changes `tasks.architecture` in the container's copy only. The worktree's `infra/config/dev.json` is untouched.
+
+Command:
+
+```
+docker run --rm -e NO_COLOR=1 -e CDK_DISABLE_CLI_TELEMETRY=true -v "$PWD:/src:ro" node:24-bookworm-slim sh -exc 'node --version; env | grep -c "^AWS_" || true; ls -d ~/.aws || true; mkdir /w; cd /src; tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - . | tar -xf - -C /w; cd /w/infra; npm ci --no-audit --no-fund; grep architecture config/dev.json; sed -i "s/\"architecture\": \"X86_64\"/\"architecture\": \"ARM64\"/" config/dev.json; grep architecture config/dev.json; set +e; npx cdk synth --quiet -c stage=dev; echo "cdk synth exit code: $?"; ls -A cdk.out; echo "ls exit code: $?"' > /tmp/aiops-40/synth-arm64.txt 2>&1
+```
+
+Exit code: 0 (the container's last command is an `echo`). `cdk synth` itself exits 1, as the output shows.
+
+Output (`/tmp/aiops-40/synth-arm64.txt`, whole; line ends trimmed: 0):
+
+```
++ node --version
+v24.24.0
++ env
++ grep -c ^AWS_
+0
++ true
++ ls -d /root/.aws
+ls: cannot access '/root/.aws': No such file or directory
++ true
++ mkdir /w
++ cd /src
++ + tar -xf - -C /w
+tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - .
++ cd /w/infra
++ npm ci --no-audit --no-fund
+npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+added 313 packages in 4s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   @parcel/watcher@2.6.0 (install: node scripts/build-from-source.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
++ grep architecture config/dev.json
++ sed -i s/"architecture": "X86_64"/"architecture": "ARM64"/ config/dev.json
+    "architecture": "X86_64",
++ grep architecture config/dev.json
++ set +e
++ npx cdk synth --quiet -c stage=dev
+    "architecture": "ARM64",
+sumo-sim: the stage config is not valid:
+config/dev.json: tasks.architecture: is ARM64 (linux/arm64) but /w/sim/Dockerfile pins --platform=linux/amd64 on its last FROM: the image would be built for that platform, and the tasks would stop at start ("exec format error")
+npx ts-node --prefer-ts-exts bin/sumo-sim.ts: Subprocess exited with error 1
+cdk synth exit code: 1
++ echo cdk synth exit code: 1
++ ls -A cdk.out
++ echo ls exit code: 0
+asset.d156937d91cdebd9326cec55a8297ec9d4d559e207a5ea22f3e32f527906c91a
+asset.f178182c7c3aac6ad18bdaae53a2d38f72b2cf690d17b9efa635c7ce37f77d71
+ls exit code: 0
+```
+
+`cdk.out` holds two staged `asset.*` folders and no template.
+
+### Extra: each reading rule broken in turn
+
+The script below changes one piece of `infra/lib/constructs/platform.ts` at a time, in the container's copy only, runs `test/platform.test.ts`, and lists the tests that fail.
+
+The script (`/tmp/aiops-40/mutate.js`):
+
+```
+// Throwaway (ticket #40): breaks one reading rule of the guard at a time, in the container's copy only,
+// and lists the tests in test/platform.test.ts that then fail. Run from /w/infra.
+const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+
+const file = 'lib/constructs/platform.ts';
+const original = fs.readFileSync(file, 'utf8');
+const mutations = [
+  ['comment and blank lines are kept', "if (/^\\s*(?:#|$)/.test(line)) continue;", ''],
+  ['comment lines are kept (blank lines still dropped)', "/^\\s*(?:#|$)/", '/^\\s*$/'],
+  ['blank lines are kept (comment lines still dropped)', "/^\\s*(?:#|$)/", '/^\\s*#/'],
+  ['continuations are not joined', "continued = text !== line;", 'continued = false;'],
+  ['a blank after the backslash ends the continuation', "/\\\\[ \\t]*$/", '/\\\\$/'],
+  ['lines are split on LF only', "split(/\\r?\\n/)", "split('\\n')"],
+  ['FROM is matched in upper case only', "/^\\s*FROM(?:\\s|$)/i", '/^\\s*FROM(?:\\s|$)/'],
+  ['the first FROM is taken, not the last', ').pop();', ').shift();'],
+  ['a build variable is compared like a literal', " || pinned.startsWith('$')", ''],
+  ['the whole value is compared, not its first two parts', ".split('/').slice(0, 2).join('/')", ''],
+  ['every literal pin is accepted', '=== wanted) return;', '!== undefined) return;'],
+];
+
+let bad = 0;
+for (const [name, from, to] of mutations) {
+  if (!original.includes(from)) {
+    console.log(`MUTATION NOT APPLIED (text not found): ${name}`);
+    bad += 1;
+    continue;
+  }
+  fs.writeFileSync(file, original.replace(from, () => to));
+  const run = spawnSync('npx', ['jest', 'test/platform.test.ts'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
+  const out = `${run.stdout}\n${run.stderr}`;
+  const failed = out.split('\n').filter((l) => /^\s+✕ /.test(l)).map((l) => l.trim().replace(/ \(\d+ ms\)$/, ''));
+  const totals = out.split('\n').find((l) => l.startsWith('Tests:')) ?? '(no totals line)';
+  console.log(`\n== ${name}: jest exit ${run.status}; ${totals.trim()}`);
+  for (const f of failed) console.log(`   ${f}`);
+  if (failed.length === 0) {
+    console.log('   NO TEST FAILED');
+    bad += 1;
+  }
+}
+fs.writeFileSync(file, original);
+console.log(`\nmutations with no failing test, or not applied: ${bad}`);
+```
+
+Command:
+
+```
+docker run --rm -e NO_COLOR=1 -e CDK_DISABLE_CLI_TELEMETRY=true -v "$PWD:/src:ro" -v /tmp/aiops-40/mutate.js:/m/mutate.js:ro node:24-bookworm-slim sh -ec 'mkdir /w; cd /src; tar --exclude=./.git --exclude=./infra/node_modules --exclude=./infra/cdk.out -cf - . | tar -xf - -C /w; cd /w/infra; npm ci --no-audit --no-fund >/dev/null 2>&1; node /m/mutate.js' > /tmp/aiops-40/mutations.txt 2>&1
+```
+
+Exit code: 0.
+
+Output (`/tmp/aiops-40/mutations.txt`, whole; line ends trimmed: 0):
+
+```
+
+== comment and blank lines are kept: jest exit 1; Tests:       1 failed, 25 passed, 26 total
+   ✕ a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64
+
+== comment lines are kept (blank lines still dropped): jest exit 1; Tests:       1 failed, 25 passed, 26 total
+   ✕ a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64
+
+== blank lines are kept (comment lines still dropped): jest exit 1; Tests:       1 failed, 25 passed, 26 total
+   ✕ a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64
+
+== continuations are not joined: jest exit 1; Tests:       5 failed, 21 passed, 26 total
+   ✕ a continued RUN whose next line starts with "from" is not a FROM: accepted with X86_64
+   ✕ a continued RUN whose next line starts with "from" is not a FROM: refused with ARM64, naming linux/amd64
+   ✕ a platform on the continuation line of a FROM is read: refused with X86_64
+   ✕ a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64
+   ✕ a platform on the continuation line of a FROM is still read: refused with X86_64
+
+== a blank after the backslash ends the continuation: jest exit 1; Tests:       1 failed, 25 passed, 26 total
+   ✕ a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64
+
+== lines are split on LF only: jest exit 1; Tests:       1 failed, 25 passed, 26 total
+   ✕ a platform on the continuation line of a FROM is still read: refused with X86_64
+
+== FROM is matched in upper case only: jest exit 1; Tests:       1 failed, 25 passed, 26 total
+   ✕ a lower-case from is read too: linux/arm64 with X86_64 is refused
+
+== the first FROM is taken, not the last: jest exit 1; Tests:       2 failed, 24 passed, 26 total
+   ✕ a first stage on linux/arm64 and a last stage on linux/amd64 is accepted with X86_64
+   ✕ a first stage on linux/arm64 and a last stage on linux/amd64 is refused with ARM64, naming linux/amd64
+
+== a build variable is compared like a literal: jest exit 1; Tests:       1 failed, 25 passed, 26 total
+   ✕ a build variable as the platform is accepted with either architecture
+
+== the whole value is compared, not its first two parts: jest exit 1; Tests:       1 failed, 25 passed, 26 total
+   ✕ linux/arm64/v8 with ARM64 is accepted
+
+== every literal pin is accepted: jest exit 1; Tests:       14 failed, 12 passed, 26 total
+   ✕ with ARM64 it is refused: it pins --platform=linux/amd64
+   ✕ buildApp refuses it with ARM64, with a ConfigError that names the architecture, the file and the pin
+   ✕ linux/arm64 with X86_64 is refused
+   ✕ a lower-case from is read too: linux/arm64 with X86_64 is refused
+   ✕ a first stage on linux/arm64 and a last stage on linux/amd64 is refused with ARM64, naming linux/amd64
+   ✕ a commented-out FROM after the real one is ignored: refused with ARM64, naming linux/amd64
+   ✕ linux/arm64/v8 with X86_64 is refused, naming linux/arm64/v8 in full
+   ✕ linux/arm/v7 is refused with X86_64
+   ✕ linux/arm/v7 is refused with ARM64
+   ✕ a continued RUN whose next line starts with "from" is not a FROM: refused with ARM64, naming linux/amd64
+   ✕ a platform on the continuation line of a FROM is read: refused with X86_64
+   ✕ a blank after the backslash, then a comment line and an empty line, do not end the FROM: refused with X86_64
+   ✕ a pinned FROM is refused with X86_64, and the named platform holds no carriage return
+   ✕ a platform on the continuation line of a FROM is still read: refused with X86_64
+
+mutations with no failing test, or not applied: 0
+```
+
+Every one of the eleven changes makes at least one test fail.
+
+### Extra: how Docker reads a continued `FROM`
+
+The Dockerfile (`/tmp/aiops-40/dockerread/Dockerfile`), shown with `cat -A`, which marks each line end with `$`. Line 1 ends in a backslash and a space; a comment line and an empty line follow:
+
+```
+FROM \ $
+# a comment line inside the continued FROM$
+$
+  --platform=linux/arm64 scratch$
+COPY Dockerfile /Dockerfile$
+```
+
+Commands:
+
+```
+docker build --network none --platform linux/amd64 -t aiops-40-dockerread:tmp /tmp/aiops-40/dockerread > /tmp/aiops-40/dockerread.txt 2>&1
+docker image inspect aiops-40-dockerread:tmp --format '{{.Os}}/{{.Architecture}}' >> /tmp/aiops-40/dockerread.txt 2>&1
+```
+
+Exit codes: 0, 0.
+
+Output (`/tmp/aiops-40/dockerread.txt`, whole; line ends trimmed: 1; carriage returns shown as line ends: 2):
+
+```
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  2.048kB
+
+[WARNING]: Empty continuation line found in: FROM   --platform=linux/arm64 scratch
+[WARNING]: Empty continuation lines will become errors in a future release.
+Step 1/2 : FROM   --platform=linux/arm64 scratch
+ --->
+Step 2/2 : COPY Dockerfile /Dockerfile
+ ---> 15f10c7e515c
+Successfully built 15f10c7e515c
+Successfully tagged aiops-40-dockerread:tmp
+linux/amd64
+```
+
+- **`Step 1/2`** shows the reading: Docker joined line 1 with line 4, across the blank after the backslash, the comment line and the empty line. It warns about the empty line, and says a future release will refuse it.
+- **The last line** is the built image's platform. It is `linux/amd64`, although this `FROM` pins `linux/arm64`. Here the base is the empty `scratch` image and the builder is the legacy one; why the pin did not take was not looked into. This run is evidence for how the lines are read, and for nothing else: it does not show what a pin does to a build.
+
+### Extra: a build with a pinned `FROM`
+
+The first run of this ticket tried one more build, to see what a `--platform` on `FROM` does to the image. It was left out of this section at first.
+
+The Dockerfile (`/tmp/aiops-40/dockerpin/Dockerfile`; `/tmp/aiops-40/dockerpin-dockerfile.txt` is a copy with the same bytes). Its `FROM` is the one on line 4 of `sim/Dockerfile`, which pins `linux/amd64`:
+
+```
+FROM --platform=linux/amd64 python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+COPY Dockerfile /Dockerfile
+```
+
+Commands. The build asks for `linux/arm64`:
+
+```
+docker build --network none --platform linux/arm64 -t aiops-40-dockerpin:tmp /tmp/aiops-40/dockerpin > /tmp/aiops-40/dockerpin.txt 2>&1
+docker image inspect aiops-40-dockerpin:tmp --format '{{.Os}}/{{.Architecture}}' >> /tmp/aiops-40/dockerpin.txt 2>&1
+```
+
+The exit codes were not kept. The output shows that both commands succeeded: the build ends with `Successfully tagged`, and the second command printed the image's platform.
+
+Output (`/tmp/aiops-40/dockerpin.txt`, whole; line ends trimmed: 0; carriage returns shown as line ends: 2):
+
+```
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  2.048kB
+
+Step 1/2 : FROM --platform=linux/amd64 python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+ ---> 5b5fe805d367
+Step 2/2 : COPY Dockerfile /Dockerfile
+ ---> 9b8a0dcdd0b6
+Successfully built 9b8a0dcdd0b6
+Successfully tagged aiops-40-dockerpin:tmp
+linux/amd64
+```
+
+- **`Step 1/2`** takes the base from the store: `5b5fe805d367` is the `python:3.12-slim` listed under "The smoke and Lambda base images".
+- **The last line** is the built image's platform. It is `linux/amd64`, although the build asked for `linux/arm64`.
+
+**What this shows, and what it does not.** The result agrees with the ticket's statement, that a `--platform` on `FROM` decides the stage's platform whatever the build asks for. It does not prove it.
+- **Nothing to compare it with.** The same build without the pin could not be compared on this host: the builder is the legacy one (the `DEPRECATED` lines), and the store holds only the `linux/amd64` content of this base (the tree under "The smoke and Lambda base images"). So this build may give `linux/amd64` on this host with or without the pin.
+- **The build in the block above does not settle it either.** There the `FROM` pins `linux/arm64`, the build asks for `linux/amd64`, and the image is `linux/amd64` too. In the two builds the image is `linux/amd64`, once with the pin and once against it.
+
+### After the two Docker builds
+
+The images the two builds tagged, `aiops-40-dockerread:tmp` and `aiops-40-dockerpin:tmp`, were removed afterwards. The store, listed again after the review:
+
+```
+docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' > /tmp/aiops-40/images-after.txt 2>&1
+```
+
+Exit code: 0.
+
+Output (`/tmp/aiops-40/images-after.txt`, whole; line ends trimmed: 0):
+
+```
+simkit:ci 5acf6b9e69b0
+simkit:dev 5acf6b9e69b0
+node:24-bookworm-slim 115c0283a426
+python:3.12-slim 5b5fe805d367
+```
+
+Neither image is in it. These are the four images, with the same ids, that end the output under "The smoke and Lambda base images".

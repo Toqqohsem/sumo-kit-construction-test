@@ -14,7 +14,7 @@ import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
-import { assetPlatform } from './constructs/platform';
+import { assetPlatform, checkImagePlatform } from './constructs/platform';
 import { SimTaskDefinition } from './constructs/sim-task-definition';
 import { runDeadlineSeconds } from './config';
 import { DataStack, REPO_ROOT } from './data-stack';
@@ -166,6 +166,7 @@ export class ComputeStack extends ProjectStack {
     // Simulation task definitions, once M2's image exists (D5).
     const simDirectory = props.simDirectory ?? path.join(REPO_ROOT, 'sim');
     if (fs.existsSync(path.join(simDirectory, 'Dockerfile'))) {
+      checkImagePlatform(config.stage, config.tasks.architecture, simDirectory);
       const common = {
         architecture: config.tasks.architecture,
         imageDirectory: simDirectory,
