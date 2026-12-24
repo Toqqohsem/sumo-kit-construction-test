@@ -1,12 +1,12 @@
-# Ticket #42: the ten DOSM tables (part of M5a task 11)
+# Ticket #42: eleven of the twelve DOSM sources (part of M5a task 11)
 
 Evidence for `kiro-runs/42/`. Real output, 24 Dec 2026.
 
 ## What this covers
 
-Task 11 (`.kiro/specs/m5a-population/tasks.md`) fetches twelve sources. This delivery has the **ten Parquet tables** and their `simkit pop inspect` output. It does not finish the task or close #42: see "What is left of #42".
+Task 11 (`.kiro/specs/m5a-population/tasks.md`) fetches twelve sources. This delivery has eleven: the **ten Parquet tables** with their `simkit pop inspect` output, and the **car and motorcycle figures** for the eight Klang Valley districts, transcribed. It does not finish the task or close #42: see "What is left of #42".
 
-- **Who ran it.** The task is written for Kiro. In the loop its worker is refused `curl` and `wget` (#68, question A), so on 24 Dec 2026 Ahmad told Claude Code in chat to download the data on his laptop, and then to open a PR with the ten tables. Claude Code chose no source: every URL is design section 4's, or the Parquet link on the page that section names.
+- **Who ran it.** The task is written for Kiro. In the loop its worker is refused `curl` and `wget` (#68, question A), so on 24 Dec 2026 Ahmad told Claude Code in chat to download the data on his laptop, to open a PR with the ten tables, and then to add the figures. Claude Code chose no source: every URL is design section 4's, or the Parquet link on the page that section names.
 - **`population_district.parquet` has an `ethnicity` column,** as DOSM publishes it. Ahmad decided on 9 Dec 2026 (M5a OQ-17, on #42) to commit it as published. The import keeps only the `overall` rows, then drops the column (R1.3).
 
 ## Differences from the ticket's commands
@@ -14,8 +14,9 @@ Task 11 (`.kiro/specs/m5a-population/tasks.md`) fetches twelve sources. This del
 - **No Docker.** Docker Desktop was not running. So there is no `docker info` output, and `inspect` did not run in the image with `--network none`. It ran on Windows, from the repository root, on `simkit` as it is on `main` at `d0a73a2`, with Python 3.12.10 and pyarrow 26.0.1, the version `sim/requirements.lock` pins. The command makes no network call.
 - **Fetched more than once.** The files were first saved outside the repository at 11:12 UTC and copied from there. The script below fetches each one again and compares it with the copy committed here.
 - **Line endings.** On Windows `inspect` ends its lines with CRLF. The script removes the CR, so `inspect.txt` is LF. Nothing else in it is changed.
+- **No PDF pages.** Task 11 also commits the PDF pages read. Ahmad chose on 24 Dec 2026 to add the figures only, crediting DOSM, without the pages (see "Reuse terms"). The report's hash and page numbers stand in for them.
 
-## The checks
+## The ten tables
 
 The script, run once in Git Bash as `PY=<python> bash check.sh`:
 
@@ -111,9 +112,92 @@ hh_poverty_state.parquet 310 rows 1970 to 2024 date,poverty_absolute,poverty_har
 
 The four links the spec leaves to the pages (`lfs_state_sex`, `hh_income_state`, `hh_income`, `hh_poverty_state`) are the ones used. `population_district`'s page also offers `population_district_latest.parquet`; design section 4 names the full file, so that one was fetched. The credit CC BY 4.0 asks for is in `kiro-runs/42/ATTRIBUTION.txt`.
 
+## Cars and motorcycles: Table 3.8
+
+`kiro-runs/42/sources/amenities_2024_t3_8.csv` has the two shares design section 4 names, for the eight districts of `scenarios/population/klang-valley.yaml`, as DOSM spells them. Table 3.8 is "Percentage of households by selected household equipment owned, state and administrative district, Malaysia, 2024". The other districts are not transcribed: the settings do not use them.
+
+- **The values are the printed ones,** to one decimal, from pages 86 and 88 of the report (pages 98 and 100 of the PDF file). The Excel file holds more decimals for the Selangor districts and shows one.
+- **Checked twice.** The script reads both files, rounds the Excel value to the one decimal it shows, and stops on any difference from the PDF's text. Claude Code also read the two pages as images: the car column is first and the motorcycle/scooter column second, and all 16 values agree.
+- **"Motorcycle" includes scooters,** as DOSM's column does.
+- **What `requirements.md` asks task 11 to confirm about this table:**
+  - Citizen households only: confirmed. The report's notes on pages 17 and 18 of the PDF file say "Data are based on households of Malaysian citizens". The pages with Table 3.8 do not repeat it. M5a applies the shares to every household (OQ-12).
+  - Ownership of at least one: not stated. A text search of the report found no definition.
+  - No counts per household: confirmed. The table has percentages only.
+- **A name to correct in task 12.** Design section 4 and `sources.yaml` call the Excel table "Table 3". In the workbook it is sheet `3.8`, titled Table 3.8.
+
+Both files are under `https://www.dosm.gov.my/uploads/release-content/`. Their sizes and hashes are the first two lines of the output:
+
+```
+file_20260330112356.xlsx 1065281 bytes f995890dd2dd7e1b798869b675f23a9493ea6ec1aeb89b08f517554946c1631a
+file_20260330113350.pdf 5158281 bytes ff1e2fd64146da3f0daa2c3f6baa363e0e884398ec099b098dbfcaa0500b790d
+Excel columns: ['Administrative district', 'Car', 'Motorcycle/ scooter']
+PDF page 98 has the printed number ['86']
+PDF page 100 has the printed number ['88']
+Gombak: Excel [97.70262325208475, 76.3437590519508] shown as ('97.7', '76.3'), printed ('97.7', '76.3'), same
+Ulu Langat: Excel [99.48423832928053, 74.57866825753086] shown as ('99.5', '74.6'), printed ('99.5', '74.6'), same
+Klang: Excel [96.7195584360936, 79.54220133876927] shown as ('96.7', '79.5'), printed ('96.7', '79.5'), same
+Kuala Langat: Excel [98.90410142215593, 85.02651171229515] shown as ('98.9', '85.0'), printed ('98.9', '85.0'), same
+Kuala Lumpur: Excel [97.9, 62.3] shown as ('97.9', '62.3'), printed ('97.9', '62.3'), same
+Petaling: Excel [97.59862778730738, 66.78101772441552] shown as ('97.6', '66.8'), printed ('97.6', '66.8'), same
+Putrajaya: Excel [99.6, 62] shown as ('99.6', '62.0'), printed ('99.6', '62.0'), same
+Sepang: Excel [98.76779850496062, 82.93567367347548] shown as ('98.8', '82.9'), printed ('98.8', '82.9'), same
+wrote kiro-runs/42/sources/amenities_2024_t3_8.csv 16 rows f0664163b1b9c8ae6577b9f54bb1333c5e9b2c51ac153dfe3781a7842bf493c6
+```
+
+The script, run as `python transcribe.py <folder with the two files>` with openpyxl 3.1.5 and pypdf 7.4.2:
+
+```python
+# python transcribe.py <folder with the two DOSM files>, from the repository root; needs openpyxl, pypdf, pyyaml
+import hashlib, re, sys
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+import openpyxl, yaml
+from pypdf import PdfReader
+
+src, out = Path(sys.argv[1]), Path("kiro-runs/42/sources/amenities_2024_t3_8.csv")
+xlsx, pdf = src / "file_20260330112356.xlsx", src / "file_20260330113350.pdf"
+for f in (xlsx, pdf):
+    print(f.name, f.stat().st_size, "bytes", hashlib.sha256(f.read_bytes()).hexdigest())
+settings = yaml.safe_load(open("scenarios/population/klang-valley.yaml", encoding="utf-8"))
+names = [d["names"].get("amenities_2024_t3_8", d["names"]["default"]) for d in settings["districts"]]
+
+sheet = openpyxl.load_workbook(xlsx, data_only=True)["3.8"]
+rows = [[c.value for c in r if c.value is not None] for r in sheet.iter_rows()]
+rows = [r for r in rows if r]
+print("Excel columns:", next(r for r in rows if r[0] == "Administrative district")[:3])
+reader = PdfReader(pdf)
+printed = {}
+for page in (98, 100):  # the pages printed 86 and 88
+    text = reader.pages[page - 1].extract_text()
+    print("PDF page", page, "has the printed number", re.findall(r"(?m)^\s*(\d+)\s*$", text))
+    for line in text.split("\n"):
+        m = re.match(r"\s*(\D+?)\s+([\d.]+) ([\d.]+) [\d.]+ [\d.]+ [\d.]+\s*$", line)
+        if m:
+            printed[m[1]] = (m[2], m[3])
+lines = ["district,measure,value,unit"]
+for name in names:
+    found = [r for r in rows if str(r[0]).strip() == name]
+    assert len(found) == 1, (name, found)
+    shown = tuple(str(Decimal(str(v)).quantize(Decimal("0.1"), ROUND_HALF_UP)) for v in found[0][1:3])
+    print(f"{name}: Excel {found[0][1:3]} shown as {shown}, printed {printed[name]}, {'same' if shown == printed[name] else 'DIFFERENT'}")
+    assert shown == printed[name]
+    for measure, value in zip(("households_owning_car", "households_owning_motorcycle"), printed[name]):
+        lines.append(f"{name},{measure},{value},percent_of_households")
+out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+print("wrote", out.as_posix(), len(lines) - 1, "rows", hashlib.sha256(out.read_bytes()).hexdigest())
+```
+
+`simkit pop inspect --file kiro-runs/42/sources/amenities_2024_t3_8.csv --shape transcribed`, called as in the script above for the ten tables, gave `exit 0` and:
+
+```
+{"columns":["district","measure","unit","value"],"district":["Gombak","Klang","Kuala Langat","Kuala Lumpur","Petaling","Putrajaya","Sepang","Ulu Langat"],"dropped":[],"file":"amenities_2024_t3_8.csv","measure":["households_owning_car","households_owning_motorcycle"],"rows":16,"sha256":"f0664163b1b9c8ae6577b9f54bb1333c5e9b2c51ac153dfe3781a7842bf493c6"}
+```
+
+`inspect.txt` stays as the ticket defines it, with the ten Parquet tables only. `kiro-runs/42/.gitattributes` keeps the CSV's line endings (LF) on every checkout, so the hash holds when task 12 pins it.
+
 ## Extra check: the Klang Valley rows
 
-Not asked for by the ticket. For each district in `scenarios/population/klang-valley.yaml`, it counts the rows in the table, year and spelling those settings name, with the state table where the settings say so. A missing one would print `MISSING`; none did. It leaves out `vehicles` and `household_size`, whose sources are not here yet.
+Not asked for by the ticket. For each district in `scenarios/population/klang-valley.yaml`, it counts the rows in the table, year and spelling those settings name, with the state table where the settings say so. A missing one would print `MISSING`; none did. It leaves out `vehicles` (checked above) and `household_size` (its source is not here yet).
 
 ```
 persons 2024 rows found: Gombak=399; Ulu Langat=399; Klang=399; Kuala Langat=399; W.P. Kuala Lumpur=399; Petaling=399; W.P. Putrajaya=399; Sepang=399
@@ -163,24 +247,15 @@ No occupation by industry table and no district table was seen on that page. Whe
 
 This repository is public, so committing a file publishes it.
 
-- **The ten tables here:** CC BY 4.0, as each page states.
+- **The ten Parquet tables here:** CC BY 4.0, as each page states.
 - **DOSM's site as a whole:** its [Term of Use](https://www.dosm.gov.my/portal-main/article/term-of-use) allows copying, publishing, adapting and commercial use of the data on the portal, if the source is named. It is subject to the [Government Open Data Terms of Use 1.0](https://www.dosm.gov.my/assets/img/article/Terms-of-Use-Government-Open-Data-1-Appendix-B.pdf), which also asks for a link to those terms.
-- **The state labour tables:** the files opened state no terms of their own.
-- **The Basic Amenities Survey Report 2024:** its page 2 says the opposite of the site: "All rights reserved", and no reproduction or storage in a database without DOSM's written permission.
-
-**Question for Ahmad:** do the site's terms cover the state labour tables, and the figures and PDF pages of the Amenities report? Until he answers, none of these is committed.
+- **The Basic Amenities Survey Report 2024:** its page 2 says the opposite of the site: "All rights reserved", and no reproduction or storage in a database without DOSM's written permission. It also asks anyone who reproduces its content to quote "Source: Department of Statistics Malaysia". **Ahmad's answer, 24 Dec 2026, in chat:** add the car and motorcycle figures, crediting DOSM, without the PDF pages. `ATTRIBUTION.txt` has the credit and the link to the terms.
+- **The state labour tables:** the files opened state no terms of their own. **Still open for Ahmad:** do the site's terms cover them? Until he answers, none is committed.
 
 ## What is left of #42
 
-- **Table 3.8, cars and motorcycles by district.** Downloaded, not transcribed; it waits for the question above, because task 11 also commits the PDF pages read. Both files are under `https://www.dosm.gov.my/uploads/release-content/`:
-
-  | File | Bytes | SHA-256 |
-  | --- | --- | --- |
-  | `file_20260330112356.xlsx` | 1065281 | `f995890dd2dd7e1b798869b675f23a9493ea6ec1aeb89b08f517554946c1631a` |
-  | `file_20260330113350.pdf` | 5158281 | `ff1e2fd64146da3f0daa2c3f6baa363e0e884398ec099b098dbfcaa0500b790d` |
-
-- **Average household size by district (Census 2020, OQ-15).** The release page sends readers to the eStatistik portal for the full publication, and its links there include a sign-in page. Not downloaded. A possible lead: Table 3 of DOSM's *Special Report: Living Quarters* (`file_20260423103829.pdf`, same folder) gives 2020 households and population by administrative district. It prints no average, so using it would change the spec.
+- **Average household size by district (Census 2020, OQ-15).** The release page sends readers to the eStatistik portal for the full publication, and its links there include a sign-in page. Not downloaded. A possible lead: Table 3 of DOSM's [*Special Report: Living Quarters*](https://www.dosm.gov.my/uploads/release-content/file_20260423103829.pdf) gives 2020 households and population by administrative district. That table prints no average by district, so using it would change the spec. The report carries the same "All rights reserved" notice.
 - **The search of the annual Labour Force Survey report.** That report was not read.
 - **The run in the image.** `docker info`, and `inspect` under `docker run --network none`.
 
-Tasks 12 to 14 still wait: `check-sources` refuses the settings until the two transcribed tables are pinned too.
+Tasks 12 to 14 still wait: `check-sources` refuses the settings until the household-size table is pinned too.
