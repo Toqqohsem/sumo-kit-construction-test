@@ -1,12 +1,12 @@
-# Ticket #42: eleven of the twelve DOSM sources (part of M5a task 11)
+# Ticket #42: the twelve DOSM sources (M5a task 11)
 
 Evidence for `kiro-runs/42/`. Real output, 24 Dec 2026.
 
 ## What this covers
 
-Task 11 (`.kiro/specs/m5a-population/tasks.md`) fetches twelve sources. This delivery has eleven: the **ten Parquet tables** with their `simkit pop inspect` output, and the **car and motorcycle figures** for the eight Klang Valley districts, transcribed. It does not finish the task or close #42: see "What is left of #42".
+Task 11 (`.kiro/specs/m5a-population/tasks.md`) fetches twelve sources. All twelve are here, in three deliveries: the **ten Parquet tables** with their `simkit pop inspect` output (PR #77), the **car and motorcycle figures** for the eight Klang Valley districts (PR #78), and their **average household size**. Two checks of the ticket are still to do: see "What is left of #42".
 
-- **Who ran it.** The task is written for Kiro. In the loop its worker is refused `curl` and `wget` (#68, question A), so on 24 Dec 2026 Ahmad told Claude Code in chat to download the data on his laptop, to open a PR with the ten tables, and then to add the figures. Claude Code chose no source: every URL is design section 4's, or the Parquet link on the page that section names.
+- **Who ran it.** The task is written for Kiro. In the loop its worker is refused `curl` and `wget` (#68, question A), so on 24 Dec 2026 Ahmad told Claude Code in chat to download the data on his laptop, to open a PR with the ten tables, and then to add the figures. Claude Code chose no source: the first eleven are design section 4's, or the Parquet link on the page that section names, and Ahmad chose the twelfth (OQ-15, below).
 - **`population_district.parquet` has an `ethnicity` column,** as DOSM publishes it. Ahmad decided on 9 Dec 2026 (M5a OQ-17, on #42) to commit it as published. The import keeps only the `overall` rows, then drops the column (R1.3).
 
 ## Differences from the ticket's commands
@@ -195,9 +195,169 @@ print("wrote", out.as_posix(), len(lines) - 1, "rows", hashlib.sha256(out.read_b
 
 `inspect.txt` stays as the ticket defines it, with the ten Parquet tables only. `kiro-runs/42/.gitattributes` keeps the CSV's line endings (LF) on every checkout, so the hash holds when task 12 pins it.
 
+## Average household size: the Living Quarters report
+
+`kiro-runs/42/sources/living_quarters_2020_t3.csv` has one average for each of the eight districts.
+
+- **Why this source.** The spec's first default for OQ-15, the Census 2020 *Key Findings: Administrative District*, is only on DOSM's eStatistik portal, and Ahmad could not get it. On 24 Dec 2026 he was asked in chat "Use the Living Quarters counts for household size?", with DOSM's Kawasanku dashboard as the alternative, and answered "Yes, use them".
+- **The document.** DOSM, [*Special Report: Living Quarters Malaysia*](https://www.dosm.gov.my/uploads/release-content/file_20260423103829.pdf), April 2026, Table 3: "Number of living quarters, household and population by type of living quarters, administrative district and state, Malaysia, 2010 and 2020". Its data are from Census 2020.
+- **Worked out, not printed.** The report prints no average by district. Each value is the population divided by the households of the district's "Housing unit" row for 2020, rounded half up to four decimals. That row leaves out collective living quarters, such as hostels.
+- **Checked.** For each district the script checks that housing units, collective quarters and places not meant for living add up to the district's own row, in all six columns. Claude Code also read the eight pairs of rows, with the column headings, as images of the pages: the same counts, in the 2020 columns.
+
+```
+file_20260423103829.pdf 26641852 bytes 05b27ba13afc1a5a8be86ec61c4c487513ee2437c8d44eb92fd0264b13cb53ff
+Gombak: PDF page 239, printed ['223']: 918,153 people / 216,404 households = 4.2428 (the three groups add up to the district's row)
+Ulu Langat: PDF page 242, printed ['226']: 1,352,569 people / 372,782 households = 3.6283 (the three groups add up to the district's row)
+Klang: PDF page 239, printed ['223']: 1,057,932 people / 260,159 households = 4.0665 (the three groups add up to the district's row)
+Kuala Langat: PDF page 240, printed ['224']: 294,018 people / 78,928 households = 3.7251 (the three groups add up to the district's row)
+W.P. KUALA LUMPUR: PDF page 283, printed ['267']: 1,867,307 people / 562,225 households = 3.3213 (the three groups add up to the district's row)
+Petaling: PDF page 241, printed ['225']: 2,245,019 people / 597,067 households = 3.7601 (the three groups add up to the district's row)
+W.P. PUTRAJAYA: PDF page 284, printed ['268']: 108,196 people / 29,398 households = 3.6804 (the three groups add up to the district's row)
+Sepang: PDF page 242, printed ['226']: 299,926 people / 95,467 households = 3.1417 (the three groups add up to the district's row)
+wrote kiro-runs/42/sources/living_quarters_2020_t3.csv 8 rows add66d7541503609aa49d9bdde860bddeed9bfd9559e78d6dbc4f4914a173002
+```
+
+The script, run as `python household_size.py <the PDF>` with pypdfium2 5.16.0:
+
+```python
+# python household_size.py <DOSM's report, PDF>, from the repository root; needs pypdfium2
+import hashlib, re, sys
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+import pypdfium2
+
+pdf, out = Path(sys.argv[1]), Path("kiro-runs/42/sources/living_quarters_2020_t3.csv")
+print(pdf.name, pdf.stat().st_size, "bytes", hashlib.sha256(pdf.read_bytes()).hexdigest())
+document = pypdfium2.PdfDocument(pdf)
+# district as printed: the page of the PDF file it is on
+places = {"Gombak": 239, "Ulu Langat": 242, "Klang": 239, "Kuala Langat": 240, "W.P. KUALA LUMPUR": 283,
+          "Petaling": 241, "W.P. PUTRAJAYA": 284, "Sepang": 242}
+ROW = re.compile(r"^(.*?)\s*((?:(?:[\d,]+|-)\s+){5}(?:[\d,]+|-))$")
+
+
+def rows(first):
+    """The table's rows from a page on, over the page break: (label, [2010: quarters, households, people; 2020: ...])."""
+    label = ""
+    for n in (first, first + 1):
+        if n > 284:  # Table 3 ends on page 284
+            return
+        for line in document[n - 1].get_textpage().get_text_range().splitlines():
+            line = line.strip()
+            m = ROW.match(line)
+            if m:
+                yield m[1] or label, [int(x.replace(",", "")) if x != "-" else 0 for x in m[2].split()]
+            elif line:
+                label = line
+
+
+lines = ["district,measure,value,unit"]
+for name, page in places.items():
+    footer = re.findall(r"(?m)^\s*(\d{3})\s*$", document[page - 1].get_textpage().get_text_range())
+    table = rows(page)
+    total = next(v for label, v in table if label == name)
+    label, housing = next(table)
+    assert label == "Housing unit", label
+    parts = {}
+    for label, v in table:  # the other two groups of living quarters, before the next district
+        if label in ("Collective living quarters", "used as such on Census Day"):
+            parts[label] = v
+        if len(parts) == 2:
+            break
+    collective, other = parts["Collective living quarters"], parts["used as such on Census Day"]
+    assert all(total[i] == housing[i] + collective[i] + other[i] for i in range(6)), (name, total, housing, parts)
+    households, people = housing[4], housing[5]
+    size = (Decimal(people) / households).quantize(Decimal("0.0001"), ROUND_HALF_UP)
+    print(f"{name}: PDF page {page}, printed {footer}: {people:,} people / {households:,} households = {size}"
+          " (the three groups add up to the district's row)")
+    lines.append(f"{name},average_household_size,{size},persons")
+out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+print("wrote", out.as_posix(), len(lines) - 1, "rows", hashlib.sha256(out.read_bytes()).hexdigest())
+```
+
+`simkit pop inspect --file kiro-runs/42/sources/living_quarters_2020_t3.csv --shape transcribed`, called as for the ten tables, gave `exit 0` and:
+
+```
+{"columns":["district","measure","unit","value"],"district":["Gombak","Klang","Kuala Langat","Petaling","Sepang","Ulu Langat","W.P. KUALA LUMPUR","W.P. PUTRAJAYA"],"dropped":[],"file":"living_quarters_2020_t3.csv","measure":["average_household_size"],"rows":8,"sha256":"add66d7541503609aa49d9bdde860bddeed9bfd9559e78d6dbc4f4914a173002"}
+```
+
+### How it compares with what DOSM published
+
+The two candidates, against the averages DOSM printed from the same census, rounded to one decimal:
+
+```
+states, housing units: equal to the printed average in 9 of 16; largest gap 0.19; not equal: ['Johor', 'Melaka', 'Negeri Sembilan', 'Pahang', 'Perak', 'Perlis', 'Sarawak']
+states, Kawasanku: equal to the printed average in 4 of 16; largest gap 0.34; not equal: ['Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan', 'Pahang', 'Pulau Pinang', 'Perak', 'Perlis', 'Sarawak', 'W.P. Kuala Lumpur', 'W.P. Labuan']
+places, housing units: equal to the printed average in 6 of 6; largest gap 0.05; not equal: []
+places, Kawasanku: equal to the printed average in 5 of 6; largest gap 0.05; not equal: ['Sandakan']
+Kawasanku equals the report's average over all living quarters in 158 of 158 districts; not found under the same name: ['Manjung', 'Hulu Perak']
+```
+
+- **Selangor, Kuala Lumpur and Putrajaya,** the three this project uses, are equal for housing units. Kawasanku gives 3.5 for Kuala Lumpur, where DOSM printed 3.3.
+- **It is not DOSM's own figure everywhere.** Seven other states differ, by 0.2 at most, so DOSM's definition is close to "housing units" and not the same.
+- **Too many households, slightly.** M5a divides every person by this average, and the population includes people in collective quarters (OQ-3). On the census's own counts that gives 1.1% more households than the census found over the eight districts together, from 1.1% fewer in Petaling to 4.1% more in Kuala Lumpur. Against the census's households in housing units alone, which the average describes, it gives 3.9% more over the eight, and at most 8.4%, in Sepang. Kawasanku's average would give the census's household count, with households that include those people.
+
+The script, run as `python compare.py <the PDF> <saved page> <saved page> <printed.json>`. The two saved pages are `https://open.dosm.gov.my/dashboard/kawasanku/Selangor/district/Petaling` and `https://open.dosm.gov.my/dashboard/kawasanku/W.P.%20Kuala%20Lumpur`, fetched on 24 Dec 2026. `printed.json` holds the averages DOSM printed, typed by hand and not committed: 16 states from the [Census 2020 Key Findings](https://www.dosm.gov.my/uploads/publications/20221020150523.pdf), page 29 (its Chart 8), and the six places the [district release's page](https://www.dosm.gov.my/portal-main/release-content/key-findings-population-and-housing-census-of-malaysia-2020-administrative-district) names.
+
+```python
+# python compare.py <DOSM's report, PDF> <Kawasanku page of a district> <Kawasanku page of a state> <printed.json>
+# printed.json: {"states": {name: "average"}, "places": {name: "average"}}, typed by hand; needs pypdfium2
+import json, re, sys
+from decimal import ROUND_HALF_UP, Decimal
+import pypdfium2
+
+ROW = re.compile(r"^(.*?)\s*((?:(?:[\d,]+|-)\s+){5}(?:[\d,]+|-))$")
+
+printed_averages = json.load(open(sys.argv[4], encoding="utf-8"))
+report, label, last = {}, "", None
+document = pypdfium2.PdfDocument(sys.argv[1])
+for page in range(191, 285):
+    for line in document[page - 1].get_textpage().get_text_range().splitlines():
+        m = ROW.match(line.strip())
+        if not m:
+            label = line.strip() or label
+            continue
+        name, v = m[1] or label, [Decimal(x.replace(",", "")) if x != "-" else Decimal(0) for x in m[2].split()]
+        if name == "Housing unit" and last:
+            report.setdefault(last[0].lower(), (v[5] / v[4], last[1][5] / last[1][4]))  # housing units, all quarters
+        last = (name, v)
+
+
+def kawasanku(path):
+    page = json.loads(re.search(r'id="__NEXT_DATA__"[^>]*>(.*?)</script>', open(path, encoding="utf-8").read(), re.S)[1])
+    found, todo = {}, [page["props"]["pageProps"]["jitterplot"]]
+    while todo:
+        o = todo.pop()
+        if isinstance(o, dict) and o.get("key") == "household_size":
+            found.update({r["area"]: Decimal(repr(r["tooltip"])) for r in o["data"]})
+        todo += list(o.values()) if isinstance(o, dict) else o if isinstance(o, list) else []
+    return found
+
+
+def one(x):
+    return str(x.quantize(Decimal("0.1"), ROUND_HALF_UP))
+
+
+for what, page in (("states", sys.argv[3]), ("places", sys.argv[2])):
+    printed, dash = printed_averages[what], kawasanku(page)
+    for source, value in (("housing units", lambda a: report[a.lower()][0]), ("Kawasanku", lambda a: dash[a])):
+        off = [a for a, p in printed.items() if one(value(a)) != p]
+        gap = max(abs(value(a) - Decimal(p)) for a, p in printed.items())
+        print(f"{what}, {source}: equal to the printed average in {len(printed) - len(off)} of {len(printed)}; "
+              f"largest gap {gap:.2f}; not equal: {off}")
+dash = kawasanku(sys.argv[2])
+both = [a for a in dash if a.lower() in report]
+print(f"Kawasanku equals the report's average over all living quarters in "
+      f"{sum(abs(dash[a] - report[a.lower()][1]) < Decimal('1e-9') for a in both)} of {len(both)} districts; "
+      f"not found under the same name: {[a for a in dash if a not in both]}")
+```
+
+### All twelve together
+
+In a scratch copy of `scenarios/population/`, outside the repository, Claude Code put the twelve files in `sources/`, pinned their hashes, and named this source in the two settings files as the revised spec asks. `simkit pop check-sources` on that copy gave exit 0, found all eight districts, dropped only `ethnicity`, and used the state tables only for Kuala Lumpur and Putrajaya. That is a rehearsal of task 12, not task 12: nothing in `scenarios/` changes here.
+
 ## Extra check: the Klang Valley rows
 
-Not asked for by the ticket. For each district in `scenarios/population/klang-valley.yaml`, it counts the rows in the table, year and spelling those settings name, with the state table where the settings say so. A missing one would print `MISSING`; none did. It leaves out `vehicles` (checked above) and `household_size` (its source is not here yet).
+Not asked for by the ticket. For each district in `scenarios/population/klang-valley.yaml`, it counts the rows in the table, year and spelling those settings name, with the state table where the settings say so. A missing one would print `MISSING`; none did. It leaves out `vehicles` and `household_size`, checked above.
 
 ```
 persons 2024 rows found: Gombak=399; Ulu Langat=399; Klang=399; Kuala Langat=399; W.P. Kuala Lumpur=399; Petaling=399; W.P. Putrajaya=399; Sepang=399
@@ -250,12 +410,13 @@ This repository is public, so committing a file publishes it.
 - **The ten Parquet tables here:** CC BY 4.0, as each page states.
 - **DOSM's site as a whole:** its [Term of Use](https://www.dosm.gov.my/portal-main/article/term-of-use) allows copying, publishing, adapting and commercial use of the data on the portal, if the source is named. It is subject to the [Government Open Data Terms of Use 1.0](https://www.dosm.gov.my/assets/img/article/Terms-of-Use-Government-Open-Data-1-Appendix-B.pdf), which also asks for a link to those terms.
 - **The Basic Amenities Survey Report 2024:** its page 2 says the opposite of the site: "All rights reserved", and no reproduction or storage in a database without DOSM's written permission. It also asks anyone who reproduces its content to quote "Source: Department of Statistics Malaysia". **Ahmad's answer, 24 Dec 2026, in chat:** add the car and motorcycle figures, crediting DOSM, without the PDF pages. `ATTRIBUTION.txt` has the credit and the link to the terms.
+- **The Special Report: Living Quarters Malaysia:** its page 3 has the same "All rights reserved" notice and asks for the same credit. **Ahmad's answer, 24 Dec 2026, in chat:** he was told it would be handled like the Amenities report, figures only with DOSM credited, and said yes. The CSV has the eight averages. This file also shows the two counts behind each one, 16 numbers from the report, so that they can be checked.
+- **The Census 2020 Key Findings:** its PDF says "All rights reserved" too. It was used only to compare. This file repeats one of its averages, Kuala Lumpur's 3.3, and the names of the states that differ.
 - **The state labour tables:** the files opened state no terms of their own. **Still open for Ahmad:** do the site's terms cover them? Until he answers, none is committed.
 
 ## What is left of #42
 
-- **Average household size by district (Census 2020, OQ-15).** The release page sends readers to the eStatistik portal for the full publication, and its links there include a sign-in page. Not downloaded. A possible lead: Table 3 of DOSM's [*Special Report: Living Quarters*](https://www.dosm.gov.my/uploads/release-content/file_20260423103829.pdf) gives 2020 households and population by administrative district. That table prints no average by district, so using it would change the spec. The report carries the same "All rights reserved" notice.
 - **The search of the annual Labour Force Survey report.** That report was not read.
 - **The run in the image.** `docker info`, and `inspect` under `docker run --network none`.
 
-Tasks 12 to 14 still wait: `check-sources` refuses the settings until the household-size table is pinned too.
+Task 12 can start when the spec revision that answers OQ-15 is merged. Neither check above blocks it.
