@@ -2,6 +2,13 @@
 
 Stage 40 (plan, part 1). This design implements the requirements (R…), decisions (D1–D15) and open questions (OQ-1–OQ-19) in `requirements.md`. Table and column facts come from requirements › Source facts, checked on 7 Dec 2026. The Kiro source task (task 11) confirms them on the files themselves, and the build stops on any difference (R1.4).
 
+Revised on 10 Dec 2026 (ticket #41), after tasks 1–10 were built (PR #26). The completion report (`docs/50-implementations/m5a-population.md`, "Proposed spec or rule changes") lists three changes for a later revision of this design. This revision makes them and records one answer:
+- **§5 item 3 and §7 catch up with the code** (completion report, deviations 3 and 5–7): the forbidden tokens the build added, and the gate rules it added, each with its exit code. §5 item 3 now also words the token split as the code does it, which no deviation records: on any whitespace where this design first said spaces, and, where it said case changes, only before a capital letter that follows a lower-case letter or a digit, so `HHName` and `RACEcode` are not split and pass. §13 and §14 follow §7, and R3.2 is reworded to agree with it. No code changes for these.
+- **§9 changes the design:** `code_sha256` covers four more files. The code does not do this yet. Task 15 builds it, and task 13 waits for task 15.
+- **OQ-17 is answered** (Ahmad, 9 Dec 2026, ticket #42). `requirements.md` and task 12 record the answer.
+
+This revision covers only the passages named above, and the three notes at the top of `tasks.md` that task 15 needs (the order, the start condition, the fourth delivery). Deviations 2, 4, 8, 9, 11, 13, 15 and 16 of the completion report also leave text that differs from the code: 2 in this design's first paragraph and in §5 item 2, 4 in §7, 8 in §6, 9 in §5 item 6, 11 in §11, 13 in §6 and §10, 15 in §9, and 16 in §7 (the template's bins). The report does not put them on its revision list, and this revision does not decide them.
+
 ## 1. Overview
 
 ```
@@ -166,8 +173,9 @@ Each entry: `id`, `url` (the file downloaded, or for a transcription the documen
 2. **Reading.** Each file is read by its shape's reader. Parquet goes through pyarrow; CSV through the standard `csv` module. Every value is parsed explicitly: integers, `Decimal` for published figures, never float guessing. A reader declares its columns and their types, and stops on any difference (R1.4). The `hh_income` reader accepts the state table's integer mean and float median.
 3. **Forbidden columns (R1.3).**
    - Where an `ethnicity` column exists, the reader keeps only `overall` rows, then drops the column.
-   - Then every remaining column name is split into tokens on `_`, `-`, spaces and case changes. A column is dropped if any token is in {`ethnic`, `ethnicity`, `race`, `religion`, `religious`, `name`, `names`, `bangsa`, `kaum`, `etnik`, `agama`, `nama`}, or starts with `ethnic` or `religio`.
-   - No column is exempt. Tokens, not substrings, keep `trace` or `rename` from matching.
+   - Then every remaining column name is split into tokens on `_`, `-` and whitespace, and before a capital letter (`A` to `Z`) that follows a lower-case letter (`a` to `z`) or a digit. A column is dropped if any token is in {`ethnic`, `ethnicity`, `race`, `races`, `racial`, `religion`, `religious`, `name`, `names`, `surname`, `surnames`, `fullname`, `firstname`, `lastname`, `forename`, `forenames`, `bangsa`, `kaum`, `etnik`, `agama`, `nama`}, or starts with `ethnic` or `religio`. The split sees no other boundary: by the code, `HHName` and `RACEcode` are one token each, and pass.
+   - **Added by the build** (completion report, deviation 3): `races`, `racial`, `surname`, `surnames`, `fullname`, `firstname`, `lastname`, `forename` and `forenames`. R1.3 asks for every column "whose name is about ethnicity, race, religion or a person's name", and the token split cannot see plurals and compounds. None of `races_total`, `racial_group`, `Surname` and `lastname_initial` holds one of the twelve tokens this design first listed; a test (`test_forbidden_tokens`) shows that each is forbidden now.
+   - No column is exempt from the check. Tokens, not substrings, keep look-alikes from matching. A test (`test_forbidden_tokens`) shows that `trace`, `rename_flag` and `embraces` pass, and the planted-column test keeps `trace_id`. `rename` on its own has no test: by the code it passes, because its one token is not a forbidden token and starts with neither prefix.
    - Dropped columns are listed in the report. The same check runs again on every table the bundle writes (R5.4).
 4. **Names (R1.5).** Resolve as in §3. A district missing from a table it needs stops the build, unless that attribute is in the district's `state_tables` (R1.4, R1.6).
 5. **Years.** A table must have the year the settings ask for. There is no nearest-year fallback.
@@ -281,15 +289,51 @@ destination: {rule: TODO(calibration), parameters: {}, source: TODO(calibration)
 - Every block's `source` is either the id of an entry in `sources` (with a non-empty `citation`, `url` and `where`) or the word `assumption`.
 - A block that reads age, sex, labour status, sector, job or income must name a `sources` id; `assumption` is not enough there (R3.4, OQ-19). That covers a block keyed on any of them, the `who_travels` rules `employed_only` and `by_age_band`, and any destination parameter that weights by employment or income.
 - `who_travels.rule` and `destination.rule` are among the listed rules.
-- Every departure bin, with both ends mapped by the `day_start` rule, ends after it starts; a bin that would straddle `day_start` is refused (split it into two).
+- Every departure bin ends after it starts, once both ends are mapped by `day_start`; a bin that would straddle `day_start` is refused (split it into two). The two ends are mapped differently (completion report, deviation 7):
+  - a bin's start before `day_start` maps to the next morning, t + 86,400;
+  - a bin's end at or before `day_start` maps to the next morning too. So a bin may end exactly at `day_start`: with `day_start` 04:00, the bin `["00:00", "04:00"]` closes the day. With one rule for both ends, as this design first had it, that bin was refused as straddling.
 - `gravity` parameters are named numbers with a source.
 - `approval.by` is not `synthetic fixture` unless the environment variable `SIMKIT_ALLOW_SYNTHETIC_TRIP_MODEL=1` is set. The tests set it, and nothing else does.
 
-A failed gate is not an error. The build writes no trips, and records each reason in `checks.json` and the manifest (R3.2).
+**Rules the build added** (completion report, deviation 5). Each closes a way an approved model could be read differently from what its author meant:
+- **One row for every traveller.** Every person whom `who_travels` selects matches exactly one row of `trips_per_day`, one of `purposes` and one of `modes`. A row matches when every field of its `key` equals the person's value, so an empty key matches everyone. The gate checks each of the three blocks against every combination of age band, labour status (`not_working_age` included), sex, `owns_car` and `owns_motorcycle`, whether or not a generated person can have that combination:
+  - two rows that match one combination are refused, for any combination (an overlap);
+  - a combination that `who_travels` selects and that no row matches is refused (a gap: that person would have nothing to draw from). A combination that `who_travels` does not select may go without a row. Gaps are looked for only when `who_travels.rule` is one of the listed rules.
+
+  For each block the gate names the first combination that fails, not every one.
+- **One depart profile per purpose.** A second profile for the same purpose is refused: it would silently replace the first.
+- **Nothing that would be ignored.**
+  - `destination.parameters` must be empty under `same_district` and `uniform_in_region`, which take none.
+  - `who_travels.age_bands` is the list of age bands that the rule `by_age_band` selects (the schema above does not show it). Under any other rule, a list that is not empty is refused.
+- **A bin needs a width.** A bin whose start and end are the same time is refused, at any time of day. At `day_start` it would otherwise read as a whole day.
+- **A mistyped block is a reason, not a crash:** a list or a number where a mapping or a list belongs, for example `who_travels` written as a list, or `trips_per_day` as a number. A trip model that is not a mapping at all gives one reason. There are two exceptions, where the gate gives no reason:
+  - null, or an empty value of the wrong type (`[]` for a mapping, `{}` for a list, `0`, `""`, `false`), in `sources`, a row's `key`, `who_travels.age_bands` (unless the rule is `by_age_band`) and `destination.parameters`. The gate reads such a value as the field's empty default, which is allowed there;
+  - a mistyped `destination.parameters`, empty or not, when `destination.rule` is not `same_district` or `uniform_in_region`. The gate reads the parameters only under those two rules.
+
+  When the model has no other reason against it, the typed model refuses the value and the build stops (exit 2): the third case of "An invalid model" below. When it has one, the typed model is not run, and no reason says that the value is mistyped: the model fails the gate (exit 0), or, if it holds an unknown key, the build stops (exit 2). A `mode_vehicle` or `depart_profiles` that is null, or empty and of the wrong type, is read as empty too, but there a reason follows for each mode left without an entry and each purpose left without a profile.
+
+  Where text belongs, the gate leaves the type of some values unchecked. In the fields below, a number, `true` or `false`, a date, a list or a mapping gets no reason for its type, with the same two outcomes as above:
+  - a top-level `note`, whether the value is empty or not;
+  - `approval.by` and `approval.date`, when the value is not empty;
+  - a `sources` entry's `citation`, `url` and `where`, when the value is not empty.
+
+  This list is not complete: this design does not list every value or key whose type the gate leaves unchecked.
+
+**Three outcomes** (completion report, deviation 6):
+- **A failed gate is not an error.** The build goes on, and exits 0 unless something else stops it. It writes households and persons, no trips, and records each reason in `checks.json` and the manifest (R3.2). The gate fails when:
+  - no `--trip-model` is given, with the one reason `no trip model given`; or
+  - the model given breaks a rule of the gate: any rule in the two lists above, a mistyped block that gets a reason included, or one of the further rules that `config.gate` applies and this design does not list.
+- **An invalid model stops the build (exit 2),** before anything is generated. The model is invalid when:
+  - the file is not YAML; or
+  - it holds a key the model's shape does not have, misspelt or extra. Unknown keys are looked for at the top level, in `approval`, `who_travels` and `destination`, and in every row of `sources`, `trips_per_day`, `purposes`, `modes` and `depart_profiles`. They are reported whatever else is wrong, so a typo such as `destinaton:` stops the build even when gate rules fail too, and never quietly gives no trips; or
+  - it meets every gate rule but does not fit the model's shape. This check runs only on a model with no other reason against it. By the code, a `who_travels` or a `destination` that has its `source` but no `rule` (absent or null) ends here when nothing else is wrong with the model: the gate checks a rule only when one is given, and the shape requires one. When the block itself is absent or empty, or a gate rule fails elsewhere, the model fails the gate instead (exit 0, or exit 2 if it also holds an unknown key), and no reason names the missing rule.
+
+  The model's shape is the typed `TripModel` of `config.py`: the keys of the schema above, plus an optional top-level `note` and `who_travels.age_bands`.
+- **A missing input stops the build (exit 3),** before anything is generated: `--trip-model` names a file that does not exist.
 
 **Generation**, past the gate. For each person whom `who_travels` selects:
 1. Draw a trip count (`trips:<code>`).
-2. Draw purposes (`purpose:<code>`) and departure times (`depart:<code>`). Each departure is uniform within its bin, in whole seconds; a bin time before `day_start` is mapped to t + 86,400.
+2. Draw purposes (`purpose:<code>`) and departure times (`depart:<code>`). Each departure is uniform within its bin, in whole seconds, from the bin's mapped start up to but not including its mapped end. The two ends are mapped as in the gate: a start before `day_start`, and an end at or before it, to t + 86,400 (completion report, deviation 7).
 3. Sort the person's departures, and number the trips in that order. Equal seconds keep their draw order.
 4. Draw the mode from the household's ownership (`mode:<code>`). A mode that maps to no vehicle class gives `vehicle_class` null. Who may drive (for example a licensing age) is a block keyed on age, so it needs a citation (OQ-9).
 5. Draw destinations by the rule (`dest:<code>`). Trip 1 starts at home; each later trip starts at the previous destination. With `return_home`, the last trip of a person with two or more trips goes home; a single trip is never home to home.
@@ -335,7 +379,13 @@ inputs/population/<region>/<version>/
 - **Manifest.**
   - It has no timestamps and no paths. `trips.reasons` is sorted.
   - `manifest.json`, `checks.json` and `lineage.json` are written as UTF-8 JSON with `sort_keys`, an indent of 2 and a final newline.
-  - `code_sha256` hashes the generator's code: every `*.py` file of `simkit/pop`, plus `simkit/rng.py` and `simkit/timewin.py`, sorted by relative path, each contributing its path and its bytes. Compiled `.pyc` files are never included: their headers carry timestamps.
+  - `code_sha256` hashes the simkit code that shapes the bundle: every `*.py` file of `simkit/pop`, plus `simkit/rng.py`, `simkit/timewin.py`, `simkit/outputs/rowhash.py`, `simkit/models.py`, `simkit/errors.py` and `simkit/__init__.py`, sorted by POSIX path relative to the `simkit` package, in code-point order, each contributing that path in UTF-8, a newline, its length in bytes as a decimal number, a newline, then its bytes. Compiled `.pyc` files are never included: their headers carry timestamps.
+    - **Changed on 10 Dec 2026** (completion report, "Proposed spec or rule changes"): the last four files are new. `simkit/pop` uses each of them. `_clean` of `simkit/outputs/rowhash.py` is part of the row hash. `simkit/models.py` holds base types of the settings and sources models (`Name`, `Sha256`, `Strict`). `simkit/errors.py` holds the failure classes and their exit codes. `simkit/__init__.py` holds the version the manifest records as `simkit_version`.
+    - **Why**, in the completion report's words: "Today a change there would alter `row_hashes` or behaviour without changing `code_sha256`. The manifest would still differ, so D14's check holds; only the diagnosis is weaker."
+    - **The cost:** `simkit/models.py` and `simkit/errors.py` are shared files that other modules edit (by `git log`, M2 wrote both; since then M5b has changed the first, and M3 and M4 the second, as has M5a), so once task 15 is built, any edit to them changes `code_sha256`, and with it the manifest's SHA-256, even an edit that leaves the population as it was; D14's rebuild from the same commit still matches.
+    - **The value changes.** For the same commit, this definition gives another value than the first one did. No file in the repository holds a value, so nothing is rewritten.
+    - **The code follows in task 15.** Until that task is built, `bundle.code_sha256` hashes only the first definition's files: every `*.py` file of `simkit/pop`, `simkit/rng.py` and `simkit/timewin.py`. Task 13 waits for task 15, so that the first real manifest carries the value defined here (R4.3).
+    - **Not hashed:** `simkit/outputs/__init__.py`, which Python runs when `simkit/outputs/rowhash.py` is imported. It holds one docstring line and no code.
   - Two builds from the same commit write the same manifest bytes (R4.4, D14). An image built from the same commit has the same pinned base and hash-pinned packages, so the same pyarrow and zstd write the same Parquet bytes. Only a different pyarrow could change the file SHA-256s; the row hashes would still agree.
   - Timings, memory, the CPU architecture and the CPU's FMA/AVX flags go to the work folder's `build-metrics.json`, outside the bundle, to diagnose a mismatch.
 - **Row hash** (`rowhash.py`). It is M2's definition: SHA-256 over one JSON line per row, in schema column order, lines joined by "\n". It runs over the rows in file order, in batches of 65,536 rows, carrying the join across batches. A test shows it equals M2's `row_hash` on a small table already in that order.
@@ -419,12 +469,13 @@ Each check says whether it is **independent** (it can catch a real problem) or *
 
 | Failure | Step | Exit | Response |
 | --- | --- | --- | --- |
-| Settings, sources or trip model invalid; name-map gap; a source missing a year, column or district; polygons not matching the districts | 1 | 2 | fix the settings, or answer the open question that names it |
+| Settings, sources or trip model invalid (the trip model: not YAML, an unknown key, or one that meets every gate rule but not the model's shape; §7); name-map gap; a source missing a year, column or district; polygons not matching the districts | 1 | 2 | fix the settings, or answer the open question that names it |
 | A source or polygons file missing | 1 | 3 | run the Kiro source task |
+| `--trip-model` names a file that does not exist (§7) | 1 | 3 | correct the path |
 | A source hash differs | 1 | 2 | a new file means a new sources entry in a reviewed PR |
 | Percent shares off by more than their rounding bound | 1 | 2 | report the source; do not fix it in code |
 | D8 does not fit a district (m ≤ 1, or too few heads), no log-normal fits (mean not above median), or the IPF does not converge | 3–4 | 2 | the assumption is wrong for that district: report it to Ahmad |
-| Trip-model gate fails | 5 | 0 | no trips; the reasons are in `checks.json` and the manifest |
+| Trip-model gate fails, or no `--trip-model` is given (§7) | 1 (decided); 5 (no trips written) | 0 | no trips; the reasons are in `checks.json` and the manifest |
 | A failing check fails | 6 | 9 | `checks.json` in the work folder; no bundle |
 | Version exists | 1, 7 | 2 | next version |
 | Store write fails | 7 | 6 | temporary folder removed |
@@ -433,7 +484,7 @@ Each check says whether it is **independent** (it can catch a real problem) or *
 
 | Level | Where | What |
 | --- | --- | --- |
-| Unit | CI host | Each module, on the synthetic region (D7):<br>- readers check their columns, keep `overall` rows and drop forbidden columns, including `religion` and `nama` planted in test copies, but not `trace`;<br>- name keys by source id and year range, and an unknown key refused;<br>- state substitutions;<br>- `Decimal` cell rounding where float rounding would differ;<br>- the zero-truncated Poisson solve, its inversion draws, and both stops;<br>- the log-normal fit and its stop;<br>- exact vehicle counts;<br>- band-indexed point-in-polygon against a plain ray cast;<br>- IPF margins and its stop;<br>- style draws that see no attribute;<br>- every gate rule, one failing case each;<br>- `day_start` mapping;<br>- ids usable in SUMO;<br>- lineage for every column;<br>- the streamed row hash equal to M2's;<br>- the rounding bound at fractions 1 and 0.01;<br>- bias-corrected Cramér's V on hand-computed tables: 0 for an independent table, about 1 for a perfectly associated one;<br>- the relative-poverty share against the analytic Φ(ln(threshold / median) / σ);<br>- feasibility and diversity on a toy table, including a combination that rounds to zero;<br>- `code_sha256` ignores `.pyc` files;<br>- `--version` of the wrong form refused;<br>- refusal of an existing version. |
+| Unit | CI host | Each module, on the synthetic region (D7):<br>- readers check their columns, keep `overall` rows and drop forbidden columns, including `religion` and `nama` planted in test copies, but not `trace`;<br>- name keys by source id and year range, and an unknown key refused;<br>- state substitutions;<br>- `Decimal` cell rounding where float rounding would differ;<br>- the zero-truncated Poisson solve, its inversion draws, and both stops;<br>- the log-normal fit and its stop;<br>- exact vehicle counts;<br>- band-indexed point-in-polygon against a plain ray cast;<br>- IPF margins and its stop;<br>- style draws that see no attribute;<br>- the gate (§7), one failing case each: a missing `approval.by`, an invalid `day_start`, a `TODO(calibration)`, a value that is not a number, shares that do not sum to 1, a source that is unknown or incomplete, `assumption` on a block keyed on `labour_status` and on the rule `employed_only`, an unknown `who_travels.rule`, a `destination.rule` the build refuses (the case is `gravity`: completion report, deviation 4), a straddling bin, an overlap, a gap, a second depart profile for a purpose, `destination.parameters` and `who_travels.age_bands` that would be ignored, a zero-width bin, and mistyped blocks;<br>- the synthetic fixture refused without `SIMKIT_ALLOW_SYNTHETIC_TRIP_MODEL=1`;<br>- a bin that ends at `day_start` passes the gate, and its departures fall before the mapped end;<br>- the three outcomes of §7: no trip model gives no trips and the reason `no trip model given`; a misspelt or extra key raises `InvalidInput` (exit 2), also when other rules fail; a named file that does not exist raises `MissingInput` (exit 3);<br>- known from the code only, with no test yet: a trip-model file that is not YAML (exit 2), a trip model that is not a mapping (one reason, a failed gate), and a model that meets every gate rule but not the model's shape (exit 2);<br>- `day_start` mapping;<br>- ids usable in SUMO;<br>- lineage for every column;<br>- the streamed row hash equal to M2's;<br>- the rounding bound at fractions 1 and 0.01;<br>- bias-corrected Cramér's V on hand-computed tables: 0 for an independent table, about 1 for a perfectly associated one;<br>- the relative-poverty share against the analytic Φ(ln(threshold / median) / σ);<br>- feasibility and diversity on a toy table, including a combination that rounds to zero;<br>- `code_sha256` ignores `.pyc` files (task 15 adds the cases for the four files §9 adds);<br>- `--version` of the wrong form refused;<br>- refusal of an existing version. |
 | End to end | CI host | `simkit pop build` on the synthetic region:<br>- twice, in separate processes with different `PYTHONHASHSEED`, giving identical row hashes and manifest bytes;<br>- with the template trip model: no trips, and the reasons recorded;<br>- with the synthetic approved model: trips, including one past 86,400;<br>- no table in the bundle has a forbidden column;<br>- the synthetic region's cells sum exactly to its published totals. A test copy of the sources file whose total row for one district is raised by 5.0 thousand, and re-pinned, gives exit 9, `match_totals` naming that district, and no bundle. A copy raised by only 1.0 thousand still builds, which shows the bound is not too tight. |
 | Upload | CI host (POSIX); this host via `host_checks.sh` | `upload_population.sh` against the sealed stub of §9: a wrong manifest hash, a tampered file, a stray file and a bad version name each stop it before any AWS call; an existing version and a 403 each stop it before any upload; a rerun skips keys that hold the same bytes and stops on other bytes; a 404 uploads every file with the manifest last |
 | Real region | Kiro (task 13), then task 14 | The Klang Valley build: checks, timings and sizes in docs/60 |
