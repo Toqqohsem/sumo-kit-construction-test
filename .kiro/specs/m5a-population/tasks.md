@@ -164,7 +164,7 @@ Conventions:
     - downloads every source in design §4's table, at the URL given, or the Parquet link the named page shows, which it reports;
     - reports each file's size and SHA-256;
     - runs `simkit pop inspect` on each table, under `docker run --network none`;
-    - transcribes Table 3.8 of the *Basic Amenities Survey Report 2024* (pp. 86, 88) and the household-size table OQ-15 names, in design §4's CSV vocabulary, and commits the PDF pages it read;
+    - transcribes Table 3.8 of the *Basic Amenities Survey Report 2024* (pp. 86, 88), and works out the average household size from Table 3 of the *Special Report: Living Quarters Malaysia* (OQ-15), both as design §4 says, in its CSV vocabulary; reports each report's SHA-256 and the page numbers it read, and does not commit the pages;
     - reports any published occupation × industry table, and any labour-force table by age at district or state level, that it finds in the Labour Force Survey report (OQ-18; D15);
     - reports a source that states no reuse licence.
 
@@ -176,13 +176,20 @@ Conventions:
 
 - [ ] 12. **Review and commit the sources; fill the Klang Valley settings** (Claude Code)
   - Action:
-    - Check every transcribed value against its page.
+    - Check every transcribed value against its page, and recompute each average household size from its two printed counts. The reports are not in the repository: fetch each by its URL and check its SHA-256.
     - Copy the files to `scenarios/population/sources/`, and fill `sources.yaml` with their hashes.
-    - Confirm the settings' spellings, years and state substitutions against `inspect.txt`.
+    - Bring both settings files into line with design §3 and §4 as revised on 24 Dec 2026: `census2020_kf_district` becomes `living_quarters_2020_t3`, and Kuala Lumpur and Putrajaya get their names in that source. In `sources.yaml`:
+      - the renamed entry gets its own `url`, `file`, `publisher`, `document`, `table` and `pages`, and `document` says that the averages are this project's calculation;
+      - the Amenities entry's `table` says sheet `3.8`;
+      - both transcribed entries get their `document_sha256`, and a `licence` in place of the placeholder, because the bundle's `ATTRIBUTION.txt` prints it. It says what task 11 found: the report says "All rights reserved"; DOSM's site terms allow reuse with the source named; "Data source: Department of Statistics Malaysia"; and the link to the Malaysian Government Open Data Terms of Use 1.0.
+    - `test_klang_valley_settings_and_sources_load_and_agree` asserts that every source hash is null, which stops being true here. Make it assert that every source hash, and each transcription's `document_sha256`, is set. The polygons' hash stays null until M3's task 14.
+    - In `lineage.py`, the text of `households.size` says "published average household size", and "the published average covers private households". Make it say that the average is worked out from the census's counts for housing units (OQ-15). The docstring of `households.py` follows. In `cli.py`, the `household_size` check writes `source_mean` in place of `published_mean` (design §11); no other behaviour changes.
+    - Record these code changes in docs/50.
+    - Confirm the settings' spellings, years and state substitutions against `inspect.txt` and the two CSV files.
     - Run `check-sources`. Any licence question goes to Ahmad first.
-  - Files: `scenarios/population/{sources.yaml,klang-valley.yaml}`, `scenarios/population/sources/*`, `docs/60-evidence/m5a-population.md`
+  - Files: `scenarios/population/{sources.yaml,klang-valley.yaml}`, `scenarios/population/sources/*`, `sim/simkit/pop/{cli.py,households.py,lineage.py}`, `sim/tests/unit/pop/test_pop_config.py`, `docs/50-implementations/m5a-population.md`, `docs/60-evidence/m5a-population.md`
   - Depends on: 11; OQ-17, answered by Ahmad on 9 Dec 2026 (ticket #42): `population_district.parquet` is committed as published, with its `ethnicity` column, and the reader keeps dropping that column on import (R1.3)
-  - Verify: `docker build -q -t simkit:dev sim && docker run --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop check-sources --settings scenarios/population/klang-valley.yaml` (exits 0; prints each table's rows, years and districts; it does not read the polygons file, which may not exist until M3's task 14)
+  - Verify: `bash sim/tools/host_checks.sh sim/tests/unit/pop && docker build -q -t simkit:dev sim && docker run --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop check-sources --settings scenarios/population/klang-valley.yaml` (exits 0; prints each table's rows, years and districts; it does not read the polygons file, which may not exist until M3's task 14)
   - Requirements: R1.1–R1.6
 
 - [ ] 13. **Build the Klang Valley population** — *flagged: Kiro worker task* (D14)
