@@ -2,7 +2,7 @@
 
 Real output of every task's verification command from `.kiro/specs/m5a-population/tasks.md`, tasks 1–10, run in order on 7 Dec 2026 on the build branch at commit `b665bfc`, on Windows 11 with Git Bash and Docker Desktop. Each block starts with the command as run and ends with its exit code. The pytest commands are tasks.md's with `-vv` added, so every test is named. Only pip upgrade notices and blank lines are removed.
 
-Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only in its test, in a container, against a stub `aws` first on `PATH` with the environment sealed. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read.
+Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only in its test, in a container, against a stub `aws` first on `PATH` with the environment sealed. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read. Task 12, at the end, is the exception: it was run on 24 Dec 2026 and reads the real sources.
 
 ## Task 1: Settings, sources and trip-model models; the synthetic region
 
@@ -820,4 +820,136 @@ $ docker run --rm simkit:ci pytest tests/unit/pop -q -p no:cacheprovider
 ..s....sssssssssssssssssssssssss                                         [100%]
 217 passed, 31 skipped in 22.26s
 [exit 0]
+```
+
+## Task 12: the Klang Valley sources (24 Dec 2026)
+
+Run on Ahmad's laptop in Docker 29.9.3, on commit `00ab130`, which this section was then added to. The three parts of task 12's verify line ran as separate commands. `MSYS_NO_PATHCONV=1` was set for Git Bash.
+
+### Lint and the population tests
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 29%]
+........................................................................ [ 58%]
+........................................................................ [ 87%]
+................................                                         [100%]
+248 passed in 39.32s
+[exit 0]
+```
+
+### The image
+
+```
+$ docker build -q -t simkit:dev sim
+sha256:0de91c3dc4a05b14fc551003d578d1efdee3ee50277bbc58343852f88ec05c76
+[exit 0]
+```
+
+### `check-sources`
+
+One line for each of the twelve sources, then the result. It exits 0, finds the eight districts, drops only `ethnicity`, and uses the state tables only for Kuala Lumpur and Putrajaya.
+
+<details><summary>The whole output</summary>
+
+```
+$ docker run --rm --network none -v F:/Testing-construction/sumo-sim-kit:/w:ro -w /w simkit:dev simkit pop check-sources --settings scenarios/population/klang-valley.yaml
+{"columns":["district","measure","unit","value"],"district":["Gombak","Klang","Kuala Langat","Kuala Lumpur","Petaling","Putrajaya","Sepang","Ulu Langat"],"dropped":[],"event":"source","file":"amenities_2024_t3_8.csv","id":"amenities_2024_t3_8","measure":["households_owning_car","households_owning_motorcycle"],"rows":16,"sha256":"f0664163b1b9c8ae6577b9f54bb1333c5e9b2c51ac153dfe3781a7842bf493c6"}
+{"columns":["date","proportion","sector","sex"],"dropped":[],"event":"source","file":"employment_sector.parquet","id":"employment_sector","rows":225,"sector":["agriculture","industry","services"],"sex":["both","female","male"],"sha256":"854d80b58d53fd20ade20c3823a3671b541378a0f6ec2e63f418e65a0ebf6f10","years":[2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025]}
+{"columns":["date","income_mean","income_median"],"dropped":[],"event":"source","file":"hh_income.parquet","id":"hh_income","rows":22,"sha256":"242b10795ba4eeb77f0eb01db447662199886c97d078389cbfb8eae1d05d4c81","years":[1970,1974,1976,1979,1984,1987,1989,1992,1995,1997,1999,2002,2004,2007,2009,2012,2014,2016,2019,2020,2022,2024]}
+{"columns":["date","district","income_mean","income_median","state"],"district":["Alor Gajah","Asajaya","Bachok","Bagan Datuk","Baling","Bandar Baharu","Barat Daya","Batang Padang","Batu Pahat","Bau","Beaufort","Belaga","Beluran","Beluru","Bentong","Bera","Besut","Betong","Bintulu","Bukit Mabong","Cameron Highlands","Dalat","Daro","Dungun","Gedong","Gombak","Gua Musang","Hilir Perak","Hulu","Hulu Perak","Hulu Terengganu","Jasin","Jelebu","Jeli","Jempol","Jerantut","Johor Bahru","Julau","Kabong","Kalabakan","Kampar","Kanowit","Kapit","Kecil Lojing","Kemaman","Keningau","Kerian","Kinabatangan","Kinta","Klang","Kluang","Kota Belud","Kota Bharu","Kota Kinabalu","Kota Marudu","Kota Setar","Kota Tinggi","Kuala Kangsar","Kuala Krai","Kuala Langat","Kuala Muda","Kuala Nerus","Kuala Penyu","Kuala Pilah","Kuala Selangor","Kuala Terengganu","Kuantan","Kubang Pasu","Kuching","Kudat","Kulai","Kulim","Kunak","Lahad Datu","Langkawi","Larut & Matang","Larut dan Matang","Lawas","Limbang","Lingga","Lipis","Lubok Antu","Lubok antu","Lundu","Machang","Manjung","Maradong","Maran","Marang","Marudi","Matu","Melaka Tengah","Membakut","Mersing","Miri","Muallim","Muar","Mukah","Nabawan","Padang Terap","Pakan","Pantu","Papar","Pasir Mas","Pasir Puteh","Pekan","Penampang","Pendang","Perak Tengah","Perlis","Petaling","Pitas","Pokok Sena","Pontian","Port Dickson","Pusa","Putatan","Ranau","Raub","Rembau","Rompin","S.P. Selatan","S.P.Tengah","S.P.Utara","Sabak Bernam","Samarahan","Sandakan","Saratok","Sarikei","Sebauh","Seberang Perai Selatan","Seberang Perai Tengah","Seberang Perai Utara","Sebuyau","Segamat","Selama","Selangau","Semporna","Sepang","Seremban","Serian","Setiu","Sibu","Siburan","Sik","Simunjan","Sipitang","Song","Sri Aman","Subis","Tambunan","Tampin","Tanah Merah","Tangkak","Tanjung Manis","Tatau","Tawau","Tebedu","Telang Usan","Telupid","Temerloh","Tenom","Timur Laut","Tongod","Tuaran","Tumpat","Ulu Langat","Ulu Selangor","W.P. Kuala Lumpur","W.P. Labuan","W.P. Putrajaya","Yan"],"dropped":[],"event":"source","file":"hh_income_district.parquet","id":"hh_income_district","rows":480,"sha256":"f43ee8dcf7ae13343483bb19abcdf63e4517126b2b149ea3456670ac75673104","state":["Johor","Kedah","Kelantan","Melaka","Negeri Sembilan","Pahang","Perak","Perlis","Pulau Pinang","Sabah","Sarawak","Selangor","Terengganu","W.P. Kuala Lumpur","W.P. Labuan","W.P. Putrajaya"],"years":[2019,2022,2024]}
+{"columns":["date","income_mean","income_median","state"],"dropped":[],"event":"source","file":"hh_income_state.parquet","id":"hh_income_state","rows":319,"sha256":"606ad545aa8d0f4b4e590bffa28a84a9fc79091b1bbb0f66e1779ec9c1dc7e8f","state":["Johor","Kedah","Kelantan","Melaka","Negeri Sembilan","Pahang","Perak","Perlis","Pulau Pinang","Sabah","Sarawak","Selangor","Terengganu","W.P. Kuala Lumpur","W.P. Labuan","W.P. Putrajaya"],"years":[1970,1974,1976,1979,1984,1987,1989,1992,1995,1997,1999,2002,2004,2007,2009,2012,2014,2016,2019,2020,2022,2024]}
+{"columns":["date","district","poverty_absolute","poverty_relative","state"],"district":["Alor Gajah","Asajaya","Bachok","Bagan Datuk","Baling","Bandar Baharu","Barat Daya","Batang Padang","Batu Pahat","Bau","Beaufort","Belaga","Beluran","Beluru","Bentong","Bera","Besut","Betong","Bintulu","Bukit Mabong","Cameron Highlands","Dalat","Daro","Dungun","Gedong","Gombak","Gua Musang","Hilir Perak","Hulu","Hulu Perak","Hulu Terengganu","Jasin","Jelebu","Jeli","Jempol","Jerantut","Johor Bahru","Julau","Kabong","Kalabakan","Kampar","Kanowit","Kapit","Kecil Lojing","Kemaman","Keningau","Kerian","Kinabatangan","Kinta","Klang","Kluang","Kota Belud","Kota Bharu","Kota Kinabalu","Kota Marudu","Kota Setar","Kota Tinggi","Kuala Kangsar","Kuala Krai","Kuala Langat","Kuala Muda","Kuala Nerus","Kuala Penyu","Kuala Pilah","Kuala Selangor","Kuala Terengganu","Kuantan","Kubang Pasu","Kuching","Kudat","Kulai","Kulim","Kunak","Lahad Datu","Langkawi","Larut & Matang","Larut dan Matang","Lawas","Limbang","Lingga","Lipis","Lubok Antu","Lubok antu","Lundu","Machang","Manjung","Maradong","Maran","Marang","Marudi","Matu","Melaka Tengah","Membakut","Mersing","Miri","Muallim","Muar","Mukah","Nabawan","Padang Terap","Pakan","Pantu","Papar","Pasir Mas","Pasir Puteh","Pekan","Penampang","Pendang","Perak Tengah","Perlis","Petaling","Pitas","Pokok Sena","Pontian","Port Dickson","Pusa","Putatan","Ranau","Raub","Rembau","Rompin","S.P. Selatan","S.P.Tengah","S.P.Utara","Sabak Bernam","Samarahan","Sandakan","Saratok","Sarikei","Sebauh","Seberang Perai Selatan","Seberang Perai Tengah","Seberang Perai Utara","Sebuyau","Segamat","Selama","Selangau","Semporna","Sepang","Seremban","Serian","Setiu","Sibu","Siburan","Sik","Simunjan","Sipitang","Song","Sri Aman","Subis","Tambunan","Tampin","Tanah Merah","Tangkak","Tanjung Manis","Tatau","Tawau","Tebedu","Telang Usan","Telupid","Temerloh","Tenom","Timur Laut","Tongod","Tuaran","Tumpat","Ulu Langat","Ulu Selangor","W.P. Kuala Lumpur","W.P. Labuan","W.P. Putrajaya","Yan"],"dropped":[],"event":"source","file":"hh_poverty_district.parquet","id":"hh_poverty_district","rows":480,"sha256":"9e9269ad507395eb2bb0be58855641b45ca106fb5ae2dab91fc258a598f42e4e","state":["Johor","Kedah","Kelantan","Melaka","Negeri Sembilan","Pahang","Perak","Perlis","Pulau Pinang","Sabah","Sarawak","Selangor","Terengganu","W.P. Kuala Lumpur","W.P. Labuan","W.P. Putrajaya"],"years":[2019,2022,2024]}
+{"columns":["date","poverty_absolute","poverty_hardcore","poverty_relative","state"],"dropped":[],"event":"source","file":"hh_poverty_state.parquet","id":"hh_poverty_state","rows":310,"sha256":"af3fd822ba0fcecce1a74c990e061ffcff35555605125f3b1e33338fe4e2d9c7","state":["Johor","Kedah","Kelantan","Melaka","Negeri Sembilan","Pahang","Perak","Perlis","Pulau Pinang","Sabah","Sarawak","Selangor","Terengganu","W.P. Kuala Lumpur","W.P. Labuan","W.P. Putrajaya"],"years":[1970,1976,1979,1984,1987,1989,1992,1995,1997,1999,2002,2004,2007,2009,2012,2014,2016,2019,2020,2022,2024]}
+{"columns":["date","district","ep_ratio","lf","lf_employed","lf_outside","lf_unemployed","p_rate","state","u_rate"],"district":["Alor Gajah","Asajaya","Bachok","Bagan Datuk","Baling","Bandar Baharu","Barat Daya","Batang Padang","Batu Pahat","Bau","Beaufort","Belaga","Beluran","Beluru","Bentong","Bera","Besut","Betong","Bintulu","Bukit Mabong","Cameron Highland","Cameron Highlands","Dalat","Daro","Dungun","Gedong","Gombak","Gua Musang","Hilir Perak","Hulu Langat","Hulu Perak","Hulu Selangor","Hulu Terengganu","Jasin","Jelebu","Jeli","Jempol","Jerantut","Johor Bahru","Julau","Kabong","Kalabakan","Kampar","Kanowit","Kapit","Kecil Lojing","Kemaman","Keningau","Kerian","Kinabatangan","Kinta","Klang","Kluang","Kota Belud","Kota Bharu","Kota Kinabalu","Kota Marudu","Kota Setar","Kota Tinggi","Kuala Kangsar","Kuala Krai","Kuala Langat","Kuala Muda","Kuala Nerus","Kuala Penyu","Kuala Pilah","Kuala Selangor","Kuala Terengganu","Kuantan","Kubang Pasu","Kuching","Kudat","Kulai","Kulim","Kunak","Lahad Datu","Langkawi","Larut & Matang","Lawas","Limbang","Lingga","Lipis","Lubok Antu","Lundu","Machang","Manjung","Manjung (Dinding)","Maradong","Maran","Marang","Marudi","Matu","Melaka Tengah","Membakut","Mersing","Miri","Muallim","Muar","Mukah","Nabawan","Padang Terap","Pakan","Pantu","Papar","Pasir Mas","Pasir Puteh","Pekan","Penampang","Pendang","Perak Tengah","Petaling","Pitas","Pokok Sena","Pontian","Port Dickson","Pusa","Putatan","Ranau","Raub","Rembau","Rompin","Sabak Bernam","Samarahan","Sandakan","Saratok","Sarikei","Sebauh","Seberang Perai Selatan","Seberang Perai Tengah","Seberang Perai Utara","Sebuyau","Segamat","Selama","Selangau","Semporna","Sepang","Seremban","Serian","Setiu","Sibu","Siburan","Sik","Simunjan","Sipitang","Song","Sri Aman","Subis","Tambunan","Tampin","Tanah Merah","Tangkak","Tanjong Manis","Tanjung Manis","Tatau","Tawau","Tebedu","Telang Usan","Telupid","Temerloh","Tenom","Timur Laut","Tongod","Tuaran","Tumpat","Ulu Langat","Ulu Selangor","Yan"],"dropped":[],"event":"source","file":"lfs_district.parquet","id":"lfs_district","rows":1116,"sha256":"7a356c0c86280f6c53cfe636834bf23fa780be3b66fa6cc3f7cecfab74c0a895","state":["Johor","Kedah","Kelantan","Melaka","Negeri Sembilan","Pahang","Perak","Pulau Pinang","Sabah","Sarawak","Selangor","Terengganu"],"years":[2018,2019,2020,2021,2022,2023,2024]}
+{"columns":["date","ep_ratio","lf","lf_employed","lf_outside","lf_unemployed","p_rate","sex","state","u_rate"],"dropped":[],"event":"source","file":"lfs_state_sex.parquet","id":"lfs_state_sex","rows":1908,"sex":["both","female","male"],"sha256":"86f5d3ae0bc78f070f9f93da19863e7ef3e327393b30916d02a29c4e71baf23d","state":["Johor","Kedah","Kelantan","Melaka","Negeri Sembilan","Pahang","Perak","Perlis","Pulau Pinang","Sabah","Sarawak","Selangor","Terengganu","W.P. Kuala Lumpur","W.P. Labuan","W.P. Putrajaya"],"years":[1982,1983,1984,1985,1986,1987,1988,1989,1990,1992,1993,1995,1996,1997,1998,1999,2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025]}
+{"columns":["district","measure","unit","value"],"district":["Gombak","Klang","Kuala Langat","Petaling","Sepang","Ulu Langat","W.P. KUALA LUMPUR","W.P. PUTRAJAYA"],"dropped":[],"event":"source","file":"living_quarters_2020_t3.csv","id":"living_quarters_2020_t3","measure":["average_household_size"],"rows":8,"sha256":"add66d7541503609aa49d9bdde860bddeed9bfd9559e78d6dbc4f4914a173002"}
+{"age":["0-4","10-14","15-19","20-24","25-29","30-34","35-39","40-44","45-49","5-9","50-54","55-59","60-64","65-69","70-74","75-79","80-84","85+","overall"],"columns":["age","date","district","ethnicity","population","sex","state"],"district":["Alor Gajah","Asajaya","Bachok","Bagan Datuk","Baling","Bandar Baharu","Barat Daya","Batang Padang","Batu Pahat","Bau","Beaufort","Belaga","Beluran","Beluru","Bentong","Bera","Besut","Betong","Bintulu","Bukit Mabong","Cameron Highlands","Dalat","Daro","Dungun","Gedong","Gombak","Gua Musang","Hilir Perak","Hulu Perak","Hulu Terengganu","Jasin","Jelebu","Jeli","Jempol","Jerantut","Johor Bahru","Julau","Kabong","Kalabakan","Kampar","Kanowit","Kapit","Kecil Lojing","Kemaman","Keningau","Kerian","Kinabatangan","Kinta","Klang","Kluang","Kota Belud","Kota Bharu","Kota Kinabalu","Kota Marudu","Kota Setar","Kota Tinggi","Kuala Kangsar","Kuala Krai","Kuala Langat","Kuala Muda","Kuala Nerus","Kuala Penyu","Kuala Pilah","Kuala Selangor","Kuala Terengganu","Kuantan","Kubang Pasu","Kuching","Kudat","Kulai","Kulim","Kunak","Lahad Datu","Langkawi","Larut Dan Matang","Lawas","Limbang","Lingga","Lipis","Lubok Antu","Lundu","Machang","Manjung","Maradong","Maran","Marang","Marudi","Matu","Melaka Tengah","Membakut","Mersing","Miri","Muallim","Muar","Mukah","Nabawan","Padang Terap","Pakan","Pantu","Papar","Pasir Mas","Pasir Puteh","Pekan","Penampang","Pendang","Perak Tengah","Perlis","Petaling","Pitas","Pokok Sena","Pontian","Port Dickson","Pusa","Putatan","Ranau","Raub","Rembau","Rompin","Sabak Bernam","Samarahan","Sandakan","Saratok","Sarikei","Sebauh","Seberang Perai Selatan","Seberang Perai Tengah","Seberang Perai Utara","Sebuyau","Segamat","Selama","Selangau","Semporna","Sepang","Seremban","Serian","Setiu","Sibu","Siburan","Sik","Simunjan","Sipitang","Song","Sri Aman","Subis","Tambunan","Tampin","Tanah Merah","Tangkak","Tanjung Manis","Tatau","Tawau","Tebedu","Telang Usan","Telupid","Temerloh","Tenom","Timur Laut","Tongod","Tuaran","Tumpat","Ulu Langat","Ulu Selangor","W.P. Kuala Lumpur","W.P. Labuan","W.P. Putrajaya","Yan"],"dropped":["ethnicity"],"event":"source","file":"population_district.parquet","id":"population_district","rows":451668,"sex":["both","female","male"],"sha256":"456bca234306c740c523753c62630d409c8713c82cd94b596074a7ca3a024742","state":["Johor","Kedah","Kelantan","Melaka","Negeri Sembilan","Pahang","Perak","Perlis","Pulau Pinang","Sabah","Sarawak","Selangor","Terengganu","W.P. Kuala Lumpur","W.P. Labuan","W.P. Putrajaya"],"years":[2020,2021,2022,2023,2024,2025,2026]}
+{"columns":["date","occupation","recipients","sex","wages_mean","wages_median"],"dropped":[],"event":"source","file":"wages_occupation.parquet","id":"wages_occupation","occupation":["agriculture","clerical","craft","elementary","managers","operators","overall","professionals","service_sales","technicians"],"rows":480,"sex":["both","female","male"],"sha256":"f3530e5abe5ed500df0dea377b00bc8a181e515b660d766a453346dca64ced37","years":[2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025]}
+{"districts":["Gombak","Hulu Langat","Klang","Kuala Langat","Kuala Lumpur","Petaling","Putrajaya","Sepang"],"dropped":{"population_district":["ethnicity"]},"event":"sources_ok","substitutions":{"income":{"Kuala Lumpur":"hh_income_state","Putrajaya":"hh_income_state"},"labour":{"Kuala Lumpur":"lfs_state_sex","Putrajaya":"lfs_state_sex"},"poverty":{"Kuala Lumpur":"hh_poverty_state","Putrajaya":"hh_poverty_state"}}}
+[exit 0]
+```
+
+</details>
+
+### Spellings, years and state tables, as read
+
+For each district: the spelling and year used in the persons, vehicles and household-size tables, the three figures imported, and the attributes taken from a state table. `sources.load` stops on a district or year it cannot find, so every row here was read from the files. Run in the image with `docker run --rm -i --network none -v "$(pwd -W):/w:ro" -w /w simkit:dev python - < values.py`:
+
+```
+Gombak: {'persons': 'Gombak 2024', 'vehicles': 'Gombak 2024', 'household_size': 'Gombak 2020'}; size 4.2428, car 0.977, motorcycle 0.763, state tables []
+Hulu Langat: {'persons': 'Ulu Langat 2024', 'vehicles': 'Ulu Langat 2024', 'household_size': 'Ulu Langat 2020'}; size 3.6283, car 0.995, motorcycle 0.746, state tables []
+Klang: {'persons': 'Klang 2024', 'vehicles': 'Klang 2024', 'household_size': 'Klang 2020'}; size 4.0665, car 0.967, motorcycle 0.795, state tables []
+Kuala Langat: {'persons': 'Kuala Langat 2024', 'vehicles': 'Kuala Langat 2024', 'household_size': 'Kuala Langat 2020'}; size 3.7251, car 0.989, motorcycle 0.85, state tables []
+Kuala Lumpur: {'persons': 'W.P. Kuala Lumpur 2024', 'vehicles': 'Kuala Lumpur 2024', 'household_size': 'W.P. KUALA LUMPUR 2020'}; size 3.3213, car 0.979, motorcycle 0.623, state tables ['labour', 'income', 'poverty']
+Petaling: {'persons': 'Petaling 2024', 'vehicles': 'Petaling 2024', 'household_size': 'Petaling 2020'}; size 3.7601, car 0.976, motorcycle 0.668, state tables []
+Putrajaya: {'persons': 'W.P. Putrajaya 2024', 'vehicles': 'Putrajaya 2024', 'household_size': 'W.P. PUTRAJAYA 2020'}; size 3.6804, car 0.996, motorcycle 0.62, state tables ['labour', 'income', 'poverty']
+Sepang: {'persons': 'Sepang 2024', 'vehicles': 'Sepang 2024', 'household_size': 'Sepang 2020'}; size 3.1417, car 0.988, motorcycle 0.829, state tables []
+[exit 0]
+```
+
+```python
+from pathlib import Path
+from simkit.pop import config, sources
+base = Path("scenarios/population")
+settings, listed = config.load_settings(base / "klang-valley.yaml"), config.load_sources(base / "sources.yaml")
+got = sources.load(settings, listed, base)
+for d in settings.districts_by_code():
+    used = {a: f"{d.spelling(v.source, v.year)} {v.year}" for a, v in settings.attributes.items() if a in ("persons", "vehicles", "household_size")}
+    car, moto = got.vehicles[d.name]
+    print(f"{d.name}: {used}; size {got.household_size[d.name]}, car {car}, motorcycle {moto}, state tables {d.state_tables}")
+```
+
+### The rest of CI's simkit steps
+
+The other tests, run in a second clone of the same commit so that the two containers did not share a folder:
+
+```
+$ bash sim/tools/host_checks.sh sim/tests -m not\ golden --ignore=sim/tests/unit/pop
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 12%]
+........................................................................ [ 24%]
+........................................................................ [ 36%]
+........................................................................ [ 48%]
+........................................................................ [ 60%]
+........................................................................ [ 72%]
+........................................................................ [ 84%]
+........................................................................ [ 96%]
+....................                                                     [100%]
+596 passed, 49 deselected in 54.05s
+[exit 0]
+```
+
+The golden tests inside the image, first and last lines (the lines between list each golden run's vehicle counts):
+
+```
+$ docker run --rm simkit:dev pytest -q -m golden
+...
+..................                        [100%]
+49 passed, 844 deselected in 51.66s
+[exit 0]
+```
+
+### The transcribed values, checked again
+
+The three report files were fetched again from `https://www.dosm.gov.my/uploads/release-content/`, each with `curl -sS --fail --max-time 80 <url> | sha256sum`. The hashes are the ones pinned in `sources.yaml`:
+
+```
+file_20260330112356.xlsx f995890dd2dd7e1b798869b675f23a9493ea6ec1aeb89b08f517554946c1631a
+file_20260330113350.pdf ff1e2fd64146da3f0daa2c3f6baa363e0e884398ec099b098dbfcaa0500b790d
+file_20260423103829.pdf 05b27ba13afc1a5a8be86ec61c4c487513ee2437c8d44eb92fd0264b13cb53ff
+```
+
+Then the two scripts in `kiro-42.md` ran in a scratch folder on local copies with those hashes. `cmp` found both CSV files identical to the ones committed here. The last line of each script:
+
+```
+wrote kiro-runs/42/sources/amenities_2024_t3_8.csv 16 rows f0664163b1b9c8ae6577b9f54bb1333c5e9b2c51ac153dfe3781a7842bf493c6
+wrote kiro-runs/42/sources/living_quarters_2020_t3.csv 8 rows add66d7541503609aa49d9bdde860bddeed9bfd9559e78d6dbc4f4914a173002
 ```
