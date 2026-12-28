@@ -145,6 +145,9 @@ These are the boundaries, from hardest to softest:
 4. **Permission rules:**
    - Kiro: `permissions.rules` in each `.kiro/agents/*.json`; in headless mode anything not allowed is denied.
    - **Web** (ticket #45): only `kiro-spec-lead`, `kiro-worker-lead` and `kiro-researcher` have the web tool. Web fetch is limited to `sumo.dlr.de` and `docs.aws.amazon.com`; web search is allowed. A sub-agent never gets more than its parent session allows, so every agent that can start one of these three carries the same web rules, without the tool. The smoke test fetches one SUMO page through `kiro-researcher`, and checks that another site is refused.
+   - **Downloads** (ticket #68): `curl`, `wget` and `osmium` are on the lists of `kiro-worker-lead` and of `kiro-orchestrator`, which starts it. In a headless run, a sub-agent's shell is held to the list of the session's own agent, not to its own (measured on 11 Dec 2026 with `kiro-reviewer` and `kiro-worker-lead`). So under the orchestrator every agent can download, and the shorter shell lists of the read-only agents are an intent, not a limit. Started as a job's own agent, `kiro-reviewer` was held to its own list.
+     - These commands reach any site and can also send data, so the web limit above does not bind them.
+     - Not measured: whether a sub-agent keeps its own deny rules and its own `--aws` level (ticket #68).
    - Claude Code: `claude/settings.json`, run with `--permission-mode dontAsk --permission-prompts none`.
 
    - **Both** deny CDK deploys, merges and git writes. Claude may still run read-only git through `git -C`, which the guard limits to read-only subcommands.
@@ -167,6 +170,12 @@ These are the boundaries, from hardest to softest:
    - undoing a job's no-credentials default: `unset`, `export -n`, `declare +x` or `env -u` of an `AWS_*` or `AIOPS_*` name, `declare -n`, `env -i` (also inside `env -S`), `exec -c`, any mention of `AWS_EC2_METADATA_*`, any `AIOPS_*` setting, and any path into the sim venv;
    - commands nested deeper than it looks (fail closed);
    - containers on the host's network, privileged ones, and ones mounting the host's root, home, `~/.aiops` or credentials;
+   - containers with no memory limit (`--memory`, at most 64 GB: `DOCKER_MEMORY_MAX_GIB`), so that one cannot take the memory the host's other work needs (ticket #75):
+     - the limit is for one container, and with `--memory` alone Docker allows it the same amount of swap again;
+     - the guard reads commands. It does not see a container that a repository script or a program starts, the steps of a `docker build`, or what a variable among the options holds;
+     - `docker compose`, `docker start` and `docker buildx create` can start containers without a limit too. The guard does not refuse them; no agent's list names them, except that `docker build*` also matches `docker buildx`;
+     - no agent's list holds `docker stop` or `docker kill`, so a container that is running stays until it ends or reaches its limit;
+   - changing a container's limits (`docker update`), a container that controls Docker (`--use-api-socket`), and docker with its subcommand in a variable;
    - direct reads of the metadata service;
    - git writes and configuration;
    - merges, approvals and repository settings on GitHub;
@@ -175,7 +184,7 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
-   `test_guard.py` holds 902 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
+   `test_guard.py` holds over 1,000 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
 7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
 

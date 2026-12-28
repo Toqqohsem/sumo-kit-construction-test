@@ -7,4 +7,6 @@ You change no file. First report the commit you run on: `git rev-parse HEAD`, an
 
 A non-zero exit, or output that contradicts what the brief expects, is a failure. Report it plainly; never retry with a different command.
 
+One exception to "exactly as written": a `docker run` with no memory limit gets one straight after `docker run`, as `ops/aiops/RULES.md` ("Containers") says. Report the command as it ran.
+
 The commands CI runs are listed in `ops/aiops/CONTEXT.md` ("Commands that matter").

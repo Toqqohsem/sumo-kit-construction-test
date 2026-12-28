@@ -56,6 +56,9 @@ TESTS = ["cd *", "bash -n *", "docker info*", "id*", "uname*", "nproc*", "bash s
          "npm --prefix *", "npm ci*", "npm test*", "npm run *", "npx *"]
 EDITS = ["mkdir *", "cp *", "mv *", "rm *", "touch *", "gzip *", "tar *", "chmod *", "git restore*",
          "git checkout -- *"]
+# Downloads. The orchestrator holds them too (Ahmad, 28 Dec 2026, ticket #68): the worker lead runs under it, and in a
+# headless run what a sub-agent may run in the shell is the list of the session's own agent, not its own (measured on
+# 11 Dec 2026 with kiro-reviewer and kiro-worker-lead). So every agent under the orchestrator can download as well.
 FETCH = ["curl -fL*", "curl -fsSL*", "wget *", "osmium *"]
 TRIAGE = ["gh issue create*", "gh issue comment*", "gh api repos/*", "gh label list*", "gh search*"]
 DENY_SHELL = ["aws iam create*", "aws iam put*", "aws iam attach*", "aws iam update*", "aws iam add*",
@@ -91,7 +94,7 @@ WEB_RULES = [{"capability": "web_fetch", "match": WEB_DOMAINS, "effect": "allow"
 TABLE = {
     "kiro-orchestrator": ("Secondary orchestrator: takes one ticket brief from Claude Code, picks the lead, "
                           "integrates and verifies the result, and reports.",
-                          READ_ONLY + TESTS + EDITS + AWS_FULL, ["**"],
+                          READ_ONLY + TESTS + EDITS + FETCH + AWS_FULL, ["**"],
                           LEADS + ["kiro-coder", "kiro-tester", "kiro-verifier", "kiro-doc-writer", "kiro-reviewer",
                                    "kiro-researcher"], False),
     "kiro-spec-lead": ("Writes a module's stage 30/40 spec (.kiro/specs/<module>/) from the full spec, with "
