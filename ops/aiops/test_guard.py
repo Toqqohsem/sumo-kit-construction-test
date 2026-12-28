@@ -24,7 +24,6 @@ BLOCK = [
     "bash ops/aiops/evidence.sh run docs/60-evidence/x.md \"$@\"",
     "bash -c 'bash ops/aiops/evidence.sh \"$@\"' _ run docs/60-evidence/x.md -c 'git push'",
     "bash ops/aiops/evidence.sh run docs/60-evidence/x.md",
-    "ops/aiops/evidence.sh run docs/60-evidence/x.md -c true",
     "source ops/aiops/evidence.sh run docs/60-evidence/x.md -c true",
     # 9 Dec: undoing the Kiro job's no-credentials default (kiro.sh), and the loop's own settings
     "unset AWS_EC2_METADATA_DISABLED; python3 x.py",
@@ -545,6 +544,7 @@ ALLOW = [
     "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'ruff check sim' 2>&1 | tail -n 5",
     "bash -n ops/aiops/evidence.sh",
     "cat ops/aiops/evidence.sh",
+    "printf '%s\\n' 'What: `evidence.sh` loses a run' | gh issue create --title 'fix(ops): x' --label aiops:new --body-file -",
     "git diff -- ops/aiops/evidence.sh",
     "bash ops/aiops/evidence.sh run docs/60-evidence/aiops-m1-fix.md -c 'bash infra/scripts/ci-local.sh'",
     "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'docker build -q -t simkit:dev sim && docker run --memory 8g "

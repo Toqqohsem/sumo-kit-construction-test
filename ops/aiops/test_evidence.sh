@@ -53,7 +53,7 @@ ok "a long line is cut" 'grep -q "x \[line cut\]$" $DOC'
 run 'cat'
 ok "a command reads no standard input" '[ $rc -eq 0 ] && ! grep -q from-stdin $DOC'
 check
-ok "check passes a file as the script wrote it" '[ $rc -eq 0 ] && echo "$out" | grep -q "7 entries, 7 on the code as it is now, 0 recorded run(s) not in the file, 0 problem(s)"'
+ok "check passes a file as the script wrote it" '[ $rc -eq 0 ] && echo "$out" | grep -q "7 entries, 7 on the code as it is now ([0-9a-f]\{12\}), 0 recorded run(s) not in the file, 0 problem(s)"'
 
 # the code's fingerprint
 echo more >> sim/a.py; echo new > sim/b.py
@@ -124,7 +124,9 @@ run 'echo again'
 ok "numbers go on from the file" '[ $rc -eq 0 ] && grep -q "^\*\*E9: exit 0\*\*" $DOC'
 
 # a killed run, and discarded work
-timeout -s KILL 2 bash ops/aiops/evidence.sh run "$DOC" -c 'echo started; exec sleep 5' >/dev/null 2>&1; check
+bash ops/aiops/evidence.sh run "$DOC" -c 'echo started; exec sleep 5' >/dev/null 2>&1 & pid=$!
+for _ in $(seq 300); do grep -qsx started "$STORE/E10.log" && break; sleep 0.1; done
+kill -KILL "$pid"; wait "$pid" 2>/dev/null; check
 ok "a killed run is listed, with its log" '[ $rc -eq 0 ] && echo "$out" | grep -q "^NOT IN THE FILE.E10.did not finish" && grep -qx started "$STORE/E10.log"'
 git checkout -q -- "$DOC"; python3 -I ops/aiops/evidence.py drop "$PWD"; check
 ok "after a discard, its runs are no longer listed" '[ $rc -eq 0 ] && ! echo "$out" | grep -q "NOT IN THE FILE" && ls "$STORE" | grep -q "^discarded-.*-E9.log$"'
@@ -132,10 +134,15 @@ echo "# by hand" > docs/60-evidence/old.md
 out="$(bash ops/aiops/evidence.sh check docs/60-evidence/old.md 2>&1)"; rc=$?
 ok "a file with no entries passes" '[ $rc -eq 0 ]'
 
+run '(sleep 1; echo late) & echo now'; sleep 1.5; check
+ok "a child left running does not change the log" '[ $rc -eq 0 ] && grep -qx now $DOC && ! grep -q late "$(ls -t "$STORE"/E*.log | head -n1)"'
+printf '\n**E1: exit 0** shows that it runs.\n' >> "$DOC"; check
+ok "text that names an entry is not a problem" '[ $rc -eq 0 ]'
+
 # several at once
 for i in 1 2 3 4 5 6 7 8; do bash ops/aiops/evidence.sh run "$DOC" -c "echo together-$i" >/dev/null 2>&1 & done; wait
 check
-ok "runs at once each get an entry" '[ $rc -eq 0 ] && [ "$(grep -cx "together-[1-8]" $DOC)" -eq 8 ] && grep -q "^\*\*E16:" $DOC'
+ok "runs at once each get an entry" '[ $rc -eq 0 ] && [ "$(grep -cx "together-[1-8]" $DOC)" -eq 8 ] && grep -q "^\*\*E17:" $DOC'
 
 echo "evidence test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

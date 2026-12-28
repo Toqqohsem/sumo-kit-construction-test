@@ -197,7 +197,7 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
-   `evidence.sh` runs the command it is given, so its entry on the agents' lists allows what `python3 *` and `bash sim/tools/*` already do. The guard reads the command after its `-c`, and refuses a call whose command it cannot read. The script asks `guard.py` again before it runs anything, at the job's AWS level, for a call from another script.
+   `evidence.sh` runs the command it is given, so its entry on the agents' lists allows what `python3 *` and `bash sim/tools/*` already do. The guard reads the command after its `-c`, and refuses a call with no `-c` that it can read. The script asks `guard.py` again before it runs anything, at the job's AWS level, for a call the hook did not see through.
 
    `test_guard.py` holds over 1,000 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.

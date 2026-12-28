@@ -25,7 +25,7 @@ WIDTH = 400       # a longer line is cut
 NOT_CODE = ("docs/", "kiro-runs/")  # what a job writes about its runs is not the code they ran on
 ENTRY = re.compile(r"^<!-- evidence (E[1-9][0-9]*) -->\n.*?^<!-- /evidence \1 -->$", re.MULTILINE | re.DOTALL)
 MARKER = re.compile(r"^<!-- /?evidence ", re.MULTILINE)
-RESULT = re.compile(r"^\*\*(E[0-9]+): exit ([0-9]+)\*\*", re.MULTILINE)
+RESULT = re.compile(r"^\*\*(E[0-9]+): exit ([0-9]+)\*\* · ", re.MULTILINE)  # an entry's result line, as render writes it
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 HEADER = """# {title}: evidence (stage 60)
@@ -152,6 +152,9 @@ def begin(root: Path, doc: str, command: str) -> int:
 def end(root: Path, doc: str, log: str, rc: str, seconds: str) -> int:
     store, path, kept = store_of(root, doc), root / doc, Path(log)
     record = json.loads(read(kept.with_suffix(".json")))
+    final = store / f"new-{os.getpid()}"
+    shutil.copyfile(kept, final)
+    final.replace(kept)  # a child the command left running still writes to the old file, not to this one
     record.update(exit=int(rc), seconds=int(seconds), sha256=digest_of(kept))
     entry = render(record, kept)
     with Lock(store):
@@ -213,8 +216,8 @@ def check(file: str) -> int:
         print(f"NOT IN THE FILE\t{r['id']}\t{result}\t{r['command'][:120]!r}")
     for line in problems:
         print(f"problem: {line}")
-    print(f"evidence check: {doc}: {len(seen)} entries, {same} on the code as it is now, {len(left_out)} recorded run(s) "
-          f"not in the file, {len(problems)} problem(s)")
+    print(f"evidence check: {doc}: {len(seen)} entries, {same} on the code as it is now ({now}), {len(left_out)} recorded "
+          f"run(s) not in the file, {len(problems)} problem(s)")
     return 1 if problems else 0
 
 

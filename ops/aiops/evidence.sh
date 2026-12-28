@@ -11,9 +11,9 @@
 #       Compares every entry with its record and changes nothing. Exit 1 if an entry was edited, or has no record and is
 #       in no commit. jobs.sh commit runs it on every evidence file a commit changes.
 #
-# The command must follow `-c` as one argument: guard.py reads what follows a shell's -c, and refuses any call of this
-# script that hides its command (test_guard.py, "evidence.sh"), so the agent's guard hook checks the command as if the
-# agent had typed it. This script then asks guard.py again, at the job's AWS level, for a call from another script.
+# The command must follow `-c` as one argument: guard.py reads what follows a shell's -c, so the agent's guard hook
+# checks the command as if the agent had typed it, and it refuses a call with no -c that it can read (test_guard.py,
+# "evidence.sh"). This script then asks guard.py again, at the job's AWS level, for a call the hook did not see through.
 # A pipeline's exit code is that of the last part that failed (pipefail), so `pytest | tail` cannot hide a failure. A
 # part that stops reading early (`| head`, `| grep -q`) makes the one before it fail with 141. The command reads no
 # standard input.

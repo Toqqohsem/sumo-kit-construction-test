@@ -1241,9 +1241,7 @@ def _sim_problem(args: list[str], level: str, claude: bool = False) -> str | Non
 
 def _evidence_problem(name: str, args: list[str]) -> str | None:
     """evidence.sh runs the command after its -c, which _unwrap reads. A call that reaches this point has no -c it
-    could read: only `check <file>` and `bash -n` may."""
-    if name == EVIDENCE:
-        return f"{EVIDENCE} without bash in front (fail closed)"
+    could read: only `check <file>` and `bash -n` may. (The script is not executable, so it needs a shell in front.)"""
     words = _without_redirections(args)
     at = next((k for k, a in enumerate(words) if os.path.basename(a) == EVIDENCE), None)
     if at is None or (name not in SHELLS and name not in ("source", ".")):
