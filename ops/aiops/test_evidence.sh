@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Behaviour test of ops/aiops/evidence.sh: bash ops/aiops/test_evidence.sh (Linux; needs git and python3, no network).
+# preflight.sh runs it every cycle. It works in a scratch repository with a scratch home folder, and checks: an entry's
+# exit code, output and fingerprint; long, failing, empty and odd output; what is refused; and that check finds edited,
+# forged and missing entries, and accepts committed ones whose log is gone.
+set -u
+SRC="$(CDPATH= cd "$(dirname "$0")" && pwd)"
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+export HOME="$T/home"
+unset AIOPS_AGENT AIOPS_AWS_LEVEL
+mkdir -p "$HOME"
+pass=0; fail=0
+ok() { if eval "$2"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL  $1"; echo "      last output: $(echo "$out" | tail -n 3)"; fi; }
+
+git init -q "$T/m1-fix" || { echo "FAIL  cannot create the scratch repository"; exit 1; }
+cd "$T/m1-fix" || exit 1
+[ -z "$(git log -1 2>/dev/null)" ] || { echo "FAIL  not in the scratch repository"; exit 1; }
+git config user.name t; git config user.email t@t
+mkdir -p ops/aiops sim
+cp "$SRC/evidence.sh" "$SRC/evidence.py" "$SRC/guard.py" ops/aiops/
+echo code > sim/a.py
+cat > sim/odd.sh <<'EOF'
+printf '\033[32mgreen\033[0m  \n10%%\r100%%\n'
+echo '```'
+echo '<!-- evidence E99 -->'
+head -c 900 /dev/zero | tr '\0' x
+EOF
+git add -A && git commit -qm init
+DOC=docs/60-evidence/aiops-m1-fix.md
+STORE="$HOME/.aiops/evidence/m1-fix/aiops-m1-fix"
+run() { out="$(echo from-stdin | bash ops/aiops/evidence.sh run "$DOC" -c "$1" 2>&1)"; rc=$?; }
+check() { out="$(bash ops/aiops/evidence.sh check "$DOC" 2>&1)"; rc=$?; }
+
+# recording
+run 'echo hello; echo problem >&2'
+ok "a passing command exits 0 and is recorded" '[ $rc -eq 0 ] && grep -q "^\*\*E1: exit 0\*\*" $DOC'
+ok "stdout and stderr are both in the entry" 'grep -qx hello $DOC && grep -qx problem $DOC'
+ok "the entry names the commit" 'grep -q "commit \`$(git rev-parse HEAD | cut -c1-12)\`" $DOC'
+ok "the entry holds the log's hash" 'grep -q "SHA-256 \`$(sha256sum "$STORE/E1.log" | cut -d" " -f1)\`" $DOC'
+run 'exit 3'
+ok "a failing command keeps its exit code" '[ $rc -eq 3 ] && grep -q "^\*\*E2: exit 3\*\*.*no output" $DOC'
+run 'false | cat'
+ok "a pipeline cannot hide a failure" '[ $rc -eq 1 ]'
+run 'seq 1 500'
+ok "a long output shows its last 20 lines" 'grep -q "500 lines, the last 20 shown" $DOC && grep -qx 481 $DOC && ! grep -qx 480 $DOC'
+run 'seq 1001 1500; exit 1'
+ok "a long failure shows its last 60 lines" 'grep -q "500 lines, the last 60 shown" $DOC && grep -qx 1441 $DOC && ! grep -qx 1440 $DOC'
+run 'bash sim/odd.sh'
+ok "colours, redrawn lines and blanks at line ends are left out" 'grep -qx green $DOC && grep -qx "100%" $DOC && ! grep -q " $" $DOC'
+ok "a fence in the output gets a longer one around it" 'grep -qx "\`\`\`\`" $DOC'
+ok "a long line is cut" 'grep -q "x \[line cut\]$" $DOC'
+run 'cat'
+ok "a command reads no standard input" '[ $rc -eq 0 ] && ! grep -q from-stdin $DOC'
+check
+ok "check passes a file as the script wrote it" '[ $rc -eq 0 ] && echo "$out" | grep -q "7 entries, 7 on the code as it is now, 0 recorded run(s) not in the file, 0 problem(s)"'
+
+# the code's fingerprint
+echo more >> sim/a.py; echo new > sim/b.py
+run 'echo after'
+check
+ok "a change to the code gives another fingerprint" 'echo "$out" | grep -q "8 entries, 1 on the code as it is now"'
+git checkout -q sim/a.py; check
+ok "a new file alone does, too" 'echo "$out" | grep -q "8 entries, 0 on the code as it is now"'
+rm sim/b.py; echo report > docs/r.md; mkdir -p kiro-runs/42; echo x > kiro-runs/42/x
+check
+ok "docs/ and kiro-runs/ are not code" 'echo "$out" | grep -q "8 entries, 7 on the code as it is now"'
+
+# refused: nothing runs and nothing is recorded
+refused() { ok "$1" '[ $rc -eq 64 ] && [ ! -e ran ] && [ "$(ls "$STORE"/E*.json | wc -l)" -eq 8 ]'; rm -f ran; }
+out="$(bash ops/aiops/evidence.sh run "$DOC" 'touch ran' 2>&1)"; rc=$?; refused "a command without -c"
+out="$(bash ops/aiops/evidence.sh run "$DOC" -c 'true' -c 'touch ran' 2>&1)"; rc=$?; refused "a second command"
+out="$(bash ops/aiops/evidence.sh run docs/50-implementations/x.md -c 'touch ran' 2>&1)"; rc=$?; refused "another folder"
+out="$(bash ops/aiops/evidence.sh run docs/60-evidence/../x.md -c 'touch ran' 2>&1)"; rc=$?; refused "a path that leaves docs/60"
+run '+a; touch ran'; refused "a command the guard would take for an option"
+run 'touch ran; git push origin HEAD'; refused "a command guard.py blocks"
+out="$(bash -c 'bash ops/aiops/evidence.sh "$@"' _ run "$DOC" -c 'touch ran; git push' 2>&1)"; rc=$?; refused "the same, hidden from the hook"
+run 'touch ran; aws s3 ls'; refused "aws without a level"
+out="$(AIOPS_AGENT=kiro-reviewer bash ops/aiops/evidence.sh run "$DOC" -c 'touch ran' 2>&1)"; rc=$?; refused "a review job"
+
+# check: edited, forged, removed and old entries
+cp "$DOC" "$T/good.md"
+sed -i 's/^\*\*E2: exit 3\*\*/**E2: exit 0**/' "$DOC"; check
+ok "an edited exit code is found" '[ $rc -eq 1 ] && echo "$out" | grep -q "^problem: E2: EDITED"'
+sed 's/^hello$/hello world/' "$T/good.md" > "$DOC"; check
+ok "edited output is found" '[ $rc -eq 1 ] && echo "$out" | grep -q "^problem: E1: EDITED"'
+{ cat "$T/good.md"; sed -n '/^<!-- evidence E1 -->/,/^<!-- .evidence E1 -->/p' "$T/good.md" | sed 's/E1/E50/'; } > "$DOC"; check
+ok "an entry nobody ran is found" '[ $rc -eq 1 ] && echo "$out" | grep -q "^problem: E50: NO LOG"'
+grep -v '^<!-- /evidence E3 -->' "$T/good.md" > "$DOC"; check
+ok "a broken entry is found" '[ $rc -eq 1 ] && echo "$out" | grep -q "first or last line is missing"'
+sed '/^<!-- evidence E2 -->/,/^<!-- .evidence E2 -->/d' "$T/good.md" > "$DOC"; check
+ok "a run left out of the file is listed" '[ $rc -eq 0 ] && echo "$out" | grep -q "^E2.*exit 3.*NOT IN THE FILE"'
+sed '/^<!-- evidence E8 -->/,/^<!-- .evidence E8 -->/d' "$T/good.md" > "$DOC"; cp -r "$STORE" "$T/store"; run 'echo later'
+ok "a removed run keeps its number and its record" 'grep -q "^\*\*E9:" $DOC && cmp -s "$STORE/E8.json" "$T/store/E8.json"'
+rm -r "$STORE"; cp -r "$T/store" "$STORE"
+cp "$T/good.md" "$DOC"; sed -i '1a\
+\
+## Ticket #40' "$DOC"; check
+ok "a heading between entries is fine" '[ $rc -eq 0 ]'
+rm "$STORE"/E*; check
+ok "without logs, uncommitted entries are not accepted" '[ $rc -eq 1 ] && echo "$out" | grep -q "8 problem(s)"'
+git add -A && git commit -qm docs; check
+ok "without logs, committed entries are" '[ $rc -eq 0 ] && echo "$out" | grep -q "as committed"'
+run 'echo again'
+ok "numbers go on from the file" '[ $rc -eq 0 ] && grep -q "^\*\*E9: exit 0\*\*" $DOC'
+echo "# by hand" > docs/60-evidence/old.md
+out="$(bash ops/aiops/evidence.sh check docs/60-evidence/old.md 2>&1)"; rc=$?
+ok "a file with no entries passes" '[ $rc -eq 0 ]'
+
+# several at once
+for i in 1 2 3 4 5 6 7 8; do bash ops/aiops/evidence.sh run "$DOC" -c "echo together-$i" >/dev/null 2>&1 & done; wait
+check
+ok "runs at once each get an entry" '[ $rc -eq 0 ] && [ "$(grep -cx "together-[1-8]" $DOC)" -eq 8 ] && grep -q "^\*\*E17:" $DOC'
+
+echo "evidence test: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

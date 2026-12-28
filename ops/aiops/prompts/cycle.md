@@ -103,8 +103,8 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
       - CI's steps (`CONTEXT.md`, "Commands that matter");
       - the head commit it ran on;
       - for a build batch, every verification command of the batch's `tasks.md` tasks, run again on this commit, as AGENTS §12 requires;
-      - if the batch changes `sim/`, `infra/`, `lambdas/`, `workflows/`, `viewer/` or `cli/`: docs/50 and docs/60. CI fails code without them. For a module's build they are `<module>.md`; for any other batch, `aiops-<batch>.md`.
-   3. **Review** its report and its docs like a ticket's. If it wrote docs, `jobs.sh commit <batch> verify-<batch> <msg>`; a spec or worker batch writes none, and nothing is committed.
+      - if the batch changes `sim/`, `infra/`, `lambdas/`, `workflows/`, `viewer/` or `cli/`: docs/50, and the runs recorded in docs/60. CI fails code without them. For a module's build they are `<module>.md`; for any other batch, `aiops-<batch>.md`.
+   3. **Review** its report and its docs/50 like a ticket's, with the same marks. For docs/60, `bash ops/aiops/evidence.sh check <worktree>/docs/60-evidence/<file>.md` compares every entry with its log; read the exit codes and results, not the text. If it wrote docs, `jobs.sh commit <batch> verify-<batch> <msg>`; a spec or worker batch writes none, and nothing is committed.
    4. **Push** only if both hold, so the evidence describes exactly the code being pushed:
       - every step passed;
       - the verify job ran on the code being pushed: the report's "ran on" line equals `git -C <worktree> rev-parse HEAD~1` when a docs commit was made, and `HEAD` when none was.

@@ -13,8 +13,9 @@
 #
 # Batches: one branch aiops/<batch> and one worktree ~/.aiops/worktrees/<batch> each.
 #   worktree <batch>                          create the batch's worktree (from origin/main, or its existing branch)
-#   commit <batch> <ticket> <message-file>    commit the worktree (hooks off; refuses protected paths and files over
-#                                             50 MB; a verify-<batch> commit may touch only docs/50 and docs/60)
+#   commit <batch> <ticket> <message-file>    commit the worktree (hooks off; refuses protected paths, files over
+#                                             50 MB, and an evidence file whose entries do not match their logs
+#                                             (evidence.sh); a verify-<batch> commit may touch only docs/50 and docs/60)
 #   merge-main <batch>                        merge origin/main, and the remote aiops/<batch> if it moved; on a
 #                                             conflict, leaves it for a kind:fix ticket (exit 3). Beside a ticket's
 #                                             uncommitted work it merges only what leaves that work alone, or refuses
@@ -246,7 +247,7 @@ changed_paths() {  # NUL-safe list of the worktree's changed and untracked paths
 
 cmd_commit() {
   [ $# -eq 3 ] || aiops_die "usage: jobs.sh commit <batch> <ticket> <message-file>"
-  local batch="$1" ticket="$2" msg w f
+  local batch="$1" ticket="$2" msg w f checked
   w="$(batch_dir "$batch")"
   msg="$(realpath "$3")"
   case "$msg" in "$BRIEFS"/*) ;; *) aiops_die "commit messages live in $BRIEFS";; esac
@@ -263,6 +264,10 @@ cmd_commit() {
     if [[ "$ticket" == verify-* ]]; then
       case "$f" in docs/50-implementations/*|docs/60-evidence/*) ;;
         *) aiops_die "refusing: a verify commit may touch only docs/50 and docs/60, not $f";; esac
+    fi
+    if [[ "$f" == docs/60-evidence/*.md ]] && [ -f "$w/$f" ]; then
+      checked="$(bash "$AIOPS_DIR/evidence.sh" check "$w/$f")" \
+        || aiops_die "refusing: $f does not match its logs: $(echo "$checked" | grep '^problem:' | tr '\n' ' ')"
     fi
   done < <(changed_paths "$w")
   git -C "$w" "${NOHOOKS[@]}" add -A

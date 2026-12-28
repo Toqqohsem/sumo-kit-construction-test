@@ -69,6 +69,7 @@ snapshot > "$dir/before.snapshot"
 export KIRO_HEADLESS_WORKFLOW_TIMEOUT_SECS=$((AIOPS_JOB_MAX_HOURS * 3600 - 600))
 export KIRO_LOG_NO_COLOR=1
 export AIOPS_BATCH="$(basename "$worktree")"
+export AIOPS_AGENT="$agent"   # evidence.sh records nothing in a review job
 # AWS (ops/aiops/RULES.md, AWS). Code in the job finds no instance credentials: every AWS SDK and the AWS CLI honour
 # AWS_EC2_METADATA_DISABLED, so Python, node, tests and scripts get none. The job reaches the instance role only through
 # ops/aiops/bin/aws and ops/aiops/bin/sim, first on the PATH, which check each call at the job's level: the highest

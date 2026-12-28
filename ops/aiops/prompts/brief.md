@@ -26,7 +26,8 @@ Worktree: [path], on branch aiops/[batch]. Work only here. Leave every change un
 - Code it depends on: [paths of other modules' code to read, not only their specs]
 - Earlier work: [tickets, PRs, docs/50 sections]
 
-## Verification (run exactly these; report the real output and exit codes)
+## Verification (run exactly these, through ops/aiops/evidence.sh; report each entry's number and exit code)
+Evidence file: docs/60-evidence/[<module>.md for a module's build | aiops-<batch>.md for any other batch | kiro-<ticket>.md for a worker ticket]
 1. [command; every `docker run` with its memory limit straight after it: RULES.md, "Containers"]
 
 ## Findings to fix (round 2 and later; the ones that block, from Claude Code's and kiro-reviewer's reviews)

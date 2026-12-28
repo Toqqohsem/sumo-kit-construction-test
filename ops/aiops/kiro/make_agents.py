@@ -51,7 +51,7 @@ READ_ONLY = ["pwd", "ls*", "cat *", "head *", "tail *", "wc *", "grep *", "rg *"
 AWS_FULL = ["aws *", "sim *"]
 AWS_READ = ["aws --version*", "aws sts get-caller-identity*", "aws s3 ls*", "aws * describe-*", "aws * list-*",
             "aws * get-*", "aws * head-*"]
-TESTS = ["cd *", "bash -n *", "docker info*", "id*", "uname*", "nproc*", "bash sim/tools/*", "bash lambdas/checks.sh*", "bash infra/scripts/ci-local.sh*",
+TESTS = ["cd *", "bash -n *", "bash ops/aiops/evidence.sh *", "docker info*", "id*", "uname*", "nproc*", "bash sim/tools/*", "bash lambdas/checks.sh*", "bash infra/scripts/ci-local.sh*",
          "docker build*", "docker run*", "docker image*", "docker ps*", "python3 *", "python *", "pytest*", "ruff*",
          "npm --prefix *", "npm ci*", "npm test*", "npm run *", "npx *"]
 EDITS = ["mkdir *", "cp *", "mv *", "rm *", "touch *", "gzip *", "tar *", "chmod *", "git restore*",
@@ -70,7 +70,8 @@ DENY_SHELL = ["aws iam create*", "aws iam put*", "aws iam attach*", "aws iam upd
               "gh pr create*", "gh pr review*", "gh pr edit*", "gh issue edit*", "gh issue close*", "gh auth*",
               "gh secret*", "gh repo*", "gh label delete*", "sudo*", "su *", "systemctl*", "systemd-run*",
               "loginctl*", "crontab*", "kiro-cli*", "claude*", "*169.254.169.254*"]
-DENY_WRITE = ["~/.aws/**", "/home/ubuntu/.aws/**", "~/.aiops/venvs/**", "/home/ubuntu/.aiops/venvs/**", "AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
+DENY_WRITE = ["~/.aws/**", "/home/ubuntu/.aws/**", "~/.aiops/venvs/**", "/home/ubuntu/.aiops/venvs/**",
+              "~/.aiops/evidence/**", "/home/ubuntu/.aiops/evidence/**", "AGENTS.md", "CLAUDE.md", ".kiro/steering/**", ".kiro/agents/**", ".kiro/settings/**", ".kiro/hooks/**",
               ".github/**", "docs/20-specs/**", "ops/aiops/**", ".claude/**", ".git/**", "**/*.env", "**/*.pem",
               "**/*.key"]
 SECRET_PATHS = [".aiops/secrets.env", ".claude/**", ".config/gh/**", ".kiro/**", ".local/share/kiro-cli/**",

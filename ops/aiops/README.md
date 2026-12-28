@@ -79,10 +79,18 @@ Rules for tickets:
 - **Before every push**, including a fix to an open PR:
   - the batch is brought up to date (`jobs.sh merge-main`, never a rebase);
   - Kiro runs CI's steps on its final commit;
-  - for any batch that changes code, Kiro writes docs/50 and docs/60;
+  - for any batch that changes code, Kiro writes docs/50, and `evidence.sh` records the runs in docs/60;
   - only then `jobs.sh push` pushes `aiops/<batch>` and Claude opens or updates the PR.
 - **Merging:** Ahmad merges. No agent merges, approves, pushes to `main`, or force-pushes.
 - **One Kiro job at a time by default** (`AIOPS_MAX_JOBS=1`, triage not counted). Each job still fans out inside Kiro. The limit stays at 1 until verification commands use a per-batch image tag: `tasks.md` commands build and run the fixed tag `simkit:dev`, so two batches verifying at once could test each other's code.
+
+## Evidence
+
+`evidence.sh` runs a verification command and writes its entry in docs/60, so no agent writes, copies or proofreads output:
+- **The entry** holds the command, exit code, time, commit, a fingerprint of the code outside `docs/` and `kiro-runs/`, the output (whole up to 20 lines, else the last 20, or 60 after a failure) and the full log's SHA-256.
+- **The full log** stays on the host in `~/.aiops/evidence/<batch>/<file>/`, for `AIOPS_EVIDENCE_KEEP_DAYS`. After that the hash can no longer be checked against a log. CI runs its own steps on the PR, so its log is a second record of those.
+- **`evidence.sh check <file>`** compares each entry with its log, says which ran on the code as it is now, and lists recorded runs that are missing from the file. `jobs.sh commit` runs it on every evidence file a commit changes, and refuses the commit if an entry does not match.
+- **What it does not prove:** that the right commands were run, or that a test tests what it says. That is still the reviewers' work.
 
 ## Decisions
 
@@ -188,6 +196,8 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
+   `evidence.sh` runs the command it is given, as `python3 *` on the agents' lists already can. It takes the command only after `-c`, where the hook reads it, and it asks `guard.py` itself before it runs anything, at the job's AWS level.
+
    `test_guard.py` holds over 1,000 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
 7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
@@ -250,7 +260,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
 | Run one cycle now | `systemctl --user start aiops-cycle.service` |
 | Watch the cycles | `journalctl --user -u aiops-cycle -f`; each cycle's stream is in `~/.aiops/logs/` |
 | Kiro jobs | `bash ops/aiops/jobs.sh list [--all]`, `bash ops/aiops/jobs.sh report <job>` |
-| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_route.sh`, `bash ops/aiops/test_aws_files.sh`, `bash ops/aiops/test_unit_path.sh`, `python3 ops/aiops/check_config.py` |
+| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_route.sh`, `bash ops/aiops/test_aws_files.sh`, `bash ops/aiops/test_unit_path.sh`, `bash ops/aiops/test_evidence.sh`, `python3 ops/aiops/check_config.py` |
 | Check the agents' sim route by hand (as the agent user, from the main checkout, in an SSH shell) | `env -i HOME="$HOME" PATH="$PWD/ops/aiops/bin:/usr/bin:/bin" AWS_EC2_METADATA_DISABLED=true AIOPS_AWS_LEVEL=full sim --stage dev study status golden-m4` |
 | Settings | `ops/aiops/aiops.env` (committed); `~/.aiops/aiops.env` (host overrides, but not of the models) |
 

@@ -31,6 +31,7 @@
       "Bash(gh api user *)",
       "Bash(gh label list *)",
       "Bash(bash ops/aiops/jobs.sh *)",
+      "Bash(bash ops/aiops/evidence.sh check *)",
       "Bash(ls *)",
       "Bash(cat *)",
       "Bash(head *)",

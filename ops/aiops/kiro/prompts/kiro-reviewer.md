@@ -26,7 +26,7 @@ For each fault, quote the line of the brief, give the evidence with `file:line`,
 - invented numbers;
 - claims in docs/50 that the code or docs/60 does not bear out.
 
-You may run the tests to confirm a finding. When you are reviewing a fix, check the fix itself: does it break anything else?
+Check the evidence with `bash ops/aiops/evidence.sh check docs/60-evidence/<file>.md`: every entry must match its log, and the last run of each verification command must be on the code as it is now. A run it lists as not in the file needs a reason. Do not proofread entries. You may run the tests to confirm a finding, without recording them. When you are reviewing a fix, check the fix itself: does it break anything else?
 
 **Each finding:**
 - severity: `bug`, `gap` or `nit`;
