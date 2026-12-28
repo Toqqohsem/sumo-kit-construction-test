@@ -75,6 +75,7 @@ These rules apply to every agent in the AIOps loop on the agent host: Claude Cod
 === REPORT ===
 status: DONE | BLOCKED | NEEDS-AHMAD | FAILED
 ticket: #<n>
+brief: <"ok", or each fault the brief check found and what was done about it>
 summary: <two or three sentences>
 changed: <files, from git status --short>
 verification: <each command, its exit code, and the last lines of its output>

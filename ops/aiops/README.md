@@ -40,6 +40,7 @@ systemd user timer (2 h after the last cycle ends)
 - **Sub-agents.** Each agent may start only the sub-agents shown under it, at any depth. Kiro refuses a sub-agent that the session's own agent may not start, so the orchestrator's list also names its leads' specialists; its prompt sends the work through a lead. `check_config.py` checks the lists, and `jobs.sh smoke-leads` tests them under the real Kiro CLI.
 - **How they talk:**
   - Claude writes a brief and Kiro answers with a report. Both are files in the job's folder.
+  - `kiro-orchestrator` has `kiro-reviewer` check the brief before anything is built. A fault that changes what is asked stops the job at once, so it costs a corrected brief and not a review round.
   - Claude posts each brief, report and review summary on the ticket, so the whole exchange can be read on GitHub.
   - Claude asks `kiro-reviewer` for a second review of every result and reconciles both reviews. Each finding is marked `blocks` or `carried` (`RULES.md`, "Reviews"):
     - what blocks goes back to Kiro, at most three rounds;

@@ -34,7 +34,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - **Orchestrator, state `done`.** Route on the report's status:
      - **`DONE`:** review the change yourself (`git -C <worktree> status --short`, `git -C <worktree> diff`). Check it against the ticket's acceptance criteria, the spec, and the code of the modules it depends on. Look for silent failures (AGENTS §9), tests that cannot fail, and claims without output. Then write a review brief and start `kiro-reviewer` on the same batch. Label the ticket `aiops:review`, and comment with a summary of Kiro's report and your own findings.
      - **`NEEDS-AHMAD`:** park the ticket with Kiro's question (parking is described below), and run `jobs.sh discard <batch>`, so the batch's other tickets can go on. Say in the ticket that the work was discarded and will be redone once answered.
-     - **`BLOCKED`:** answer it in a new brief if the answer is in the spec or the code (first bring in `main`, as step 5 says); otherwise park.
+     - **`BLOCKED`:** answer it in a new brief if the answer is in the spec or the code (first bring in `main`, as step 5 says); otherwise park. If the report's `brief` line shows that the job stopped at the brief check, nothing was built. Park it if the fault is a decision of Ahmad's. Otherwise correct the brief as `<n>-r<round>b.md` and start the same round again. That does not count as a round.
      - **`FAILED`:** treat it as `failed:*` below.
    - **Reviewer, state `done`.** Put its findings next to yours.
      - **Mark each finding** `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"). Where the two reviews differ, the finding blocks, unless you write on the ticket why it does not.

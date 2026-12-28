@@ -2,6 +2,13 @@
 
 Copy the block below into `~/.aiops/briefs/<ticket>-r<round>.md` and fill every bracket. A brief must stand alone: Kiro sees nothing else from the ticket.
 
+Before you save it, read it once as someone who must obey every line:
+- **Facts.** You opened every line you cite. A statement you did not check is marked "(not checked)": what a brief states as fact ends up in the code and the reports.
+- **Criteria.** All of them can be met at once, with the files the brief lets Kiro change.
+- **Findings from an earlier round** are quoted in full, with everything the ticket they point to says about them.
+
+Kiro checks the brief before it builds, and stops with `BLOCKED` if a fault changes what is asked.
+
 ```
 # Ticket #[n]: [title] (round [k])
 
