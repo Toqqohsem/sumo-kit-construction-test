@@ -98,4 +98,18 @@ Look for:
 - missing cases from the design's test plan;
 - claims in docs/50 that the code or the evidence does not bear out.
 
-Give each finding its severity (`bug`, `gap` or `nit`), `file:line`, a concrete failure scenario and the evidence. Re-check a fix itself, not only the finding it closes.
+Give each finding its severity (`bug`, `gap` or `nit`), `file:line`, a concrete failure scenario, the evidence and a mark. Re-check a fix itself, not only the finding it closes.
+
+**The mark decides whether the change waits.** A change is committed once nothing blocks it, not once nothing is left to say:
+
+| Finding | Mark |
+| --- | --- |
+| A `bug`: the change does the wrong thing | `blocks` |
+| A `gap` that leaves an acceptance criterion unmet or lets a failure pass silently (AGENTS §9), or a new test that cannot fail | `blocks` |
+| In a spec: text from which a builder would build the wrong thing, or a task whose verification cannot pass or cannot fail | `blocks` |
+| In docs/50 or docs/60: a sentence that, read with the text around it, misstates what the change does, a result, or something Ahmad is asked to decide | `blocks` |
+| Any other `gap`, and every `nit` | `carried` |
+
+- **Only what can happen.** A finding needs a way to happen: an input that a caller, a tool of this repository or a person editing a file would plausibly produce. One that needs an input nobody would write is `carried`, in one line. Security, credentials, deletion and the loop's guardrails are exempt from this.
+- **Later rounds converge.** From round 2 on, check first that each blocking finding is closed, then review only what the round changed. A new remark on text the round did not touch is `carried`, unless it is a `bug`.
+- **Carried is not lost.** Claude Code lists every carried finding in the batch's PR, under "Known issues", so Ahmad reads it before he merges.

@@ -41,7 +41,10 @@ systemd user timer (2 h after the last cycle ends)
 - **How they talk:**
   - Claude writes a brief and Kiro answers with a report. Both are files in the job's folder.
   - Claude posts each brief, report and review summary on the ticket, so the whole exchange can be read on GitHub.
-  - Claude asks `kiro-reviewer` for a second review of every result and reconciles both reviews. Each finding goes back to Kiro until both reviews are clean, at most three rounds; then the ticket is parked for Ahmad.
+  - Claude asks `kiro-reviewer` for a second review of every result and reconciles both reviews. Each finding is marked `blocks` or `carried` (`RULES.md`, "Reviews"):
+    - what blocks goes back to Kiro, at most three rounds;
+    - what is carried is listed in the batch's PR under "Known issues", and holds nothing up;
+    - after the third round, Claude rules on the gaps that are left and writes the ruling on the ticket and in the PR. It parks the ticket for Ahmad when a bug is still open, when the choice is his, or when a later PR could not undo it.
 
 ## Tickets
 
@@ -53,7 +56,7 @@ Each ticket is a GitHub issue shaped like `templates/aiops-ticket.md`. These lab
 | `aiops:ready` | Accepted into a batch's manifest; waiting for its turn |
 | `aiops:kiro` | A Kiro job is working on it |
 | `aiops:review` | Claude and `kiro-reviewer` are reviewing the result |
-| `aiops:batched` | Reviewed clean and committed on its batch branch |
+| `aiops:batched` | Reviewed, nothing blocking, and committed on its batch branch |
 | `aiops:in-pr` | Its batch PR is open; the PR body says `Closes #n` |
 | `needs-ahmad` | Parked: it needs a decision only Ahmad can make (see "Decisions") |
 | `kind:spec`, `kind:build`, `kind:fix`, `kind:worker` | What sort of work it is |
@@ -69,9 +72,9 @@ Rules for tickets:
 - **Kinds.** A batch is one module's spec, one module's build, a group of fixes, or a single worker ticket. It has:
   - one branch, `aiops/<batch>`, cut from `origin/main`;
   - one worktree, `~/.aiops/worktrees/<batch>`;
-  - one manifest listing its tickets, set when it opens. A build's manifest lists every task of `tasks.md` that can run now; worker tasks and tasks waiting for a decision come later, and docs/50 says so. Review and CI fixes join the manifest as `kind:fix` tickets.
+  - one manifest listing its tickets, set when it opens. A build's manifest lists every task of `tasks.md` that can run now; worker tasks and tasks waiting for a decision come later, and docs/50 says so. Blocking findings on a complete batch and CI fixes join the manifest as `kind:fix` tickets; carried findings get at most one such ticket per batch.
 - **One ticket in flight per batch.** `jobs.sh` refuses a second ticket while the first one's uncommitted changes are in the worktree.
-- **One commit per ticket.** It is made with `jobs.sh commit` once both reviews are clean. Git hooks are off, and the commit is refused if it touches protected paths or adds a file over 50 MB.
+- **One commit per ticket.** It is made with `jobs.sh commit` once neither review has a blocking finding, or by a ruling. Git hooks are off, and the commit is refused if it touches protected paths or adds a file over 50 MB.
 - **Before every push**, including a fix to an open PR:
   - the batch is brought up to date (`jobs.sh merge-main`, never a rebase);
   - Kiro runs CI's steps on its final commit;

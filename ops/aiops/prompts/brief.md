@@ -22,7 +22,7 @@ Worktree: [path], on branch aiops/[batch]. Work only here. Leave every change un
 ## Verification (run exactly these; report the real output and exit codes)
 1. [command; every `docker run` with its memory limit straight after it: RULES.md, "Containers"]
 
-## Findings to fix (round 2 and later; from Claude Code's and kiro-reviewer's reviews)
+## Findings to fix (round 2 and later; the ones that block, from Claude Code's and kiro-reviewer's reviews)
 - [severity, file:line, the finding, the failure scenario]
 
 ## Limits

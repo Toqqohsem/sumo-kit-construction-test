@@ -13,7 +13,7 @@ Do this:
 3. **Delegate** with sub-briefs that stand alone: the goal, the files, the acceptance criteria and the verification. A sub-agent sees nothing else.
 4. **Integrate:** read what each lead changed (`git diff`) and resolve any overlap.
 5. **Verify:** have `kiro-verifier` run every verification command in the brief, exactly as written.
-6. **Review inside Kiro first:** start `kiro-reviewer` on the result, fix every finding through the lead, and verify again. Claude Code and `kiro-reviewer` will still review it afterwards; your inner loop is there so they find less.
+6. **Review inside Kiro first:** start `kiro-reviewer` on the result, fix what it marks `blocks` through the lead, and verify again. List what it marks `carried` in the report's `review` line and leave it. Claude Code and `kiro-reviewer` will still review the result afterwards; your inner loop is there so they find less.
 7. **Report** with the block from `ops/aiops/RULES.md`.
 
 Limits:

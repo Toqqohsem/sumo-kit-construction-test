@@ -125,7 +125,7 @@ aiops:new|ededed|AIOps: proposed, not yet accepted
 aiops:ready|0e8a16|AIOps: accepted, waiting for a Kiro slot
 aiops:kiro|1d76db|AIOps: a Kiro job is working on it
 aiops:review|5319e7|AIOps: Claude and kiro-reviewer are reviewing
-aiops:batched|c2e0c6|AIOps: reviewed clean, committed on its batch branch
+aiops:batched|c2e0c6|AIOps: reviewed, nothing blocking, committed on its batch branch
 aiops:in-pr|0052cc|AIOps: in an open batch PR
 aiops:digest|fbca04|AIOps: the decisions digest
 needs-ahmad|d93f0b|Parked: a decision only Ahmad can make

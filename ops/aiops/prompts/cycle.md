@@ -37,9 +37,12 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
      - **`BLOCKED`:** answer it in a new brief if the answer is in the spec or the code (first bring in `main`, as step 5 says); otherwise park.
      - **`FAILED`:** treat it as `failed:*` below.
    - **Reviewer, state `done`.** Put its findings next to yours.
-     - **Both clean:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit.
-     - **Findings:** bring in `main`, as step 5 says. Then write the next round's brief, listing every finding, and start `kiro-orchestrator`. Label it `aiops:kiro`.
-     - **After `AIOPS_REVIEW_ROUNDS` rounds that are still not clean:** park it with a summary of what is left.
+     - **Mark each finding** `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"). Where the two reviews differ, the finding blocks, unless you write on the ticket why it does not.
+     - **Nothing blocks:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit and the carried findings. Add each carried finding to the batch's manifest: the ticket, `file:line`, one line.
+     - **Something blocks:** bring in `main`, as step 5 says. Then write the next round's brief and start `kiro-orchestrator`. Label it `aiops:kiro`. The brief lists the blocking findings only; a carried one joins them only if its fix is in lines the round changes anyway. Every round writes new text, and new text brings new nits.
+     - **Still blocked after `AIOPS_REVIEW_ROUNDS` rounds:** start no further round. Rule on it, or park it:
+       - **Rule** when only gaps are left and a later PR could undo the choice. Commit the change, carry the gaps, and write on the ticket: `Ruling: <decision> - <why> - <what it costs if it is wrong>`. The PR repeats it.
+       - **Park** when a `bug` is still open, when the choice is one of Ahmad's (Rules, below), or when a later PR could not undo it: what goes into `world_id` or another id, S3 keys, table schemas, published data, IAM. Give a summary of what is left.
    - **Triage, state `done`:** its tickets arrive as `aiops:new`; step 4 handles them.
    - **`failed:*` or `lost`:** read the tail.
      - Start it once more if the failure looks transient; `jobs.sh start` refuses a ticket that has already failed twice with the same agent.
@@ -74,7 +77,8 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
      - Tasks waiting for a decision are parked tickets outside the batch; they become a later build batch.
 
      The batch's docs/50 says which tasks are left and why, as M5a's report did.
-   - Review and CI fixes are added to the manifest as `kind:fix` tickets.
+   - Blocking findings of a review of the batch, and CI fixes, are added to the manifest as `kind:fix` tickets.
+   - **Carried findings get at most one `kind:fix` ticket per batch,** and only for those that could change a real run's result. The others stay in the PR's "Known issues". A question for Ahmad is still a ticket of its own.
    - Run `jobs.sh worktree <batch>`.
 
    A ticket that needs a change to a protected path (`AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.kiro/agents/`, `.kiro/settings/`, `.github/`, `docs/20-specs/`, `ops/aiops/`, `.claude/`) is parked as a `module:ops` proposal: agents cannot edit those files.
@@ -109,6 +113,8 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    5. **Open the PR:** `gh pr create --base main --head aiops/<batch> --title "<spec|build|fix|worker>(<module>): …" --body-file <briefs>/pr-<batch>.md`. The body follows `.github/pull_request_template.md`. It lists:
       - `Closes #n` for every ticket;
       - both reviews per ticket;
+      - "Known issues": every carried finding, from the manifest, one line each;
+      - "Rulings": every ruling, as written on its ticket;
       - SUMO options added, removed or changed;
       - proposed spec or rule changes.
    6. Label the batch's tickets `aiops:in-pr`.

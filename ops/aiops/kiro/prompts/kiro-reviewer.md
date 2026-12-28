@@ -23,7 +23,10 @@ You may run the tests to confirm a finding. When you are reviewing a fix, check 
 - severity: `bug`, `gap` or `nit`;
 - `file:line`;
 - what is wrong;
-- a concrete failure scenario;
-- the evidence: a command with its output, or the spec line it contradicts.
+- a concrete failure scenario, with the input that causes it;
+- the evidence: a command with its output, or the spec line it contradicts;
+- its mark, `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews").
 
-Say which areas you checked and found sound. With no findings, write `review: none` and status `DONE`.
+**From round 2 on,** check first that each blocking finding of the last round is closed. Then review only what the round changed.
+
+Say which areas you checked and found sound. Start the report's `review` line with your verdict: `may be committed: yes`, or `may be committed: no` and the numbers of the findings that block. Only a blocking finding makes it `no`. With no findings, write `review: may be committed: yes; none` and status `DONE`.
