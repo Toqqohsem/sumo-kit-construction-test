@@ -67,6 +67,8 @@
           "cd *",
           "chmod *",
           "cp *",
+          "curl -fL*",
+          "curl -fsSL*",
           "cut *",
           "date*",
           "diff *",
@@ -112,6 +114,7 @@
           "npm test*",
           "nproc*",
           "npx *",
+          "osmium *",
           "printf *",
           "pwd",
           "pytest*",
@@ -132,6 +135,7 @@
           "uname*",
           "uniq *",
           "wc *",
+          "wget *",
           "zcat *"
         ],
         "effect": "allow"

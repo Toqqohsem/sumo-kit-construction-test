@@ -89,8 +89,8 @@ Everything below is merged to `main` (last merge: PR #28, `4ceac83`).
 | simkit lint and unit tests (CI's host step) | `bash sim/tools/host_checks.sh [paths]` |
 | Lambda and CLI tests | `bash lambdas/checks.sh lambdas/expand lambdas/summary cli` |
 | CDK tests and synth, no network, no credentials | `bash infra/scripts/ci-local.sh` |
-| Golden tests in the image | `docker build -q -t simkit:dev sim && docker run --rm --network none simkit:dev pytest -m golden -v` |
-| Golden bundle check | `docker run --rm --network none -v "$PWD/sim/tests:/s:ro" -v "$PWD/sim/tools:/t:ro" simkit:dev python /t/check_bundles.py /s/golden` |
+| Golden tests in the image | `docker build -q -t simkit:dev sim && docker run --rm --network none --memory 8g simkit:dev pytest -m golden -v` |
+| Golden bundle check | `docker run --rm --network none --memory 8g -v "$PWD/sim/tests:/s:ro" -v "$PWD/sim/tools:/t:ro" simkit:dev python /t/check_bundles.py /s/golden` |
 | M4's local end-to-end check | `bash sim/tools/check_golden_m4.sh` |
 | Everything CI runs | the commands above |
 

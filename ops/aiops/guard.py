@@ -20,7 +20,7 @@ exits 2, with the reason on stderr, when a command could:
   ops/aiops/jobs.sh (commit, merge-main, push), which agents call as a script;
 - merge, approve, or change the repository's settings, secrets or labels on GitHub, or use the `kiro` label;
 - read credentials, change the host's services, start an agent itself or with every tool trusted, or start a
-  container with the host's network, processes or home folder;
+  container with the host's network, processes or home folder, or with no memory limit;
 - run another program through sed, awk, rg, sort, tar or find -delete.
 
 It looks past shell keywords (`{ cmd; }`, `then cmd`, `do cmd`, `! cmd`) and inside `sh -c` (and `bash -lc`,
@@ -85,7 +85,10 @@ GIT_RUNS_PROGRAM = ("--upload-pack", "--receive-pack", "--open-files-in-pager", 
                     "--textconv", "--filters")
 GIT_BRANCH_READ = {"--list", "-l", "-a", "--all", "-r", "--remotes", "--show-current", "-v", "-vv", "--contains",
                    "--merged", "--no-merged", "--format", "--sort"}
-CREDENTIALS = re.compile(r"secrets?\.env|\.credentials\.json|gh/host|\.aws/|\.aws$|\.ssh/|\.git-credentials|"
+# `public.ecr.aws`, Amazon's public image registry, is the one name that ends like the folder and is not it (Ahmad,
+# 28 Dec 2026, ticket #72). Only that exact text is let through: `$X.aws/` or `x.aws/` could still be the folder.
+CREDENTIALS = re.compile(r"secrets?\.env|\.credentials\.json|gh/host|(?<!public\.ecr)\.aws(?:/|$)|\.ssh/|"
+                         r"\.git-credentials|"
                          r"\.docker/config\.json|\.local/share/kiro|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|"
                          r"ANTHROPIC_AUTH_TOKEN|AWS_SECRET|AWS_SESSION_TOKEN|AWS_ACCESS_KEY|AWS_EC2_METADATA|"
                          r"/\.(?:aiops|claude|config|ssh|kiro|aws|docker|local)/[^\s]*[*?\[]|"
@@ -499,12 +502,122 @@ def _cdk_problem(argv: list[str]) -> str | None:
     return None
 
 
-DOCKER_SENSITIVE_MOUNT = re.compile(r"^(?:/|/root|/home|/home/[^/]+|/etc|/var/run/docker\.sock|~|\$HOME)/?(?::|$)|"
+DOCKER_SENSITIVE_MOUNT = re.compile(r"^(?:/|/root|/home|/home/[^/]+|/etc|(?:/var)?/run|/var/run/docker\.sock|~|\$HOME|"
+                                    r"\$\{HOME\})/?(?::|$)|"
                                     r"\.aws|\.claude|\.ssh|\.config/gh|\.aiops/?(?::|$)|\.aiops/secrets|docker\.sock")
 
 
+# Every container an agent starts carries its own memory limit (Ahmad, 28 Dec 2026, ticket #75): on 12 Dec 2026 one
+# without a limit took almost all of the host's memory, which other work shares. A limit of 0 is Docker's "no limit".
+# The maximum is Claude Code's choice, not Ahmad's: a third of the host, and room for a build nobody has measured yet.
+DOCKER_MEMORY_MAX_GIB = 64
+DOCKER_MEMORY = re.compile(r"([0-9]{1,15}(?:\.[0-9]{1,6})?|\.[0-9]{1,6})([kmg]?)(?:i?b)?", re.ASCII | re.IGNORECASE)
+DOCKER_MEMORY_HOW = (f"write --memory <n>g straight after `docker run`, at most {DOCKER_MEMORY_MAX_GIB}g, for example "
+                     "`docker run --memory 8g ...`")
+DOCKER_GLOBAL_WITH_VALUE = {"--config", "--context", "--host", "--log-level", "--tlscacert", "--tlscert", "--tlskey"}
+DOCKER_GLOBAL_SHORT_WITH_VALUE = set("cHl")
+# The options of `docker run` and `docker create` that take no value; every other one takes the next word.
+DOCKER_RUN_FLAGS = {"--detach", "--disable-content-trust", "--help", "--init", "--interactive", "--no-healthcheck",
+                    "--oom-kill-disable", "--privileged", "--publish-all", "--quiet", "--read-only", "--rm",
+                    "--sig-proxy", "--tty", "--use-api-socket"}
+DOCKER_RUN_SHORT_FLAGS = set("ditPq")
+
+
+def _docker_command(args: list[str]) -> list[str]:
+    """docker's words from the subcommand on: its own options come first, and short ones may be joined (-Dl error)."""
+    k = 0
+    while k < len(args) and args[k].startswith("-"):
+        a, takes_next = args[k], args[k] in DOCKER_GLOBAL_WITH_VALUE
+        if not a.startswith("--"):
+            first = next((n for n, c in enumerate(a[1:], 1) if c in DOCKER_GLOBAL_SHORT_WITH_VALUE), None)
+            takes_next = first == len(a) - 1
+        k += 2 if takes_next else 1
+    return args[k:]
+
+
+def _docker_run_options(args: list[str]) -> tuple[list[tuple[str, str]], str]:
+    """The options before the image, as (name, value), and the image ("" when the words end before it). What follows
+    the image is the container's own command."""
+    out, k = [], 0
+    while k < len(args) and args[k].startswith("-") and args[k] not in ("-", "--"):
+        a = args[k]
+        if a.startswith("--"):
+            name, eq, value = a.partition("=")
+            if not eq and name not in DOCKER_RUN_FLAGS:
+                k += 1
+                value = args[k] if k < len(args) else ""
+            out.append((name, value))
+        else:  # short options may be joined: -it, -m2g, -itm 2g
+            rest = a[1:]
+            while rest:
+                name, rest = "-" + rest[0], rest[1:]
+                if name[1] in DOCKER_RUN_SHORT_FLAGS and not rest.startswith("="):
+                    out.append((name, ""))
+                    continue
+                if not rest:
+                    k += 1
+                    rest = args[k] if k < len(args) else ""
+                out.append((name, rest.removeprefix("=")))
+                break
+        k += 1
+    if args[k:k + 1] == ["--"]:
+        k += 1
+    return out, args[k] if k < len(args) else ""
+
+
+def _docker_mount_sources(name: str, value: str) -> list[str]:
+    """The host paths a -v or a --mount option names, as written and tidied (`/./` is `/`, `/home/x/..` is `/home`)."""
+    if name in ("-v", "--volume"):
+        sources = [value, value.split(":")[0]]
+    elif name == "--mount":  # comma-separated key=value fields; docker ignores a key's case and takes the last one
+        fields = [f.strip('"').partition("=") for f in value.split(",")]
+        sources = [v.strip('"') for key, _, v in fields if key.strip().lower() in ("source", "src")]
+    else:
+        return []
+    return sources + [re.sub("^/+", "/", os.path.normpath(s)) for s in sources if s.startswith("/")]
+
+
+def _docker_run_problem(args: list[str]) -> str | None:
+    """`args`: what follows `run` or `create`. Every memory limit given must hold: Docker takes the last one."""
+    if args == ["--help"]:
+        return None
+    options, image = _docker_run_options(args)
+    limits = 0
+    for name, value in options:
+        on = value.lower() not in ("false", "0", "f")
+        if name in ("--network", "--net") and "host" in re.split("[=,]", value):
+            return "a container on the host's network (it reaches the instance metadata service)"
+        if name == "--cap-add" or name == "--privileged" and on or name in ("--pid", "--ipc", "--userns") \
+                and value == "host":
+            return "a privileged container or one sharing the host's namespaces"
+        if name == "--use-api-socket" and on:
+            return "a container that controls Docker itself (--use-api-socket)"
+        if name == "--oom-kill-disable" and on:
+            return "a container that is not stopped at its memory limit (--oom-kill-disable)"
+        for source in _docker_mount_sources(name, value):
+            if DOCKER_SENSITIVE_MOUNT.search(source):
+                return f"a container mounting {source.split(':')[0]} (the host's root, home or credentials)"
+        if name in ("--memory", "-m", "--memory-swap"):
+            m = DOCKER_MEMORY.fullmatch(value)
+            # whole bytes, as Docker counts them: --memory 0.5 is half a byte, which it takes as 0, no limit
+            size = int(float(m[1]) * 1024 ** {"": 0, "k": 1, "m": 2, "g": 3}[m[2].lower()]) if m else 0
+            if not 0 < size <= DOCKER_MEMORY_MAX_GIB * 1024 ** 3:
+                return f"a container whose {name} is {value!r}: {DOCKER_MEMORY_HOW}"
+            limits += name != "--memory-swap"
+    if image in ("", "$"):  # an unquoted $( ) ends the words the guard sees, and what comes after it counts too
+        return "a docker run whose image the guard cannot see: name it, and put each \"$(...)\" in double quotes"
+    return None if limits else f"a container with no memory limit: {DOCKER_MEMORY_HOW}"
+
+
 def _docker_problem(args: list[str]) -> str | None:
-    if not args or args[0] not in ("run", "create", "container"):
+    args = _docker_command(_without_redirections(args))
+    if not args:
+        return None
+    if re.search("[$`]", " ".join(args[:2] if args[0] == "container" else args[:1])):
+        return "docker with its subcommand in a variable or a substitution"
+    if args[0] == "update" or args[:2] == ["container", "update"]:
+        return "changing the limits of a container (docker update)"
+    if args[0] not in ("run", "create", "container"):
         return None
     for k, a in enumerate(args):
         nxt = args[k + 1] if k + 1 < len(args) else ""
@@ -519,7 +632,8 @@ def _docker_problem(args: list[str]) -> str | None:
             source = re.sub(r"^(?:type=bind,)?(?:source|src)=", "", mount)
             if DOCKER_SENSITIVE_MOUNT.search(source.split(",")[0]):
                 return f"a container mounting {source.split(':')[0]} (the host's root, home or credentials)"
-    return None
+    start = args[1:] if args[0] == "container" else args
+    return _docker_run_problem(start[1:]) if start and start[0] in ("run", "create") else None
 
 
 # ---------------------------------------------------------------- aws (Kiro only)
