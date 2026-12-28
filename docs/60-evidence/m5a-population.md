@@ -2,7 +2,7 @@
 
 Real output of every task's verification command from `.kiro/specs/m5a-population/tasks.md`, tasks 1–10, run in order on 7 Dec 2026 on the build branch at commit `b665bfc`, on Windows 11 with Git Bash and Docker Desktop. Each block starts with the command as run and ends with its exit code. The pytest commands are tasks.md's with `-vv` added, so every test is named. Only pip upgrade notices and blank lines are removed.
 
-Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only in its test, in a container, against a stub `aws` first on `PATH` with the environment sealed. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read. Task 12, at the end, is the exception: it was run on 24 Dec 2026 and reads the real sources.
+Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only in its test, in a container, against a stub `aws` first on `PATH` with the environment sealed. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read. Tasks 12 and 15, each in its own section below, are the exceptions: Task 12 was run on 24 Dec 2026 and reads the real sources, and Task 15 was run on 28 Dec 2026 (UTC) on the agent host, where the full host run includes the test that checks the committed source files against their pinned hashes.
 
 ## Task 1: Settings, sources and trip-model models; the synthetic region
 
@@ -952,4 +952,444 @@ Then the two scripts in `kiro-42.md` ran in a scratch folder on local copies wit
 ```
 wrote kiro-runs/42/sources/amenities_2024_t3_8.csv 16 rows f0664163b1b9c8ae6577b9f54bb1333c5e9b2c51ac153dfe3781a7842bf493c6
 wrote kiro-runs/42/sources/living_quarters_2020_t3.csv 8 rows add66d7541503609aa49d9bdde860bddeed9bfd9559e78d6dbc4f4914a173002
+```
+
+## Task 15: `code_sha256` covers the four files design §9 adds (28 Dec 2026)
+
+Run on 28 Dec 2026 (UTC) by Kiro's agents in the AIOps loop on the agent host (ticket #82), in the worktree of branch `aiops/m5a-task15` at commit `c19e29a`, with the task's changes uncommitted. Each command ran as one shell call from the worktree's root, and that call wrote the output and the exit code to a file. Each block below is such a file, after `$ ` and the command. The commands are the ticket's, so `pytest` runs with `-q` and names only the tests that fail. Nothing is removed, pip's notices and blank lines included. One thing is cut: pytest ends five lines of its failure reports with blanks (`E` and nine blanks, before a diff), one line in step A and four in step B. Here those lines read `E`, so that no line of this file ends in a blank.
+
+### Before any edit
+
+```
+$ date -u
+Mon Dec 28 20:13:51 UTC 2026
+[exit 0]
+```
+
+```
+$ git rev-parse HEAD
+c19e29a07af47c9ccbf7d79d14ed79205b506b50
+[exit 0]
+```
+
+The worktree was clean:
+
+```
+$ git status --short --untracked-files=all
+[exit 0]
+```
+
+### The search for committed values
+
+Task 15's search, repeated before building. It finds the name on 28 lines of seven files: the spec's `design.md` and `tasks.md`, `bundle.py`, the test file, `upload_population.sh`, and these two reports as they were. No line holds a value: each is prose, the function or a call of it, a test or its name, a comment, or the manifest's shape, which lists the key with no value.
+
+```
+$ grep -rn code_sha256 --exclude-dir=.git --exclude-dir=node_modules .
+./.kiro/specs/m5a-population/design.md:7:- **§9 changes the design:** `code_sha256` covers four more files. The code does not do this yet. Task 15 builds it, and task 13 waits for task 15.
+./.kiro/specs/m5a-population/design.md:381:  manifest.json     {"region", "version", "data_year", "seed", "sample_fraction", "simkit_version", "code_sha256",
+./.kiro/specs/m5a-population/design.md:393:  - `code_sha256` hashes the simkit code that shapes the bundle: every `*.py` file of `simkit/pop`, plus `simkit/rng.py`, `simkit/timewin.py`, `simkit/outputs/rowhash.py`, `simkit/models.py`, `simkit/errors.py` and `simkit/__init__.py`, sorted by POSIX path relative to the `simkit` package, in code-point order, each contributing that path in UTF-8, a newline, its length in bytes as a decimal number, a newline, then its bytes. Compiled `.pyc` files are never included: their headers carry timestamps.
+./.kiro/specs/m5a-population/design.md:395:    - **Why**, in the completion report's words: "Today a change there would alter `row_hashes` or behaviour without changing `code_sha256`. The manifest would still differ, so D14's check holds; only the diagnosis is weaker."
+./.kiro/specs/m5a-population/design.md:396:    - **The cost:** `simkit/models.py` and `simkit/errors.py` are shared files that other modules edit (by `git log`, M2 wrote both; since then M5b has changed the first, and M3 and M4 the second, as has M5a), so once task 15 is built, any edit to them changes `code_sha256`, and with it the manifest's SHA-256, even an edit that leaves the population as it was; D14's rebuild from the same commit still matches.
+./.kiro/specs/m5a-population/design.md:398:    - **The code follows in task 15.** Until that task is built, `bundle.code_sha256` hashes only the first definition's files: every `*.py` file of `simkit/pop`, `simkit/rng.py` and `simkit/timewin.py`. Task 13 waits for task 15, so that the first real manifest carries the value defined here (R4.3).
+./.kiro/specs/m5a-population/design.md:407:  3. reads only the manifest's top-level `sha256` object, never `row_hashes`, `code_sha256` or `polygons`, and refuses unless every file it lists is present with that hash;
+./.kiro/specs/m5a-population/design.md:498:| Unit | CI host | Each module, on the synthetic region (D7):<br>- readers check their columns, keep `overall` rows and drop forbidden columns, including `religion` and `nama` planted in test copies, but not `trace`;<br>- name keys by source id and year range, and an unknown key refused;<br>- state substitutions;<br>- `Decimal` cell rounding where float rounding would differ;<br>- the zero-truncated Poisson solve, its inversion draws, and both stops;<br>- the log-normal fit and its stop;<br>- exact vehicle counts;<br>- band-indexed point-in-polygon against a plain ray cast;<br>- IPF margins and its stop;<br>- style draws that see no attribute;<br>- the gate (§7), one failing case each: a missing `approval.by`, an invalid `day_start`, a `TODO(calibration)`, a value that is not a number, shares that do not sum to 1, a source that is unknown or incomplete, `assumption` on a block keyed on `labour_status` and on the rule `employed_only`, an unknown `who_travels.rule`, a `destination.rule` the build refuses (the case is `gravity`: completion report, deviation 4), a straddling bin, an overlap, a gap, a second depart profile for a purpose, `destination.parameters` and `who_travels.age_bands` that would be ignored, a zero-width bin, and mistyped blocks;<br>- the synthetic fixture refused without `SIMKIT_ALLOW_SYNTHETIC_TRIP_MODEL=1`;<br>- a bin that ends at `day_start` passes the gate, and its departures fall before the mapped end;<br>- the three outcomes of §7: no trip model gives no trips and the reason `no trip model given`; a misspelt or extra key raises `InvalidInput` (exit 2), also when other rules fail; a named file that does not exist raises `MissingInput` (exit 3);<br>- known from the code only, with no test yet: a trip-model file that is not YAML (exit 2), a trip model that is not a mapping (one reason, a failed gate), and a model that meets every gate rule but not the model's shape (exit 2);<br>- `day_start` mapping;<br>- ids usable in SUMO;<br>- lineage for every column;<br>- the streamed row hash equal to M2's;<br>- the rounding bound at fractions 1 and 0.01;<br>- bias-corrected Cramér's V on hand-computed tables: 0 for an independent table, about 1 for a perfectly associated one;<br>- the relative-poverty share against the analytic Φ(ln(threshold / median) / σ);<br>- feasibility and diversity on a toy table, including a combination that rounds to zero;<br>- `code_sha256` ignores `.pyc` files (task 15 adds the cases for the four files §9 adds);<br>- `--version` of the wrong form refused;<br>- refusal of an existing version. |
+./.kiro/specs/m5a-population/tasks.md:117:      - the manifest has no timestamps or paths, and `code_sha256` ignores `.pyc` files;
+./.kiro/specs/m5a-population/tasks.md:203:  - Depends on: 12; M3 task 14; 15, because a version is never rewritten (R4.3), so the first real manifest must carry `code_sha256` as design §9 now defines it, not the narrower hash
+./.kiro/specs/m5a-population/tasks.md:222:- [ ] 15. **`code_sha256` covers the four files design §9 adds** (added by the revision of 10 Dec 2026; runs before task 13)
+./.kiro/specs/m5a-population/tasks.md:224:    - In `bundle.code_sha256`, hash the seven items of design §9: every `*.py` file of `simkit/pop`, `simkit/rng.py` and `simkit/timewin.py`, as today, and now also `simkit/outputs/rowhash.py`, `simkit/models.py`, `simkit/errors.py` and `simkit/__init__.py`. The sort order and what each file contributes stay as they are. Bring the function's docstring into line.
+./.kiro/specs/m5a-population/tasks.md:226:      - the scratch package of `test_code_sha256_ignores_pyc` holds all seven items, and its hash still equals the installed package's. The test keeps its present assertions: `.pyc` files leave the hash unchanged, and a byte added to a file of `simkit/pop` changes it;
+./.kiro/specs/m5a-population/tasks.md:230:    - Committed values: none to update. On 10 Dec 2026 a search of the whole repository, `sim/tests`, `scenarios` and `docs` included, found the name `code_sha256` only in this spec, `bundle.py`, the test file, a comment in `sim/tools/upload_population.sh`, docs/50 (prose) and docs/60 (a test name), and no committed population manifest. Repeat the search (`grep -rn code_sha256 --exclude-dir=.git --exclude-dir=node_modules .`) before building; if a file now holds a value, stop and ask.
+./.kiro/specs/m5a-population/tasks.md:231:    - Record in docs/50 that design §9's change is built and that the value of `code_sha256` changed with it. Paste the verification's output into docs/60. CI fails a code change that does not carry both files.
+./sim/simkit/pop/bundle.py:65:def code_sha256(package: Path | None = None) -> str:
+./sim/simkit/pop/bundle.py:159:            "sample_fraction": settings.sample_fraction, "simkit_version": __version__, "code_sha256": code_sha256(),
+./sim/tools/upload_population.sh:8:# 3. Reads only the manifest's top-level "sha256" object (never row_hashes, code_sha256 or polygons) and refuses
+./sim/tests/unit/pop/test_pop_bundle_checks.py:129:def test_code_sha256_ignores_pyc(tmp_path):
+./sim/tests/unit/pop/test_pop_bundle_checks.py:135:    before = bundle.code_sha256(pkg)
+./sim/tests/unit/pop/test_pop_bundle_checks.py:136:    assert before == bundle.code_sha256()
+./sim/tests/unit/pop/test_pop_bundle_checks.py:140:    assert bundle.code_sha256(pkg) == before
+./sim/tests/unit/pop/test_pop_bundle_checks.py:142:    assert bundle.code_sha256(pkg) != before
+./sim/tests/unit/pop/test_pop_bundle_checks.py:167:    assert man["code_sha256"] == bundle.code_sha256() and man["trips"] == {"written": True, "reasons": []}
+./docs/60-evidence/m5a-population.md:317:sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_ignores_pyc PASSED [ 44%]
+./docs/50-implementations/m5a-population.md:53:    - `code_sha256` hashes each file as its path, a newline, its length, a newline, then its bytes;
+./docs/50-implementations/m5a-population.md:88:  - design §9: widen `code_sha256` to the other simkit code that shapes the bundle: `simkit/outputs/rowhash.py` (its `_clean` is part of the row hash), `simkit/models.py`, `simkit/errors.py` and `simkit/__init__.py`. Today a change there would alter `row_hashes` or behaviour without changing `code_sha256`. The manifest would still differ, so D14's check holds; only the diagnosis is weaker.
+./docs/50-implementations/m5a-population.md:109:- `code_sha256` changes with this task, because three files of `simkit/pop` change. No population has been built from real data yet, so no committed manifest is affected. Task 15 changes it again, before task 13.
+[exit 0]
+```
+
+### Step A: the new tests on the function as it was
+
+Only the test file is changed, so `bundle.py` is as on `c19e29a`:
+
+```
+$ git status --short --untracked-files=all
+ M sim/tests/unit/pop/test_pop_bundle_checks.py
+[exit 0]
+```
+
+```
+$ sha256sum sim/simkit/pop/bundle.py sim/tests/unit/pop/test_pop_bundle_checks.py
+f3b9175d60e7658c454a325ea81784ca6d481d9605662a5851e1661eac1d0a67  sim/simkit/pop/bundle.py
+c73510d19a5d449757334f17f427051eecebf9dcd7d0b338995b5235b72ec094  sim/tests/unit/pop/test_pop_bundle_checks.py
+[exit 0]
+```
+
+5 tests fail, each of them a new case: the test that computes the hash itself, and the four that add a byte to one of the four files design §9 adds. The other 27 pass, among them the two cases for a file outside the seven and `test_code_sha256_ignores_pyc`.
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_bundle_checks.py
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........FFFFF................                                         [100%]
+=================================== FAILURES ===================================
+______ test_code_sha256_is_each_files_path_length_and_bytes_in_path_order ______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_is_each_files0')
+
+    def test_code_sha256_is_each_files_path_length_and_bytes_in_path_order(tmp_path):
+        pkg = _scratch_package(tmp_path)
+        names = sorted([p.relative_to(pkg).as_posix() for p in (pkg / "pop").rglob("*.py")]
+                       + ["rng.py", "timewin.py", "outputs/rowhash.py", "models.py", "errors.py", "__init__.py"])
+        h = hashlib.sha256()
+        for name in names:
+            data = (pkg / name).read_bytes()
+            h.update(name.encode("utf-8") + b"\n" + str(len(data)).encode("ascii") + b"\n" + data)
+>       assert bundle.code_sha256(pkg) == h.hexdigest()
+E       AssertionError: assert '6603d5b8e572...acd8a4f133c09' == 'bc236e6eeb79...77aa4c043c879'
+E
+E         - bc236e6eeb79ecf40c54822033cf38cebdc92bb15299272164577aa4c043c879
+E         + 6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09
+
+sim/tests/unit/pop/test_pop_bundle_checks.py:161: AssertionError
+_ test_code_sha256_changes_with_each_file_design_9_adds[simkit/outputs/rowhash.py] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_changes_with_0')
+name = 'outputs/rowhash.py'
+
+    @pytest.mark.parametrize("name", ["outputs/rowhash.py", "models.py", "errors.py", "__init__.py"],
+                             ids=lambda name: f"simkit/{name}")
+    def test_code_sha256_changes_with_each_file_design_9_adds(tmp_path, name):
+        pkg = _scratch_package(tmp_path)
+        before = bundle.code_sha256(pkg)
+        (pkg / name).write_bytes((pkg / name).read_bytes() + b"\n")
+>       assert bundle.code_sha256(pkg) != before
+E       AssertionError: assert '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09' != '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09'
+E        +  where '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09' = <function code_sha256 at 0x7362609b7600>(PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_changes_with_0/simkit'))
+E        +    where <function code_sha256 at 0x7362609b7600> = bundle.code_sha256
+
+sim/tests/unit/pop/test_pop_bundle_checks.py:170: AssertionError
+___ test_code_sha256_changes_with_each_file_design_9_adds[simkit/models.py] ____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_changes_with_1')
+name = 'models.py'
+
+    @pytest.mark.parametrize("name", ["outputs/rowhash.py", "models.py", "errors.py", "__init__.py"],
+                             ids=lambda name: f"simkit/{name}")
+    def test_code_sha256_changes_with_each_file_design_9_adds(tmp_path, name):
+        pkg = _scratch_package(tmp_path)
+        before = bundle.code_sha256(pkg)
+        (pkg / name).write_bytes((pkg / name).read_bytes() + b"\n")
+>       assert bundle.code_sha256(pkg) != before
+E       AssertionError: assert '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09' != '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09'
+E        +  where '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09' = <function code_sha256 at 0x7362609b7600>(PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_changes_with_1/simkit'))
+E        +    where <function code_sha256 at 0x7362609b7600> = bundle.code_sha256
+
+sim/tests/unit/pop/test_pop_bundle_checks.py:170: AssertionError
+___ test_code_sha256_changes_with_each_file_design_9_adds[simkit/errors.py] ____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_changes_with_2')
+name = 'errors.py'
+
+    @pytest.mark.parametrize("name", ["outputs/rowhash.py", "models.py", "errors.py", "__init__.py"],
+                             ids=lambda name: f"simkit/{name}")
+    def test_code_sha256_changes_with_each_file_design_9_adds(tmp_path, name):
+        pkg = _scratch_package(tmp_path)
+        before = bundle.code_sha256(pkg)
+        (pkg / name).write_bytes((pkg / name).read_bytes() + b"\n")
+>       assert bundle.code_sha256(pkg) != before
+E       AssertionError: assert '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09' != '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09'
+E        +  where '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09' = <function code_sha256 at 0x7362609b7600>(PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_changes_with_2/simkit'))
+E        +    where <function code_sha256 at 0x7362609b7600> = bundle.code_sha256
+
+sim/tests/unit/pop/test_pop_bundle_checks.py:170: AssertionError
+__ test_code_sha256_changes_with_each_file_design_9_adds[simkit/__init__.py] ___
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_changes_with_3')
+name = '__init__.py'
+
+    @pytest.mark.parametrize("name", ["outputs/rowhash.py", "models.py", "errors.py", "__init__.py"],
+                             ids=lambda name: f"simkit/{name}")
+    def test_code_sha256_changes_with_each_file_design_9_adds(tmp_path, name):
+        pkg = _scratch_package(tmp_path)
+        before = bundle.code_sha256(pkg)
+        (pkg / name).write_bytes((pkg / name).read_bytes() + b"\n")
+>       assert bundle.code_sha256(pkg) != before
+E       AssertionError: assert '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09' != '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09'
+E        +  where '6603d5b8e57268edc6b7a8c21eb02963f4885b16fe3b46549afacd8a4f133c09' = <function code_sha256 at 0x7362609b7600>(PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_changes_with_3/simkit'))
+E        +    where <function code_sha256 at 0x7362609b7600> = bundle.code_sha256
+
+sim/tests/unit/pop/test_pop_bundle_checks.py:170: AssertionError
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_is_each_files_path_length_and_bytes_in_path_order
+FAILED sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_changes_with_each_file_design_9_adds[simkit/outputs/rowhash.py]
+FAILED sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_changes_with_each_file_design_9_adds[simkit/models.py]
+FAILED sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_changes_with_each_file_design_9_adds[simkit/errors.py]
+FAILED sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_changes_with_each_file_design_9_adds[simkit/__init__.py]
+5 failed, 27 passed in 2.90s
+[exit 1]
+```
+
+### Step B: the same tests on a function that hashes too much
+
+For this run only, `code_sha256` hashed every `*.py` file of the whole `simkit` package. The function, from a copy of the step's `bundle.py`, and the copy's hash:
+
+```
+$ sed -n '65,75p' /tmp/aiops-82/bundle.step-b.py
+def code_sha256(package: Path | None = None) -> str:
+    """Step B's version, for one recorded test run only: every *.py of the whole simkit package, by relative path.
+    This is wider than design §9's seven items, on purpose; task 15's final version replaces it."""
+    root = package or Path(__file__).resolve().parents[1]  # the simkit package
+    files = sorted(root.rglob("*.py"), key=lambda p: p.relative_to(root).as_posix())
+    h = hashlib.sha256()
+    for p in files:
+        data = p.read_bytes()
+        h.update(p.relative_to(root).as_posix().encode("utf-8") + b"\n" + str(len(data)).encode("ascii") + b"\n")
+        h.update(data)
+    return h.hexdigest()
+[exit 0]
+```
+
+```
+$ sha256sum /tmp/aiops-82/bundle.step-b.py
+a3f487b83380d445082271e16fef8567c775c5a1ea16e8feed70dd04da187962  /tmp/aiops-82/bundle.step-b.py
+[exit 0]
+```
+
+The worktree's `bundle.py` just before the run, against `c19e29a`, and its hash, which is the copy's:
+
+```
+$ git diff -U0 -- sim/simkit/pop/bundle.py
+diff --git a/sim/simkit/pop/bundle.py b/sim/simkit/pop/bundle.py
+index f1c61c6..f6f6c8b 100644
+--- a/sim/simkit/pop/bundle.py
++++ b/sim/simkit/pop/bundle.py
+@@ -66,2 +66,2 @@ def code_sha256(package: Path | None = None) -> str:
+-    """The generator's code: every *.py of simkit/pop, plus simkit/rng.py and simkit/timewin.py, by relative path.
+-    Compiled .pyc files never count: their headers carry timestamps (design §9)."""
++    """Step B's version, for one recorded test run only: every *.py of the whole simkit package, by relative path.
++    This is wider than design §9's seven items, on purpose; task 15's final version replaces it."""
+@@ -69,2 +69 @@ def code_sha256(package: Path | None = None) -> str:
+-    files = sorted([p for p in (root / "pop").rglob("*.py")] + [root / "rng.py", root / "timewin.py"],
+-                   key=lambda p: p.relative_to(root).as_posix())
++    files = sorted(root.rglob("*.py"), key=lambda p: p.relative_to(root).as_posix())
+[exit 0]
+```
+
+```
+$ sha256sum sim/simkit/pop/bundle.py sim/tests/unit/pop/test_pop_bundle_checks.py
+a3f487b83380d445082271e16fef8567c775c5a1ea16e8feed70dd04da187962  sim/simkit/pop/bundle.py
+c73510d19a5d449757334f17f427051eecebf9dcd7d0b338995b5235b72ec094  sim/tests/unit/pop/test_pop_bundle_checks.py
+[exit 0]
+```
+
+4 tests fail: the two cases for a file outside the seven; `test_code_sha256_ignores_pyc`, at its first assertion, because the scratch copy is not the whole package; and the test that computes the hash itself, because the scratch copy holds `outputs/__init__.py`. The four cases that add a byte pass, with the other 24.
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_bundle_checks.py
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..........FF....FF..............                                         [100%]
+=================================== FAILURES ===================================
+_________________________ test_code_sha256_ignores_pyc _________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_ignores_pyc0')
+
+    def test_code_sha256_ignores_pyc(tmp_path):
+        pkg = _scratch_package(tmp_path)
+        before = bundle.code_sha256(pkg)
+>       assert before == bundle.code_sha256()
+E       AssertionError: assert 'e746b7c59a07...8ed1e0a34c941' == '52f29ec987c7...e048da759fc0c'
+E
+E         - 52f29ec987c7130c1a25cfe6b18a675c1bf219e6be0df4144f7e048da759fc0c
+E         + e746b7c59a074d652d12496009fae9a9593b99c295b66ab7ab28ed1e0a34c941
+
+sim/tests/unit/pop/test_pop_bundle_checks.py:144: AssertionError
+______ test_code_sha256_is_each_files_path_length_and_bytes_in_path_order ______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_is_each_files0')
+
+    def test_code_sha256_is_each_files_path_length_and_bytes_in_path_order(tmp_path):
+        pkg = _scratch_package(tmp_path)
+        names = sorted([p.relative_to(pkg).as_posix() for p in (pkg / "pop").rglob("*.py")]
+                       + ["rng.py", "timewin.py", "outputs/rowhash.py", "models.py", "errors.py", "__init__.py"])
+        h = hashlib.sha256()
+        for name in names:
+            data = (pkg / name).read_bytes()
+            h.update(name.encode("utf-8") + b"\n" + str(len(data)).encode("ascii") + b"\n" + data)
+>       assert bundle.code_sha256(pkg) == h.hexdigest()
+E       AssertionError: assert 'e746b7c59a07...8ed1e0a34c941' == 'd1556cc2af68...13970b786038c'
+E
+E         - d1556cc2af68a5d0f57c8a46da9ca72c9fb40f31bac7fb2c1e613970b786038c
+E         + e746b7c59a074d652d12496009fae9a9593b99c295b66ab7ab28ed1e0a34c941
+
+sim/tests/unit/pop/test_pop_bundle_checks.py:161: AssertionError
+_ test_code_sha256_ignores_a_py_file_outside_the_seven[simkit/outputs/__init__.py] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_ignores_a_py_0')
+name = 'outputs/__init__.py', in_scratch = True
+
+    @pytest.mark.parametrize(("name", "in_scratch"), [("outputs/__init__.py", True), ("not_in_design_9.py", False)],
+                             ids=["simkit/outputs/__init__.py", "simkit/not_in_design_9.py"])
+    def test_code_sha256_ignores_a_py_file_outside_the_seven(tmp_path, name, in_scratch):
+        """The list is exact: outputs/__init__.py, which design §9 names as not hashed, gains a byte; the other is new."""
+        pkg = _scratch_package(tmp_path)
+        before = bundle.code_sha256(pkg)
+        assert (pkg / name).is_file() == in_scratch
+        with (pkg / name).open("ab") as f:
+            f.write(b"\n")
+>       assert bundle.code_sha256(pkg) == before
+E       AssertionError: assert '36fb1f2b19a3...d5c06606be036' == 'e746b7c59a07...8ed1e0a34c941'
+E
+E         - e746b7c59a074d652d12496009fae9a9593b99c295b66ab7ab28ed1e0a34c941
+E         + 36fb1f2b19a38174afd9504f18c4bc20e9e82e5e4c46f48586ed5c06606be036
+
+sim/tests/unit/pop/test_pop_bundle_checks.py:182: AssertionError
+_ test_code_sha256_ignores_a_py_file_outside_the_seven[simkit/not_in_design_9.py] _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_code_sha256_ignores_a_py_1')
+name = 'not_in_design_9.py', in_scratch = False
+
+    @pytest.mark.parametrize(("name", "in_scratch"), [("outputs/__init__.py", True), ("not_in_design_9.py", False)],
+                             ids=["simkit/outputs/__init__.py", "simkit/not_in_design_9.py"])
+    def test_code_sha256_ignores_a_py_file_outside_the_seven(tmp_path, name, in_scratch):
+        """The list is exact: outputs/__init__.py, which design §9 names as not hashed, gains a byte; the other is new."""
+        pkg = _scratch_package(tmp_path)
+        before = bundle.code_sha256(pkg)
+        assert (pkg / name).is_file() == in_scratch
+        with (pkg / name).open("ab") as f:
+            f.write(b"\n")
+>       assert bundle.code_sha256(pkg) == before
+E       AssertionError: assert '35fd90641992...2b9ee190e1782' == 'e746b7c59a07...8ed1e0a34c941'
+E
+E         - e746b7c59a074d652d12496009fae9a9593b99c295b66ab7ab28ed1e0a34c941
+E         + 35fd90641992484139fc3462e64499759acc02201592dbb6de62b9ee190e1782
+
+sim/tests/unit/pop/test_pop_bundle_checks.py:182: AssertionError
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_ignores_pyc
+FAILED sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_is_each_files_path_length_and_bytes_in_path_order
+FAILED sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_ignores_a_py_file_outside_the_seven[simkit/outputs/__init__.py]
+FAILED sim/tests/unit/pop/test_pop_bundle_checks.py::test_code_sha256_ignores_a_py_file_outside_the_seven[simkit/not_in_design_9.py]
+4 failed, 28 passed in 2.90s
+[exit 1]
+```
+
+### Step C: the task's verification on the final function
+
+`bundle.py` holds the final code. The test file has the same hash as in steps A and B:
+
+```
+$ sha256sum sim/simkit/pop/bundle.py sim/tests/unit/pop/test_pop_bundle_checks.py
+47e92c308dbee21b386af07658e7de14e44339f2c0a9e5c8053795a0cd2cfa93  sim/simkit/pop/bundle.py
+c73510d19a5d449757334f17f427051eecebf9dcd7d0b338995b5235b72ec094  sim/tests/unit/pop/test_pop_bundle_checks.py
+[exit 0]
+```
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_bundle_checks.py sim/tests/unit/pop/test_pop_end_to_end.py
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+....................................                                     [100%]
+36 passed in 7.22s
+[exit 0]
+```
+
+### The full host run
+
+CI's host step: lint, then every test that is not marked `golden`.
+
+```
+$ bash sim/tools/host_checks.sh
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  8%]
+........................................................................ [ 16%]
+........................................................................ [ 25%]
+........................................................................ [ 33%]
+........................................................................ [ 42%]
+........................................................................ [ 50%]
+........................................................................ [ 59%]
+........................................................................ [ 67%]
+........................................................................ [ 76%]
+........................................................................ [ 84%]
+........................................................................ [ 93%]
+...........................................................              [100%]
+851 passed, 49 deselected in 51.79s
+[exit 0]
+```
+
+### The closing `git` commands
+
+Run when both reports were written. `git diff --stat` and the last command count the lines of this section, their own blocks included. They were run again after their output was pasted, and gave the same output.
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+ M sim/simkit/pop/bundle.py
+ M sim/tests/unit/pop/test_pop_bundle_checks.py
+[exit 0]
+```
+
+```
+$ git diff --stat
+ docs/50-implementations/m5a-population.md    |  35 +++
+ docs/60-evidence/m5a-population.md           | 442 ++++++++++++++++++++++++++-
+ sim/simkit/pop/bundle.py                     |  10 +-
+ sim/tests/unit/pop/test_pop_bundle_checks.py |  50 ++-
+ 4 files changed, 528 insertions(+), 9 deletions(-)
+[exit 0]
+```
+
+```
+$ git diff --check
+[exit 0]
+```
+
+```
+$ git diff -U0 -- sim/simkit/pop/bundle.py
+diff --git a/sim/simkit/pop/bundle.py b/sim/simkit/pop/bundle.py
+index f1c61c6..9a6b0fd 100644
+--- a/sim/simkit/pop/bundle.py
++++ b/sim/simkit/pop/bundle.py
+@@ -66,2 +66,5 @@ def code_sha256(package: Path | None = None) -> str:
+-    """The generator's code: every *.py of simkit/pop, plus simkit/rng.py and simkit/timewin.py, by relative path.
+-    Compiled .pyc files never count: their headers carry timestamps (design §9)."""
++    """The simkit code that shapes the bundle (design §9): every *.py file of simkit/pop, plus simkit/rng.py,
++    simkit/timewin.py, simkit/outputs/rowhash.py, simkit/models.py, simkit/errors.py and simkit/__init__.py, and no
++    other file. They are sorted by POSIX path relative to the simkit package, in code-point order; each adds that path
++    in UTF-8, a newline, its length in bytes as a decimal number, a newline, then its bytes. Compiled .pyc files never
++    count: their headers carry timestamps."""
+@@ -69 +72,2 @@ def code_sha256(package: Path | None = None) -> str:
+-    files = sorted([p for p in (root / "pop").rglob("*.py")] + [root / "rng.py", root / "timewin.py"],
++    singles = ("rng.py", "timewin.py", "outputs/rowhash.py", "models.py", "errors.py", "__init__.py")
++    files = sorted([*(root / "pop").rglob("*.py"), *(root / name for name in singles)],
+[exit 0]
+```
+
+```
+$ git diff -U0 -- docs/50-implementations/m5a-population.md docs/60-evidence/m5a-population.md | grep -n -e "^@@" -e "^diff "
+1:diff --git a/docs/50-implementations/m5a-population.md b/docs/50-implementations/m5a-population.md
+5:@@ -111,0 +112,35 @@ Built on `main` at `6e80d42`, after the spec revision that answers OQ-15 (PR #80
+41:diff --git a/docs/60-evidence/m5a-population.md b/docs/60-evidence/m5a-population.md
+45:@@ -5 +5 @@ Real output of every task's verification command from `.kiro/specs/m5a-populatio
+48:@@ -955,0 +956,440 @@ wrote kiro-runs/42/sources/living_quarters_2020_t3.csv 8 rows add66d7541503609aa
+[exit 0]
 ```

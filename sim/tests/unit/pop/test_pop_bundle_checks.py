@@ -1,6 +1,7 @@
 """M5a task 7: lineage, row hash, checks, bundle and the `simkit pop` commands (R4.1-R4.4, R5.1-R5.5, R6.1).
 Host-only, on the invented synthetic region."""
 
+import hashlib
 import json
 import re
 import shutil
@@ -126,12 +127,19 @@ def test_version_names():
             bundle.check_version(bad, "syn", 2024)
 
 
+def _scratch_package(tmp_path) -> Path:
+    """A copy of the seven items code_sha256 hashes (design §9), plus outputs/__init__.py, which it does not."""
+    src, pkg = Path(bundle.__file__).parents[1], tmp_path / "simkit"
+    shutil.copytree(src / "pop", pkg / "pop", ignore=shutil.ignore_patterns("__pycache__"))
+    (pkg / "outputs").mkdir()
+    for name in ("rng.py", "timewin.py", "outputs/rowhash.py", "models.py", "errors.py", "__init__.py",
+                 "outputs/__init__.py"):
+        shutil.copyfile(src / name, pkg / name)
+    return pkg
+
+
 def test_code_sha256_ignores_pyc(tmp_path):
-    pkg = tmp_path / "simkit"
-    shutil.copytree(Path(bundle.__file__).parents[1] / "pop", pkg / "pop",
-                    ignore=shutil.ignore_patterns("__pycache__"))
-    for name in ("rng.py", "timewin.py"):
-        shutil.copyfile(Path(bundle.__file__).parents[1] / name, pkg / name)
+    pkg = _scratch_package(tmp_path)
     before = bundle.code_sha256(pkg)
     assert before == bundle.code_sha256()
     (pkg / "pop" / "__pycache__").mkdir()
@@ -140,6 +148,38 @@ def test_code_sha256_ignores_pyc(tmp_path):
     assert bundle.code_sha256(pkg) == before
     (pkg / "pop" / "ids.py").write_bytes((pkg / "pop" / "ids.py").read_bytes() + b"\n")
     assert bundle.code_sha256(pkg) != before
+
+
+def test_code_sha256_is_each_files_path_length_and_bytes_in_path_order(tmp_path):
+    pkg = _scratch_package(tmp_path)
+    names = sorted([p.relative_to(pkg).as_posix() for p in (pkg / "pop").rglob("*.py")]
+                   + ["rng.py", "timewin.py", "outputs/rowhash.py", "models.py", "errors.py", "__init__.py"])
+    h = hashlib.sha256()
+    for name in names:
+        data = (pkg / name).read_bytes()
+        h.update(name.encode("utf-8") + b"\n" + str(len(data)).encode("ascii") + b"\n" + data)
+    assert bundle.code_sha256(pkg) == h.hexdigest()
+
+
+@pytest.mark.parametrize("name", ["outputs/rowhash.py", "models.py", "errors.py", "__init__.py"],
+                         ids=lambda name: f"simkit/{name}")
+def test_code_sha256_changes_with_each_file_design_9_adds(tmp_path, name):
+    pkg = _scratch_package(tmp_path)
+    before = bundle.code_sha256(pkg)
+    (pkg / name).write_bytes((pkg / name).read_bytes() + b"\n")
+    assert bundle.code_sha256(pkg) != before
+
+
+@pytest.mark.parametrize(("name", "in_scratch"), [("outputs/__init__.py", True), ("not_in_design_9.py", False)],
+                         ids=["simkit/outputs/__init__.py", "simkit/not_in_design_9.py"])
+def test_code_sha256_ignores_a_py_file_outside_the_seven(tmp_path, name, in_scratch):
+    """The list is exact: outputs/__init__.py, which design §9 names as not hashed, gains a byte; the other is new."""
+    pkg = _scratch_package(tmp_path)
+    before = bundle.code_sha256(pkg)
+    assert (pkg / name).is_file() == in_scratch
+    with (pkg / name).open("ab") as f:
+        f.write(b"\n")
+    assert bundle.code_sha256(pkg) == before
 
 
 def test_a_url_store_is_refused(tmp_path):
