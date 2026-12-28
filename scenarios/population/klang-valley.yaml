@@ -1,5 +1,5 @@
-# Klang Valley population settings (M5a design §3). Every figure comes from the sources in sources.yaml, which M5a
-# task 12 pins from Kiro's fetch (task 11). Spellings, years and state substitutions are confirmed there (R1.4).
+# Klang Valley population settings (M5a design §3). Every figure comes from the sources in sources.yaml, pinned by
+# M5a task 12, which also confirmed the spellings, years and state substitutions on the files (R1.4).
 region: klang-valley
 region_code: klv                     # D13: versions are klv-<year>-v<N>
 sources: sources.yaml
@@ -17,11 +17,14 @@ districts:                           # codes sort the output (design §10); spel
   - {name: "Klang", code: klg, state: Selangor, names: {default: "Klang"}}
   - {name: "Kuala Langat", code: klt, state: Selangor, names: {default: "Kuala Langat"}}
   - {name: "Kuala Lumpur", code: kul, state: "W.P. Kuala Lumpur",
-     names: {default: "W.P. Kuala Lumpur", amenities_2024_t3_8: "Kuala Lumpur"},
+     names: {default: "W.P. Kuala Lumpur", amenities_2024_t3_8: "Kuala Lumpur",
+             living_quarters_2020_t3: "W.P. KUALA LUMPUR"},
      state_tables: [labour, income, poverty]}
   - {name: "Petaling", code: pet, state: Selangor, names: {default: "Petaling"}}
   - {name: "Putrajaya", code: pjy, state: "W.P. Putrajaya",
-     names: {default: "W.P. Putrajaya", amenities_2024_t3_8: "Putrajaya"}, state_tables: [labour, income, poverty]}
+     names: {default: "W.P. Putrajaya", amenities_2024_t3_8: "Putrajaya",
+             living_quarters_2020_t3: "W.P. PUTRAJAYA"},
+     state_tables: [labour, income, poverty]}
   - {name: "Sepang", code: sep, state: Selangor, names: {default: "Sepang"}}
 attributes:
   persons:         {source: population_district, year: 2024}
@@ -32,7 +35,7 @@ attributes:
   poverty:         {source: hh_poverty_district, year: 2024, state_source: hh_poverty_state}
   national_income: {source: hh_income, year: 2024}
   vehicles:        {source: amenities_2024_t3_8, year: 2024}
-  household_size:  {source: census2020_kf_district, year: 2020}  # OQ-15
+  household_size:  {source: living_quarters_2020_t3, year: 2020}  # OQ-15
 methods:
   household_size: zero_truncated_poisson         # D8, OQ-3
   head_min_age_band: "20-24"                     # D8, OQ-3

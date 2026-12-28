@@ -179,7 +179,7 @@ def build(settings_path: Path, version: str, out: str, trip_model: Path | None =
             m["cells"][d.name] = (generated, expected)
             m["totals"][d.name] = (len(people), imp.persons[d.name]["total"])
             m["size"][d.name] = {"generated_mean": len(people) / len(hh),
-                                 "published_mean": float(imp.household_size[d.name])}
+                                 "source_mean": float(imp.household_size[d.name])}
             mean, median = (float(x) for x in imp.income[d.name])
             m["income"][d.name] = {"generated_mean": statistics.fmean(hh.income),
                                    "generated_median": statistics.median(hh.income), "published_mean": mean,

@@ -1,9 +1,10 @@
 """Households: sizes, members, income, vehicles and home places (M5a D8, D11, D15, OQ-7; R2.2, R2.3, R2.5, R2.7;
 design §6 › Households, Income, Vehicles, Home places).
 
-Sizes follow a zero-truncated Poisson whose mean is the published average household size (D8, a labelled
-assumption). Each household is seeded with one head aged `head_min_age_band` or older, then filled at random. Income
-is log-normal per district from the published mean and median; vehicle flags match the published shares exactly.
+Sizes follow a zero-truncated Poisson whose mean is the district's average household size (D8, a labelled
+assumption). The Klang Valley's is worked out from the census's counts for housing units (OQ-15). Each household is
+seeded with one head aged `head_min_age_band` or older, then filled at random. Income is log-normal per district from
+the published mean and median; vehicle flags match the published shares exactly.
 Each step draws from its own `<step>:<code>` generator.
 """
 
