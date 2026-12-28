@@ -88,8 +88,9 @@ Rules for tickets:
 
 `evidence.sh` runs a verification command and writes its entry in docs/60, so no agent writes, copies or proofreads output:
 - **The entry** holds the command, exit code, time, commit, a fingerprint of the code outside `docs/` and `kiro-runs/`, the output (whole up to 20 lines, else the last 20, or 60 after a failure) and the full log's SHA-256.
-- **The full log** stays on the host in `~/.aiops/evidence/<batch>/<file>/`, for `AIOPS_EVIDENCE_KEEP_DAYS`. After that the hash can no longer be checked against a log. CI runs its own steps on the PR, so its log is a second record of those.
-- **`evidence.sh check <file>`** compares each entry with its log, says which ran on the code as it is now, and lists recorded runs that are missing from the file. `jobs.sh commit` runs it on every evidence file a commit changes, and refuses the commit if an entry does not match.
+- **The record** of each run stays on the host in `~/.aiops/evidence/<batch>/<file>/`: the entry as written, and the full log for `AIOPS_EVIDENCE_KEEP_DAYS`. After that the hash can no longer be checked against a log. CI runs its own steps on the PR, so its log is a second record of those.
+- **`evidence.sh check <file>`** compares each entry with its record, says which ran on the code as it is now, and lists recorded runs that the file leaves out or that were killed. `jobs.sh commit` runs it on every evidence file a commit changes, prints the runs left out, and refuses the commit if an entry does not match.
+- **Spec batches have no evidence file,** and neither has a worker batch's verify job: the exit codes are in the job's report.
 - **What it does not prove:** that the right commands were run, or that a test tests what it says. That is still the reviewers' work.
 
 ## Decisions
@@ -196,7 +197,7 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
-   `evidence.sh` runs the command it is given, as `python3 *` on the agents' lists already can. It takes the command only after `-c`, where the hook reads it, and it asks `guard.py` itself before it runs anything, at the job's AWS level.
+   `evidence.sh` runs the command it is given, so its entry on the agents' lists allows what `python3 *` and `bash sim/tools/*` already do. The guard reads the command after its `-c`, and refuses a call whose command it cannot read. The script asks `guard.py` again before it runs anything, at the job's AWS level, for a call from another script.
 
    `test_guard.py` holds over 1,000 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
@@ -213,7 +214,7 @@ All of these break `RULES.md`, and the ones in committed files show in review. O
 ## One-time setup (Ahmad)
 
 These need Ahmad's own decisions and sign-ins, so no agent can do them:
-1. **The rule change.** Apply `PROPOSED-RULES.md` to `AGENTS.md` and `CLAUDE.md` on `main` (agents may not edit them). Until then `preflight.sh` refuses to start a cycle.
+1. **The rule change.** Apply edits 1 to 4 of `PROPOSED-RULES.md` to `AGENTS.md` and `CLAUDE.md` on `main` (agents may not edit them). Until then `preflight.sh` refuses to start a cycle. Edit 5 brings their review rule in line with `RULES.md`; the loop runs without it.
 2. **The instance role** (only if the agents get AWS; `AIOPS_AWS_ROLE` empty turns AWS off):
    - attach `kiro-agents-ec2-policy.json` to `kiro-agents-ec2`, with `${ACCOUNT_ID}` and `${REGION}` filled in, and remove broader policies;
    - set the instance's metadata hop limit to 1, and require IMDSv2 (`HttpTokens=required`);

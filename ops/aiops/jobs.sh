@@ -14,7 +14,7 @@
 # Batches: one branch aiops/<batch> and one worktree ~/.aiops/worktrees/<batch> each.
 #   worktree <batch>                          create the batch's worktree (from origin/main, or its existing branch)
 #   commit <batch> <ticket> <message-file>    commit the worktree (hooks off; refuses protected paths, files over
-#                                             50 MB, and an evidence file whose entries do not match their logs
+#                                             50 MB, and an evidence file whose entries do not match their records
 #                                             (evidence.sh); a verify-<batch> commit may touch only docs/50 and docs/60)
 #   merge-main <batch>                        merge origin/main, and the remote aiops/<batch> if it moved; on a
 #                                             conflict, leaves it for a kind:fix ticket (exit 3). Beside a ticket's
@@ -267,7 +267,8 @@ cmd_commit() {
     fi
     if [[ "$f" == docs/60-evidence/*.md ]] && [ -f "$w/$f" ]; then
       checked="$(bash "$AIOPS_DIR/evidence.sh" check "$w/$f")" \
-        || aiops_die "refusing: $f does not match its logs: $(echo "$checked" | grep '^problem:' | tr '\n' ' ')"
+        || aiops_die "refusing: $f does not match its records: $(echo "$checked" | grep '^problem:' | tr '\n' ' ')"
+      echo "$checked" | grep '^NOT IN THE FILE' | sed "s#^#$f: #" || true   # runs the file leaves out
     fi
   done < <(changed_paths "$w")
   git -C "$w" "${NOHOOKS[@]}" add -A
@@ -380,6 +381,7 @@ cmd_discard() {
   hand_back "$w"
   git -C "$w" "${NOHOOKS[@]}" reset -q --hard HEAD
   git -C "$w" clean -qfd
+  python3 -I "$AIOPS_DIR/evidence.py" drop "$w" || true   # their entries are gone: check must not list them
   rm -f "$w.inflight"
   echo "discarded the uncommitted changes in aiops/$1"
 }

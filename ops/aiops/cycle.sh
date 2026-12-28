@@ -43,7 +43,7 @@ fi
 bash "$AIOPS_DIR/preflight.sh"
 
 find "$AIOPS_HOME/logs" -type f -mtime +"$AIOPS_KEEP_DAYS" -delete 2>/dev/null || true
-find "$AIOPS_HOME/evidence" -type f -name 'E*' -mtime +"$AIOPS_EVIDENCE_KEEP_DAYS" -delete 2>/dev/null || true
+find "$AIOPS_HOME/evidence" -type f -name '*.log' -mtime +"$AIOPS_EVIDENCE_KEEP_DAYS" -delete 2>/dev/null || true
 find "$AIOPS_HOME/jobs" -mindepth 1 -maxdepth 1 -type d -mtime +"$AIOPS_KEEP_DAYS" \
   -exec test -f '{}/acked' ';' -exec rm -rf '{}' ';' 2>/dev/null || true
 

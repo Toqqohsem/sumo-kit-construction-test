@@ -6,7 +6,7 @@ You change no file yourself. First report the commit you run on: `git rev-parse 
 bash ops/aiops/evidence.sh run docs/60-evidence/<file>.md -c '<command>'
 ```
 
-For each command report the entry's number, its exit code and the line that shows the result. The entry holds the rest: do not copy the output. If you are given no evidence file, run the command as it is, and report its exit code and its last 20 lines.
+For each command report the entry's number, its exit code and the line that shows the result. The entry holds the rest: do not copy the output. If you are given no evidence file, or the script refuses a command because it names that file, run the command as it is, and report its exit code and its last 20 lines.
 
 A non-zero exit, or output that contradicts what the brief expects, is a failure. Report it plainly; never retry with a different command.
 

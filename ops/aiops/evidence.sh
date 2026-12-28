@@ -5,15 +5,18 @@
 #       Runs the command with bash from the worktree's root and appends one entry to the file: the command, its exit
 #       code, the time, the commit, a fingerprint of the code, and the output (whole when short, else its last lines).
 #       The full log stays on this host, in ~/.aiops/evidence/<worktree>/<file>/, and the entry holds its SHA-256.
-#       Prints the entry and exits with the command's own exit code. Exit 64: refused, and nothing ran.
+#       Prints the entry and exits with the command's own exit code. Exit 64: refused, and nothing ran. A run that is
+#       killed gets no entry, but its record stays, and check lists it.
 #   bash ops/aiops/evidence.sh check <path to the file>
-#       Compares every entry with its log and changes nothing. Exit 1 if an entry was edited, or has no log and is not
-#       in the last commit. jobs.sh commit runs it on every evidence file a commit changes.
+#       Compares every entry with its record and changes nothing. Exit 1 if an entry was edited, or has no record and is
+#       in no commit. jobs.sh commit runs it on every evidence file a commit changes.
 #
-# The command must follow `-c` as one argument: guard.py reads what follows a shell's -c, so the agent's guard hook
-# checks the command as if the agent had typed it (test_guard.py, "evidence.sh"). This script then asks guard.py again,
-# at the job's AWS level, in case the call reached it another way. A pipeline's exit code is that of the last part that
-# failed (pipefail), so `pytest | tail` cannot hide a failure. The command reads no standard input.
+# The command must follow `-c` as one argument: guard.py reads what follows a shell's -c, and refuses any call of this
+# script that hides its command (test_guard.py, "evidence.sh"), so the agent's guard hook checks the command as if the
+# agent had typed it. This script then asks guard.py again, at the job's AWS level, for a call from another script.
+# A pipeline's exit code is that of the last part that failed (pipefail), so `pytest | tail` cannot hide a failure. A
+# part that stops reading early (`| head`, `| grep -q`) makes the one before it fail with 141. The command reads no
+# standard input.
 set -uo pipefail
 here="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 refuse() { echo "evidence: refused: $*" >&2; exit 64; }
@@ -33,6 +36,8 @@ esac
 [[ "$4" =~ [^[:space:]] ]] || refuse "an empty command"
 # guard.py takes a word that starts with - or + after a shell's -c for one of its options, and would not read it.
 [[ "$4" != [-+]* ]] || refuse "a command cannot start with - or +"
+# The entry holds the command, so a search of its own file would find itself there.
+[[ "$4" != *"$2"* ]] || refuse "the command names the evidence file it would be recorded in; run it without this script"
 # A reviewer changes no file: a job that did would be marked `modified`, and the ticket's work discarded.
 [ "${AIOPS_AGENT:-}" != kiro-reviewer ] || refuse "a review job changes no file; use evidence.sh check"
 
@@ -40,13 +45,10 @@ py payload "$4" | python3 -I "$here/guard.py" --aws="${AIOPS_AWS_LEVEL:-none}" |
 
 root="$(git rev-parse --show-toplevel)" || refuse "not in a git worktree"
 cd "$root" || refuse "cannot enter $root"
-log="$(mktemp)" || refuse "cannot make a temporary file"
-trap 'rm -f "$log"' EXIT
-code="$(py code-id "$root")" || refuse "cannot take the code's fingerprint"
-started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+log="$(py begin "$root" "$2" "$4")" || refuse "cannot record the run"
 SECONDS=0
 bash -o pipefail -c "$4" < /dev/null > "$log" 2>&1
 rc=$?
-py add "$root" "$2" "$log" "$rc" "$started" "$SECONDS" "$code" "$4" \
+py end "$root" "$2" "$log" "$rc" "$SECONDS" \
   || { echo "evidence: the command ran (exit $rc) but was not recorded" >&2; exit 70; }
 exit "$rc"

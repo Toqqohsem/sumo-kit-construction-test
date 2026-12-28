@@ -1,18 +1,21 @@
 """Writes and checks the entries of an evidence file (docs/60-evidence/). evidence.sh calls it; standard library only.
 
-An entry is made from its record: `E<n>.json` and `E<n>.log` in ~/.aiops/evidence/<worktree>/<file>/. The same record
-always gives the same entry, so `check` finds any entry that was edited by hand. It is a guardrail, not a wall: the logs
-belong to the same Linux user as the agents.
+Each run has a record in ~/.aiops/evidence/<worktree>/<file>/: `E<n>.json` (the command, the commit, the exit code),
+`E<n>.log` (the full output) and `E<n>.md` (the entry as it was written). `check` compares the file with E<n>.md, so a
+later change to how entries look never makes an old one wrong. It is a guardrail, not a wall: the records belong to the
+same Linux user as the agents.
 """
 
 import collections
 import fcntl
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 WHOLE = 20        # output of up to this many lines is shown whole
@@ -22,11 +25,12 @@ WIDTH = 400       # a longer line is cut
 NOT_CODE = ("docs/", "kiro-runs/")  # what a job writes about its runs is not the code they ran on
 ENTRY = re.compile(r"^<!-- evidence (E[1-9][0-9]*) -->\n.*?^<!-- /evidence \1 -->$", re.MULTILINE | re.DOTALL)
 MARKER = re.compile(r"^<!-- /?evidence ", re.MULTILINE)
+RESULT = re.compile(r"^\*\*(E[0-9]+): exit ([0-9]+)\*\*", re.MULTILINE)
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 HEADER = """# {title}: evidence (stage 60)
 
-`ops/aiops/evidence.sh` ran every command below and wrote its entry. Do not edit an entry: `jobs.sh commit` compares each one with its log.
+`ops/aiops/evidence.sh` ran every command below and wrote its entry. Do not edit an entry: `jobs.sh commit` compares each one with its record.
 
 - **Exit code:** the command's own. A pipeline's is that of the last part that failed.
 - **Code:** a fingerprint of every file outside `docs/` and `kiro-runs/`, with uncommitted changes. Two entries with the same one ran on the same code.
@@ -38,8 +42,20 @@ def git(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=False)
 
 
+def read(path: Path) -> str:
+    return path.read_bytes().decode("utf-8", errors="replace")  # read_text would turn a carriage return into a new line
+
+
+def write(path: Path, text: str, store: Path) -> None:
+    """All of it or nothing: a run that is stopped here must not leave half a file."""
+    new = store / f"new-{os.getpid()}"
+    new.write_bytes(text.encode("utf-8", errors="replace"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(new, path)
+
+
 def code_id(root: Path) -> str:
-    """A fingerprint of the worktree's tracked and new files outside NOT_CODE: their paths and contents."""
+    """A fingerprint of the worktree's tracked and new files outside NOT_CODE: their paths, modes and contents."""
     listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate")
     if listed.returncode != 0:
         sys.exit("evidence: git ls-files failed: " + listed.stderr.decode(errors="replace").strip())
@@ -48,13 +64,12 @@ def code_id(root: Path) -> str:
         path = root / name
         if name.startswith(NOT_CODE) or not (path.is_symlink() or path.is_file()):
             continue
-        content = str(path.readlink()).encode() if path.is_symlink() else path.read_bytes()
-        total.update(name.encode(errors="surrogateescape") + b"\0" + hashlib.sha256(content).digest())
+        if path.is_symlink():
+            kind, content = b"l", str(path.readlink()).encode(errors="surrogateescape")
+        else:
+            kind, content = b"x" if path.stat().st_mode & 0o100 else b"-", path.read_bytes()
+        total.update(name.encode(errors="surrogateescape") + b"\0" + kind + hashlib.sha256(content).digest())
     return total.hexdigest()[:12]
-
-
-def read(path: Path) -> str:
-    return path.read_bytes().decode("utf-8", errors="replace")  # read_text would turn a carriage return into a new line
 
 
 def store_of(root: Path, doc: str) -> Path:
@@ -65,14 +80,37 @@ def number(entry: str) -> int:
     return int(entry[1:])
 
 
+def records(store: Path) -> list[dict]:
+    return sorted((json.loads(read(p)) for p in store.glob("E*.json")), key=lambda r: number(r["id"]))
+
+
+class Lock:
+    """One writer at a time in a store: verifiers may run side by side."""
+
+    def __init__(self, store: Path):
+        store.mkdir(parents=True, exist_ok=True)
+        self.file = (store / "lock").open("w")
+
+    def __enter__(self):
+        fcntl.flock(self.file, fcntl.LOCK_EX)
+
+    def __exit__(self, *_):
+        self.file.close()
+
+
+def digest_of(log: Path) -> str:
+    total = hashlib.sha256()
+    with log.open("rb") as f:
+        while block := f.read(1 << 20):
+            total.update(block)
+    return total.hexdigest()
+
+
 def render(record: dict, log: Path) -> str:
-    """The entry of one record, from its log as it is on disk."""
-    digest, count = hashlib.sha256(), 0
-    keep = TAIL_OK if record["exit"] == 0 else TAIL_FAILED
+    count, keep = 0, TAIL_OK if record["exit"] == 0 else TAIL_FAILED
     last: collections.deque[str] = collections.deque(maxlen=max(WHOLE, keep))
     with log.open("rb") as f:
         for raw in f:
-            digest.update(raw)
             count += 1
             line = ANSI.sub("", raw.decode("utf-8", errors="replace")).rstrip().replace("\0", "")
             line = line.rsplit("\r", 1)[-1].rstrip()  # a progress bar redraws its line: keep the last state
@@ -87,7 +125,7 @@ def render(record: dict, log: Path) -> str:
     return "\n".join([
         f"<!-- evidence {record['id']} -->",
         (f"**{record['id']}: exit {record['exit']}** · {when} · {record['seconds']} s · commit `{record['commit'][:12]}` "
-         f"· code `{record['code']}` · {what} · SHA-256 `{digest.hexdigest()}`"),
+         f"· code `{record['code']}` · {what} · SHA-256 `{record['sha256']}`"),
         "",
         fence,
         *body,
@@ -96,64 +134,83 @@ def render(record: dict, log: Path) -> str:
     ])
 
 
-def add(root: Path, doc: str, log: str, rc: str, started: str, seconds: str, code: str, command: str) -> int:
-    store = store_of(root, doc)
-    store.mkdir(parents=True, exist_ok=True)
-    with (store / "lock").open("w") as lock:  # verifiers may run side by side
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        path = root / doc
-        text = read(path) if path.is_file() else HEADER.format(
-            title=path.stem, whole=WHOLE, ok=TAIL_OK, failed=TAIL_FAILED, width=WIDTH)
-        used = [number(m) for m in ENTRY.findall(text)] + [number(p.stem) for p in store.glob("E*.json")]
-        record = {"id": f"E{max(used, default=0) + 1}", "command": command, "exit": int(rc), "started": started,
-                  "seconds": int(seconds), "commit": git(root, "rev-parse", "HEAD").stdout.decode().strip(), "code": code}
-        kept = store / f"{record['id']}.log"
-        shutil.copyfile(log, kept)
-        entry = render(record, kept)
-        (store / f"{record['id']}.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text.rstrip("\n") + "\n\n" + entry + "\n", encoding="utf-8", newline="\n")
+def begin(root: Path, doc: str, command: str) -> int:
+    """Records that a run starts, and prints where its log goes. A run that is killed leaves this record behind."""
+    store, code = store_of(root, doc), code_id(root)
+    command = command.encode("utf-8", errors="replace").decode("utf-8")
+    with Lock(store):
+        text = read(root / doc) if (root / doc).is_file() else ""
+        used = [number(m) for m in ENTRY.findall(text)] + [number(r["id"]) for r in records(store)]
+        name = f"E{max(used, default=0) + 1}"
+        record = {"id": name, "command": command, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                  "commit": git(root, "rev-parse", "HEAD").stdout.decode().strip(), "code": code, "exit": None}
+        write(store / f"{name}.json", json.dumps(record, indent=1) + "\n", store)
+    print(store / f"{name}.log")
+    return 0
+
+
+def end(root: Path, doc: str, log: str, rc: str, seconds: str) -> int:
+    store, path, kept = store_of(root, doc), root / doc, Path(log)
+    record = json.loads(read(kept.with_suffix(".json")))
+    record.update(exit=int(rc), seconds=int(seconds), sha256=digest_of(kept))
+    entry = render(record, kept)
+    with Lock(store):
+        text = read(path) if path.is_file() else HEADER.format(title=path.stem, whole=WHOLE, ok=TAIL_OK,
+                                                               failed=TAIL_FAILED, width=WIDTH)
+        write(kept.with_suffix(".md"), entry, store)
+        write(kept.with_suffix(".json"), json.dumps(record, indent=1) + "\n", store)
+        write(path, text.rstrip("\n") + "\n\n" + entry + "\n", store)
     print(entry)
     print(f"evidence: {record['id']} added to {doc}; full log {kept}")
     return 0
 
 
-def check(file: str) -> int:
+def locate(file: str) -> tuple[Path, str]:
     path = Path(file).resolve()
-    top = git(path.parent, "rev-parse", "--show-toplevel")
-    if top.returncode != 0 or not path.is_file():
-        print(f"evidence check: no such file in a git worktree: {file}")
-        return 1
+    top = git(path.parent, "rev-parse", "--show-toplevel") if path.is_file() else None
+    if top is None or top.returncode != 0:
+        sys.exit(f"evidence check: no such file in a git worktree: {file}")
     root = Path(top.stdout.decode().strip()).resolve()
-    doc = path.relative_to(root).as_posix()
-    store, text = store_of(root, doc), read(path)
-    # Entries of earlier batches, or of the other side of a merge, need no log here: a commit already holds them.
-    committed = "".join(git(root, "show", f"{ref}:{doc}").stdout.decode("utf-8", errors="replace")
-                        for ref in ("HEAD", "MERGE_HEAD"))
-    now, problems, seen, same = code_id(root), [], [], 0
+    return root, path.relative_to(root).as_posix()
+
+
+def committed(root: Path, doc: str, *refs: str) -> str:
+    return "".join(git(root, "show", f"{ref}:{doc}").stdout.decode("utf-8", errors="replace") for ref in refs)
+
+
+def check(file: str) -> int:
+    root, doc = locate(file)
+    store, text, now = store_of(root, doc), read(root / doc), code_id(root)
+    # Entries of earlier batches, or of the other side of a merge, need no record here: a commit already holds them.
+    old = committed(root, doc, "HEAD", "MERGE_HEAD")
+    problems, seen, same = [], [], 0
     for m in ENTRY.finditer(text):
         name, entry = m.group(1), m.group(0)
-        record_file, log = store / f"{name}.json", store / f"{name}.log"
+        kept, log = store / f"{name}.md", store / f"{name}.log"
         seen.append(name)
-        has_log = record_file.is_file() and log.is_file()
-        if has_log and entry == render(json.loads(read(record_file)), log):
-            how = "matches its log"
-        elif entry in committed:
+        if kept.is_file() and entry == read(kept):
+            how = "as recorded; its log was deleted"
+            if log.is_file():
+                how = "as recorded"
+                if f"SHA-256 `{digest_of(log)}`" not in entry:
+                    problems.append(f"{name}: its log changed after the run")
+        elif entry in old:
             how = "as committed"
         else:
-            how = "EDITED, or its log changed" if has_log else "NO LOG on this host, and in no commit"
+            how = "EDITED" if kept.is_file() else "NO RECORD on this host, and in no commit"
             problems.append(f"{name}: {how}")
-        first = entry.split("\n", 2)[1]
-        current = f"code `{now}`" in first
+        result = RESULT.search(entry)
+        current = f"code `{now}`" in entry.split("\n", 2)[1]
         same += current
-        exit_code = re.match(r"\*\*E[0-9]+: (exit [0-9]+)\*\*", first)
-        print(f"{name}\t{exit_code.group(1) if exit_code else '?'}\t{'code as now' if current else 'other code'}\t{how}")
+        print(f"{name}\t{'exit ' + result.group(2) if result else '?'}\t{'code as now' if current else 'other code'}\t{how}")
     if len(MARKER.findall(text)) != 2 * len(seen):
         problems.append("an entry's first or last line is missing or changed")
-    left_out = sorted((p for p in store.glob("E*.json") if p.stem not in seen), key=lambda p: number(p.stem))
-    for p in left_out:
-        record = json.loads(read(p))
-        print(f"{p.stem}\texit {record['exit']}\tNOT IN THE FILE\t{record['command'][:120]!r}")
+    problems += [f"{m.group(1)}: a result outside an entry" for m in RESULT.finditer(ENTRY.sub("", text))
+                 if m.group(0) not in ENTRY.sub("", old)]
+    left_out = [r for r in records(store) if r["id"] not in seen]
+    for r in left_out:
+        result = "did not finish" if r["exit"] is None else f"exit {r['exit']}"
+        print(f"NOT IN THE FILE\t{r['id']}\t{result}\t{r['command'][:120]!r}")
     for line in problems:
         print(f"problem: {line}")
     print(f"evidence check: {doc}: {len(seen)} entries, {same} on the code as it is now, {len(left_out)} recorded run(s) "
@@ -161,18 +218,30 @@ def check(file: str) -> int:
     return 1 if problems else 0
 
 
+def drop(root: Path) -> int:
+    """After jobs.sh discard: sets aside the records of runs that no commit holds, so check stops listing them."""
+    for store in [p.parent for p in (Path.home() / ".aiops" / "evidence" / root.name).glob("*/lock")]:
+        old = committed(root, f"docs/60-evidence/{store.name}.md", "HEAD")
+        for r in records(store):
+            if f"<!-- evidence {r['id']} -->" not in old:
+                for p in store.glob(f"{r['id']}.*"):
+                    p.rename(store / f"discarded-{time.time_ns()}-{p.name}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
-    if argv[:1] == ["code-id"] and len(argv) == 2:
-        print(code_id(Path(argv[1])))
-        return 0
     if argv[:1] == ["payload"] and len(argv) == 2:  # the tool call guard.py reads
         print(json.dumps({"tool_name": "execute_bash", "tool_input": {"command": argv[1]}}))
         return 0
-    if argv[:1] == ["add"] and len(argv) == 9:
-        return add(Path(argv[1]).resolve(), *argv[2:])
+    if argv[:1] == ["begin"] and len(argv) == 4:
+        return begin(Path(argv[1]).resolve(), *argv[2:])
+    if argv[:1] == ["end"] and len(argv) == 6:
+        return end(Path(argv[1]).resolve(), *argv[2:])
     if argv[:1] == ["check"] and len(argv) == 2:
         return check(argv[1])
-    print("evidence.py is run by evidence.sh", file=sys.stderr)
+    if argv[:1] == ["drop"] and len(argv) == 2:
+        return drop(Path(argv[1]).resolve())
+    print("evidence.py is run by evidence.sh and jobs.sh", file=sys.stderr)
     return 64
 
 

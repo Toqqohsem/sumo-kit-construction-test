@@ -121,11 +121,11 @@ TABLE = {
     "kiro-tester": ("Writes and runs the tests for one task or fix; makes sure each can fail.",
                     READ_ONLY + TESTS + EDITS + AWS_READ, ["sim/tests/**", "lambdas/**/tests/**", "cli/tests/**",
                                                  "infra/test/**", "viewer/**/*.test.*"], [], False),
-    "kiro-verifier": ("Runs the verification commands exactly as written and reports their real output and exit "
-                      "codes.",
+    "kiro-verifier": ("Runs the verification commands exactly as written, recorded by evidence.sh, and reports their "
+                      "exit codes and results.",
                       READ_ONLY + TESTS + AWS_FULL, None, [], False),
-    "kiro-doc-writer": ("Writes docs/50 (completion report, deviations) and docs/60 (real command output) for a "
-                        "batch.",
+    "kiro-doc-writer": ("Writes docs/50 (completion report, deviations) for a batch; evidence.sh writes docs/60's "
+                        "entries.",
                         READ_ONLY + TESTS + AWS_READ, ["docs/50-implementations/**", "docs/60-evidence/**"], [],
                         False),
     "kiro-reviewer": ("Independent read-only reviewer of every result, against the spec and the code it depends on.",

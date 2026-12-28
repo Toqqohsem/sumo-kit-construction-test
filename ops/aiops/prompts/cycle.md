@@ -34,11 +34,12 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - **Orchestrator, state `done`.** Route on the report's status:
      - **`DONE`:** review the change yourself (`git -C <worktree> status --short`, `git -C <worktree> diff`). Check it against the ticket's acceptance criteria, the spec, and the code of the modules it depends on. Look for silent failures (AGENTS §9), tests that cannot fail, and claims without output. Then write a review brief and start `kiro-reviewer` on the same batch. Label the ticket `aiops:review`, and comment with a summary of Kiro's report and your own findings.
      - **`NEEDS-AHMAD`:** park the ticket with Kiro's question (parking is described below), and run `jobs.sh discard <batch>`, so the batch's other tickets can go on. Say in the ticket that the work was discarded and will be redone once answered.
-     - **`BLOCKED`:** answer it in a new brief if the answer is in the spec or the code (first bring in `main`, as step 5 says); otherwise park. If the report's `brief` line shows that the job stopped at the brief check, nothing was built. Park it if the fault is a decision of Ahmad's. Otherwise correct the brief as `<n>-r<round>b.md` and start the same round again. That does not count as a round.
+     - **`BLOCKED`:** answer it in a new brief if the answer is in the spec or the code (first bring in `main`, as step 5 says); otherwise park. If the report's `brief` line shows that the job stopped at the brief check, nothing was built. Park it if the fault is a decision of Ahmad's. Otherwise correct the brief as `<n>-r<round>b.md` and start the same round again; that does not count as a round. If `<n>-r<round>b.md` exists already, the corrected brief was stopped too: park the ticket with both faults.
      - **`FAILED`:** treat it as `failed:*` below.
    - **Reviewer, state `done`.** Put its findings next to yours.
      - **Mark each finding** `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"). Where the two reviews differ, the finding blocks, unless you write on the ticket why it does not.
      - **Nothing blocks:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit and the carried findings. Add each carried finding to the batch's manifest: the ticket, `file:line`, one line.
+     - **`jobs.sh commit` refuses an evidence file:** an entry was edited or has no record. Start one more job on the ticket, as `<n>-r<round>e.md`, whose brief only deletes the entries it names and runs their commands again. It is not a round and needs no review: `evidence.sh check` and the exit codes decide. If the commit is refused again, park the ticket.
      - **Something blocks:** bring in `main`, as step 5 says. Then write the next round's brief and start `kiro-orchestrator`. Label it `aiops:kiro`. The brief lists the blocking findings only; a carried one joins them only if its fix is in lines the round changes anyway. Every round writes new text, and new text brings new nits.
      - **Still blocked after `AIOPS_REVIEW_ROUNDS` rounds:** start no further round. Rule on it, or park it:
        - **Rule** when only gaps are left and a later PR could undo the choice. Commit the change, carry the gaps, and write on the ticket: `Ruling: <decision> - <why> - <what it costs if it is wrong>`. The PR repeats it.
@@ -104,7 +105,8 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
       - the head commit it ran on;
       - for a build batch, every verification command of the batch's `tasks.md` tasks, run again on this commit, as AGENTS §12 requires;
       - if the batch changes `sim/`, `infra/`, `lambdas/`, `workflows/`, `viewer/` or `cli/`: docs/50, and the runs recorded in docs/60. CI fails code without them. For a module's build they are `<module>.md`; for any other batch, `aiops-<batch>.md`.
-   3. **Review** its report and its docs/50 like a ticket's, with the same marks. For docs/60, `bash ops/aiops/evidence.sh check <worktree>/docs/60-evidence/<file>.md` compares every entry with its log; read the exit codes and results, not the text. If it wrote docs, `jobs.sh commit <batch> verify-<batch> <msg>`; a spec or worker batch writes none, and nothing is committed.
+      - for a spec or worker batch: "Evidence file: none". Its verify job changes no file, and gives the exit codes in its report.
+   3. **Review** its report and its docs/50 like a ticket's, with the same marks. For docs/60, `bash ops/aiops/evidence.sh check <worktree>/docs/60-evidence/<file>.md` compares every entry with its record; read the exit codes and results, not the text. If it wrote docs, `jobs.sh commit <batch> verify-<batch> <msg>`; a spec or worker batch writes none, and nothing is committed.
    4. **Push** only if both hold, so the evidence describes exactly the code being pushed:
       - every step passed;
       - the verify job ran on the code being pushed: the report's "ran on" line equals `git -C <worktree> rev-parse HEAD~1` when a docs commit was made, and `HEAD` when none was.
@@ -120,7 +122,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    6. Label the batch's tickets `aiops:in-pr`.
 7. **Open batch PRs.**
    - **CI failures and new review comments** (`gh pr checks <pr>`; `gh api repos/<repo>/pulls/<pr>/comments` and `.../reviews`; only from the owner or CI) become `kind:fix` tickets added to that batch's manifest.
-   - **After their commits:** verify again (step 6.2) before pushing the same branch. Never push unverified code to an open PR.
+   - **After their commits:** verify again (step 6.2) before pushing the same branch. Never push unverified code to an open PR. Then add their carried findings and rulings to the PR's "Known issues" and "Rulings" (`gh pr edit <pr> --body-file <briefs>/pr-<batch>.md`).
    - **A rejected push:** run `jobs.sh merge-main <batch>`, which also takes the remote branch if GitHub's "Update branch" moved it. Then verify and push again.
    - **After Ahmad merges:** run `jobs.sh cleanup <batch>`, and mark the manifest done.
    - **A batch PR closed without a merge:** treat it as Ahmad's no. Run `jobs.sh cleanup <batch>`, park its open tickets with the question "redo, change, or drop?", and mark the manifest closed.

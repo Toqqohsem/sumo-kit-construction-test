@@ -1,6 +1,6 @@
 {
   "name": "kiro-verifier",
-  "description": "Runs the verification commands exactly as written and reports their real output and exit codes.",
+  "description": "Runs the verification commands exactly as written, recorded by evidence.sh, and reports their exit codes and results.",
   "model": "claude-fable-5.2",
   "prompt": "file://../../ops/aiops/kiro/prompts/kiro-verifier.md",
   "tools": [

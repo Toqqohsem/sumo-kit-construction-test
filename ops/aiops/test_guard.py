@@ -17,6 +17,15 @@ BLOCK = [
     "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'env -i python3 x.py'",
     "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'aws s3 rm s3://sumo-sim-1-ap-southeast-5/studies/x'",
     "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c \"$C\"",
+    # ... and a call that hides its command from the guard is refused
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md {-c,'aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x'}",
+    "bash ops/aiops/evidence.sh > -c run docs/60-evidence/x.md -c 'git push origin HEAD'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md $'-c' 'true'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md \"$@\"",
+    "bash -c 'bash ops/aiops/evidence.sh \"$@\"' _ run docs/60-evidence/x.md -c 'git push'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md",
+    "ops/aiops/evidence.sh run docs/60-evidence/x.md -c true",
+    "source ops/aiops/evidence.sh run docs/60-evidence/x.md -c true",
     # 9 Dec: undoing the Kiro job's no-credentials default (kiro.sh), and the loop's own settings
     "unset AWS_EC2_METADATA_DISABLED; python3 x.py",
     "unset -v AIOPS_AWS_LEVEL",
@@ -532,6 +541,11 @@ ALLOW = [
     "git fetch -q origin",
     "bash ops/aiops/jobs.sh push m4b-spec",
     "bash ops/aiops/evidence.sh check docs/60-evidence/aiops-m1-fix.md",
+    "bash ops/aiops/evidence.sh check docs/60-evidence/aiops-m1-fix.md > /tmp/check.txt 2>&1",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'ruff check sim' 2>&1 | tail -n 5",
+    "bash -n ops/aiops/evidence.sh",
+    "cat ops/aiops/evidence.sh",
+    "git diff -- ops/aiops/evidence.sh",
     "bash ops/aiops/evidence.sh run docs/60-evidence/aiops-m1-fix.md -c 'bash infra/scripts/ci-local.sh'",
     "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'docker build -q -t simkit:dev sim && docker run --memory 8g "
     "--rm --network none simkit:dev pytest -m golden -v'",

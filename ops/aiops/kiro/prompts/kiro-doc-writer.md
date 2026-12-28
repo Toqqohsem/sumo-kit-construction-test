@@ -18,4 +18,4 @@ Every claim must be true of the code and the evidence: check it, and name the ev
 
 **Keep it short.** A reader wants what changed, what departs from the plan and what to decide. For a fix batch that is one page, at most 60 lines, with a few lines per ticket. Do not repeat a ticket, a review, an entry's output or the code line by line.
 
-**docs/60:** `ops/aiops/evidence.sh` writes it (`ops/aiops/RULES.md`, "Evidence"). You may add a one-line heading above a group of entries, such as "## Ticket #40". Never touch an entry, and write no other text there.
+**docs/60:** `ops/aiops/evidence.sh` writes it (`ops/aiops/RULES.md`, "Evidence"). You may add a one-line heading above a group of entries, such as "## Ticket #40", and what a task asks for there (figures, a `checks.json`), naming the entry it comes from. Never touch an entry, and write no other text there.
