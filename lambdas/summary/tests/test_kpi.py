@@ -389,3 +389,239 @@ def test_plans_whose_gap_exceeds_the_wider_spread_can_be_told_apart():
         rows.append(kpi_row(rec, background_delay_s=delay))
     out = summarize(s, planned, records, rows)  # gap 40, spreads 2
     assert [c for c in out.cannot_tell_apart if c.kpi == "extra_delay_s"] == []
+
+
+# ---------------------------------------------------------------- the delivery KPIs with values (ticket #38)
+#
+# Design §5.2 (median, spread, "cannot tell apart", two decimals) and §7.2 (the delivery columns), on rows that
+# carry delivery KPI values. Every number in these cases is an invented test value, not a traffic figure.
+# Each KPI row is one that workflows/sql/kpi.sql can return for its run:
+# - a delivery run with values carries all three delivery KPIs and delivery_trips 3 (kpi_row's default: every
+#   delivery due is in tripinfo);
+# - a delivery run without values has no delivery row in tripinfo: delivery_trips and the three KPIs are NULL, and
+#   its 3 lorries due are still waiting (as test_a_null_delivery_trips_reads_as_zero_for_a_delivery_run sets it);
+# - a baseline run never carries a delivery value.
+# Each row keeps waiting <= median duration <= p90 duration < 900 s, the length of the 22:00 to 22:15 window.
+# Every expected number is written out, with its arithmetic beside it.
+
+# One run each for seeds 1, 2 and 3: (delivery_median_duration_s, delivery_p90_duration_s, delivery_waiting_s).
+H4_DRY = [(431, 492, 41), (389, 517, 85), (402, 448, 66)]
+H6_DRY = [(455, 601, 97), (478, 533, 120), (419, 560, 61)]
+
+
+def _delivery_rows(records, values):
+    """KPI rows for `records`. `values[(headway_min, condition)]` lists, for seeds 1, 2 and 3, a delivery run's
+    (median duration, p90 duration, waiting), or None for a run with no delivery in tripinfo."""
+    rows = []
+    for rec, _ in records.values():
+        run = rec.variant
+        if run.baseline:
+            rows.append(kpi_row(rec))
+            continue
+        got = values[(run.deliveries[0].headway_min, run.scenario.condition)][run.seed - 1]
+        if got is None:
+            rows.append(kpi_row(rec, delivery_trips=None, vehicles_waiting=3))
+        else:
+            rows.append(kpi_row(rec, delivery_median_duration_s=got[0], delivery_p90_duration_s=got[1],
+                                delivery_waiting_s=got[2]))
+    return rows
+
+
+def _median_min_max(result, name):
+    stat = result.kpi[name]
+    return stat.median, stat.min, stat.max
+
+
+def test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason():
+    s, planned, records, _ = setup()
+    out = summarize(s, planned, records, _delivery_rows(records, {(4, "dry"): H4_DRY, (6, "dry"): H6_DRY}))
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    h6 = plan_of(out, False, headway_min=6.0).by_condition["dry"]
+    # Expected (median, min, max). No column is in seed order, so no median is seed 2's value, and none is the
+    # mean. Within a plan no two KPIs share a median, a minimum or a maximum.
+    # headway 4, median duration 431, 389, 402: in order 389, 402, 431 (mean 1222 / 3 = 407.33)
+    assert _median_min_max(h4, "delivery_median_duration_s") == (402, 389, 431)
+    # headway 4, p90 duration 492, 517, 448: in order 448, 492, 517 (mean 1457 / 3 = 485.67)
+    assert _median_min_max(h4, "delivery_p90_duration_s") == (492, 448, 517)
+    # headway 4, waiting 41, 85, 66: in order 41, 66, 85 (mean 192 / 3 = 64)
+    assert _median_min_max(h4, "delivery_waiting_s") == (66, 41, 85)
+    # headway 6, median duration 455, 478, 419: in order 419, 455, 478 (mean 1352 / 3 = 450.67)
+    assert _median_min_max(h6, "delivery_median_duration_s") == (455, 419, 478)
+    # headway 6, p90 duration 601, 533, 560: in order 533, 560, 601 (mean 1694 / 3 = 564.67)
+    assert _median_min_max(h6, "delivery_p90_duration_s") == (560, 533, 601)
+    # headway 6, waiting 97, 120, 61: in order 61, 97, 120 (mean 278 / 3 = 92.67)
+    assert _median_min_max(h6, "delivery_waiting_s") == (97, 61, 120)
+    assert h4.seeds == 3 and h6.seeds == 3
+    # the baseline plan has no delivery: each delivery KPI stays null, with its reason
+    base = next(p for p in out.plans if p.baseline).by_condition["dry"]
+    for name in ("delivery_median_duration_s", "delivery_p90_duration_s", "delivery_waiting_s"):
+        assert _median_min_max(base, name) == (None, None, None)
+        assert base.kpi[name].null_reason == "not computed until M5b"
+
+
+def test_delivery_kpi_statistics_are_rounded_to_two_decimals():
+    s, planned, records, _ = setup()
+    h4_values = [(412.344, 498.736, 58.283), (398.126, 471.452, 61.917), (427.871, 520.619, 47.538)]
+    out = summarize(s, planned, records, _delivery_rows(records, {(4, "dry"): h4_values, (6, "dry"): H6_DRY}))
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    # No third decimal is a 5: no value lies on a half of the second decimal, where design §5.2 names no direction.
+    # median duration, in order 398.126, 412.344, 427.871: the median goes down, the min up, the max down
+    assert _median_min_max(h4, "delivery_median_duration_s") == (412.34, 398.13, 427.87)
+    # p90 duration, in order 471.452, 498.736, 520.619: the median goes up, the min down, the max up
+    assert _median_min_max(h4, "delivery_p90_duration_s") == (498.74, 471.45, 520.62)
+    # waiting, in order 47.538, 58.283, 61.917: the median goes down, the min up, the max up
+    assert _median_min_max(h4, "delivery_waiting_s") == (58.28, 47.54, 61.92)
+
+
+def test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median():
+    s, planned, records, _ = _two_conditions()
+    values = {
+        (4, "dry"): H4_DRY,
+        (4, "storm"): [(474, 566, 52), (468, 603, 38), (513, 571, 91)],
+        (6, "dry"): H6_DRY,
+        (6, "storm"): [(497, 552, 131), (506, 529, 104), (489, 547, 126)],
+    }
+    out = summarize(s, planned, records, _delivery_rows(records, values))
+    h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+    # headway 4 under dry, as in the first case: medians 402, 492 and 66
+    assert _median_min_max(h4.by_condition["dry"], "delivery_median_duration_s") == (402, 389, 431)
+    assert _median_min_max(h4.by_condition["dry"], "delivery_p90_duration_s") == (492, 448, 517)
+    assert _median_min_max(h4.by_condition["dry"], "delivery_waiting_s") == (66, 41, 85)
+    # headway 4 under storm: median duration 474, 468, 513, in order 468, 474, 513
+    assert _median_min_max(h4.by_condition["storm"], "delivery_median_duration_s") == (474, 468, 513)
+    # p90 duration 566, 603, 571, in order 566, 571, 603
+    assert _median_min_max(h4.by_condition["storm"], "delivery_p90_duration_s") == (571, 566, 603)
+    # waiting 52, 38, 91, in order 38, 52, 91
+    assert _median_min_max(h4.by_condition["storm"], "delivery_waiting_s") == (52, 38, 91)
+    # headway 4, medians dry | storm: duration 402 | 474, p90 492 | 571, waiting 66 | 52. Waiting's highest single
+    # value is storm's 91, and its higher median is dry's 66: the worst case goes by the median.
+    assert h4.worst_case["delivery_median_duration_s"].model_dump() == {"value": 474, "condition": "storm"}
+    assert h4.worst_case["delivery_p90_duration_s"].model_dump() == {"value": 571, "condition": "storm"}
+    assert h4.worst_case["delivery_waiting_s"].model_dump() == {"value": 66, "condition": "dry"}
+    # headway 6 under dry, as in the first case: medians 455, 560 and 97
+    assert _median_min_max(h6.by_condition["dry"], "delivery_median_duration_s") == (455, 419, 478)
+    assert _median_min_max(h6.by_condition["dry"], "delivery_p90_duration_s") == (560, 533, 601)
+    assert _median_min_max(h6.by_condition["dry"], "delivery_waiting_s") == (97, 61, 120)
+    # headway 6 under storm: median duration 497, 506, 489, in order 489, 497, 506
+    assert _median_min_max(h6.by_condition["storm"], "delivery_median_duration_s") == (497, 489, 506)
+    # p90 duration 552, 529, 547, in order 529, 547, 552
+    assert _median_min_max(h6.by_condition["storm"], "delivery_p90_duration_s") == (547, 529, 552)
+    # waiting 131, 104, 126, in order 104, 126, 131
+    assert _median_min_max(h6.by_condition["storm"], "delivery_waiting_s") == (126, 104, 131)
+    # headway 6, medians dry | storm: duration 455 | 497, p90 560 | 547, waiting 97 | 126
+    assert h6.worst_case["delivery_median_duration_s"].model_dump() == {"value": 497, "condition": "storm"}
+    assert h6.worst_case["delivery_p90_duration_s"].model_dump() == {"value": 560, "condition": "dry"}
+    assert h6.worst_case["delivery_waiting_s"].model_dump() == {"value": 126, "condition": "storm"}
+    # the baseline plan has no delivery value under either condition, so no worst case
+    base = next(p for p in out.plans if p.baseline)
+    for name in ("delivery_median_duration_s", "delivery_p90_duration_s", "delivery_waiting_s"):
+        assert base.worst_case[name].model_dump() == {"value": None, "condition": None}
+
+
+# Headway 4 in the first three cases of the bound test. Median duration 404, 400, 402: in order 400, 402, 404, so
+# median 402 and spread 404 - 400 = 4.
+H4_SPREAD_4 = [(404, 498, 44), (400, 492, 40), (402, 495, 41)]
+
+
+@pytest.mark.parametrize("h4_values, h4_duration, h6_values, h6_duration, listed", [
+    # headway 6, median duration 417, 407, 410: median 410, spread 417 - 407 = 10. Gap 410 - 402 = 8: above the
+    # narrower spread (4) and below the wider one (10), so it is the wider spread that lists the pair.
+    pytest.param(H4_SPREAD_4, (402, 400, 404),
+                 [(417, 560, 75), (407, 548, 70), (410, 553, 72)], (410, 407, 417), True, id="below"),
+    # 419, 409, 412: median 412, spread 419 - 409 = 10. Gap 412 - 402 = 10, equal to the wider spread.
+    pytest.param(H4_SPREAD_4, (402, 400, 404),
+                 [(419, 560, 75), (409, 548, 70), (412, 553, 72)], (412, 409, 419), True, id="equal"),
+    # 420, 410, 413: median 413, spread 420 - 410 = 10. Gap 413 - 402 = 11, above the wider spread.
+    pytest.param(H4_SPREAD_4, (402, 400, 404),
+                 [(420, 560, 75), (410, 548, 70), (413, 553, 72)], (413, 410, 420), False, id="above"),
+    # "below" mirrored: here headway 4 has the wider spread. Headway 4, median duration 409, 399, 402: in order
+    # 399, 402, 409, so median 402 and spread 409 - 399 = 10. Headway 6, 412, 408, 410: in order 408, 410, 412, so
+    # median 410 and spread 412 - 408 = 4. Gap 410 - 402 = 8: above the narrower spread (4) and below the wider
+    # one (10), so the pair is listed. With "below", this shows that the wider spread counts whichever plan has it.
+    pytest.param([(409, 498, 44), (399, 492, 40), (402, 495, 41)], (402, 399, 409),
+                 [(412, 560, 75), (408, 548, 70), (410, 553, 72)], (410, 408, 412), True, id="mirrored"),
+])
+def test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread(
+        h4_values, h4_duration, h6_values, h6_duration, listed):
+    """Design §5.2: "cannot tell apart" "when the gap between medians is not larger than the wider spread"."""
+    s, planned, records, _ = setup()
+    out = summarize(s, planned, records, _delivery_rows(records, {(4, "dry"): h4_values, (6, "dry"): h6_values}))
+    h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+    # on the median duration the pair is listed once, under dry, as the two delivery plans; above the bound it is not
+    pairs = [c for c in out.cannot_tell_apart if c.kpi == "delivery_median_duration_s"]
+    assert [(c.condition, set(c.plans), len(c.plans)) for c in pairs] == (
+        [("dry", {h4.plan_id, h6.plan_id}, 2)] if listed else [])
+    # the same two plans are told apart on the other two delivery KPIs, in every case
+    assert [c for c in out.cannot_tell_apart if c.kpi in ("delivery_p90_duration_s", "delivery_waiting_s")] == []
+    # The statistics those verdicts rest on.
+    # median duration: both plans as the case says
+    assert _median_min_max(h4.by_condition["dry"], "delivery_median_duration_s") == h4_duration
+    assert _median_min_max(h6.by_condition["dry"], "delivery_median_duration_s") == h6_duration
+    # The other two columns are the same in every case.
+    # p90 duration, headway 4: 498, 492, 495, so median 495 and spread 498 - 492 = 6;
+    # headway 6: 560, 548, 553, so median 553 and spread 560 - 548 = 12. Gap 553 - 495 = 58, above 12.
+    assert _median_min_max(h4.by_condition["dry"], "delivery_p90_duration_s") == (495, 492, 498)
+    assert _median_min_max(h6.by_condition["dry"], "delivery_p90_duration_s") == (553, 548, 560)
+    # waiting, headway 4: 44, 40, 41, so median 41 and spread 44 - 40 = 4;
+    # headway 6: 75, 70, 72, so median 72 and spread 75 - 70 = 5. Gap 72 - 41 = 31, above 5.
+    assert _median_min_max(h4.by_condition["dry"], "delivery_waiting_s") == (41, 40, 44)
+    assert _median_min_max(h6.by_condition["dry"], "delivery_waiting_s") == (72, 70, 75)
+
+
+def test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed():
+    """Pins what the code does today: a delivery KPI's statistics run over the valid seeds that have a value, while
+    `seeds` and `counts.valid` count every valid run."""
+    s, planned, records, _ = setup()
+    h4_values = [(431, 492, 41), (389, 517, 85), None]  # seed 3 is valid and has no delivery in tripinfo
+    out = summarize(s, planned, records, _delivery_rows(records, {(4, "dry"): h4_values, (6, "dry"): H6_DRY}))
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    # the statistics run over seeds 1 and 2, the two that have a value
+    # median duration: (431 + 389) / 2 = 410.0
+    assert _median_min_max(h4, "delivery_median_duration_s") == (410.0, 389, 431)
+    # p90 duration: (492 + 517) / 2 = 504.5
+    assert _median_min_max(h4, "delivery_p90_duration_s") == (504.5, 492, 517)
+    # waiting: (41 + 85) / 2 = 63.0
+    assert _median_min_max(h4, "delivery_waiting_s") == (63.0, 41, 85)
+    assert h4.seeds == 3 and h4.counts.valid == 3
+
+
+def test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics():
+    s, planned, records, _ = setup()
+    bad = next(r for r in planned if not r.baseline and r.deliveries[0].headway_min == 4 and r.seed == 2)
+    records[bad.variant_id] = (record(bad, valid=False), EARLY)
+    h4_values = [(431, 492, 41), (880, 895, 790), (402, 448, 66)]  # seed 2 is invalid, and far from the others
+    rows = _delivery_rows(records, {(4, "dry"): h4_values, (6, "dry"): H6_DRY})
+    # the record and the row both say the run is invalid, and the row carries its values
+    bad_row = next(r for r in rows if r["variant_id"] == bad.variant_id)
+    assert (bad_row["valid"], bad_row["delivery_median_duration_s"]) == ("false", "880")
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    # over seeds 1 and 3 only. Median duration: (431 + 402) / 2 = 416.5
+    assert _median_min_max(h4, "delivery_median_duration_s") == (416.5, 402, 431)
+    # p90 duration: (492 + 448) / 2 = 470.0
+    assert _median_min_max(h4, "delivery_p90_duration_s") == (470.0, 448, 492)
+    # waiting: (41 + 66) / 2 = 53.5
+    assert _median_min_max(h4, "delivery_waiting_s") == (53.5, 41, 66)
+    assert h4.seeds == 2
+    assert h4.counts.model_dump() == {"planned": 3, "valid": 2, "invalid": 1, "failed": 0, "late": 0,
+                                      "no_baseline": 0}
+
+
+def test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison():
+    """The query can return 0 for a delivery KPI: lorries that never stop have a median `waiting_time` of 0
+    (workflows/sql/kpi.sql). A 0 is a value, not a missing one."""
+    s, planned, records, _ = setup()
+    h4_values = [(431, 492, 0), (389, 517, 7), (402, 448, 0)]  # seeds 1 and 3 waited 0 s
+    h6_values = [(455, 601, 3), (478, 533, 5), (419, 560, 4)]
+    out = summarize(s, planned, records, _delivery_rows(records, {(4, "dry"): h4_values, (6, "dry"): h6_values}))
+    h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+    # headway 4, waiting 0, 7, 0: in order 0, 0, 7. The two 0s are kept: the median and the minimum are 0, not null.
+    assert _median_min_max(h4.by_condition["dry"], "delivery_waiting_s") == (0, 0, 7)
+    # headway 6, waiting 3, 5, 4: in order 3, 4, 5
+    assert _median_min_max(h6.by_condition["dry"], "delivery_waiting_s") == (4, 3, 5)
+    # one condition, so headway 4's worst case is its median under dry, which is 0: a value, with its condition
+    assert h4.worst_case["delivery_waiting_s"].model_dump() == {"value": 0, "condition": "dry"}
+    # A plan whose median is 0 is still compared. Gap 4 - 0 = 4; spreads 7 - 0 = 7 and 5 - 3 = 2. The gap is below
+    # the wider spread (7), so the pair is listed.
+    pairs = [c for c in out.cannot_tell_apart if c.kpi == "delivery_waiting_s"]
+    assert [(c.condition, set(c.plans), len(c.plans)) for c in pairs] == [("dry", {h4.plan_id, h6.plan_id}, 2)]

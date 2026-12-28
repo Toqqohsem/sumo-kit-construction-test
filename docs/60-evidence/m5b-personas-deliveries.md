@@ -1947,3 +1947,2427 @@ golden-storm-v0 true    persona.passenger.risky 20      23.2
 $ git log -1 --format='%h %s' main -- sim/ scenarios/ lambdas/ workflows/ cli/
 b1772f0 fix(M5b): findings of the re-check: windows as daily occurrences, order-free window record, closure check cost, origin past the gate, closure-file message
 ```
+
+## Ticket #38 (28 Dec 2026): the summary tested with real delivery KPI values
+
+This section is apart from the tasks above, and the head of this file does not describe it. It ran:
+- on the agent host (Linux, Docker), in the AIOps loop;
+- in the worktree at commit `0ad1b89` (branch `aiops/m5b-fix`), with this ticket's changes uncommitted;
+- on 28 Dec 2026 (`date -u` in blocks 38-3, 38-7 and 38-16).
+
+The work had two rounds, with a review inside Kiro between them:
+- **The first round** wrote six test functions (8 test ids) and the changed copies m1 to m21.
+- **The second round** wrote the changed copies m22 to m28 and ran them against the first round's tests (block 38-7). Then it added one case to the bound test and one test function. `test_kpi.py` has not changed since.
+
+How to read it:
+- **Blocks are numbered 38-1 to 38-16.** Each starts with the command as run and ends with its exit code.
+- **Two groups of blocks show an earlier state of `test_kpi.py`, and say so:** blocks 38-1 to 38-3 are from before the first edit, and block 38-7 is from before the second round's edit. Every other run of the tests is later than the last change to `test_kpi.py` (block 38-16).
+- **What is removed:** pip's upgrade notices, blank lines, and spaces at the end of a line. From the blocks that print a script's text (`cat`) only spaces at the end of a line are removed.
+- **`/tmp/aiops-38/` is a scratch folder outside the repository.** It holds the scripts, the changed copies of `kpi.py` and the saved outputs. This section holds the text of every script and the diff of every changed copy, so it can be checked without that folder. The scripts are:
+  - `run.py` (block 38-4), which runs one command and prints its block;
+  - `make_copies.py` (block 38-5), which writes the changed copies;
+  - `copies.py` (block 38-6), which runs the tests against a copy;
+  - `h_measure.py` (block 38-12), the measurements;
+  - `build_docs60.py` (block 38-15), which put this section into this file.
+- **`run.py` ran every command here** and printed its block. With `--out <file>` it also saved the block; without it, it writes nothing. `build_docs60.py` pasted the saved blocks between this section's own sentences, unchanged. It runs no command.
+- **The container runs** are line 12 of `lambdas/checks.sh` with `--memory 2g`, and for the changed copies:
+  - the copy mounted read-only over `lambdas/summary/sumo_summary/kpi.py`;
+  - `-e PYTHONPYCACHEPREFIX=/tmp/pycache`, a path inside the container. Without it Python caches `kpi.py`'s bytecode in the worktree and trusts that cache when the source's size and modification time (to the second) match. A copy of the same size written in the same second would then run another copy's code, and a changed copy would seem to pass;
+  - `sha256sum lambdas/summary/sumo_summary/kpi.py` inside the container, so each run shows which copy it ran.
+
+Nothing ran against AWS. Every value in the new tests and in the measurements is an invented test value, not a traffic figure.
+
+### 38-1 Verification 1 before any change
+
+The summary's package has 50 tests.
+
+```
+$ bash lambdas/checks.sh lambdas/summary
+== lambdas/summary
+..................................................                       [100%]
+50 passed in 0.17s
+[exit 0]
+```
+
+### 38-2 The test ids of `test_kpi.py` before the change
+
+The same container setup as the runs below, with `pytest --collect-only`: 31 test ids.
+
+```
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; pytest --collect-only -q lambdas/summary/tests/test_kpi.py'
+tests/test_kpi.py::test_audit_counts_and_refusals
+tests/test_kpi.py::test_a_second_digest_among_the_summarys_records_fails
+tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+tests/test_kpi.py::test_cannot_tell_apart_when_the_gap_is_within_the_wider_spread
+tests/test_kpi.py::test_plans_span_conditions_and_worst_case_takes_the_worst_condition
+tests/test_kpi.py::test_a_delivery_run_with_an_invalid_baseline_keeps_its_other_kpis
+tests/test_kpi.py::test_no_valid_baseline_at_all_gives_a_reason
+tests/test_kpi.py::test_all_runs_invalid_and_no_record_at_all_still_summarize
+tests/test_kpi.py::test_a_record_with_no_kpi_row_and_a_kpi_row_with_no_record_fail
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[rows_tripinfo-None-rows_tripinfo is NULL]
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[rows_tripinfo-0-table tripinfo: the query counts 0 rows, the record says 113]
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[rows_conflicts-4-table conflicts: the query counts 4 rows, the record says 0]
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[valid-None-the KPI row's valid is None]
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[valid-false-the KPI row's valid is 'false']
+tests/test_kpi.py::test_a_duplicate_kpi_row_fails
+tests/test_kpi.py::test_late_records_are_dropped_with_their_kpi_rows
+tests/test_kpi.py::test_a_record_after_the_audit_and_before_the_query_is_counted
+tests/test_kpi.py::test_a_late_baseline_makes_its_delivery_runs_no_baseline
+tests/test_kpi.py::test_lower_bound_ignores_the_runs_own_waiting_lorries
+tests/test_kpi.py::test_lower_bound_counts_background_waiting_teleports_and_unfinished[change0]
+tests/test_kpi.py::test_lower_bound_counts_background_waiting_teleports_and_unfinished[change1]
+tests/test_kpi.py::test_lower_bound_counts_background_waiting_teleports_and_unfinished[change2]
+tests/test_kpi.py::test_a_lower_bound_plan_is_never_picked_as_best
+tests/test_kpi.py::test_a_negative_background_waiting_count_fails_naming_the_run
+tests/test_kpi.py::test_write_unfinished_off_fails_naming_the_run
+tests/test_kpi.py::test_deliveries_due_in_sumo_seconds
+tests/test_kpi.py::test_output_is_deterministic
+tests/test_kpi.py::test_a_lower_bound_in_any_condition_bars_the_best_pick
+tests/test_kpi.py::test_a_plan_with_an_unknown_condition_is_not_picked_as_best
+tests/test_kpi.py::test_a_null_delivery_trips_reads_as_zero_for_a_delivery_run
+tests/test_kpi.py::test_plans_whose_gap_exceeds_the_wider_spread_can_be_told_apart
+31 tests collected in 0.04s
+[exit 0]
+```
+
+### 38-3 The time before the first edit
+
+Taken right after blocks 38-1 and 38-2.
+
+```
+$ date -u
+Mon Dec 28 03:00:07 UTC 2026
+[exit 0]
+```
+
+### 38-4 The script that runs a command and prints its block (`run.py`)
+
+```
+$ cat /tmp/aiops-38/run.py
+"""Scratch tool of ticket #38: run one command and print it as a docs/60 block.
+
+Usage: python3 /tmp/aiops-38/run.py [--out FILE] [--raw] [--cwd DIR] -- <command> [arguments ...]
+
+It prints "$ <command>", the command's output (stdout and stderr together, in order) and "[exit N]".
+Unless --raw is given it leaves out pip's upgrade notices and blank lines, and nothing else. Spaces at the end
+of a line are always removed (git diff --check refuses them in docs/60).
+It writes no file unless --out names one. Its own exit code is the command's.
+"""
+
+import shlex
+import subprocess
+import sys
+
+WORKTREE = "/home/ubuntu/.aiops/worktrees/m5b-fix"
+
+
+def keep(line: str, raw: bool) -> bool:
+    if raw:
+        return True
+    if not line.strip():
+        return False
+    return not (line.startswith("[notice] A new release of pip") or line.startswith("[notice] To update, run: pip"))
+
+
+def block(command: list[str], cwd: str = WORKTREE, raw: bool = False) -> tuple[str, int]:
+    """The block's text and the command's exit code."""
+    done = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    lines = [line.rstrip() for line in done.stdout.splitlines()]
+    body = [line for line in lines if keep(line, raw)]
+    text = "\n".join(["$ " + shlex.join(command), *body, f"[exit {done.returncode}]"]) + "\n"
+    return text, done.returncode
+
+
+def main(argv: list[str]) -> int:
+    out, raw, cwd = None, False, WORKTREE
+    while argv and argv[0] != "--":
+        flag = argv.pop(0)
+        if flag == "--out":
+            out = argv.pop(0)
+        elif flag == "--raw":
+            raw = True
+        elif flag == "--cwd":
+            cwd = argv.pop(0)
+        else:
+            print(__doc__)
+            return 2
+    command = argv[1:]
+    if not command:
+        print(__doc__)
+        return 2
+    text, code = block(command, cwd, raw)
+    sys.stdout.write(text)
+    if out:
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+[exit 0]
+```
+
+### 38-5 The changed copies of `kpi.py`: the generator and its check
+
+Each copy is the worktree's `kpi.py` with one line changed. The generator refuses a change whose old text is not on the named line exactly once. Its text:
+
+```
+$ cat /tmp/aiops-38/make_copies.py
+"""Scratch tool of ticket #38: the changed copies of lambdas/summary/sumo_summary/kpi.py.
+
+Usage: python3 /tmp/aiops-38/make_copies.py [--write]
+
+Each copy is the worktree's kpi.py with one line changed. The old text must be on the named line exactly once,
+or the tool stops. Without --write it writes nothing: it compares each copy on disk with what it would write.
+With --write it writes the copies that are missing or different, and leaves the others as they are.
+The control (m0-control.py) is never written here: it must already equal the worktree's file.
+"""
+
+import hashlib
+import pathlib
+import sys
+
+SOURCE = pathlib.Path("/home/ubuntu/.aiops/worktrees/m5b-fix/lambdas/summary/sumo_summary/kpi.py")
+CHANGED = pathlib.Path("/tmp/aiops-38/changed")
+
+# name, line, old text, new text, what the change is
+COPIES = [
+    ("m1", 195, "_number(row, k)", '_number(row, "delivery_median_duration_s")',
+     "all three delivery KPIs read the median duration's column"),
+    ("m2", 232, "median=_round(statistics.median(values))", "median=_round(statistics.mean(values))",
+     "the mean where the median is"),
+    ("m3", 232, "max=_round(max(values))", "max=_round(statistics.median(values))",
+     "the median where the maximum is"),
+    ("m4", 227, "v = round(x, ROUND)", "v = x",
+     "no rounding"),
+    ("m5", 237, 'r.status == "valid"', 'r.status in ("valid", "invalid")',
+     "invalid runs count as valid"),
+    ("m6", 257, "values = [r.kpi[name] for r in valid if r.kpi[name] is not None]",
+     "values = [r.kpi[name] or 0.0 for r in valid]",
+     "a missing value reads as 0 and is kept"),
+    ("m7", 268, "m > best[0]", "m < best[0]",
+     "the worst case keeps the lowest median"),
+    ("m8", 289, "<= spread", "< spread",
+     "a gap equal to the spread tells the plans apart"),
+    ("m9", 288, "spread = max(", "spread = min(",
+     "the narrower spread"),
+    ("m10", 258, 'KpiStat.null("not computed until M5b")', 'KpiStat.null("no valid run")',
+     "another null reason"),
+    ("m11", 232, "min=_round(min(values))", "min=_round(statistics.median(values))",
+     "the median where the minimum is"),
+    ("m12", 257, "for r in valid if", "for r in runs if",
+     "a KPI's values come from every run, not only the valid ones"),
+    ("m13", 288, "spread = max(sa.max - sa.min, sb.max - sb.min)", "spread = (sa.max - sa.min) + (sb.max - sb.min)",
+     "the sum of the two spreads"),
+    ("m14", 259, "seeds=len(valid)", "seeds=len(runs)",
+     "seeds counts every run"),
+    ("m15", 259, "seeds=len(valid)", "seeds=len(values)",
+     "seeds counts the runs with a value of the last KPI"),
+    ("m16", 290, "plans=[a, b]", "plans=[a, a]",
+     "the pair names one plan twice"),
+    ("m17", 227, "v = round(x, ROUND)", "v = int(x * 100) / 100",
+     "the third decimal is cut off"),
+    ("m18", 227, "v = round(x, ROUND)", "v = -(-x * 100 // 1) / 100",
+     "the second decimal always goes up"),
+    ("m19", 290, "condition=condition", "condition=name",
+     "the pair carries the KPI's name as its condition"),
+    ("m20", 267, "m = res.kpi[name].median", "m = res.kpi[name].max",
+     "the worst case goes by the maximum, not the median"),
+    ("m21", 268, "if m is not None and (best is None or m > best[0]):", "if m is not None:",
+     "the worst case names the last condition that has a value"),
+    # m22 to m28 were added after the review inside Kiro
+    ("m22", 259, "seeds=len(valid)", "seeds=len(kpi)",
+     "seeds counts the KPIs, not the runs"),
+    ("m23", 244, "no_baseline=sum(1 for r in valid if r.no_baseline)", "no_baseline=len(valid)",
+     "every valid run counts as having no baseline"),
+    ("m24", 288, "spread = max(sa.max - sa.min, sb.max - sb.min)", "spread = sb.max - sb.min",
+     "the spread of the second plan of the pair only"),
+    ("m25", 288, "spread = max(sa.max - sa.min, sb.max - sb.min)", "spread = sa.max - sa.min",
+     "the spread of the first plan of the pair only"),
+    ("m26", 257, "if r.kpi[name] is not None", "if r.kpi[name]",
+     "a value of 0 is dropped as if it were missing"),
+    ("m27", 268, "if m is not None and (", "if m and (",
+     "a median of 0 never becomes the worst case"),
+    ("m28", 284, ".median is not None", ".median",
+     "a plan whose median is 0 is left out of the comparison"),
+]
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def main(argv: list[str]) -> int:
+    write = argv == ["--write"]
+    if argv and not write:
+        print(__doc__)
+        return 2
+    source = SOURCE.read_bytes()
+    lines = source.decode("utf-8").split("\n")
+    print(f"source {SOURCE} sha256 {sha(source)}")
+    control = (CHANGED / "m0-control.py").read_bytes()
+    if control != source:
+        print("m0-control.py differs from the source: stop")
+        return 1
+    print(f"m0-control.py equals the source (sha256 {sha(control)})")
+    bad = 0
+    for name, number, old, new, what in COPIES:
+        line = lines[number - 1]
+        if line.count(old) != 1:
+            print(f"{name}: line {number} does not hold the old text exactly once: {line!r}")
+            return 1
+        changed = lines[:number - 1] + [line.replace(old, new)] + lines[number:]
+        data = "\n".join(changed).encode("utf-8")
+        path = CHANGED / f"{name}.py"
+        if path.exists() and path.read_bytes() == data:
+            state = "on disk, as generated"
+        elif write:
+            path.write_bytes(data)
+            state = "written"
+        else:
+            state = "MISSING OR DIFFERENT on disk"
+            bad += 1
+        print(f"{name}: line {number}, {what}; sha256 {sha(data)}; {state}")
+    print(f"{len(COPIES)} changed copies and the control")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+[exit 0]
+```
+
+The copies were written with `--write`: m1 to m21 in the first round, m22 to m28 in the second. This run, without it, writes nothing: it compares the copies on disk with what the generator would write. There are 28 changed copies and the control, which equals the worktree's file.
+
+```
+$ python3 /tmp/aiops-38/make_copies.py
+source /home/ubuntu/.aiops/worktrees/m5b-fix/lambdas/summary/sumo_summary/kpi.py sha256 8e1159816f605faabf6fd64e95a7087a34d1fd67685928945be5e9027131ca17
+m0-control.py equals the source (sha256 8e1159816f605faabf6fd64e95a7087a34d1fd67685928945be5e9027131ca17)
+m1: line 195, all three delivery KPIs read the median duration's column; sha256 95906bd052dd2b8bf9fcb6c2d98b37a3c0538d70deeb33c7fa0bb3e2ad7572d2; on disk, as generated
+m2: line 232, the mean where the median is; sha256 0eb5cc4f6d1294124dd2afed7c6fdcd4fac4acda4c0f18fed7e87148a5289350; on disk, as generated
+m3: line 232, the median where the maximum is; sha256 8a0f43c4a3d05478b2bb274be616bbaeadf2b920c909e1efdab8c34144c72c2e; on disk, as generated
+m4: line 227, no rounding; sha256 746b9c649863cf77c27202b06a27f220150f80ae799633cdedc69573cda0dd66; on disk, as generated
+m5: line 237, invalid runs count as valid; sha256 efb06fed2fbd565be271c47cc85655fbdb68f5869fd32afc7068b1faa5d502eb; on disk, as generated
+m6: line 257, a missing value reads as 0 and is kept; sha256 c2788583347302c34d8a6a2729d782fd5f539f6f5b1a9982f182d051950b8b31; on disk, as generated
+m7: line 268, the worst case keeps the lowest median; sha256 bb02cb4f17a7fe11df6a88d8e3eb003469863694dee7d95db16964e31fb028f1; on disk, as generated
+m8: line 289, a gap equal to the spread tells the plans apart; sha256 a18714ce903971c08c17672d49e250655a1eced4adab989779f3a4756c4def5e; on disk, as generated
+m9: line 288, the narrower spread; sha256 1137ed28a5c87518a8c19ce74944ad8c536a814d4b24c2ce8e2178c23718d1d2; on disk, as generated
+m10: line 258, another null reason; sha256 c13a80cff5596cdfcd9a061e675909fc775f54d658e5cca99ec8a75de86e6bb8; on disk, as generated
+m11: line 232, the median where the minimum is; sha256 ca93b4e370f3554babb3f2c61077f91137188f128a26856fe612855d16aac16f; on disk, as generated
+m12: line 257, a KPI's values come from every run, not only the valid ones; sha256 cb18fe3d116a24abba68a75449143a99621043c5e6b2507c43285a3a5f3bdf5f; on disk, as generated
+m13: line 288, the sum of the two spreads; sha256 5b00562a378edd072ff84d24ccbf0929f9b3fb80be6a9dd4f32b714f27413752; on disk, as generated
+m14: line 259, seeds counts every run; sha256 450b060aa39c37f9f194f29c90bc57e66001062cc782919abf5c4df9778f2430; on disk, as generated
+m15: line 259, seeds counts the runs with a value of the last KPI; sha256 bfb96cd213e7e7c607f71c403f1c0f545bc88854bb66431906c12907b37df09e; on disk, as generated
+m16: line 290, the pair names one plan twice; sha256 cdc08bf6887ed251915ff3567f0a4bb01f6dd0d43541c0001ee89335300cc913; on disk, as generated
+m17: line 227, the third decimal is cut off; sha256 c8a045392a963b9251b4a0382cc7dbe91f37ccd76bfe26236fbaddfcc9f79e8e; on disk, as generated
+m18: line 227, the second decimal always goes up; sha256 c649d5a0cfa57dedc5f362b948c9569443ca4c87b413d0799facc8de156df63f; on disk, as generated
+m19: line 290, the pair carries the KPI's name as its condition; sha256 f70cda2a741b4746b5277324a646adcf1e6c53f27ebe38be5a105775751e0665; on disk, as generated
+m20: line 267, the worst case goes by the maximum, not the median; sha256 69cc2ee5ecb3ac0f1ebe5b7b85af92db31b6f850787f307ae97632e4444e4512; on disk, as generated
+m21: line 268, the worst case names the last condition that has a value; sha256 aaf13fbf54d4afa9b8d85b7f02ab5048ce373eb573b427895f5ed24706f383d1; on disk, as generated
+m22: line 259, seeds counts the KPIs, not the runs; sha256 a23cf6756c314af4ff306afab13f1b25758aa5b99965dc086611515bdf5e53a8; on disk, as generated
+m23: line 244, every valid run counts as having no baseline; sha256 05c91b7541b88b754c8b44b1aeccd38f301466fe425f78d3d9a9d4805663ba28; on disk, as generated
+m24: line 288, the spread of the second plan of the pair only; sha256 aa46f69b13e773f50cf7fe0edae5e2a4c552e9f88273b20d8b9587cc51be0f1c; on disk, as generated
+m25: line 288, the spread of the first plan of the pair only; sha256 be5d2cecca1b1a4bbda2f39afbce072b8b4236b7bf00f55091a913c0650d378f; on disk, as generated
+m26: line 257, a value of 0 is dropped as if it were missing; sha256 cfbe0819b64fd6d229cd3e362ce2e4334619c18a3edd7ecc05155014dbf699ca; on disk, as generated
+m27: line 268, a median of 0 never becomes the worst case; sha256 1cc74f8ef6254234f9a1c92537a3954217c0896d0a1ed6741e83623ab85b4cff; on disk, as generated
+m28: line 284, a plan whose median is 0 is left out of the comparison; sha256 7c554b1382c37f7f031a638019c1e0bf301253e60a2bc617e502d6a273ac0882; on disk, as generated
+28 changed copies and the control
+[exit 0]
+```
+
+### 38-6 The driver that runs the tests against a copy (`copies.py`)
+
+For each copy it prints the `diff` against the worktree's `kpi.py`, the `docker run` command, the container's output and both exit codes, and it checks that the container's `sha256sum` line names the copy. With `--stops` it prints, of all that, only the lines its text names. Its text:
+
+```
+$ cat /tmp/aiops-38/copies.py
+"""Scratch tool of ticket #38: run test_kpi.py against the control and the changed copies of kpi.py.
+
+Usage:
+  python3 /tmp/aiops-38/copies.py [--lines | --stops] [--out FILE] <copy> [<copy> ...]
+      For each copy named (m0-control, m1 ...): its diff against the worktree's kpi.py, then one container run
+      of test_kpi.py with the copy mounted read-only over kpi.py. Prints each command, its output and [exit N],
+      then a summary. Exit 0 when the control passes, every changed copy fails at least one test, and every
+      container ran the copy it was given (sha256).
+      Without --lines pytest runs with "-q --tb=no -rf": the names of the failed tests.
+      With --lines it runs the new tests only (-k) with "-q --tb=line": the line each failed test stopped at.
+      --stops is the short form of --lines: the same container run, of which it prints, per copy, only these
+      lines of the container's output, unchanged and in their order: the sha256sum line, the line each failed
+      test stopped at, the FAILED lines, the result line; then the container's [exit N].
+  python3 /tmp/aiops-38/copies.py --matrix --before FILE --after FILE <saved output> [<saved output> ...]
+      Reads saved outputs of the first form (without --lines) and two saved "pytest --collect-only -q" outputs
+      (the test ids before and after the ticket). Prints, for each new test id, the copies it failed under.
+
+It writes no file unless --out names one. PYTHONPYCACHEPREFIX keeps Python's bytecode cache inside the
+container: without it a copy of the same size written in the same second would run another copy's cached code.
+"""
+
+import hashlib
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, "/tmp/aiops-38")
+from run import WORKTREE, block  # noqa: E402
+
+CHANGED = pathlib.Path("/tmp/aiops-38/changed")
+TARGET = "lambdas/summary/sumo_summary/kpi.py"
+TESTS = "lambdas/summary/tests/test_kpi.py"
+# the seven test functions that ticket #38 added, by the parts of their names that no earlier test has
+NEW = "delivery_kpi or delivery_plans or no_delivery_value or seed_with_delivery_values"
+IMAGE = "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+INSTALL = ('set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; '
+           'pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; '
+           f"sha256sum {TARGET}; ")
+
+
+def docker(copy: pathlib.Path, lines: bool) -> list[str]:
+    pytest = f'pytest -q --tb=line -k "{NEW}" {TESTS}' if lines else f"pytest -q --tb=no -rf {TESTS}"
+    return ["docker", "run", "--rm", "--platform", "linux/amd64", "--memory", "2g",
+            "-e", "PYTHONPYCACHEPREFIX=/tmp/pycache", "-v", "simkit-pip-cache:/root/.cache/pip",
+            "-v", f"{WORKTREE}:/w", "-v", f"{copy}:/w/{TARGET}:ro", "-w", "/w", IMAGE, "sh", "-c", INSTALL + pytest]
+
+
+def run_copies(names: list[str], lines: bool, stops: bool, out: str | None) -> int:
+    text, summary, ok = [], [], True
+    for name in names:
+        copy = CHANGED / f"{name}.py"
+        want = hashlib.sha256(copy.read_bytes()).hexdigest()
+        diff_text, _ = block(["diff", TARGET, str(copy)])
+        run_text, code = block(docker(copy, lines))
+        ran = f"{want}  {TARGET}" in run_text.splitlines()
+        mark = re.compile(r"^/\S+:\d+: ") if lines else re.compile(r"^FAILED ")
+        failed = [line for line in run_text.splitlines() if mark.search(line)]
+        result = [line for line in run_text.splitlines() if re.search(r"\d+ (passed|failed|error)", line)]
+        if stops:
+            short = re.compile(r"^[0-9a-f]{64}  |^/\S+:\d+: |^FAILED |^\[exit \d+\]$")
+            kept = [line for line in run_text.splitlines() if short.search(line) or line in result]
+            part = f"== copy {name}\n" + "\n".join(kept) + "\n"
+        else:
+            part = f"== copy {name}\n{diff_text}{run_text}"
+        part += f"the container ran this copy (sha256 as on the host): {'yes' if ran else 'NO'}\n"
+        sys.stdout.write(part)
+        sys.stdout.flush()
+        text.append(part)
+        expected = (code == 0) if name == "m0-control" else (code == 1 and bool(failed))
+        ok = ok and ran and expected
+        summary.append(f"{name}: exit {code}; {result[-1] if result else 'no result line'}; "
+                       f"{len(failed)} {'failure' if lines else 'FAILED'} lines; "
+                       f"as expected: {'yes' if expected and ran else 'NO'}")
+    tail = "== summary of this call\n" + "\n".join(summary) + "\n"
+    sys.stdout.write(tail)
+    text.append(tail)
+    if out:
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("".join(text))
+    return 0 if ok else 1
+
+
+def ids_of(path: str) -> list[str]:
+    lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
+    return [line.split("::", 1)[1] for line in lines if "::" in line and not line.startswith("$ ")]
+
+
+def matrix(before: str, after: str, files: list[str]) -> int:
+    old, new_all = ids_of(before), ids_of(after)
+    new = [i for i in new_all if i not in old]
+    failed: dict[str, list[str]] = {}
+    order: list[str] = []
+    for path in files:
+        copy = None
+        for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+            if line.startswith("== copy "):
+                copy = line[len("== copy "):]
+                order.append(copy)
+                failed[copy] = []
+            elif line.startswith("== summary"):
+                copy = None
+            elif copy and line.startswith("FAILED "):
+                rest = line.split("::", 1)[1]
+                known = [i for i in new_all if rest == i or rest.startswith(i + " - ")]
+                if not known:
+                    print(f"unknown test id in {path}: {line}")
+                    return 1
+                failed[copy].append(max(known, key=len))
+    print(f"test ids before: {len(old)}; after: {len(new_all)}; new: {len(new)}; "
+          f"missing after: {len([i for i in old if i not in new_all])}")
+    print(f"copies read: {len(order)} ({', '.join(order)})")
+    print("== each new test id and the copies it failed under")
+    under_none = []
+    for i in new:
+        under = [c for c in order if i in failed[c]]
+        if not under:
+            under_none.append(i)
+        print(f"{i}: {', '.join(under) if under else 'NONE'}")
+    print(f"new test ids that failed under no changed copy: {len(under_none)}")
+    print("== each copy: new tests failed, existing tests failed")
+    for c in order:
+        n = len([i for i in failed[c] if i in new])
+        print(f"{c}: {n} new, {len(failed[c]) - n} existing")
+    return 1 if under_none else 0
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["--matrix"]:
+        if len(argv) < 6 or argv[1] != "--before" or argv[3] != "--after":
+            print(__doc__)
+            return 2
+        return matrix(argv[2], argv[4], argv[5:])
+    lines, stops, out = False, False, None
+    if argv[:1] == ["--lines"]:
+        lines, argv = True, argv[1:]
+    elif argv[:1] == ["--stops"]:
+        lines, stops, argv = True, True, argv[1:]
+    if argv[:1] == ["--out"]:
+        out, argv = argv[1], argv[2:]
+    if not argv or any(not (CHANGED / f"{name}.py").is_file() for name in argv):
+        print(__doc__)
+        return 2
+    return run_copies(argv, lines, stops, out)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+[exit 0]
+```
+
+### 38-7 Before the second round's change: the copies m22 to m28 against the first round's tests
+
+These blocks are about the state before the second round changed `test_kpi.py`. The file was then as the first round left it: 39 test ids, last changed at 03:05 UTC. `kpi.py` is `main`'s:
+
+```
+$ ls -l --time-style=full-iso lambdas/summary/tests/test_kpi.py lambdas/summary/sumo_summary/kpi.py
+-rw-rw-r-- 1 ubuntu ubuntu 16179 2026-12-08 09:22:02.665737704 +0000 lambdas/summary/sumo_summary/kpi.py
+-rw-rw-r-- 1 ubuntu ubuntu 33104 2026-12-28 03:05:31.177985184 +0000 lambdas/summary/tests/test_kpi.py
+[exit 0]
+```
+
+```
+$ date -u
+Mon Dec 28 03:54:05 UTC 2026
+[exit 0]
+```
+
+The driver marks a changed copy that passes every test "as expected: NO" and exits 1. In these two blocks that mark is the finding: the first round's tests did not catch that change.
+
+**38-7a** m22 to m25. m24 passed all 39 test ids:
+
+```
+$ python3 /tmp/aiops-38/copies.py m22 m23 m24 m25
+== copy m22
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m22.py
+259c259
+<     return ConditionResult(seeds=len(valid), counts=counts, kpi=kpi)
+---
+>     return ConditionResult(seeds=len(kpi), counts=counts, kpi=kpi)
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m22.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+a23cf6756c314af4ff306afab13f1b25758aa5b99965dc086611515bdf5e53a8  lambdas/summary/sumo_summary/kpi.py
+..F....F.......................F.....FF                                  [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+FAILED lambdas/summary/tests/test_kpi.py::test_all_runs_invalid_and_no_record_at_all_still_summarize
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+5 failed, 34 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m23
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m23.py
+244c244
+<         no_baseline=sum(1 for r in valid if r.no_baseline),
+---
+>         no_baseline=len(valid),
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m23.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+05c91b7541b88b754c8b44b1aeccd38f301466fe425f78d3d9a9d4805663ba28  lambdas/summary/sumo_summary/kpi.py
+..F..F...........F....................F                                  [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_run_with_an_invalid_baseline_keeps_its_other_kpis
+FAILED lambdas/summary/tests/test_kpi.py::test_a_late_baseline_makes_its_delivery_runs_no_baseline
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+4 failed, 35 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m24
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m24.py
+288c288
+<                     spread = max(sa.max - sa.min, sb.max - sb.min)
+---
+>                     spread = sb.max - sb.min
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m24.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+aa46f69b13e773f50cf7fe0edae5e2a4c552e9f88273b20d8b9587cc51be0f1c  lambdas/summary/sumo_summary/kpi.py
+.......................................                                  [100%]
+39 passed in 0.17s
+[exit 0]
+the container ran this copy (sha256 as on the host): yes
+== copy m25
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m25.py
+288c288
+<                     spread = max(sa.max - sa.min, sb.max - sb.min)
+---
+>                     spread = sa.max - sa.min
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m25.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+be5d2cecca1b1a4bbda2f39afbce072b8b4236b7bf00f55091a913c0650d378f  lambdas/summary/sumo_summary/kpi.py
+..................................FF...                                  [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+2 failed, 37 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m22: exit 1; 5 failed, 34 passed in 0.17s; 5 FAILED lines; as expected: yes
+m23: exit 1; 4 failed, 35 passed in 0.17s; 4 FAILED lines; as expected: yes
+m24: exit 0; 39 passed in 0.17s; 0 FAILED lines; as expected: NO
+m25: exit 1; 2 failed, 37 passed in 0.17s; 2 FAILED lines; as expected: yes
+[exit 1]
+```
+
+**38-7b** m26 to m28. Each of the three passed all 39 test ids:
+
+```
+$ python3 /tmp/aiops-38/copies.py m26 m27 m28
+== copy m26
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m26.py
+257c257
+<             values = [r.kpi[name] for r in valid if r.kpi[name] is not None]
+---
+>             values = [r.kpi[name] for r in valid if r.kpi[name]]
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m26.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+cfbe0819b64fd6d229cd3e362ce2e4334619c18a3edd7ecc05155014dbf699ca  lambdas/summary/sumo_summary/kpi.py
+.......................................                                  [100%]
+39 passed in 0.16s
+[exit 0]
+the container ran this copy (sha256 as on the host): yes
+== copy m27
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m27.py
+268c268
+<             if m is not None and (best is None or m > best[0]):
+---
+>             if m and (best is None or m > best[0]):
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m27.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+1cc74f8ef6254234f9a1c92537a3954217c0896d0a1ed6741e83623ab85b4cff  lambdas/summary/sumo_summary/kpi.py
+.......................................                                  [100%]
+39 passed in 0.17s
+[exit 0]
+the container ran this copy (sha256 as on the host): yes
+== copy m28
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m28.py
+284c284
+<                 if condition in p.by_condition and p.by_condition[condition].kpi[name].median is not None
+---
+>                 if condition in p.by_condition and p.by_condition[condition].kpi[name].median
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m28.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+7c554b1382c37f7f031a638019c1e0bf301253e60a2bc617e502d6a273ac0882  lambdas/summary/sumo_summary/kpi.py
+.......................................                                  [100%]
+39 passed in 0.16s
+[exit 0]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m26: exit 0; 39 passed in 0.16s; 0 FAILED lines; as expected: NO
+m27: exit 0; 39 passed in 0.17s; 0 FAILED lines; as expected: NO
+m28: exit 0; 39 passed in 0.16s; 0 FAILED lines; as expected: NO
+[exit 1]
+```
+
+So four of the seven new copies passed every test of the first round: m24, m26, m27 and m28. The other three (m22, m23 and m25) failed at least one.
+
+### 38-8 The control and every changed copy, on the final `test_kpi.py`
+
+Six calls of the driver. In each, `diff` exits 1 for a changed copy (the files differ) and 0 for the control; pytest exits 1 when a test failed. The driver exits 0 when the control passed, every changed copy failed at least one test, and every container ran the copy it was given. All six calls exit 0.
+
+**38-8a** The control (41 passed) and m1 to m4:
+
+```
+$ python3 /tmp/aiops-38/copies.py m0-control m1 m2 m3 m4
+== copy m0-control
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m0-control.py
+[exit 0]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m0-control.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+8e1159816f605faabf6fd64e95a7087a34d1fd67685928945be5e9027131ca17  lambdas/summary/sumo_summary/kpi.py
+.........................................                                [100%]
+41 passed in 0.17s
+[exit 0]
+the container ran this copy (sha256 as on the host): yes
+== copy m1
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m1.py
+195c195
+<         result.kpi[k] = _number(row, k)
+---
+>         result.kpi[k] = _number(row, "delivery_median_duration_s")
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m1.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+95906bd052dd2b8bf9fcb6c2d98b37a3c0538d70deeb33c7fa0bb3e2ad7572d2  lambdas/summary/sumo_summary/kpi.py
+...............................FFFFFFFFFF                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+10 failed, 31 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m2
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m2.py
+232c232
+<     return KpiStat(median=_round(statistics.median(values)), min=_round(min(values)), max=_round(max(values)),
+---
+>     return KpiStat(median=_round(statistics.mean(values)), min=_round(min(values)), max=_round(max(values)),
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m2.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+0eb5cc4f6d1294124dd2afed7c6fdcd4fac4acda4c0f18fed7e87148a5289350  lambdas/summary/sumo_summary/kpi.py
+...............................FFFFFFF..F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+8 failed, 33 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m3
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m3.py
+232c232
+<     return KpiStat(median=_round(statistics.median(values)), min=_round(min(values)), max=_round(max(values)),
+---
+>     return KpiStat(median=_round(statistics.median(values)), min=_round(min(values)), max=_round(statistics.median(values)),
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m3.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+8a0f43c4a3d05478b2bb274be616bbaeadf2b920c909e1efdab8c34144c72c2e  lambdas/summary/sumo_summary/kpi.py
+..F............................FFFFFFFFFF                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+11 failed, 30 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m4
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m4.py
+227c227
+<     v = round(x, ROUND)
+---
+>     v = x
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m4.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+746b9c649863cf77c27202b06a27f220150f80ae799633cdedc69573cda0dd66  lambdas/summary/sumo_summary/kpi.py
+................................F........                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+1 failed, 40 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m0-control: exit 0; 41 passed in 0.17s; 0 FAILED lines; as expected: yes
+m1: exit 1; 10 failed, 31 passed in 0.18s; 10 FAILED lines; as expected: yes
+m2: exit 1; 8 failed, 33 passed in 0.18s; 8 FAILED lines; as expected: yes
+m3: exit 1; 11 failed, 30 passed in 0.18s; 11 FAILED lines; as expected: yes
+m4: exit 1; 1 failed, 40 passed in 0.17s; 1 FAILED lines; as expected: yes
+[exit 0]
+```
+
+**38-8b** m5 to m9:
+
+```
+$ python3 /tmp/aiops-38/copies.py m5 m6 m7 m8 m9
+== copy m5
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m5.py
+237c237
+<     valid = [r for r in runs if r.status == "valid"]
+---
+>     valid = [r for r in runs if r.status in ("valid", "invalid")]
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m5.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+efb06fed2fbd565be271c47cc85655fbdb68f5869fd32afc7068b1faa5d502eb  lambdas/summary/sumo_summary/kpi.py
+.....FFF...............................F.                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_run_with_an_invalid_baseline_keeps_its_other_kpis
+FAILED lambdas/summary/tests/test_kpi.py::test_no_valid_baseline_at_all_gives_a_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_all_runs_invalid_and_no_record_at_all_still_summarize
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+4 failed, 37 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m6
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m6.py
+257c257
+<             values = [r.kpi[name] for r in valid if r.kpi[name] is not None]
+---
+>             values = [r.kpi[name] or 0.0 for r in valid]
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m6.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+c2788583347302c34d8a6a2729d782fd5f539f6f5b1a9982f182d051950b8b31  lambdas/summary/sumo_summary/kpi.py
+..F............................F.F....F.F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+5 failed, 36 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m7
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m7.py
+268c268
+<             if m is not None and (best is None or m > best[0]):
+---
+>             if m is not None and (best is None or m < best[0]):
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m7.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+bb02cb4f17a7fe11df6a88d8e3eb003469863694dee7d95db16964e31fb028f1  lambdas/summary/sumo_summary/kpi.py
+....F......................F.....F.......                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_plans_span_conditions_and_worst_case_takes_the_worst_condition
+FAILED lambdas/summary/tests/test_kpi.py::test_a_lower_bound_in_any_condition_bars_the_best_pick
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+3 failed, 38 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m8
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m8.py
+289c289
+<                     if abs(sa.median - sb.median) <= spread:
+---
+>                     if abs(sa.median - sb.median) < spread:
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m8.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+a18714ce903971c08c17672d49e250655a1eced4adab989779f3a4756c4def5e  lambdas/summary/sumo_summary/kpi.py
+...................................F.....                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+1 failed, 40 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m9
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m9.py
+288c288
+<                     spread = max(sa.max - sa.min, sb.max - sb.min)
+---
+>                     spread = min(sa.max - sa.min, sb.max - sb.min)
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m9.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+1137ed28a5c87518a8c19ce74944ad8c536a814d4b24c2ce8e2178c23718d1d2  lambdas/summary/sumo_summary/kpi.py
+..................................FF.F..F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+4 failed, 37 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m5: exit 1; 4 failed, 37 passed in 0.17s; 4 FAILED lines; as expected: yes
+m6: exit 1; 5 failed, 36 passed in 0.18s; 5 FAILED lines; as expected: yes
+m7: exit 1; 3 failed, 38 passed in 0.18s; 3 FAILED lines; as expected: yes
+m8: exit 1; 1 failed, 40 passed in 0.17s; 1 FAILED lines; as expected: yes
+m9: exit 1; 4 failed, 37 passed in 0.17s; 4 FAILED lines; as expected: yes
+[exit 0]
+```
+
+**38-8c** m10 to m14:
+
+```
+$ python3 /tmp/aiops-38/copies.py m10 m11 m12 m13 m14
+== copy m10
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m10.py
+258c258
+<             kpi[name] = _stat(values) if values else KpiStat.null("not computed until M5b")
+---
+>             kpi[name] = _stat(values) if values else KpiStat.null("no valid run")
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m10.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+c13a80cff5596cdfcd9a061e675909fc775f54d658e5cca99ec8a75de86e6bb8  lambdas/summary/sumo_summary/kpi.py
+..F............................F.........                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+2 failed, 39 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m11
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m11.py
+232c232
+<     return KpiStat(median=_round(statistics.median(values)), min=_round(min(values)), max=_round(max(values)),
+---
+>     return KpiStat(median=_round(statistics.median(values)), min=_round(statistics.median(values)), max=_round(max(values)),
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m11.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+ca93b4e370f3554babb3f2c61077f91137188f128a26856fe612855d16aac16f  lambdas/summary/sumo_summary/kpi.py
+..F............................FFFFFFFFFF                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+11 failed, 30 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m12
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m12.py
+257c257
+<             values = [r.kpi[name] for r in valid if r.kpi[name] is not None]
+---
+>             values = [r.kpi[name] for r in runs if r.kpi[name] is not None]
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m12.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+cb18fe3d116a24abba68a75449143a99621043c5e6b2507c43285a3a5f3bdf5f  lambdas/summary/sumo_summary/kpi.py
+...............F.F.....................F.                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_late_records_are_dropped_with_their_kpi_rows
+FAILED lambdas/summary/tests/test_kpi.py::test_a_late_baseline_makes_its_delivery_runs_no_baseline
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+3 failed, 38 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m13
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m13.py
+288c288
+<                     spread = max(sa.max - sa.min, sb.max - sb.min)
+---
+>                     spread = (sa.max - sa.min) + (sb.max - sb.min)
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m13.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+5b00562a378edd072ff84d24ccbf0929f9b3fb80be6a9dd4f32b714f27413752  lambdas/summary/sumo_summary/kpi.py
+....................................F....                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+1 failed, 40 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m14
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m14.py
+259c259
+<     return ConditionResult(seeds=len(valid), counts=counts, kpi=kpi)
+---
+>     return ConditionResult(seeds=len(runs), counts=counts, kpi=kpi)
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m14.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+450b060aa39c37f9f194f29c90bc57e66001062cc782919abf5c4df9778f2430  lambdas/summary/sumo_summary/kpi.py
+.......F...............................F.                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_all_runs_invalid_and_no_record_at_all_still_summarize
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+2 failed, 39 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m10: exit 1; 2 failed, 39 passed in 0.17s; 2 FAILED lines; as expected: yes
+m11: exit 1; 11 failed, 30 passed in 0.18s; 11 FAILED lines; as expected: yes
+m12: exit 1; 3 failed, 38 passed in 0.17s; 3 FAILED lines; as expected: yes
+m13: exit 1; 1 failed, 40 passed in 0.17s; 1 FAILED lines; as expected: yes
+m14: exit 1; 2 failed, 39 passed in 0.17s; 2 FAILED lines; as expected: yes
+[exit 0]
+```
+
+**38-8d** m15 to m19:
+
+```
+$ python3 /tmp/aiops-38/copies.py m15 m16 m17 m18 m19
+== copy m15
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m15.py
+259c259
+<     return ConditionResult(seeds=len(valid), counts=counts, kpi=kpi)
+---
+>     return ConditionResult(seeds=len(values), counts=counts, kpi=kpi)
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m15.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+bfb96cd213e7e7c607f71c403f1c0f545bc88854bb66431906c12907b37df09e  lambdas/summary/sumo_summary/kpi.py
+..F...FF....................F.........F..                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+FAILED lambdas/summary/tests/test_kpi.py::test_no_valid_baseline_at_all_gives_a_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_all_runs_invalid_and_no_record_at_all_still_summarize
+FAILED lambdas/summary/tests/test_kpi.py::test_a_plan_with_an_unknown_condition_is_not_picked_as_best
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+5 failed, 36 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m16
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m16.py
+290c290
+<                         out.append(CannotTellApart(kpi=name, condition=condition, plans=[a, b]))
+---
+>                         out.append(CannotTellApart(kpi=name, condition=condition, plans=[a, a]))
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m16.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+cdc08bf6887ed251915ff3567f0a4bb01f6dd0d43541c0001ee89335300cc913  lambdas/summary/sumo_summary/kpi.py
+..................................FF.F..F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+4 failed, 37 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m17
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m17.py
+227c227
+<     v = round(x, ROUND)
+---
+>     v = int(x * 100) / 100
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m17.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+c8a045392a963b9251b4a0382cc7dbe91f37ccd76bfe26236fbaddfcc9f79e8e  lambdas/summary/sumo_summary/kpi.py
+................................F........                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+1 failed, 40 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m18
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m18.py
+227c227
+<     v = round(x, ROUND)
+---
+>     v = -(-x * 100 // 1) / 100
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m18.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+c649d5a0cfa57dedc5f362b948c9569443ca4c87b413d0799facc8de156df63f  lambdas/summary/sumo_summary/kpi.py
+................................F........                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+1 failed, 40 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m19
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m19.py
+290c290
+<                         out.append(CannotTellApart(kpi=name, condition=condition, plans=[a, b]))
+---
+>                         out.append(CannotTellApart(kpi=name, condition=name, plans=[a, b]))
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m19.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+f70cda2a741b4746b5277324a646adcf1e6c53f27ebe38be5a105775751e0665  lambdas/summary/sumo_summary/kpi.py
+...F..............................FF.F..F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_cannot_tell_apart_when_the_gap_is_within_the_wider_spread
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+5 failed, 36 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m15: exit 1; 5 failed, 36 passed in 0.17s; 5 FAILED lines; as expected: yes
+m16: exit 1; 4 failed, 37 passed in 0.17s; 4 FAILED lines; as expected: yes
+m17: exit 1; 1 failed, 40 passed in 0.17s; 1 FAILED lines; as expected: yes
+m18: exit 1; 1 failed, 40 passed in 0.17s; 1 FAILED lines; as expected: yes
+m19: exit 1; 5 failed, 36 passed in 0.18s; 5 FAILED lines; as expected: yes
+[exit 0]
+```
+
+**38-8e** m20 to m24:
+
+```
+$ python3 /tmp/aiops-38/copies.py m20 m21 m22 m23 m24
+== copy m20
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m20.py
+267c267
+<             m = res.kpi[name].median
+---
+>             m = res.kpi[name].max
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m20.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+69cc2ee5ecb3ac0f1ebe5b7b85af92db31b6f850787f307ae97632e4444e4512  lambdas/summary/sumo_summary/kpi.py
+.................................F......F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+2 failed, 39 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m21
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m21.py
+268c268
+<             if m is not None and (best is None or m > best[0]):
+---
+>             if m is not None:
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m21.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+aaf13fbf54d4afa9b8d85b7f02ab5048ce373eb573b427895f5ed24706f383d1  lambdas/summary/sumo_summary/kpi.py
+.................................F.......                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+1 failed, 40 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m22
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m22.py
+259c259
+<     return ConditionResult(seeds=len(valid), counts=counts, kpi=kpi)
+---
+>     return ConditionResult(seeds=len(kpi), counts=counts, kpi=kpi)
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m22.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+a23cf6756c314af4ff306afab13f1b25758aa5b99965dc086611515bdf5e53a8  lambdas/summary/sumo_summary/kpi.py
+..F....F.......................F......FF.                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+FAILED lambdas/summary/tests/test_kpi.py::test_all_runs_invalid_and_no_record_at_all_still_summarize
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+5 failed, 36 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m23
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m23.py
+244c244
+<         no_baseline=sum(1 for r in valid if r.no_baseline),
+---
+>         no_baseline=len(valid),
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m23.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+05c91b7541b88b754c8b44b1aeccd38f301466fe425f78d3d9a9d4805663ba28  lambdas/summary/sumo_summary/kpi.py
+..F..F...........F.....................F.                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_run_with_an_invalid_baseline_keeps_its_other_kpis
+FAILED lambdas/summary/tests/test_kpi.py::test_a_late_baseline_makes_its_delivery_runs_no_baseline
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+4 failed, 37 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m24
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m24.py
+288c288
+<                     spread = max(sa.max - sa.min, sb.max - sb.min)
+---
+>                     spread = sb.max - sb.min
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m24.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+aa46f69b13e773f50cf7fe0edae5e2a4c552e9f88273b20d8b9587cc51be0f1c  lambdas/summary/sumo_summary/kpi.py
+.....................................F..F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+2 failed, 39 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m20: exit 1; 2 failed, 39 passed in 0.17s; 2 FAILED lines; as expected: yes
+m21: exit 1; 1 failed, 40 passed in 0.17s; 1 FAILED lines; as expected: yes
+m22: exit 1; 5 failed, 36 passed in 0.18s; 5 FAILED lines; as expected: yes
+m23: exit 1; 4 failed, 37 passed in 0.18s; 4 FAILED lines; as expected: yes
+m24: exit 1; 2 failed, 39 passed in 0.17s; 2 FAILED lines; as expected: yes
+[exit 0]
+```
+
+**38-8f** m25 to m28:
+
+```
+$ python3 /tmp/aiops-38/copies.py m25 m26 m27 m28
+== copy m25
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m25.py
+288c288
+<                     spread = max(sa.max - sa.min, sb.max - sb.min)
+---
+>                     spread = sa.max - sa.min
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m25.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+be5d2cecca1b1a4bbda2f39afbce072b8b4236b7bf00f55091a913c0650d378f  lambdas/summary/sumo_summary/kpi.py
+..................................FF.....                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+2 failed, 39 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m26
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m26.py
+257c257
+<             values = [r.kpi[name] for r in valid if r.kpi[name] is not None]
+---
+>             values = [r.kpi[name] for r in valid if r.kpi[name]]
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m26.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+cfbe0819b64fd6d229cd3e362ce2e4334619c18a3edd7ecc05155014dbf699ca  lambdas/summary/sumo_summary/kpi.py
+........................................F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+1 failed, 40 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m27
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m27.py
+268c268
+<             if m is not None and (best is None or m > best[0]):
+---
+>             if m and (best is None or m > best[0]):
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m27.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+1cc74f8ef6254234f9a1c92537a3954217c0896d0a1ed6741e83623ab85b4cff  lambdas/summary/sumo_summary/kpi.py
+........................................F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+1 failed, 40 passed in 0.18s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m28
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-38/changed/m28.py
+284c284
+<                 if condition in p.by_condition and p.by_condition[condition].kpi[name].median is not None
+---
+>                 if condition in p.by_condition and p.by_condition[condition].kpi[name].median
+[exit 1]
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38/changed/m28.py:/w/lambdas/summary/sumo_summary/kpi.py:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py; pytest -q --tb=no -rf lambdas/summary/tests/test_kpi.py'
+7c554b1382c37f7f031a638019c1e0bf301253e60a2bc617e502d6a273ac0882  lambdas/summary/sumo_summary/kpi.py
+........................................F                                [100%]
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+1 failed, 40 passed in 0.17s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m25: exit 1; 2 failed, 39 passed in 0.17s; 2 FAILED lines; as expected: yes
+m26: exit 1; 1 failed, 40 passed in 0.18s; 1 FAILED lines; as expected: yes
+m27: exit 1; 1 failed, 40 passed in 0.18s; 1 FAILED lines; as expected: yes
+m28: exit 1; 1 failed, 40 passed in 0.17s; 1 FAILED lines; as expected: yes
+[exit 0]
+```
+
+### 38-9 The test ids of `test_kpi.py` after the change
+
+41 test ids. The last 10 are new; they come from 7 test functions.
+
+```
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; pytest --collect-only -q lambdas/summary/tests/test_kpi.py'
+tests/test_kpi.py::test_audit_counts_and_refusals
+tests/test_kpi.py::test_a_second_digest_among_the_summarys_records_fails
+tests/test_kpi.py::test_baseline_join_extra_delay_medians_spreads_and_counts
+tests/test_kpi.py::test_cannot_tell_apart_when_the_gap_is_within_the_wider_spread
+tests/test_kpi.py::test_plans_span_conditions_and_worst_case_takes_the_worst_condition
+tests/test_kpi.py::test_a_delivery_run_with_an_invalid_baseline_keeps_its_other_kpis
+tests/test_kpi.py::test_no_valid_baseline_at_all_gives_a_reason
+tests/test_kpi.py::test_all_runs_invalid_and_no_record_at_all_still_summarize
+tests/test_kpi.py::test_a_record_with_no_kpi_row_and_a_kpi_row_with_no_record_fail
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[rows_tripinfo-None-rows_tripinfo is NULL]
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[rows_tripinfo-0-table tripinfo: the query counts 0 rows, the record says 113]
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[rows_conflicts-4-table conflicts: the query counts 4 rows, the record says 0]
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[valid-None-the KPI row's valid is None]
+tests/test_kpi.py::test_row_and_valid_mismatches_fail_naming_run_and_table[valid-false-the KPI row's valid is 'false']
+tests/test_kpi.py::test_a_duplicate_kpi_row_fails
+tests/test_kpi.py::test_late_records_are_dropped_with_their_kpi_rows
+tests/test_kpi.py::test_a_record_after_the_audit_and_before_the_query_is_counted
+tests/test_kpi.py::test_a_late_baseline_makes_its_delivery_runs_no_baseline
+tests/test_kpi.py::test_lower_bound_ignores_the_runs_own_waiting_lorries
+tests/test_kpi.py::test_lower_bound_counts_background_waiting_teleports_and_unfinished[change0]
+tests/test_kpi.py::test_lower_bound_counts_background_waiting_teleports_and_unfinished[change1]
+tests/test_kpi.py::test_lower_bound_counts_background_waiting_teleports_and_unfinished[change2]
+tests/test_kpi.py::test_a_lower_bound_plan_is_never_picked_as_best
+tests/test_kpi.py::test_a_negative_background_waiting_count_fails_naming_the_run
+tests/test_kpi.py::test_write_unfinished_off_fails_naming_the_run
+tests/test_kpi.py::test_deliveries_due_in_sumo_seconds
+tests/test_kpi.py::test_output_is_deterministic
+tests/test_kpi.py::test_a_lower_bound_in_any_condition_bars_the_best_pick
+tests/test_kpi.py::test_a_plan_with_an_unknown_condition_is_not_picked_as_best
+tests/test_kpi.py::test_a_null_delivery_trips_reads_as_zero_for_a_delivery_run
+tests/test_kpi.py::test_plans_whose_gap_exceeds_the_wider_spread_can_be_told_apart
+tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+41 tests collected in 0.08s
+[exit 0]
+```
+
+### 38-10 Each new test id and the copies it failed under
+
+The driver's second form reads the saved blocks 38-2, 38-9 and 38-8a to 38-8f (the files named on its command line hold exactly those blocks) and counts their `FAILED` lines. Every new test id failed under at least one copy. "existing" counts the 31 earlier tests of `test_kpi.py`.
+
+```
+$ python3 /tmp/aiops-38/copies.py --matrix --before /tmp/aiops-38/out/38-collect-before.txt --after /tmp/aiops-38/out/38-collect-after.txt /tmp/aiops-38/out/38-8a.txt /tmp/aiops-38/out/38-8b.txt /tmp/aiops-38/out/38-8c.txt /tmp/aiops-38/out/38-8d.txt /tmp/aiops-38/out/38-8e.txt /tmp/aiops-38/out/38-8f.txt
+test ids before: 31; after: 41; new: 10; missing after: 0
+copies read: 29 (m0-control, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28)
+== each new test id and the copies it failed under
+test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason: m1, m2, m3, m6, m10, m11, m22
+test_delivery_kpi_statistics_are_rounded_to_two_decimals: m1, m2, m3, m4, m11, m17, m18
+test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median: m1, m2, m3, m6, m7, m11, m20, m21
+test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]: m1, m2, m3, m9, m11, m16, m19, m25
+test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]: m1, m2, m3, m8, m9, m11, m16, m19, m25
+test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]: m1, m2, m3, m11, m13
+test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]: m1, m2, m3, m9, m11, m16, m19, m24
+test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed: m1, m3, m6, m11, m15, m22
+test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics: m1, m3, m5, m11, m12, m14, m22, m23
+test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison: m1, m2, m3, m6, m9, m11, m16, m19, m20, m24, m26, m27, m28
+new test ids that failed under no changed copy: 0
+== each copy: new tests failed, existing tests failed
+m0-control: 0 new, 0 existing
+m1: 10 new, 0 existing
+m2: 8 new, 0 existing
+m3: 10 new, 1 existing
+m4: 1 new, 0 existing
+m5: 1 new, 3 existing
+m6: 4 new, 1 existing
+m7: 1 new, 2 existing
+m8: 1 new, 0 existing
+m9: 4 new, 0 existing
+m10: 1 new, 1 existing
+m11: 10 new, 1 existing
+m12: 1 new, 2 existing
+m13: 1 new, 0 existing
+m14: 1 new, 1 existing
+m15: 1 new, 4 existing
+m16: 4 new, 0 existing
+m17: 1 new, 0 existing
+m18: 1 new, 0 existing
+m19: 4 new, 1 existing
+m20: 2 new, 0 existing
+m21: 1 new, 0 existing
+m22: 3 new, 2 existing
+m23: 1 new, 3 existing
+m24: 2 new, 0 existing
+m25: 2 new, 0 existing
+m26: 1 new, 0 existing
+m27: 1 new, 0 existing
+m28: 1 new, 0 existing
+[exit 0]
+```
+
+### 38-11 The line each new test stopped at, per copy
+
+A second run of every changed copy, on the new tests only, with `--tb=line` in place of `--tb=no -rf`. These six blocks are the driver's own output. With `--stops` it prints, per copy, these lines of the container's output, unchanged and in their order: the `sha256sum` line, the line each failed test stopped at, the `FAILED` lines and the result line; then the container's exit code.
+
+- **The stop lines and the `FAILED` lines are in the same order** (pytest prints both in the order the tests ran), so the first stop line belongs to the first `FAILED` line.
+- **Each copy's `diff` and `docker run` line are in block 38-8.** Here the `docker run` line differs only in pytest's arguments, which `copies.py` builds (block 38-6).
+- **A path under `/w/`** is the worktree's path inside the container.
+
+**38-11a** m1 to m5:
+
+```
+$ python3 /tmp/aiops-38/copies.py --stops m1 m2 m3 m4 m5
+== copy m1
+95906bd052dd2b8bf9fcb6c2d98b37a3c0538d70deeb33c7fa0bb3e2ad7572d2  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:445: assert (402.0, 389.0, 431.0) == (492, 448, 517)
+/w/lambdas/summary/tests/test_kpi.py:471: assert (412.34, 398.13, 427.87) == (498.74, 471.45, 520.62)
+/w/lambdas/summary/tests/test_kpi.py:488: assert (402.0, 389.0, 431.0) == (492, 448, 517)
+/w/lambdas/summary/tests/test_kpi.py:555: AssertionError: assert [CannotTellAp...777d968b9f'])] == []
+/w/lambdas/summary/tests/test_kpi.py:555: AssertionError: assert [CannotTellAp...777d968b9f'])] == []
+/w/lambdas/summary/tests/test_kpi.py:563: assert (402.0, 400.0, 404.0) == (495, 492, 498)
+/w/lambdas/summary/tests/test_kpi.py:555: AssertionError: assert [CannotTellAp...777d968b9f'])] == []
+/w/lambdas/summary/tests/test_kpi.py:582: assert (410.0, 389.0, 431.0) == (504.5, 492, 517)
+/w/lambdas/summary/tests/test_kpi.py:602: assert (416.5, 402.0, 431.0) == (470.0, 448, 492)
+/w/lambdas/summary/tests/test_kpi.py:619: assert (402.0, 389.0, 431.0) == (0, 0, 7)
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+10 failed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m2
+0eb5cc4f6d1294124dd2afed7c6fdcd4fac4acda4c0f18fed7e87148a5289350  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:443: assert (407.33, 389.0, 431.0) == (402, 389, 431)
+/w/lambdas/summary/tests/test_kpi.py:469: assert (412.78, 398.13, 427.87) == (412.34, 398.13, 427.87)
+/w/lambdas/summary/tests/test_kpi.py:487: assert (407.33, 389.0, 431.0) == (402, 389, 431)
+/w/lambdas/summary/tests/test_kpi.py:559: assert (411.33, 407.0, 417.0) == (410, 407, 417)
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:559: assert (414.33, 410.0, 420.0) == (413, 410, 420)
+/w/lambdas/summary/tests/test_kpi.py:558: assert (403.33, 399.0, 409.0) == (402, 399, 409)
+/w/lambdas/summary/tests/test_kpi.py:619: assert (2.33, 0.0, 7.0) == (0, 0, 7)
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+8 failed, 2 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m3
+8a0f43c4a3d05478b2bb274be616bbaeadf2b920c909e1efdab8c34144c72c2e  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:443: assert (402.0, 389.0, 402.0) == (402, 389, 431)
+/w/lambdas/summary/tests/test_kpi.py:469: assert (412.34, 398.13, 412.34) == (412.34, 398.13, 427.87)
+/w/lambdas/summary/tests/test_kpi.py:487: assert (402.0, 389.0, 402.0) == (402, 389, 431)
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:558: assert (402.0, 400.0, 402.0) == (402, 400, 404)
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:580: assert (410.0, 389.0, 410.0) == (410.0, 389, 431)
+/w/lambdas/summary/tests/test_kpi.py:600: assert (416.5, 402.0, 416.5) == (416.5, 402, 431)
+/w/lambdas/summary/tests/test_kpi.py:619: assert (0.0, 0.0, 0.0) == (0, 0, 7)
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+10 failed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m4
+746b9c649863cf77c27202b06a27f220150f80ae799633cdedc69573cda0dd66  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:469: assert (412.344, 398.126, 427.871) == (412.34, 398.13, 427.87)
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m5
+efb06fed2fbd565be271c47cc85655fbdb68f5869fd32afc7068b1faa5d502eb  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/sumo_summary/kpi.py:238: pydantic_core._pydantic_core.ValidationError: 1 validation error for PlanCounts
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m1: exit 1; 10 failed, 31 deselected in 0.11s; 10 failure lines; as expected: yes
+m2: exit 1; 8 failed, 2 passed, 31 deselected in 0.11s; 8 failure lines; as expected: yes
+m3: exit 1; 10 failed, 31 deselected in 0.11s; 10 failure lines; as expected: yes
+m4: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+m5: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+[exit 0]
+```
+
+**38-11b** m6 to m10:
+
+```
+$ python3 /tmp/aiops-38/copies.py --stops m6 m7 m8 m9 m10
+== copy m6
+c2788583347302c34d8a6a2729d782fd5f539f6f5b1a9982f182d051950b8b31  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:458: assert (0.0, 0.0, 0.0) == (None, None, None)
+/w/lambdas/summary/tests/test_kpi.py:518: AssertionError: assert {'value': 0.0...ition': 'dry'} == {'value': Non...dition': None}
+/w/lambdas/summary/tests/test_kpi.py:580: assert (389.0, 0.0, 431.0) == (410.0, 389, 431)
+/w/lambdas/summary/tests/test_kpi.py:627: AssertionError: assert [('dry', {'08...d968b9f'}, 2)] == [('dry', {'08...d968b9f'}, 2)]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+4 failed, 6 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m7
+bb02cb4f17a7fe11df6a88d8e3eb003469863694dee7d95db16964e31fb028f1  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:498: AssertionError: assert {'value': 402...ition': 'dry'} == {'value': 474...ion': 'storm'}
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m8
+a18714ce903971c08c17672d49e250655a1eced4adab989779f3a4756c4def5e  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m9
+1137ed28a5c87518a8c19ce74944ad8c536a814d4b24c2ce8e2178c23718d1d2  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:627: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+4 failed, 6 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m10
+c13a80cff5596cdfcd9a061e675909fc775f54d658e5cca99ec8a75de86e6bb8  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:459: AssertionError: assert 'no valid run' == 'not computed until M5b'
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m6: exit 1; 4 failed, 6 passed, 31 deselected in 0.11s; 4 failure lines; as expected: yes
+m7: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+m8: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+m9: exit 1; 4 failed, 6 passed, 31 deselected in 0.11s; 4 failure lines; as expected: yes
+m10: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+[exit 0]
+```
+
+**38-11c** m11 to m15:
+
+```
+$ python3 /tmp/aiops-38/copies.py --stops m11 m12 m13 m14 m15
+== copy m11
+ca93b4e370f3554babb3f2c61077f91137188f128a26856fe612855d16aac16f  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:443: assert (402.0, 402.0, 431.0) == (402, 389, 431)
+/w/lambdas/summary/tests/test_kpi.py:469: assert (412.34, 412.34, 427.87) == (412.34, 398.13, 427.87)
+/w/lambdas/summary/tests/test_kpi.py:487: assert (402.0, 402.0, 431.0) == (402, 389, 431)
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:558: assert (402.0, 402.0, 404.0) == (402, 400, 404)
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:580: assert (410.0, 410.0, 431.0) == (410.0, 389, 431)
+/w/lambdas/summary/tests/test_kpi.py:600: assert (416.5, 416.5, 431.0) == (416.5, 402, 431)
+/w/lambdas/summary/tests/test_kpi.py:621: assert (4.0, 4.0, 5.0) == (4, 3, 5)
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+10 failed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m12
+cb18fe3d116a24abba68a75449143a99621043c5e6b2507c43285a3a5f3bdf5f  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:600: assert (431.0, 402.0, 880.0) == (416.5, 402, 431)
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+1 failed, 9 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m13
+5b00562a378edd072ff84d24ccbf0929f9b3fb80be6a9dd4f32b714f27413752  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [('dry', {'08...d968b9f'}, 2)] == []
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m14
+450b060aa39c37f9f194f29c90bc57e66001062cc782919abf5c4df9778f2430  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:605: AssertionError: assert 3 == 2
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m15
+bfb96cd213e7e7c607f71c403f1c0f545bc88854bb66431906c12907b37df09e  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:585: AssertionError: assert (2 == 3)
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m11: exit 1; 10 failed, 31 deselected in 0.11s; 10 failure lines; as expected: yes
+m12: exit 1; 1 failed, 9 passed, 31 deselected in 0.11s; 1 failure lines; as expected: yes
+m13: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+m14: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+m15: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+[exit 0]
+```
+
+**38-11d** m16 to m20:
+
+```
+$ python3 /tmp/aiops-38/copies.py --stops m16 m17 m18 m19 m20
+== copy m16
+cdc08bf6887ed251915ff3567f0a4bb01f6dd0d43541c0001ee89335300cc913  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [('dry', {'089c958a5e81'}, 2)] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [('dry', {'089c958a5e81'}, 2)] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [('dry', {'089c958a5e81'}, 2)] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:627: AssertionError: assert [('dry', {'089c958a5e81'}, 2)] == [('dry', {'08...d968b9f'}, 2)]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+4 failed, 6 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m17
+c8a045392a963b9251b4a0382cc7dbe91f37ccd76bfe26236fbaddfcc9f79e8e  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:469: assert (412.34, 398.12, 427.87) == (412.34, 398.13, 427.87)
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m18
+c649d5a0cfa57dedc5f362b948c9569443ca4c87b413d0799facc8de156df63f  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:469: assert (412.35, 398.13, 427.88) == (412.34, 398.13, 427.87)
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_statistics_are_rounded_to_two_decimals
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m19
+f70cda2a741b4746b5277324a646adcf1e6c53f27ebe38be5a105775751e0665  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [('delivery_m...d968b9f'}, 2)] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [('delivery_m...d968b9f'}, 2)] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [('delivery_m...d968b9f'}, 2)] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:627: AssertionError: assert [('delivery_w...d968b9f'}, 2)] == [('dry', {'08...d968b9f'}, 2)]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+4 failed, 6 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m20
+69cc2ee5ecb3ac0f1ebe5b7b85af92db31b6f850787f307ae97632e4444e4512  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:498: AssertionError: assert {'value': 513...ion': 'storm'} == {'value': 474...ion': 'storm'}
+/w/lambdas/summary/tests/test_kpi.py:623: AssertionError: assert {'value': 7.0...ition': 'dry'} == {'value': 0, ...ition': 'dry'}
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+2 failed, 8 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m16: exit 1; 4 failed, 6 passed, 31 deselected in 0.11s; 4 failure lines; as expected: yes
+m17: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+m18: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+m19: exit 1; 4 failed, 6 passed, 31 deselected in 0.11s; 4 failure lines; as expected: yes
+m20: exit 1; 2 failed, 8 passed, 31 deselected in 0.10s; 2 failure lines; as expected: yes
+[exit 0]
+```
+
+**38-11e** m21 to m25:
+
+```
+$ python3 /tmp/aiops-38/copies.py --stops m21 m22 m23 m24 m25
+== copy m21
+aaf13fbf54d4afa9b8d85b7f02ab5048ce373eb573b427895f5ed24706f383d1  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:500: AssertionError: assert {'value': 52....ion': 'storm'} == {'value': 66,...ition': 'dry'}
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m22
+a23cf6756c314af4ff306afab13f1b25758aa5b99965dc086611515bdf5e53a8  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:454: AssertionError: assert (5 == 3)
+/w/lambdas/summary/tests/test_kpi.py:585: AssertionError: assert (5 == 3)
+/w/lambdas/summary/tests/test_kpi.py:605: AssertionError: assert 5 == 2
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason
+FAILED lambdas/summary/tests/test_kpi.py::test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+3 failed, 7 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m23
+05c91b7541b88b754c8b44b1aeccd38f301466fe425f78d3d9a9d4805663ba28  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:606: AssertionError: assert {'planned': 3...iled': 0, ...} == {'planned': 3...iled': 0, ...}
+FAILED lambdas/summary/tests/test_kpi.py::test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics
+1 failed, 9 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m24
+aa46f69b13e773f50cf7fe0edae5e2a4c552e9f88273b20d8b9587cc51be0f1c  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:627: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+2 failed, 8 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m25
+be5d2cecca1b1a4bbda2f39afbce072b8b4236b7bf00f55091a913c0650d378f  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+/w/lambdas/summary/tests/test_kpi.py:552: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+2 failed, 8 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m21: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+m22: exit 1; 3 failed, 7 passed, 31 deselected in 0.11s; 3 failure lines; as expected: yes
+m23: exit 1; 1 failed, 9 passed, 31 deselected in 0.11s; 1 failure lines; as expected: yes
+m24: exit 1; 2 failed, 8 passed, 31 deselected in 0.10s; 2 failure lines; as expected: yes
+m25: exit 1; 2 failed, 8 passed, 31 deselected in 0.11s; 2 failure lines; as expected: yes
+[exit 0]
+```
+
+**38-11f** m26 to m28:
+
+```
+$ python3 /tmp/aiops-38/copies.py --stops m26 m27 m28
+== copy m26
+cfbe0819b64fd6d229cd3e362ce2e4334619c18a3edd7ecc05155014dbf699ca  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:619: assert (7.0, 7.0, 7.0) == (0, 0, 7)
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+1 failed, 9 passed, 31 deselected in 0.11s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m27
+1cc74f8ef6254234f9a1c92537a3954217c0896d0a1ed6741e83623ab85b4cff  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:623: AssertionError: assert {'value': Non...dition': None} == {'value': 0, ...ition': 'dry'}
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== copy m28
+7c554b1382c37f7f031a638019c1e0bf301253e60a2bc617e502d6a273ac0882  lambdas/summary/sumo_summary/kpi.py
+/w/lambdas/summary/tests/test_kpi.py:627: AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison
+1 failed, 9 passed, 31 deselected in 0.10s
+[exit 1]
+the container ran this copy (sha256 as on the host): yes
+== summary of this call
+m26: exit 1; 1 failed, 9 passed, 31 deselected in 0.11s; 1 failure lines; as expected: yes
+m27: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+m28: exit 1; 1 failed, 9 passed, 31 deselected in 0.10s; 1 failure lines; as expected: yes
+[exit 0]
+```
+
+### 38-12 Measured, not pinned: the scratch script and its output
+
+Three behaviours measured through `summarize`. No committed test asserts any of them. The script's text:
+
+```
+$ cat /tmp/aiops-38/h_measure.py
+"""Scratch measurements of ticket #38 (criterion H). Measured through kpi.summarize, reported, pinned by no test.
+
+Run inside the container of lambdas/checks.sh, after the two installs, with the worktree at /w and this
+folder at /scratch (read-only). Every value is an invented test value, not a traffic figure. It writes no file.
+"""
+
+import statistics
+import sys
+from decimal import Decimal
+
+sys.path.insert(0, "/w/lambdas/summary/tests")
+from conftest import EARLY, SUBMITTED, kpi_row, record, spec  # noqa: E402
+
+from simkit import study  # noqa: E402
+from sumo_summary import kpi  # noqa: E402
+
+COLUMNS = ("delivery_median_duration_s", "delivery_p90_duration_s", "delivery_waiting_s")
+TWO_WORLDS = {"dry": "golden-w1", "storm": "golden-w1-storm"}
+
+
+def summarize(spec_obj, values):
+    """values[(headway_min, condition)]: for each seed in order, the three delivery columns as the query's text."""
+    planned = study.expand(spec_obj)
+    recs = {r.variant_id: record(r) for r in planned}
+    rows = []
+    for rec in recs.values():
+        run = rec.variant
+        if run.baseline:
+            rows.append(kpi_row(rec))
+        else:
+            got = values[(run.deliveries[0].headway_min, run.scenario.condition)][run.seed - 1]
+            rows.append(kpi_row(rec, **dict(zip(COLUMNS, got))))
+    records = {vid: (rec, EARLY) for vid, rec in recs.items()}
+    return kpi.summarize(spec_obj.study_id, planned, records, rows, SUBMITTED, spec_obj.render.best,
+                         spec_obj.render.worst)
+
+
+def plan(out, headway):
+    return next(p for p in out.plans if not p.baseline and p.parameters["deliveries"][0]["headway_min"] == headway)
+
+
+def rows_for(column, texts, others):
+    """One seed per text: `column` takes the text, the other two columns take `others`."""
+    return [tuple(text if c == column else others[c] for c in COLUMNS) for text in texts]
+
+
+def bound(label, column, h4_texts, h6_texts, others):
+    out = summarize(spec(), {(4, "dry"): rows_for(column, h4_texts, others),
+                             (6, "dry"): rows_for(column, h6_texts, others)})
+    h4, h6 = plan(out, 4.0), plan(out, 6.0)
+    sa, sb = h4.by_condition["dry"].kpi[column], h6.by_condition["dry"].kpi[column]
+    spread_a, spread_b = sa.max - sa.min, sb.max - sb.min
+    gap = abs(sa.median - sb.median)
+    listed = [c for c in out.cannot_tell_apart if c.kpi == column]
+    da, db = [Decimal(t) for t in h4_texts], [Decimal(t) for t in h6_texts]
+    exact_gap = abs(statistics.median(da) - statistics.median(db))
+    exact_spread = max(max(da) - min(da), max(db) - min(db))
+    print(f"H1 {label}: {column}")
+    print(f"  input, seeds 1 to 3: headway 4 {h4_texts}; headway 6 {h6_texts}")
+    print(f"  summary, headway 4: median {sa.median!r} min {sa.min!r} max {sa.max!r}; spread max - min = {spread_a!r}")
+    print(f"  summary, headway 6: median {sb.median!r} min {sb.min!r} max {sb.max!r}; spread max - min = {spread_b!r}")
+    print(f"  wider spread {max(spread_a, spread_b)!r}; gap between medians {gap!r}; "
+          f"gap <= wider spread: {gap <= max(spread_a, spread_b)}")
+    print(f"  as written, in decimal: gap {exact_gap}, wider spread {exact_spread}, "
+          f"gap not larger than the wider spread: {exact_gap <= exact_spread}")
+    print(f"  listed in cannot_tell_apart under {column}: {'yes' if listed else 'no'} "
+          f"(entries under that KPI: {len(listed)})")
+
+
+def half(label, column, texts, others):
+    two = spec(seeds=2)
+    whole = [("455", "601", "97"), ("478", "533", "120")]
+    out = summarize(two, {(4, "dry"): rows_for(column, texts, others), (6, "dry"): whole})
+    cond = plan(out, 4.0).by_condition["dry"]
+    stat = cond.kpi[column]
+    before = statistics.median([float(t) for t in texts])
+    exact = statistics.median([Decimal(t) for t in texts])
+    way = "up" if Decimal(repr(stat.median)) > exact else "down"
+    print(f"H2 {label}: {column}")
+    print(f"  input, seeds 1 and 2: headway 4 {texts}; valid seeds {cond.seeds}")
+    print(f"  median before rounding: {before!r}; as written, in decimal: {exact}")
+    print(f"  summary: median {stat.median!r} min {stat.min!r} max {stat.max!r}; the half went {way}")
+
+
+def tie():
+    two = spec(conditions=["dry", "storm"], scenario={**spec().scenario.model_dump(), "worlds": TWO_WORLDS})
+    values = {
+        (4, "dry"): [("431", "492", "41"), ("389", "517", "85"), ("402", "448", "66")],
+        (4, "storm"): [("474", "566", "52"), ("468", "603", "66"), ("513", "571", "91")],
+        (6, "dry"): [("455", "601", "97"), ("478", "533", "120"), ("419", "560", "61")],
+        (6, "storm"): [("497", "552", "131"), ("506", "529", "104"), ("489", "547", "126")],
+    }
+    out = summarize(two, values)
+    h4 = plan(out, 4.0)
+    column = "delivery_waiting_s"
+    print(f"H3 two conditions with the same median: {column}, headway 4")
+    for condition in ("dry", "storm"):
+        stat = h4.by_condition[condition].kpi[column]
+        texts = [row[2] for row in values[(4, condition)]]
+        print(f"  {condition}: input, seeds 1 to 3 {texts}; summary median {stat.median!r} min {stat.min!r} "
+              f"max {stat.max!r}")
+    worst = h4.worst_case[column]
+    print(f"  worst case: value {worst.value!r}, condition {worst.condition!r}")
+    print(f"  conditions in the summary's order: {list(h4.by_condition)}")
+
+
+def main():
+    durations = {"delivery_median_duration_s": "400", "delivery_p90_duration_s": "500"}
+    others = {"delivery_p90_duration_s": "500", "delivery_waiting_s": "50"}
+    print(f"python {sys.version.split()[0]}")
+    bound("(a) small values", "delivery_waiting_s", ["0.1", "0.2", "0.3"], ["0.4", "0.4", "0.4"], durations)
+    bound("(b) the same shape at a realistic size", "delivery_median_duration_s", ["300.1", "300.2", "300.3"],
+          ["300.4", "300.4", "300.4"], others)
+    half("(a)", "delivery_waiting_s", ["10.01", "10.02"], durations)
+    half("(b)", "delivery_median_duration_s", ["410.01", "410.02"], others)
+    tie()
+
+
+if __name__ == "__main__":
+    main()
+[exit 0]
+```
+
+Its run, in the same container setup, with the scratch folder mounted read-only at `/scratch`. The first `sha256sum` line shows that it ran the worktree's unchanged `kpi.py`:
+
+```
+$ docker run --rm --platform linux/amd64 --memory 2g -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -v /tmp/aiops-38:/scratch:ro -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; sha256sum lambdas/summary/sumo_summary/kpi.py /scratch/h_measure.py; python /scratch/h_measure.py'
+8e1159816f605faabf6fd64e95a7087a34d1fd67685928945be5e9027131ca17  lambdas/summary/sumo_summary/kpi.py
+5b69873e395b9668f7f6a739f28f6fa33e9a8a95d42f9931a2846e8246310734  /scratch/h_measure.py
+python 3.12.16
+H1 (a) small values: delivery_waiting_s
+  input, seeds 1 to 3: headway 4 ['0.1', '0.2', '0.3']; headway 6 ['0.4', '0.4', '0.4']
+  summary, headway 4: median 0.2 min 0.1 max 0.3; spread max - min = 0.19999999999999998
+  summary, headway 6: median 0.4 min 0.4 max 0.4; spread max - min = 0.0
+  wider spread 0.19999999999999998; gap between medians 0.2; gap <= wider spread: False
+  as written, in decimal: gap 0.2, wider spread 0.2, gap not larger than the wider spread: True
+  listed in cannot_tell_apart under delivery_waiting_s: no (entries under that KPI: 0)
+H1 (b) the same shape at a realistic size: delivery_median_duration_s
+  input, seeds 1 to 3: headway 4 ['300.1', '300.2', '300.3']; headway 6 ['300.4', '300.4', '300.4']
+  summary, headway 4: median 300.2 min 300.1 max 300.3; spread max - min = 0.19999999999998863
+  summary, headway 6: median 300.4 min 300.4 max 300.4; spread max - min = 0.0
+  wider spread 0.19999999999998863; gap between medians 0.19999999999998863; gap <= wider spread: True
+  as written, in decimal: gap 0.2, wider spread 0.2, gap not larger than the wider spread: True
+  listed in cannot_tell_apart under delivery_median_duration_s: yes (entries under that KPI: 1)
+H2 (a): delivery_waiting_s
+  input, seeds 1 and 2: headway 4 ['10.01', '10.02']; valid seeds 2
+  median before rounding: 10.015; as written, in decimal: 10.015
+  summary: median 10.02 min 10.01 max 10.02; the half went up
+H2 (b): delivery_median_duration_s
+  input, seeds 1 and 2: headway 4 ['410.01', '410.02']; valid seeds 2
+  median before rounding: 410.015; as written, in decimal: 410.015
+  summary: median 410.01 min 410.01 max 410.02; the half went down
+H3 two conditions with the same median: delivery_waiting_s, headway 4
+  dry: input, seeds 1 to 3 ['41', '85', '66']; summary median 66.0 min 41.0 max 85.0
+  storm: input, seeds 1 to 3 ['52', '66', '91']; summary median 66.0 min 52.0 max 91.0
+  worst case: value 66.0, condition 'dry'
+  conditions in the summary's order: ['dry', 'storm']
+[exit 0]
+```
+
+### 38-13 Verification 1 on the final files
+
+The summary's package has 60 tests: the 50 of block 38-1 and the 10 new ones.
+
+```
+$ bash lambdas/checks.sh lambdas/summary
+== lambdas/summary
+............................................................             [100%]
+60 passed in 0.25s
+[exit 0]
+```
+
+### 38-14 Verification 2 on the final files
+
+CI's "Lambda and CLI tests" step for the three packages.
+
+```
+$ bash lambdas/checks.sh lambdas/expand lambdas/summary cli
+== lambdas/expand
+..............................                                           [100%]
+30 passed in 0.18s
+== lambdas/summary
+............................................................             [100%]
+60 passed in 0.19s
+== cli
+.............................................                            [100%]
+45 passed in 0.79s
+[exit 0]
+```
+
+### 38-15 The script that put this section into this file (`build_docs60.py`)
+
+It holds this section's own sentences and pastes the saved blocks between them. Before it writes, it checks that each `cat` block equals the script on disk, its own text included, and that each saved run is on the side of the last change to `test_kpi.py` that this section says. Its text:
+
+```
+$ cat /tmp/aiops-38/build_docs60.py
+"""Scratch tool of ticket #38: put the "Ticket #38" section at the end of docs/60-evidence/m5b-personas-deliveries.md.
+
+Usage: python3 /tmp/aiops-38/build_docs60.py
+
+It pastes the saved blocks (/tmp/aiops-38/out/) unchanged between the section's own sentences. It runs no command.
+Everything before the section's heading stays as it is; an earlier copy of the section is replaced.
+Before it writes, it checks that:
+- each saved "cat" block equals the script's text on disk now (this script's own text too);
+- each saved run that the section places after the last change to test_kpi.py is later than that change, and each
+  one it places before the change is earlier.
+"""
+
+import pathlib
+import sys
+
+WORKTREE = pathlib.Path("/home/ubuntu/.aiops/worktrees/m5b-fix")
+DOC = WORKTREE / "docs/60-evidence/m5b-personas-deliveries.md"
+TESTS = WORKTREE / "lambdas/summary/tests/test_kpi.py"
+SCRATCH = pathlib.Path("/tmp/aiops-38")
+OUT = SCRATCH / "out"
+HEADING = "## Ticket #38 (28 Dec 2026): the summary tested with real delivery KPI values"
+FENCE = "`" * 3
+
+# the saved "cat" blocks and the scripts they show
+SCRIPTS = {
+    "38-cat-run.txt": "run.py",
+    "38-cat-make-copies.txt": "make_copies.py",
+    "38-cat-copies.txt": "copies.py",
+    "38-cat-h.txt": "h_measure.py",
+    "38-cat-build.txt": "build_docs60.py",
+}
+# saved runs from before the last change to test_kpi.py, and saved runs on the final file
+BEFORE = ["38-v1-before.txt", "38-collect-before.txt", "38-date-start.txt", "38-pre-state.txt", "38-pre-date.txt",
+          "38-pre-a.txt", "38-pre-b.txt"]
+AFTER = ["38-8a.txt", "38-8b.txt", "38-8c.txt", "38-8d.txt", "38-8e.txt", "38-8f.txt", "38-collect-after.txt",
+         "38-matrix.txt", "38-stops-a.txt", "38-stops-b.txt", "38-stops-c.txt", "38-stops-d.txt", "38-stops-e.txt",
+         "38-stops-f.txt", "38-h.txt", "38-v1-after.txt", "38-v2-after.txt"]
+
+
+def block(name: str) -> str:
+    text = (OUT / name).read_text(encoding="utf-8")
+    assert FENCE not in text, name
+    assert text.startswith("$ ") and text.rstrip("\n").splitlines()[-1].startswith("[exit "), name
+    return f"{FENCE}\n{text.rstrip(chr(10))}\n{FENCE}\n"
+
+
+def checks() -> None:
+    for name, script in SCRIPTS.items():
+        saved = (OUT / name).read_text(encoding="utf-8").splitlines()
+        now = [line.rstrip() for line in (SCRATCH / script).read_text(encoding="utf-8").splitlines()]
+        assert saved[0] == f"$ cat {SCRATCH / script}" and saved[-1] == "[exit 0]", name
+        assert saved[1:-1] == now, f"{name} is not the text of {script} as it is now"
+    changed = TESTS.stat().st_mtime
+    for name in BEFORE:
+        assert (OUT / name).stat().st_mtime < changed, f"{name} is not from before the last change to test_kpi.py"
+    for name in AFTER:
+        assert (OUT / name).stat().st_mtime > changed, f"{name} is not later than the last change to test_kpi.py"
+
+
+HEAD = f"""{HEADING}
+
+This section is apart from the tasks above, and the head of this file does not describe it. It ran:
+- on the agent host (Linux, Docker), in the AIOps loop;
+- in the worktree at commit `0ad1b89` (branch `aiops/m5b-fix`), with this ticket's changes uncommitted;
+- on 28 Dec 2026 (`date -u` in blocks 38-3, 38-7 and 38-16).
+
+The work had two rounds, with a review inside Kiro between them:
+- **The first round** wrote six test functions (8 test ids) and the changed copies m1 to m21.
+- **The second round** wrote the changed copies m22 to m28 and ran them against the first round's tests (block 38-7). Then it added one case to the bound test and one test function. `test_kpi.py` has not changed since.
+
+How to read it:
+- **Blocks are numbered 38-1 to 38-16.** Each starts with the command as run and ends with its exit code.
+- **Two groups of blocks show an earlier state of `test_kpi.py`, and say so:** blocks 38-1 to 38-3 are from before the first edit, and block 38-7 is from before the second round's edit. Every other run of the tests is later than the last change to `test_kpi.py` (block 38-16).
+- **What is removed:** pip's upgrade notices, blank lines, and spaces at the end of a line. From the blocks that print a script's text (`cat`) only spaces at the end of a line are removed.
+- **`/tmp/aiops-38/` is a scratch folder outside the repository.** It holds the scripts, the changed copies of `kpi.py` and the saved outputs. This section holds the text of every script and the diff of every changed copy, so it can be checked without that folder. The scripts are:
+  - `run.py` (block 38-4), which runs one command and prints its block;
+  - `make_copies.py` (block 38-5), which writes the changed copies;
+  - `copies.py` (block 38-6), which runs the tests against a copy;
+  - `h_measure.py` (block 38-12), the measurements;
+  - `build_docs60.py` (block 38-15), which put this section into this file.
+- **`run.py` ran every command here** and printed its block. With `--out <file>` it also saved the block; without it, it writes nothing. `build_docs60.py` pasted the saved blocks between this section's own sentences, unchanged. It runs no command.
+- **The container runs** are line 12 of `lambdas/checks.sh` with `--memory 2g`, and for the changed copies:
+  - the copy mounted read-only over `lambdas/summary/sumo_summary/kpi.py`;
+  - `-e PYTHONPYCACHEPREFIX=/tmp/pycache`, a path inside the container. Without it Python caches `kpi.py`'s bytecode in the worktree and trusts that cache when the source's size and modification time (to the second) match. A copy of the same size written in the same second would then run another copy's code, and a changed copy would seem to pass;
+  - `sha256sum lambdas/summary/sumo_summary/kpi.py` inside the container, so each run shows which copy it ran.
+
+Nothing ran against AWS. Every value in the new tests and in the measurements is an invented test value, not a traffic figure.
+"""
+
+PARTS = [
+    ("### 38-1 Verification 1 before any change",
+     "`git status --short` was empty before this run. The summary's package has 50 tests.",
+     ["38-v1-before.txt"]),
+    ("### 38-2 The test ids of `test_kpi.py` before the change",
+     "The same container setup as the runs below, with `pytest --collect-only`: 31 test ids.",
+     ["38-collect-before.txt"]),
+    ("### 38-3 The time before the first edit",
+     "Taken right after blocks 38-1 and 38-2.",
+     ["38-date-start.txt"]),
+    ("### 38-4 The script that runs a command and prints its block (`run.py`)",
+     "",
+     ["38-cat-run.txt"]),
+    ("### 38-5 The changed copies of `kpi.py`: the generator and its check",
+     "Each copy is the worktree's `kpi.py` with one line changed. The generator refuses a change whose old text is "
+     "not on the named line exactly once. Its text:",
+     ["38-cat-make-copies.txt"]),
+    ("",
+     "The copies were written with `--write`: m1 to m21 in the first round, m22 to m28 in the second. This run, "
+     "without it, writes nothing: it compares the copies on disk with what the generator would write. There are 28 "
+     "changed copies and the control, which equals the worktree's file.",
+     ["38-generator-check.txt"]),
+    ("### 38-6 The driver that runs the tests against a copy (`copies.py`)",
+     "For each copy it prints the `diff` against the worktree's `kpi.py`, the `docker run` command, the "
+     "container's output and both exit codes, and it checks that the container's `sha256sum` line names the copy. "
+     "With `--stops` it prints, of all that, only the lines its text names. Its text:",
+     ["38-cat-copies.txt"]),
+    ("### 38-7 Before the second round's change: the copies m22 to m28 against the first round's tests",
+     "These blocks are about the state before the second round changed `test_kpi.py`. The file was then as the "
+     "first round left it: 39 test ids, last changed at 03:05 UTC. `kpi.py` is `main`'s:",
+     ["38-pre-state.txt", "38-pre-date.txt"]),
+    ("",
+     "The driver marks a changed copy that passes every test \"as expected: NO\" and exits 1. In these two blocks "
+     "that mark is the finding: the first round's tests did not catch that change.\n\n"
+     "**38-7a** m22 to m25. m24 passed all 39 test ids:",
+     ["38-pre-a.txt"]),
+    ("",
+     "**38-7b** m26 to m28. Each of the three passed all 39 test ids:",
+     ["38-pre-b.txt"]),
+    ("",
+     "So four of the seven new copies passed every test of the first round: m24, m26, m27 and m28. The other three "
+     "(m22, m23 and m25) failed at least one.",
+     []),
+    ("### 38-8 The control and every changed copy, on the final `test_kpi.py`",
+     "Six calls of the driver. In each, `diff` exits 1 for a changed copy (the files differ) and 0 for the "
+     "control; pytest exits 1 when a test failed. The driver exits 0 when the control passed, every changed copy "
+     "failed at least one test, and every container ran the copy it was given. All six calls exit 0.\n\n"
+     "**38-8a** The control (41 passed) and m1 to m4:",
+     ["38-8a.txt"]),
+    ("", "**38-8b** m5 to m9:", ["38-8b.txt"]),
+    ("", "**38-8c** m10 to m14:", ["38-8c.txt"]),
+    ("", "**38-8d** m15 to m19:", ["38-8d.txt"]),
+    ("", "**38-8e** m20 to m24:", ["38-8e.txt"]),
+    ("", "**38-8f** m25 to m28:", ["38-8f.txt"]),
+    ("### 38-9 The test ids of `test_kpi.py` after the change",
+     "41 test ids. The last 10 are new; they come from 7 test functions.",
+     ["38-collect-after.txt"]),
+    ("### 38-10 Each new test id and the copies it failed under",
+     "The driver's second form reads the saved blocks 38-2, 38-9 and 38-8a to 38-8f (the files named on its "
+     "command line hold exactly those blocks) and counts their `FAILED` lines. Every new test id failed under at "
+     "least one copy. \"existing\" counts the 31 earlier tests of `test_kpi.py`.",
+     ["38-matrix.txt"]),
+    ("### 38-11 The line each new test stopped at, per copy",
+     "A second run of every changed copy, on the new tests only, with `--tb=line` in place of `--tb=no -rf`. "
+     "These six blocks are the driver's own output. With `--stops` it prints, per copy, these lines of the "
+     "container's output, unchanged and in their order: the `sha256sum` line, the line each failed test stopped "
+     "at, the `FAILED` lines and the result line; then the container's exit code.\n\n"
+     "- **The stop lines and the `FAILED` lines are in the same order** (pytest prints both in the order the tests "
+     "ran), so the first stop line belongs to the first `FAILED` line.\n"
+     "- **Each copy's `diff` and `docker run` line are in block 38-8.** Here the `docker run` line differs only "
+     "in pytest's arguments, which `copies.py` builds (block 38-6).\n"
+     "- **A path under `/w/`** is the worktree's path inside the container.\n\n"
+     "**38-11a** m1 to m5:",
+     ["38-stops-a.txt"]),
+    ("", "**38-11b** m6 to m10:", ["38-stops-b.txt"]),
+    ("", "**38-11c** m11 to m15:", ["38-stops-c.txt"]),
+    ("", "**38-11d** m16 to m20:", ["38-stops-d.txt"]),
+    ("", "**38-11e** m21 to m25:", ["38-stops-e.txt"]),
+    ("", "**38-11f** m26 to m28:", ["38-stops-f.txt"]),
+    ("### 38-12 Measured, not pinned: the scratch script and its output",
+     "Three behaviours measured through `summarize`. No committed test asserts any of them. The script's text:",
+     ["38-cat-h.txt"]),
+    ("",
+     "Its run, in the same container setup, with the scratch folder mounted read-only at `/scratch`. The first "
+     "`sha256sum` line shows that it ran the worktree's unchanged `kpi.py`:",
+     ["38-h.txt"]),
+    ("### 38-13 Verification 1 on the final files",
+     "The summary's package has 60 tests: the 50 of block 38-1 and the 10 new ones.",
+     ["38-v1-after.txt"]),
+    ("### 38-14 Verification 2 on the final files",
+     "CI's \"Lambda and CLI tests\" step for the three packages.",
+     ["38-v2-after.txt"]),
+    ("### 38-15 The script that put this section into this file (`build_docs60.py`)",
+     "It holds this section's own sentences and pastes the saved blocks between them. Before it writes, it checks "
+     "that each `cat` block equals the script on disk, its own text included, and that each saved run is on the "
+     "side of the last change to `test_kpi.py` that this section says. Its text:",
+     ["38-cat-build.txt"]),
+    ("### 38-16 The final state",
+     "`test_kpi.py` was last changed after the runs of block 38-7 and before every saved run on the final file "
+     "(the control and the copies, the test ids, the runs of block 38-11, the measurements, and verifications 1 "
+     "and 2). `kpi.py` was not changed on that day:",
+     ["38-final-ls.txt"]),
+    ("",
+     "The three changed files, and nothing changed under `lambdas/summary/sumo_summary/` or in `conftest.py` "
+     "(the second command prints nothing):",
+     ["38-final-status.txt", "38-final-nochange.txt"]),
+    ("", "The head commit and the time at the end:", ["38-final-head.txt", "38-date-end.txt"]),
+]
+
+
+def main() -> int:
+    checks()
+    text = DOC.read_text(encoding="utf-8")
+    base = text.split("\n" + HEADING + "\n")[0]
+    assert base.endswith(FENCE + "\n"), "the file before the section must end with its last block"
+    out = [HEAD]
+    missing = []
+    for heading, words, names in PARTS:
+        if heading:
+            out.append(f"\n{heading}\n")
+        if words:
+            out.append(f"\n{words}\n")
+        for name in names:
+            if (OUT / name).is_file():
+                out.append("\n" + block(name))
+            else:
+                missing.append(name)
+                out.append(f"\n(block {name} not saved yet)\n")
+    section = "".join(out)
+    for number, line in enumerate(section.split("\n"), 1):
+        assert line == line.rstrip() and "\r" not in line, f"line {number} of the section: {line!r}"
+    DOC.write_text(base + "\n" + section, encoding="utf-8", newline="\n")
+    print(f"section: {len(section.splitlines())} lines; file: {len((base + chr(10) + section).splitlines())} lines; "
+          f"blocks not saved yet: {missing or 'none'}")
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+[exit 0]
+```
+
+**Note (28 Dec 2026, after the loop's review).** The script's text above is as it ran. After the loop's review, one sentence was removed by hand from the text under the heading of block 38-1, because no block shows what it says. So the text under that heading differs from the script's text in that one sentence.
+
+### 38-16 The final state
+
+`test_kpi.py` was last changed after the runs of block 38-7 and before every saved run on the final file (the control and the copies, the test ids, the runs of block 38-11, the measurements, and verifications 1 and 2). `kpi.py` was not changed on that day:
+
+```
+$ ls -l --time-style=full-iso lambdas/summary/sumo_summary/kpi.py lambdas/summary/tests/test_kpi.py /tmp/aiops-38/out/38-pre-a.txt /tmp/aiops-38/out/38-pre-b.txt /tmp/aiops-38/out/38-v1-after.txt /tmp/aiops-38/out/38-collect-after.txt /tmp/aiops-38/out/38-8a.txt /tmp/aiops-38/out/38-8b.txt /tmp/aiops-38/out/38-8c.txt /tmp/aiops-38/out/38-8d.txt /tmp/aiops-38/out/38-8e.txt /tmp/aiops-38/out/38-8f.txt /tmp/aiops-38/out/38-matrix.txt /tmp/aiops-38/out/38-stops-a.txt /tmp/aiops-38/out/38-stops-b.txt /tmp/aiops-38/out/38-stops-c.txt /tmp/aiops-38/out/38-stops-d.txt /tmp/aiops-38/out/38-stops-e.txt /tmp/aiops-38/out/38-stops-f.txt /tmp/aiops-38/out/38-h.txt /tmp/aiops-38/out/38-v2-after.txt
+-rw-rw-r-- 1 ubuntu ubuntu  9972 2026-12-28 03:58:42.856491783 +0000 /tmp/aiops-38/out/38-8a.txt
+-rw-rw-r-- 1 ubuntu ubuntu  8351 2026-12-28 03:59:42.219464178 +0000 /tmp/aiops-38/out/38-8b.txt
+-rw-rw-r-- 1 ubuntu ubuntu  8826 2026-12-28 04:00:38.955714780 +0000 /tmp/aiops-38/out/38-8c.txt
+-rw-rw-r-- 1 ubuntu ubuntu  8240 2026-12-28 04:01:38.368884312 +0000 /tmp/aiops-38/out/38-8d.txt
+-rw-rw-r-- 1 ubuntu ubuntu  7879 2026-12-28 04:02:35.536242674 +0000 /tmp/aiops-38/out/38-8e.txt
+-rw-rw-r-- 1 ubuntu ubuntu  5814 2026-12-28 04:03:24.056126131 +0000 /tmp/aiops-38/out/38-8f.txt
+-rw-rw-r-- 1 ubuntu ubuntu  4153 2026-12-28 03:57:43.086509288 +0000 /tmp/aiops-38/out/38-collect-after.txt
+-rw-rw-r-- 1 ubuntu ubuntu  2745 2026-12-28 04:10:13.868672510 +0000 /tmp/aiops-38/out/38-h.txt
+-rw-rw-r-- 1 ubuntu ubuntu  2569 2026-12-28 04:03:32.157450548 +0000 /tmp/aiops-38/out/38-matrix.txt
+-rw-rw-r-- 1 ubuntu ubuntu  6229 2026-12-28 03:54:51.774476948 +0000 /tmp/aiops-38/out/38-pre-a.txt
+-rw-rw-r-- 1 ubuntu ubuntu  3606 2026-12-28 03:55:29.518068275 +0000 /tmp/aiops-38/out/38-pre-b.txt
+-rw-rw-r-- 1 ubuntu ubuntu  8250 2026-12-28 04:04:30.439873354 +0000 /tmp/aiops-38/out/38-stops-a.txt
+-rw-rw-r-- 1 ubuntu ubuntu  4274 2026-12-28 04:05:30.425650379 +0000 /tmp/aiops-38/out/38-stops-b.txt
+-rw-rw-r-- 1 ubuntu ubuntu  4729 2026-12-28 04:06:29.062351686 +0000 /tmp/aiops-38/out/38-stops-c.txt
+-rw-rw-r-- 1 ubuntu ubuntu  4672 2026-12-28 04:07:27.179062239 +0000 /tmp/aiops-38/out/38-stops-d.txt
+-rw-rw-r-- 1 ubuntu ubuntu  3722 2026-12-28 04:08:24.927980899 +0000 /tmp/aiops-38/out/38-stops-e.txt
+-rw-rw-r-- 1 ubuntu ubuntu  1738 2026-12-28 04:09:02.285578961 +0000 /tmp/aiops-38/out/38-stops-f.txt
+-rw-rw-r-- 1 ubuntu ubuntu   168 2026-12-28 03:57:21.195254994 +0000 /tmp/aiops-38/out/38-v1-after.txt
+-rw-rw-r-- 1 ubuntu ubuntu   410 2026-12-28 04:10:30.262601060 +0000 /tmp/aiops-38/out/38-v2-after.txt
+-rw-rw-r-- 1 ubuntu ubuntu 16179 2026-12-08 09:22:02.665737704 +0000 lambdas/summary/sumo_summary/kpi.py
+-rw-rw-r-- 1 ubuntu ubuntu 35633 2026-12-28 03:56:40.670283823 +0000 lambdas/summary/tests/test_kpi.py
+[exit 0]
+```
+
+The three changed files, and nothing changed under `lambdas/summary/sumo_summary/` or in `conftest.py` (the second command prints nothing):
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5b-personas-deliveries.md
+ M docs/60-evidence/m5b-personas-deliveries.md
+ M lambdas/summary/tests/test_kpi.py
+[exit 0]
+```
+
+```
+$ git diff --stat -- lambdas/summary/sumo_summary lambdas/summary/tests/conftest.py
+[exit 0]
+```
+
+The head commit and the time at the end:
+
+```
+$ git log -1 --format=%H
+0ad1b89f1e02e98db173840ff7c26c270793f10a
+[exit 0]
+```
+
+```
+$ date -u
+Mon Dec 28 04:15:35 UTC 2026
+[exit 0]
+```
+
+## Ticket #38, after the loop's review (28 Dec 2026)
+
+This section is apart from the one before it. What that section's head says about its commands and about blocks 38-1 to 38-16 is about that section only. This one ran:
+- on the agent host, in the AIOps loop, on 28 Dec 2026 (block 38-17);
+- in the same worktree, now at commit `c19e29a` (block 38-20), with this ticket's changes uncommitted (block 38-18).
+
+How to read it:
+- **Blocks are numbered 38-17 to 38-28.** Each starts with the command as run and ends with its exit code.
+- **Each command was run directly in the shell,** one command per call, from the worktree's root. None was run through `run.py`.
+- **This section was written by hand,** not by `build_docs60.py`.
+- **Nothing is removed from the outputs** except spaces at the end of a line, where a line had any. pip's upgrade notices and the empty lines are kept as printed.
+- **Blocks 38-17 to 38-26 ran before any file was edited after the review,** in the order shown.
+- **Blocks 38-27 and 38-28 ran after the edits.** When they ran, this file ended with block 38-26, so the hash of this file in block 38-28 is the hash of that state.
+- **The three changed copies of `kpi.py` (blocks 38-24 to 38-26) existed only inside their containers.** Each container copied the package to its own `/tmp/try`, changed one line there with `sed`, and was removed when it ended (`--rm`).
+
+Nothing ran against AWS.
+
+### 38-17 The time at the start
+
+```
+$ date -u
+Mon Dec 28 07:25:43 UTC 2026
+[exit 0]
+```
+
+### 38-18 The worktree before the edits
+
+Three changed files, and no untracked one.
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5b-personas-deliveries.md
+ M docs/60-evidence/m5b-personas-deliveries.md
+ M lambdas/summary/tests/test_kpi.py
+[exit 0]
+```
+
+### 38-19 Five hashes before the edits
+
+The three changed files of block 38-18, then `kpi.py` and `conftest.py`.
+
+```
+$ sha256sum lambdas/summary/tests/test_kpi.py docs/50-implementations/m5b-personas-deliveries.md docs/60-evidence/m5b-personas-deliveries.md lambdas/summary/sumo_summary/kpi.py lambdas/summary/tests/conftest.py
+d78a9cd5c12a78e46de5b372895bd93dd486c36c39476b1d67f9d4c6047e6a1b  lambdas/summary/tests/test_kpi.py
+60a6fd951cce3afb1d19d7797b2585df9d90547bb5dd193466a238903788942e  docs/50-implementations/m5b-personas-deliveries.md
+b7add70f488e10f13170218b28736a9d96b64fac64954b1f5bb03930bddf646e  docs/60-evidence/m5b-personas-deliveries.md
+8e1159816f605faabf6fd64e95a7087a34d1fd67685928945be5e9027131ca17  lambdas/summary/sumo_summary/kpi.py
+6e791672a1667b7366fef17d3d4f74ac78c23bacb93e2fd95fc53a6edc45ead7  lambdas/summary/tests/conftest.py
+[exit 0]
+```
+
+### 38-20 The head commit
+
+```
+$ git log -1 --format=%H
+c19e29a07af47c9ccbf7d79d14ed79205b506b50
+[exit 0]
+```
+
+### 38-21 The files that differ between `0ad1b89` and `c19e29a`
+
+Ten files: `.kiro/agents/kiro-orchestrator.json` and nine under `ops/aiops/`.
+
+```
+$ git diff --stat 0ad1b89f1e02e98db173840ff7c26c270793f10a c19e29a07af47c9ccbf7d79d14ed79205b506b50
+ .kiro/agents/kiro-orchestrator.json        |   4 +
+ ops/aiops/CONTEXT.md                       |   4 +-
+ ops/aiops/README.md                        |  13 +-
+ ops/aiops/RULES.md                         |   5 +
+ ops/aiops/guard.py                         | 568 +++++++++++++++++++++++++++--
+ ops/aiops/kiro/make_agents.py              |   5 +-
+ ops/aiops/kiro/prompts/kiro-verifier.md    |   2 +
+ ops/aiops/kiro/prompts/kiro-worker-lead.md |   1 +
+ ops/aiops/prompts/brief.md                 |   2 +-
+ ops/aiops/test_guard.py                    | 265 +++++++++++++-
+ 10 files changed, 834 insertions(+), 35 deletions(-)
+[exit 0]
+```
+
+### 38-22 Verification 1 on `c19e29a`
+
+The summary's package: 60 passed.
+
+```
+$ bash lambdas/checks.sh lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+............................................................             [100%]
+60 passed in 0.19s
+[exit 0]
+```
+
+### 38-23 Verification 2 on `c19e29a`
+
+Three packages: 30, 60 and 45 passed.
+
+```
+$ bash lambdas/checks.sh lambdas/expand lambdas/summary cli
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/expand
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+..............................                                           [100%]
+30 passed in 0.18s
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+............................................................             [100%]
+60 passed in 0.19s
+== cli
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+.............................................                            [100%]
+45 passed in 0.79s
+[exit 0]
+```
+
+### 38-24 Line 257 of `kpi.py`, changed in a copy
+
+The `diff` shows one changed line, line 257. The printed path is the copy's: with `PYTHONPATH=/tmp/try`, Python imports `sumo_summary.kpi` from there. Then `test_kpi.py` gives 41 passed.
+
+```
+$ docker run --memory 2g --rm --platform linux/amd64 -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; mkdir /tmp/try; cp -r lambdas/summary/sumo_summary /tmp/try/; sed -i "257s/is not None]/is not None and not r.no_baseline]/" /tmp/try/sumo_summary/kpi.py; diff lambdas/summary/sumo_summary/kpi.py /tmp/try/sumo_summary/kpi.py || true; export PYTHONPATH=/tmp/try; python -c "import sumo_summary.kpi as k; print(k.__file__)"; pytest -q --tb=line lambdas/summary/tests/test_kpi.py'
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+257c257
+<             values = [r.kpi[name] for r in valid if r.kpi[name] is not None]
+---
+>             values = [r.kpi[name] for r in valid if r.kpi[name] is not None and not r.no_baseline]
+/tmp/try/sumo_summary/kpi.py
+.........................................                                [100%]
+41 passed in 0.17s
+[exit 0]
+```
+
+### 38-25 Line 289 of `kpi.py`, changed in a copy
+
+The same command with another `sed` expression. One changed line, line 289; the copy's path; 41 passed.
+
+```
+$ docker run --memory 2g --rm --platform linux/amd64 -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; mkdir /tmp/try; cp -r lambdas/summary/sumo_summary /tmp/try/; sed -i "289s/abs(sa.median - sb.median)/sb.median - sa.median/" /tmp/try/sumo_summary/kpi.py; diff lambdas/summary/sumo_summary/kpi.py /tmp/try/sumo_summary/kpi.py || true; export PYTHONPATH=/tmp/try; python -c "import sumo_summary.kpi as k; print(k.__file__)"; pytest -q --tb=line lambdas/summary/tests/test_kpi.py'
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+289c289
+<                     if abs(sa.median - sb.median) <= spread:
+---
+>                     if sb.median - sa.median <= spread:
+/tmp/try/sumo_summary/kpi.py
+.........................................                                [100%]
+41 passed in 0.17s
+[exit 0]
+```
+
+### 38-26 Line 232 of `kpi.py`, changed in a copy
+
+The same command with another `sed` expression. One changed line, line 232; the copy's path; 41 passed.
+
+```
+$ docker run --memory 2g --rm --platform linux/amd64 -e PYTHONPYCACHEPREFIX=/tmp/pycache -v simkit-pip-cache:/root/.cache/pip -v /home/ubuntu/.aiops/worktrees/m5b-fix:/w -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 sh -c 'set -e; pip install -q --root-user-action=ignore -e "sim[dev]"; pip install -q --root-user-action=ignore -e "lambdas/summary[dev]"; mkdir /tmp/try; cp -r lambdas/summary/sumo_summary /tmp/try/; sed -i "232s/median=_round(statistics.median(values))/median=statistics.median([_round(v) for v in values])/" /tmp/try/sumo_summary/kpi.py; diff lambdas/summary/sumo_summary/kpi.py /tmp/try/sumo_summary/kpi.py || true; export PYTHONPATH=/tmp/try; python -c "import sumo_summary.kpi as k; print(k.__file__)"; pytest -q --tb=line lambdas/summary/tests/test_kpi.py'
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+232c232
+<     return KpiStat(median=_round(statistics.median(values)), min=_round(min(values)), max=_round(max(values)),
+---
+>     return KpiStat(median=statistics.median([_round(v) for v in values]), min=_round(min(values)), max=_round(max(values)),
+/tmp/try/sumo_summary/kpi.py
+.........................................                                [100%]
+41 passed in 0.17s
+[exit 0]
+```
+
+### 38-27 `git diff --check` after the edits
+
+It prints nothing.
+
+```
+$ git diff --check
+[exit 0]
+```
+
+### 38-28 The worktree and the five hashes after the edits
+
+The same three files as in block 38-18, and no untracked one.
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5b-personas-deliveries.md
+ M docs/60-evidence/m5b-personas-deliveries.md
+ M lambdas/summary/tests/test_kpi.py
+[exit 0]
+```
+
+The hashes of `test_kpi.py`, `kpi.py` and `conftest.py` are those of block 38-19. The second hash is the edited docs/50. The third is this file as it was when the command ran, ending with block 38-26.
+
+```
+$ sha256sum lambdas/summary/tests/test_kpi.py docs/50-implementations/m5b-personas-deliveries.md docs/60-evidence/m5b-personas-deliveries.md lambdas/summary/sumo_summary/kpi.py lambdas/summary/tests/conftest.py
+d78a9cd5c12a78e46de5b372895bd93dd486c36c39476b1d67f9d4c6047e6a1b  lambdas/summary/tests/test_kpi.py
+66b94718a832fb998f3d29924bca35a2a960f05ffa5bfdfad363c19afb3daca2  docs/50-implementations/m5b-personas-deliveries.md
+4b75a301f9eb897de66183950377fd97b0326ab6193ccc204eaeb67720230a76  docs/60-evidence/m5b-personas-deliveries.md
+8e1159816f605faabf6fd64e95a7087a34d1fd67685928945be5e9027131ca17  lambdas/summary/sumo_summary/kpi.py
+6e791672a1667b7366fef17d3d4f74ac78c23bacb93e2fd95fc53a6edc45ead7  lambdas/summary/tests/conftest.py
+[exit 0]
+```
+
+**Note (28 Dec 2026, after block 38-28).** Blocks 38-27 and 38-28 ran after the edits that the head of this section speaks of. One correction to docs/50 was made later: its line 202 now names the sub-section "Review inside Kiro: what it found" where it said "last part of this section", and one bullet on that line was added under "What was corrected" in its last sub-section. So every block of this section shows the state before that correction, and the second hash in block 38-28 is docs/50 before it.
