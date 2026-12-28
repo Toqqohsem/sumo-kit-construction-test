@@ -32,6 +32,11 @@ word inside another program's arguments, followed by a service, is checked as an
 the level); a `sim` word followed by `--stage` is checked as a sim call (level included). GitHub rules look at gh's
 subcommand and flags, so titles and bodies may say anything.
 
+Every text is read twice: by patterns, which also look inside quotes, and by _Reader, which follows nested quotes,
+parentheses and heredocs. What either finds is checked. A text _Reader cannot follow to its end is blocked, and so is
+one the guard itself fails on or needs more than CHECK_SECONDS for. What it does not see: a command an alias, `${x@P}`,
+`mapfile -C` or `compgen -C` runs, and what bash makes of the lines after a syntax error.
+
 With `--argv <program> <args...>` it checks one aws or sim call instead of a shell command: the wrappers in
 ops/aiops/bin run it before they start the real program, at the job's level (AIOPS_AWS_LEVEL), so an aws or sim
 started from a script or from code is checked too. A call whose caller chain (`--caller`, the wrapper's parent) holds
@@ -50,6 +55,7 @@ import os
 import re
 import shlex
 import sys
+import time
 
 SHELLS = {"sh", "bash", "dash", "zsh"}
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -187,6 +193,9 @@ def _unquoted_heredocs(text: str):
         i += 1
 
 
+FEEDS_SHELL = re.compile(r"(?:^|[\s;&|(])(?:sh|bash|dash|zsh)(?:\s+-[A-Za-z]+)?\s*<<|\|\s*(?:sh|bash|dash|zsh)\b")
+
+
 def strip_heredocs(text: str) -> str:
     """Replace each heredoc body: a quoted one's with nothing (it is data); an unquoted one's with the commands its
     `$(...)` and backticks would run; a body fed to a shell stays whole (it is a script)."""
@@ -198,9 +207,7 @@ def strip_heredocs(text: str) -> str:
         if not end:
             continue
         line, body = text[text.rfind("\n", 0, start) + 1:eol], text[eol + 1:end.start()]
-        feeds_shell = re.search(r"(?:^|[\s;&|(])(?:sh|bash|dash|zsh)(?:\s+-[A-Za-z]+)?\s*<<|\|\s*(?:sh|bash|dash|zsh)\b",
-                                line)
-        if feeds_shell:
+        if FEEDS_SHELL.search(line):
             keep = body
         elif quoted:
             keep = ""
@@ -212,31 +219,368 @@ def strip_heredocs(text: str) -> str:
     return "".join(out)
 
 
+# ---------------------------------------------------------------- reading the text the way bash does
+
+class _Reader:
+    """Finds what bash would run inside `text`: the commands in `$(...)`, backticks, `<(...)` and unquoted heredocs, at
+    any depth of quotes and parentheses. The pattern SUBSTITUTION stops at the first inner parenthesis, and shlex does
+    not know that quotes inside `"$(...)"` start afresh, so each can lose a command that bash runs.
+
+    `inner`: the outermost substitutions' commands (reading those again finds the nested ones), and the heredocs a
+    shell gets as its script. `flat`: the text with each substitution replaced by a word, and with heredoc bodies and
+    comments removed, so that shlex splits what is left as bash does. A text it cannot follow to the end raises
+    ValueError, which blocks the command (fail closed). So does a shape bash is known to read in more than one way."""
+
+    WORD = "$__SUBSTITUTION__"  # holds a `$`: a program named by a substitution stays refused
+    FILE = "$__OUTPUT_OF__"  # `<(...)`: a file name, whose content the commands inside make
+    SUBSCRIPT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\[")  # of an assignment: a[k]=1
+    DECLARE = {"declare", "typeset", "local", "export", "readonly"}  # their arguments may be assignments
+    BARE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?=[\s;&|()]|$)")
+    BEFORE_COMMAND = {"then", "do", "else", "elif", "if", "while", "until", "time", "{", "!", "in"}
+    BEFORE_NAME = {"coproc", "function"}  # then a name, then perhaps a command
+
+    def __init__(self, text: str):
+        self.t, self.n, self.depth = text, len(text), 0
+        self.inner: list[str] = []
+        self.cuts: list[tuple[int, int, str]] = []  # (start, end, what stands there in `flat`)
+        self.not_arithmetic: set[int] = set()  # where a `((` was tried: trying again at every level doubles the work
+
+    def read(self) -> "_Reader":
+        self.command(0, None)
+        out, pos = [], 0
+        for start, end, stand_in in sorted(self.cuts):
+            if start >= pos:  # one inside another (in an arithmetic expression) goes with the outer one
+                out.append(self.t[pos:start] + stand_in)
+                pos = end
+        self.flat = CONTINUATION.sub(r"\1", "".join(out) + self.t[pos:])
+        return self
+
+    def cut(self, start: int, end: int, stand_in: str = "", inner: str | None = None) -> int:
+        if self.depth == 0:
+            self.cuts.append((start, end, stand_in))
+            if inner is not None:
+                self.inner.append(inner)
+        return end
+
+    def at(self, i: int, *what: str) -> bool:
+        return any(self.t.startswith(w, i) for w in what)
+
+    def to(self, what: str, i: int) -> int:
+        """The index just after the next unescaped `what`."""
+        while i < self.n:
+            if self.t[i] == "\\":
+                i += 2
+            elif self.t[i] == what:
+                return i + 1
+            else:
+                i += 1
+        raise ValueError(f"No closing {what}")
+
+    def expansion(self, i: int, quoted: bool, literal: bool = False) -> int | None:
+        """The end of the expansion that starts at `i`, or None when none does. `quoted`: inside double quotes or a
+        heredoc, where `<(` and `$'` are plain text. `literal`: a heredoc, where a `'` is, too."""
+        t = self.t
+        if t[i] == "`":
+            end = self.to("`", i + 1)
+            return self.cut(i, end, self.WORD, re.sub(r"\\([`\\$])", r"\1", t[i + 1:end - 1]))
+        if self.at(i, "$(("):
+            end = self.arithmetic(i + 3)
+            if end is not None:
+                return self.cut(i, end, self.WORD)
+        if self.at(i, "$(") or not quoted and self.at(i, "<(", ">("):
+            self.depth += 1
+            end = self.command(i + 2, ")")
+            self.depth -= 1
+            self.no_heredoc(i, end, "$((")
+            return self.cut(i, end, self.WORD if t[i] == "$" else self.FILE, t[i + 2:end - 1])
+        if self.at(i, "${"):
+            end = self.close(i + 2, "}", quoted, literal)
+            return self.cut(i, end, "${__PARAMETER__}") if re.search(r"['\"\\\s]", t[i:end]) else end
+        if self.at(i, "$["):  # the old form of $((...))
+            return self.cut(i, self.close(i + 2, "]", quoted, literal), self.WORD)
+        if not quoted and self.at(i, "$'"):  # shlex would end it at an escaped quote
+            end = self.to("'", i + 2)
+            return self.cut(i, end, "$'" + t[i + 2:end - 1].replace("\\'", "") + "'")
+        return None
+
+    def double_quoted(self, i: int) -> int:
+        while i < self.n:
+            if self.t[i] == '"':
+                return i + 1
+            i = i + 2 if self.t[i] == "\\" else self.expansion(i, True) or i + 1
+        raise ValueError('No closing "')
+
+    def close(self, i: int, closer: str, quoted: bool, literal: bool) -> int:
+        """The end of a `${...}` or `$[...]`. In one, a `'` quotes inside double quotes, too."""
+        while i < self.n:
+            c = self.t[i]
+            if c == closer:
+                return i + 1
+            if c == "\\":
+                i += 2
+            elif c == '"':
+                i = self.double_quoted(i + 1)
+            elif c == "'" and not literal:
+                i = self.single_quoted(i + 1)
+            elif c == "[" and closer == "]":
+                i = self.close(i + 1, closer, quoted, literal)
+            else:
+                i = self.expansion(i, quoted, literal) or i + 1
+        raise ValueError(f"No closing {closer}")
+
+    def single_quoted(self, i: int) -> int:
+        end = self.t.find("'", i)
+        if end < 0:
+            raise ValueError("No closing '")
+        return end + 1
+
+    def arithmetic(self, i: int) -> int | None:
+        """The end of `((...))` from just after its `((`, or None when it does not end in `))`: then it is a command
+        that starts with a subshell. What was found on the way is dropped with it."""
+        _check_time()
+        first, found, level = i, (len(self.inner), len(self.cuts)), 0
+        if first in self.not_arithmetic:
+            return None
+        try:
+            while i < self.n:
+                c = self.t[i]
+                if c == ")" and not level:
+                    if self.at(i, "))"):
+                        return i + 2
+                    break
+                level += (c == "(") - (c == ")")
+                i = i + 2 if c == "\\" else self.double_quoted(i + 1) if c == '"' else \
+                    self.single_quoted(i + 1) if c == "'" else self.expansion(i, True) or i + 1
+        except ValueError:
+            pass
+        self.not_arithmetic.add(first)
+        del self.inner[found[0]:], self.cuts[found[1]:]
+        return None
+
+    def no_heredoc(self, start: int, end: int, opening: str) -> None:
+        """bash reads a `((` that turns out not to be arithmetic a second time, and may then run a heredoc's body as
+        commands (seen in bash 5.1). Refused rather than followed."""
+        if self.at(start, opening) and "<<" in self.t[start:end]:
+            raise ValueError(f"a heredoc inside a {opening} that is not arithmetic")
+
+    def odd_backslashes(self, i: int) -> bool:
+        """Is the character at `i` escaped by the backslashes just before it?"""
+        k = i
+        while k > 0 and self.t[k - 1] == "\\":
+            k -= 1
+        return (i - k) % 2 == 1
+
+    def heredoc_word(self, i: int) -> tuple[int, str, bool]:
+        """The delimiter after `<<`: (its end, its text, was any of it quoted)."""
+        start = i
+        while i < self.n and self.t[i] not in " \t\n;&|<>()":
+            c = self.t[i]
+            if self.at(i, "$'", '$"', "`", "$(", "${"):
+                raise ValueError("a heredoc delimiter that is not plain text")
+            i = i + 2 if c == "\\" else self.single_quoted(i + 1) if c == "'" else \
+                self.to('"', i + 1) if c == '"' else i + 1
+        word = self.t[start:i]
+        return i, re.sub(r"\\(.)|['\"]", lambda m: m[1] or "", word), bool(re.search(r"['\"\\]", word))
+
+    def heredoc_body(self, i: int, delimiter: str, quoted: bool, tabs: bool, line: str, closer: str | None) -> int:
+        """Reads a body from `i` on: the end of its delimiter's line. A body fed to a shell is a script."""
+        start = i
+        while i < self.n:
+            eol = self.t.find("\n", i)
+            eol = self.n if eol < 0 else eol
+            text = self.t[i:eol]
+            text = text.lstrip("\t") if tabs else text
+            joined = not quoted and i > start and self.odd_backslashes(i - 1)  # to the line before it
+            if text == delimiter and not joined:
+                end = min(eol + 1, self.n)
+                break
+            if closer and text.startswith(delimiter + closer):  # bash's versions differ on where this body ends
+                raise ValueError(f"{delimiter}{closer}: put the heredoc's {delimiter} on a line of its own")
+            i = eol + 1
+        else:  # bash would take everything to the end as the body: then a mistake here would hide all of it
+            raise ValueError(f"no line {delimiter} ends the heredoc")
+        body = self.t[start:i]
+        if self.depth == 0:
+            if FEEDS_SHELL.search(line):
+                self.inner.append(body)
+            if not quoted:
+                inside = _Reader(body)
+                k = 0
+                while k < inside.n:
+                    k = k + 2 if body[k] == "\\" else inside.expansion(k, True, literal=True) or k + 1
+                self.inner += inside.inner
+            self.cuts = [c for c in self.cuts if c[0] < start]
+        return self.cut(start, end)
+
+    def command(self, i: int, closer: str | None, array: bool = False) -> int:
+        """Reads commands from `i` to the end of the text, or to just after `closer`. `array`: the words of `a=(...)`,
+        which are no commands."""
+        _check_time()
+        t, line_start, new_word, new_command, cases, heredocs = self.t, i, True, True, 0, []
+        name_next = declares = False
+        while i < self.n:
+            c = t[i]
+            if c == "\n":
+                line, i = t[line_start:i], i + 1
+                for delimiter, quoted, tabs in heredocs:
+                    i = self.heredoc_body(i, delimiter, quoted, tabs, line, closer)
+                line_start, new_word, new_command, heredocs, declares = i, True, True, [], False
+            elif c in " \t":
+                i, new_word = i + 1, True
+            elif self.at(i, "\\\n"):  # bash deletes it: the word, or the blank, goes on
+                i += 2
+            elif c == "#" and new_word:
+                eol = t.find("\n", i)
+                i = self.cut(i, self.n if eol < 0 else eol)
+            elif c in ";&|":
+                i, new_word, new_command, declares = i + 1, True, True, False
+            elif c == ")":
+                if closer == ")" and not cases:  # with a `case` open, it ends a pattern
+                    if heredocs:
+                        raise ValueError("a ) before the body of its heredoc")
+                    return i + 1
+                i, new_word, new_command = i + 1, True, True
+            elif c == "(":
+                words = i > 0 and t[i - 1] == "=" and not new_word  # a=(...)
+                end = self.arithmetic(i + 2) if self.at(i, "((") and not words else None
+                if end is None:
+                    end = self.command(i + 1, ")", words)
+                    self.no_heredoc(i, end, "((")
+                    i = end
+                else:
+                    i = self.cut(i, end, " \n ")
+                new_word = new_command = True
+            elif self.at(i, "<<<"):
+                i, new_word = i + 3, True
+            elif self.at(i, "<<"):
+                tabs = self.at(i, "<<-")
+                i += 3 if tabs else 2
+                while i < self.n and t[i] in " \t":
+                    i += 1
+                i, delimiter, quoted = self.heredoc_word(i)
+                heredocs.append((delimiter, quoted, tabs))
+                new_word = False
+            elif new_word and (new_command or declares) and (m := self.SUBSCRIPT.match(t, i)):
+                i, new_word, new_command = self.close(m.end(), "]", False, False), False, False
+            elif new_word and array and c == "[":
+                i, new_word = self.close(i + 1, "]", False, False), False
+            else:
+                new_command = new_command and not array
+                word = self.BARE.match(t, i) if new_word else None
+                declares = declares or bool(word) and new_command and word[0] in self.DECLARE
+                if new_word and new_command and re.compile(r"-p(?=\s)").match(t, i):  # time -p
+                    i, new_word = i + 2, False
+                    continue
+                if word and new_command and word[0] == "case":
+                    cases += 1
+                elif word and new_command and word[0] == "esac":
+                    cases = max(0, cases - 1)
+                named, name_next = name_next, bool(word) and new_command and word[0] in self.BEFORE_NAME
+                new_command = new_command and c in "{!" or bool(word) and (
+                    named or name_next or new_command and word[0] in self.BEFORE_COMMAND
+                    or cases > 0 and word[0] == "in")
+                new_word = False
+                if word:
+                    i = word.end()
+                elif c == "\\":
+                    i += 2
+                elif c == "'":
+                    i = self.single_quoted(i + 1)
+                elif c == '"':
+                    i = self.double_quoted(i + 1)
+                else:
+                    i = self.expansion(i, False) or i + 1
+        if closer:
+            raise ValueError(f"No closing {closer}")
+        return self.n
+
+
+CHECK_SECONDS = 8.0  # the slowest real command measured takes under one
+_deadline = float("inf")
+
+
+def _check_time() -> None:
+    if time.monotonic() > _deadline:
+        raise ValueError(f"it takes more than {CHECK_SECONDS:.0f} seconds to check")
+
+
+def _also_scanned(text: str, reader: _Reader) -> list[str]:
+    r"""Substitutions that bash would not run from here, but that another shell or a builtin could (`\$(...)` in a
+    `sh -c` string, `let 'a[$(...)]'`): the ones SUBSTITUTION reads, now with their inner parentheses. Data (see
+    _substitution_text), comments and quoted heredocs are left out."""
+    out = []
+    for m in re.finditer(r"\$\(|[<>]\(", _substitution_text(text)):
+        _check_time()
+        if not any(start <= m.start() < end for start, end, _ in reader.cuts):
+            rest = _Reader(text[m.end():])
+            try:
+                out.append(rest.t[:rest.command(0, ")") - 1])
+            except ValueError:
+                pass
+    return out
+
+
 # ---------------------------------------------------------------- splitting into simple commands
 
-def simple_commands(text: str, depth: int = 0):
+def simple_commands(text: str, depth: int = 0, runs: bool = True, seen_by_pattern: bool = True):
     """Every simple command (argv list) in `text`, including those inside shells, eval, env -S, substitutions and
-    find -exec. An argv may start with a marker: `__forbidden_env__` or `__xargs__`."""
+    find -exec. An argv may start with a marker: `__forbidden_env__` or `__xargs__`.
+
+    The text is read twice, and what either reading finds is checked: by patterns, which also look inside quotes, and
+    by _Reader, which follows nested quotes and parentheses as bash does. `runs`: bash runs this text. When it is only
+    what a pattern cut out of quoted text, _Reader need not make sense of it. `seen_by_pattern`: when only _Reader found
+    this text, its arithmetic is not split into commands."""
     if depth > 4:
         yield ["__too_deep__"]  # fail closed: nothing nested deeper goes unchecked
         return
+    reader = _Reader(text)
+    try:
+        reader.read()
+    except ValueError:
+        if runs:
+            raise
+        reader = _Reader("").read()
+    found = _also_scanned(text, reader)
     text = strip_heredocs(CONTINUATION.sub(r"\1", text))  # bash deletes a backslash-newline, not `\\` + newline
-    for m in SUBSTITUTION.finditer(_substitution_text(text)):
-        yield from simple_commands(_inner(m), depth + 1)
+    found += [_inner(m) for m in SUBSTITUTION.finditer(_substitution_text(text))]
+    for script in dict.fromkeys(reader.inner + found):
+        _check_time()
+        yield from simple_commands(script, depth + 1, runs and script in reader.inner, script in found)
+    as_written = seen_by_pattern or not re.search(r"\(\(|\$\[", text)
+    if as_written:
+        yield from _split(text, depth)
+    if not as_written or reader.flat != text:
+        yield from _split(reader.flat, depth)
+
+
+OPERATOR = re.compile(r"&>>?|[<>]&|<<<|<<-?|>>|>\||<>|[<>]|[;&|()\n]")
+
+
+def _split(text: str, depth: int, apart: bool = False):
+    """The simple commands of one level of `text`. The lexer gives signs that touch as one word (`;>` in `a;>f b`),
+    which is no separator then; when there are such words, the text is read once more with their signs taken apart."""
+    mixed = False
     lexer = shlex.shlex(text, posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
     lexer.commenters = ""
     argv: list[str] = []
     for token in lexer:  # raises ValueError on an unbalanced quote
-        if token and set(token) <= set(";&|\n()"):
-            if argv:
-                yield from _unwrap(argv, depth)
-            argv = []
-        else:
-            argv.append(token)
+        signs = [token]
+        if set(token) <= set(";&|\n()<>") and set(token) & set("<>") and set(token) & set(";|\n()&"):
+            mixed = True
+            signs = OPERATOR.findall(token) if apart else signs
+        for sign in signs:
+            if sign and set(sign) <= set(";&|\n()"):
+                if argv:
+                    yield from _unwrap(argv, depth)
+                argv = []
+            else:
+                argv.append(sign)
     if argv:
         yield from _unwrap(argv, depth)
+    if mixed and not apart:
+        yield from _split(text, depth, apart=True)
 
 
 def _env_option(a: str, nxt: str) -> tuple[str | None, str | None, int]:
@@ -269,6 +613,22 @@ def _env_option(a: str, nxt: str) -> tuple[str | None, str | None, int]:
 SHELL_KEYWORDS = {"{", "}", "!", "if", "then", "else", "elif", "fi", "while", "until", "do", "done", "esac"}
 
 
+def _braces(word: str) -> list[str]:
+    """The words bash makes of `{git,push}` or `/usr/bin/{git,x}`. A range (`{g..g}it`) becomes a word with a `$`, which
+    is refused as a program's name."""
+    words = [re.sub(r"\{\w+\.\.\w+(?:\.\.\w+)?\}", "$__RANGE__", word)]
+    k = 0
+    while k < len(words):
+        w, m = words[k], re.search(r"\{([^{},]*,[^{}]*)\}", words[k])
+        if m is None:
+            k += 1
+            continue
+        words[k:k + 1] = [w[:m.start()] + part + w[m.end():] for part in m[1].split(",")]
+        if len(words) > 256:
+            raise ValueError("a program's name in braces that make more than 256 words")
+    return [w for w in words if w] or [word]
+
+
 def _unwrap(argv: list[str], depth: int):
     """Skip shell keywords, assignments and wrappers; recurse into shells' -c scripts, eval, env -S, watch, flock -c,
     script -c and find -exec."""
@@ -287,10 +647,27 @@ def _unwrap(argv: list[str], depth: int):
         if word == "coproc":
             i += 1
             continue
-        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", word):
-            if FORBIDDEN_ENV.match(word):
-                yield ["__forbidden_env__", word]
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=", word):
+            if FORBIDDEN_ENV.match(word.replace("+=", "=", 1)):
+                yield ["__forbidden_env__", word.replace("+=", "=", 1)]
+            if not re.match(r"\w+=", word):
+                yield argv[i:]
             i += 1
+            continue
+        # What stands before a program's name is skipped to find the name, but its words are checked as they are, too:
+        # `< ~/.aws/credentials cat`.
+        if REDIRECTION.fullmatch(word):  # `>f git push`
+            yield argv[i:]
+            i += 2
+            continue
+        if re.fullmatch(r"[0-9]+|\{[A-Za-z_][A-Za-z0-9_]*\}", word) and i + 1 < len(argv) \
+                and REDIRECTION.fullmatch(argv[i + 1]):
+            yield argv[i:]
+            i += 1  # `2>f git push`, `{fd}>f git push`
+            continue
+        if "{" in word and (words := _braces(word)) != [word]:
+            yield argv[i:]
+            argv = argv[:i] + words + argv[i + 1:]
             continue
         name = os.path.basename(word)
         rest = argv[i + 1:]
@@ -307,6 +684,20 @@ def _unwrap(argv: list[str], depth: int):
                     yield ["__aws_default__", f"{name} {a}"]
             yield argv[i:]
             return
+        if name == "trap":  # trap [--] 'commands' SIGNAL...
+            yield argv[i:]
+            script = next((a for a in rest if a != "--"), "-")
+            if not script.startswith("-"):
+                yield from simple_commands(script, depth + 1)
+            return
+        if name in ("source", ".") or name in SHELLS:
+            words = _without_redirections(rest)
+            while words and words[0][:1] in ("-", "+"):  # the shell's options; -o and -O take a word
+                words = words[2 if words[0][1:] in ("o", "O") else 1:]
+            made = words[0] if words else ""
+            if made == _Reader.FILE or re.fullmatch(r"/dev/stdin|(?:/dev|/proc/self)/fd/[0-9]+", made):
+                yield ["__unread_script__"]
+                return
         if name == "eval":
             yield from simple_commands(" ".join(rest), depth + 1)
             return
@@ -897,9 +1288,13 @@ def _default_problem(what: str) -> str:
 def reasons(command: str, claude: bool = False, aws: str = "full") -> list[str]:
     """Why `command` is blocked; empty when it may run. `claude`: the caller is Claude Code, which runs no AWS.
     `aws`: the Kiro agent's level (full, read or none)."""
+    global _deadline
     out = [why for pattern, why in TEXT if pattern.search(command)]
+    _deadline = time.monotonic() + CHECK_SECONDS
     try:
         commands = list(simple_commands(command))
+    except RecursionError:
+        return sorted(set(out + ["commands nested too deep to check (fail closed)"]))
     except ValueError as exc:
         return sorted(set(out + [f"cannot parse the command ({exc}); blocked"]))
     for argv in commands:
@@ -909,6 +1304,9 @@ def reasons(command: str, claude: bool = False, aws: str = "full") -> list[str]:
             continue
         if name == "__aws_default__":
             out.append(_default_problem(argv[1]))
+            continue
+        if name == "__unread_script__":
+            out.append("a shell reading its script from standard input or from a command (run a script file instead)")
             continue
         if name == "__too_deep__":
             out.append("commands nested too deep to check (fail closed)")
@@ -920,6 +1318,8 @@ def reasons(command: str, claude: bool = False, aws: str = "full") -> list[str]:
         if "$" in argv[0] or "`" in argv[0]:
             out.append(f"a program named through a variable or substitution ({argv[0]}; fail closed)")
             continue
+        if name in ("git", "gh", "aws", "sim", "docker") and re.search(r"\{[^{}]*(?:,|\.\.)", "".join(argv[1:2])):
+            out.append(f"{name} with its subcommand in braces ({argv[1]}; fail closed)")
         if name in FORBIDDEN_PROGRAMS:
             out.append(FORBIDDEN_PROGRAMS[name])
         if name not in ("aws", "sim"):  # an aws or sim call hidden in another program's arguments (an unknown wrapper)
@@ -1066,5 +1466,15 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def fail_closed() -> int:
+    """main(), with every fault of the guard itself as a refusal: a hook that ends with another code than 2 may let the
+    call go on."""
+    try:
+        return main()
+    except Exception as exc:  # noqa: BLE001: whatever it is, the command was not checked
+        print(f"aiops guard blocked this command: the guard failed on it ({type(exc).__name__})", file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(fail_closed())

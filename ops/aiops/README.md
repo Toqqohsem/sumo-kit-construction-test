@@ -168,7 +168,7 @@ These are the boundaries, from hardest to softest:
      - any `~/.aws` path or `AWS_*` setting;
    - on sim: anything but `sim --stage dev study start|status|rerun-failed|publish`, and any sim below full AWS;
    - undoing a job's no-credentials default: `unset`, `export -n`, `declare +x` or `env -u` of an `AWS_*` or `AIOPS_*` name, `declare -n`, `env -i` (also inside `env -S`), `exec -c`, any mention of `AWS_EC2_METADATA_*`, any `AIOPS_*` setting, and any path into the sim venv;
-   - commands nested deeper than it looks (fail closed);
+   - commands nested deeper than it looks, and a command whose quotes, parentheses or heredocs it cannot follow to the end (fail closed). A heredoc's closing word must stand alone on its line. A fault of the guard itself blocks the command, too. It does not see what an alias, `${x@P}`, `mapfile -C` or `compgen -C` runs, nor what bash makes of the lines after a syntax error;
    - containers on the host's network, privileged ones, and ones mounting the host's root, home, `~/.aiops` or credentials;
    - containers with no memory limit (`--memory`, at most 64 GB: `DOCKER_MEMORY_MAX_GIB`), so that one cannot take the memory the host's other work needs (ticket #75):
      - the limit is for one container, and with `--memory` alone Docker allows it the same amount of swap again;
