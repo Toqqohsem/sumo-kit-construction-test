@@ -39,7 +39,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - **Reviewer, state `done`.** Put its findings next to yours.
      - **Mark each finding** `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"). Where the two reviews differ, the finding blocks, unless you write on the ticket why it does not.
      - **Save the carried ones now,** in every round, whether or not something blocks: add each to the "Known issues" list of the batch's manifest, with the ticket, `file:line` and one line. Include those that Kiro's own review carried (the `review:` line of the orchestrator's report). Take one out only when a later round fixed it. The PR is written from this list, so a finding that is not in it is lost.
-     - **A finding marked `not from this change`,** from you, `kiro-reviewer` or that `review:` line, holds nothing up: open a ticket of its own for it, `aiops:new`, and name it in the same list. It is not one of the batch's tickets.
+     - **A finding marked `not from this change`,** from you, `kiro-reviewer` or that `review:` line, holds nothing up: open a ticket of its own for it, `aiops:new`, unless an open ticket covers it already, and name the ticket in the same list. It is not one of this batch's tickets; it goes into the module's next batch.
      - **Nothing blocks:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit and the carried findings.
      - **`jobs.sh commit` refuses an evidence file:** an entry was edited or has no record. Start one more job for the same ticket, with a brief `<n>-r<round>e.md` (for a verify job, `verify-<batch>-<short head>e.md`) that only deletes the entries the refusal names, runs their commands again, and corrects any text that rests on them.
        - It is not a round, but its result is reviewed like the one before it: the entries that were run again, the files their commands write (`kiro-runs/`), and every claim that rests on them. An entry that was edited is a reason to look, not to skip.
@@ -103,7 +103,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - Label the ticket `aiops:kiro`, and comment with the brief.
 
    Take each batch's tickets in its manifest's order, oldest batch first.
-6. **Complete batches.** A batch is complete when every ticket in its manifest's list of tickets is `aiops:batched`. In this order:
+6. **Complete batches.** A batch is complete when every ticket in its manifest's list of tickets is `aiops:batched` or closed. In this order:
    1. `jobs.sh merge-main <batch>`, if `origin/main` moved; a conflict becomes a `kind:fix` ticket, and completion waits.
    2. **Verify:** start `jobs.sh start verify-<batch> kiro-orchestrator <batch> <brief>`. The verify brief asks for:
       - CI's steps (`CONTEXT.md`, "Commands that matter");

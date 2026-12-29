@@ -88,7 +88,8 @@ def code_id(root: Path) -> str:
 def builds(command: str, tag: str) -> bool:
     """Whether the command builds the image, and stops if that fails. Only a chain of `&&` does: after `;`, a new line or
     `||`, a build that failed would leave the old image to run. When in doubt, no."""
-    lexer = shlex.shlex(command.replace("\\\n", " "), posix=True, punctuation_chars="();<>|&\n")
+    joined = re.sub(r"(&&|\|)[ \t]*\n\s*", r"\1 ", command.replace("\\\n", " ")).strip()  # a chain may go on over lines
+    lexer = shlex.shlex(joined, posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
     try:
         words = list(lexer)
@@ -99,14 +100,13 @@ def builds(command: str, tag: str) -> bool:
         if not word or set(word) - set("();<>|&\n"):
             steps[-1].append(word)
         elif word.strip("()") in ("", "&&", "|"):
-            steps.append([])
+            # `echo $(docker build ...)` goes on after a build that failed: what `$(` opens is no step of the chain
+            steps.append(["$("] if "(" in word and steps[-1] and steps[-1][-1].endswith("$") else [])
         elif not re.fullmatch(r"&?[<>]+&?", word):  # a redirection
             return False
-    for step in steps:
-        named = re.match(r"docker (?:image |buildx )?build ", " ".join(step))
-        if named and any(step[k:k + 2] in (["-t", tag], ["--tag", tag]) or a == f"--tag={tag}" for k, a in enumerate(step)):
-            return True
-    return False
+    first = next((step for step in steps if any(tag in word for word in step)), [])  # a run before the build had the old one
+    return bool(re.match(r"docker (?:image |buildx )?build ", " ".join(first))) and any(
+        first[k:k + 2] in (["-t", tag], ["--tag", tag]) or word == f"--tag={tag}" for k, word in enumerate(first))
 
 
 def images(command: str) -> str:

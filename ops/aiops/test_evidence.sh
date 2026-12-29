@@ -147,7 +147,7 @@ signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
 print("half done", flush=True)
 time.sleep(20)
 EOF
-out="$(python3 - "$DOC" "$STORE" <<'EOF'
+out="$(python3 - "$DOC" "$STORE" 2>/dev/null <<'EOF'
 import os, pathlib, signal, subprocess, sys, time
 def half_done():
     return any("half done" in p.read_text() for p in pathlib.Path(sys.argv[2]).glob("E*.log"))
@@ -197,7 +197,14 @@ for after in '; ' ' || true; ' $'\n' ' && echo built; '; do
 done
 run "docker build -q -t simkit:dev sim && $IN_IMAGE"
 ok "a failed build with && fails the run" '[ $rc -eq 1 ]'
+run "echo \$(docker build -q -t simkit:dev sim) && $IN_IMAGE"; last
+ok "nor does a failed build whose exit code is lost in \$( )" 'echo "$out" | grep -q "exit 0.image not built on this code"'
 rm "$T/no-network"
+run "$IN_IMAGE && docker build -q -t simkit:dev sim"; last
+ok "nor does a build that comes after the run" 'echo "$out" | grep -q "exit 0.image not built on this code"'
+run "docker build -q -t simkit:dev sim &&
+  $IN_IMAGE"; last
+ok "a chain may go on over lines" 'echo "$out" | grep -q "exit 0.code as now"'
 run "docker build -q -t simkit:dev sim 2>&1 | tail -n 1 && docker run --memory 8g simkit:dev sh -c 'a; b'"; last
 ok "signs in quotes, a pipe and a redirection do not hide a build" 'echo "$out" | grep -q "exit 0.code as now"'
 git checkout -q sim/a.py; run 'cat kiro-runs/42/x'; last
