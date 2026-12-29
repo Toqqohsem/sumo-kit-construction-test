@@ -37,15 +37,16 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
      - **`BLOCKED`:** answer it in a new brief if the answer is in the spec or the code (first bring in `main`, as step 5 says); otherwise park. If the report's `brief` line shows that the job stopped at the brief check, nothing was built. Park it if the fault is a decision of Ahmad's. Otherwise correct the brief as `<n>-r<round>b.md` and start the same round again; that does not count as a round. If `<n>-r<round>b.md` exists already, the corrected brief was stopped too: park the ticket with both faults.
      - **`FAILED`:** treat it as `failed:*` below.
    - **Reviewer, state `done`.** Put its findings next to yours.
-     - **Mark each finding** `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"). Where the two reviews differ, the finding blocks, unless you write on the ticket why it does not.
-     - **Nothing blocks:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit and the carried findings. Add each carried finding to the batch's manifest: the ticket, `file:line`, one line.
-     - **`jobs.sh commit` refuses an evidence file:** an entry was edited or has no record. Note the code's fingerprint in the last line of `evidence.sh check <file>`. Then start one more job on the ticket, as `<n>-r<round>e.md`, whose brief only deletes the entries it names and runs their commands again, and changes nothing else.
-       - **Same fingerprint afterwards, no problem in `check`, and every command exits as before:** commit. It is not a round and needs no review.
-       - **Another fingerprint, or another exit code:** the job changed something, or the evidence was wrong. Treat the result like any other `DONE`: both reviews, as the next round.
-       - **The commit is refused again:** park the ticket.
+     - **Mark each finding** `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"). Where the two reviews differ, the finding blocks, unless you write on the ticket why it does not. A bug the change did not cause gets no mark but a ticket of its own, `aiops:new`; note its number in the manifest.
+     - **Save the carried ones now,** in every round, whether or not something blocks: add each to the batch's manifest with the ticket, `file:line` and one line. Include those that Kiro's own review carried (the `review:` line of the orchestrator's report). Take one out only when a later round fixed it. The PR's "Known issues" is written from this list, so a finding that is not in it is lost.
+     - **Nothing blocks:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit and the carried findings.
+     - **`jobs.sh commit` refuses an evidence file:** an entry was edited or has no record. Start one more job for the same ticket (or `verify-<batch>`), with a brief `<n>-r<round>e.md` that only deletes the entries the refusal names, runs their commands again, and corrects any text that rests on them.
+       - It is not a round, but its result is reviewed like the one before it: the entries that were run again, the files their commands write (`kiro-runs/`), and every claim that rests on them. An entry that was edited is a reason to look, not to skip.
+       - **The commit is refused again,** and that brief exists already: park the ticket (for a verify job, the batch's last one).
+       - **"evidence.sh could not check":** no entry is at fault. The message names the cause, such as a file that a container left as root. Put it in the brief of that one job instead.
      - **Something blocks:** bring in `main`, as step 5 says. Then write the next round's brief and start `kiro-orchestrator`. Label it `aiops:kiro`. The brief lists the blocking findings only; a carried one joins them only if its fix is in lines the round changes anyway. Every round writes new text, and new text brings new nits.
      - **Still blocked after `AIOPS_REVIEW_ROUNDS` rounds:** start no further round. Rule on it, or park it:
-       - **Rule** when only gaps are left and a later PR could undo the choice. Commit the change, carry the gaps, and write on the ticket: `Ruling: <decision> - <why> - <what it costs if it is wrong>`. The PR repeats it.
+       - **Rule** when only gaps are left and a later PR could undo the choice. Commit the change, add the gaps to the manifest as carried, and write on the ticket: `Ruling: <decision> - <why> - <what it costs if it is wrong>`. The PR repeats it.
        - **Park** when a `bug` is still open, when the choice is one of Ahmad's (Rules, below), or when a later PR could not undo it: what goes into `world_id` or another id, S3 keys, table schemas, published data, IAM. Give a summary of what is left.
    - **Triage, state `done`:** its tickets arrive as `aiops:new`; step 4 handles them.
    - **`failed:*` or `lost`:** read the tail.
@@ -94,7 +95,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    Then:
    - If `origin/main` has moved since the batch last merged it (`git -C <worktree> merge-base --is-ancestor origin/main HEAD` fails), run `jobs.sh merge-main <batch>` first, so guardrail and code updates reach the batch.
      - **Exit 3** means a conflict: make it the batch's next `kind:fix` ticket.
-     - **Exit 1 beside a ticket's uncommitted work** means it did not merge. Never discard the work for that: start the round without the merge, and give the reason in the ticket. The one exception is the message "stopped halfway": files that are not the ticket's are now in the worktree, so start nothing in that batch, and park the ticket with the message.
+     - **Exit 1 beside a ticket's uncommitted work** means it did not merge. Never discard the work for that: start the round without the merge, and give the reason in the ticket. If that worktree has no `ops/aiops/evidence.sh` (the batch is older than the script), say in the brief that its commands run as they are and their output goes into docs/60 by hand, as the worktree's own `RULES.md` says. The one exception is the message "stopped halfway": files that are not the ticket's are now in the worktree, so start nothing in that batch, and park the ticket with the message.
      - **If it merged beside uncommitted work,** give the new head in the brief, and ask for the evidence measured before the merge to be measured again.
    - Write the brief from `ops/aiops/prompts/brief.md`.
    - Run `jobs.sh start <n> kiro-orchestrator <batch> <brief>`.
@@ -109,7 +110,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
       - for a build batch, every verification command of the batch's `tasks.md` tasks, run again on this commit, as AGENTS §12 requires;
       - if the batch changes `sim/`, `infra/`, `lambdas/`, `workflows/`, `viewer/` or `cli/`: docs/50, and the runs recorded in docs/60. CI fails code without them. For a module's build they are `<module>.md`; for any other batch, `aiops-<batch>.md`.
       - for a spec or worker batch: "Evidence file: none". Its verify job changes no file, and gives the exit codes in its report.
-   3. **Review** its report and its docs/50 like a ticket's, with the same marks. For docs/60, `bash ops/aiops/evidence.sh check <worktree>/docs/60-evidence/<file>.md` compares every entry with its record; read the exit codes and results, not the text. If it wrote docs, `jobs.sh commit <batch> verify-<batch> <msg>`; a spec or worker batch writes none, and nothing is committed.
+   3. **Review** its report and its docs/50 like a ticket's, with the same marks, and save what is carried in the manifest. For docs/60, `bash ops/aiops/evidence.sh check <worktree>/docs/60-evidence/<file>.md` compares every entry with its record and says what it ran on. The last run of each command must say `code as now`; read the exit codes and results, not the text. If it wrote docs, `jobs.sh commit <batch> verify-<batch> <msg>`; a spec or worker batch writes none, and nothing is committed.
    4. **Push** only if both hold, so the evidence describes exactly the code being pushed:
       - every step passed;
       - the verify job ran on the code being pushed: the report's "ran on" line equals `git -C <worktree> rev-parse HEAD~1` when a docs commit was made, and `HEAD` when none was.
@@ -118,7 +119,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    5. **Open the PR:** `gh pr create --base main --head aiops/<batch> --title "<spec|build|fix|worker>(<module>): …" --body-file <briefs>/pr-<batch>.md`. The body follows `.github/pull_request_template.md`. It lists:
       - `Closes #n` for every ticket;
       - both reviews per ticket;
-      - "Known issues": every carried finding, from the manifest, one line each;
+      - "Known issues": every carried finding and every ticket noted in the manifest, one line each;
       - "Rulings": every ruling, as written on its ticket;
       - SUMO options added, removed or changed;
       - proposed spec or rule changes.

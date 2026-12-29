@@ -24,7 +24,9 @@ TAIL_FAILED = 60  # a failure needs more
 WIDTH = 400       # a longer line is cut
 NOT_CODE = ("docs/", "kiro-runs/")  # what a job writes about its runs is not the code they ran on
 ENTRY = re.compile(r"^<!-- evidence (E[1-9][0-9]*) -->\n.*?^<!-- /evidence \1 -->$", re.MULTILINE | re.DOTALL)
-MARKER = re.compile(r"^<!-- /?evidence ", re.MULTILINE)
+MARKER = re.compile(r"^<!-- /?evidence (?:E([1-9][0-9]*))?", re.MULTILINE)
+IMAGE = re.compile(r"\bsimkit:[A-Za-z0-9_.-]+")  # the local image that commands build and run under a fixed tag
+IMAGES = re.compile(r" · image `(\S+) (\S+)`( built)?")  # ... and as an entry's result line names it
 RESULT = re.compile(r"^\*\*(E[0-9]+): exit ([0-9]+)\*\* · ", re.MULTILINE)  # an entry's result line, as render writes it
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
@@ -34,6 +36,7 @@ HEADER = """# {title}: evidence (stage 60)
 
 - **Exit code:** the command's own. A pipeline's is that of the last part that failed.
 - **Code:** a fingerprint of every file outside `docs/` and `kiro-runs/`, with uncommitted changes. Two entries with the same one ran on the same code.
+- **Image:** the ID that a `simkit` tag in the command had after the run, since the fingerprint does not cover images. `built` means that the command built it.
 - **Output:** whole up to {whole} lines, else the last {ok} ({failed} after a failure). Colour codes and blanks at line ends are left out, and a line over {width} characters is cut. The SHA-256 is of the full log, kept on the host that ran it.
 """
 
@@ -62,14 +65,36 @@ def code_id(root: Path) -> str:
     total = hashlib.sha256()
     for name in sorted(n for n in listed.stdout.decode(errors="surrogateescape").split("\0") if n):
         path = root / name
-        if name.startswith(NOT_CODE) or not (path.is_symlink() or path.is_file()):
+        if name.startswith(NOT_CODE):
             continue
-        if path.is_symlink():
-            kind, content = b"l", str(path.readlink()).encode(errors="surrogateescape")
-        else:
-            kind, content = b"x" if path.stat().st_mode & 0o100 else b"-", path.read_bytes()
+        try:
+            if path.is_symlink():
+                kind, content = b"l", str(path.readlink()).encode(errors="surrogateescape")
+            elif path.is_file():
+                kind, content = b"x" if path.stat().st_mode & 0o100 else b"-", path.read_bytes()
+            else:
+                continue
+        except FileNotFoundError:
+            continue  # gone since git listed it
+        except OSError as e:
+            sys.exit(f"evidence: cannot read {name!r} ({e.strerror}); a container that ran as root may have left it")
         total.update(name.encode(errors="surrogateescape") + b"\0" + kind + hashlib.sha256(content).digest())
     return total.hexdigest()[:12]
+
+
+def images(command: str) -> str:
+    """The images the command names, for its entry's result line: a stale one is not the code of the fingerprint."""
+    text = ""
+    for tag in sorted(set(IMAGE.findall(command))):
+        try:
+            asked = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", tag], capture_output=True,
+                                   text=True, timeout=60, check=False)
+            found = re.fullmatch(r"sha256:([0-9a-f]{12})[0-9a-f]*", asked.stdout.strip())
+        except (OSError, subprocess.TimeoutExpired):
+            found = None
+        built = re.search(rf"\bdocker build\b(?:[^;&|\n]|\\\n)*\b{re.escape(tag)}(?![\w.-])", command)
+        text += f" · image `{tag} {found[1] if found else 'unknown'}`{' built' if built else ''}"
+    return text
 
 
 def store_of(root: Path, doc: str) -> Path:
@@ -125,7 +150,7 @@ def render(record: dict, log: Path) -> str:
     return "\n".join([
         f"<!-- evidence {record['id']} -->",
         (f"**{record['id']}: exit {record['exit']}** · {when} · {record['seconds']} s · commit `{record['commit'][:12]}` "
-         f"· code `{record['code']}` · {what} · SHA-256 `{record['sha256']}`"),
+         f"· code `{record['code']}`{record['images']} · {what} · SHA-256 `{record['sha256']}`"),
         "",
         fence,
         *body,
@@ -140,7 +165,7 @@ def begin(root: Path, doc: str, command: str) -> int:
     command = command.encode("utf-8", errors="replace").decode("utf-8")
     with Lock(store):
         text = read(root / doc) if (root / doc).is_file() else ""
-        used = [number(m) for m in ENTRY.findall(text)] + [number(r["id"]) for r in records(store)]
+        used = [int(n) for n in MARKER.findall(text) if n] + [number(r["id"]) for r in records(store)]
         name = f"E{max(used, default=0) + 1}"
         record = {"id": name, "command": command, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                   "commit": git(root, "rev-parse", "HEAD").stdout.decode().strip(), "code": code, "exit": None}
@@ -155,7 +180,7 @@ def end(root: Path, doc: str, log: str, rc: str, seconds: str) -> int:
     final = store / f"new-{os.getpid()}"
     shutil.copyfile(kept, final)
     final.replace(kept)  # a child the command left running still writes to the old file, not to this one
-    record.update(exit=int(rc), seconds=int(seconds), sha256=digest_of(kept))
+    record.update(exit=int(rc), seconds=int(seconds), sha256=digest_of(kept), images=images(record["command"]))
     entry = render(record, kept)
     with Lock(store):
         text = read(path) if path.is_file() else HEADER.format(title=path.stem, whole=WHOLE, ok=TAIL_OK,
@@ -181,12 +206,33 @@ def committed(root: Path, doc: str, *refs: str) -> str:
     return "".join(git(root, "show", f"{ref}:{doc}").stdout.decode("utf-8", errors="replace") for ref in refs)
 
 
+def result_line(entry: str) -> str:
+    return entry.split("\n", 2)[1]
+
+
+def built_on(entries: list[str], now: str) -> set[tuple[str, str]]:
+    """The images, as (tag, ID), that these entries built from the code as it is now."""
+    lines = [line for line in map(result_line, entries) if f"code `{now}`" in line and ": exit 0** " in line]
+    return {(tag, image) for line in lines for tag, image, here in IMAGES.findall(line) if here and image != "unknown"}
+
+
+def ran_on(entry: str, now: str, built: set[tuple[str, str]]) -> str:
+    """What `check` says about the code an entry ran on."""
+    if f"code `{now}`" not in result_line(entry):
+        return "other code"
+    if any(not here and (tag, image) not in built for tag, image, here in IMAGES.findall(result_line(entry))):
+        return "image not built on this code"
+    unseen = [folder for folder in NOT_CODE if folder in entry.partition("\n$ ")[2]]
+    return "code as now" + (f", {' and '.join(unseen)} not compared" if unseen else "")
+
+
 def check(file: str) -> int:
     root, doc = locate(file)
     store, text, now = store_of(root, doc), read(root / doc), code_id(root)
     # Entries of earlier batches, or of the other side of a merge, need no record here: a commit already holds them.
     old = committed(root, doc, "HEAD", "MERGE_HEAD")
     problems, seen, same = [], [], 0
+    built = built_on([m.group(0) for m in ENTRY.finditer(text)], now)
     for m in ENTRY.finditer(text):
         name, entry = m.group(1), m.group(0)
         kept, log = store / f"{name}.md", store / f"{name}.log"
@@ -203,13 +249,14 @@ def check(file: str) -> int:
             how = "EDITED" if kept.is_file() else "NO RECORD on this host, and in no commit"
             problems.append(f"{name}: {how}")
         result = RESULT.search(entry)
-        current = f"code `{now}`" in entry.split("\n", 2)[1]
-        same += current
-        print(f"{name}\t{'exit ' + result.group(2) if result else '?'}\t{'code as now' if current else 'other code'}\t{how}")
-    if len(MARKER.findall(text)) != 2 * len(seen):
+        code = ran_on(entry, now, built)
+        same += code.startswith("code as now")
+        print(f"{name}\t{'exit ' + result.group(2) if result else '?'}\t{code}\t{how}")
+    outside, outside_old = ENTRY.sub("", text), ENTRY.sub("", old)  # what a commit already holds is not this change's
+    if any(MARKER.match(line) and line not in outside_old.split("\n") for line in outside.split("\n")):
         problems.append("an entry's first or last line is missing or changed")
-    problems += [f"{m.group(1)}: a result outside an entry" for m in RESULT.finditer(ENTRY.sub("", text))
-                 if m.group(0) not in ENTRY.sub("", old)]
+    problems += [f"{m.group(1)}: a result outside an entry" for m in RESULT.finditer(outside)
+                 if m.group(0) not in outside_old]
     left_out = [r for r in records(store) if r["id"] not in seen]
     for r in left_out:
         result = "did not finish" if r["exit"] is None else f"exit {r['exit']}"

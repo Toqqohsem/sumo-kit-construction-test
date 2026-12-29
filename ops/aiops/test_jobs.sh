@@ -79,6 +79,11 @@ expect_ok   "commit of evidence as recorded" $J commit b1 verify-b1 "$B/verify.m
 echo "by hand" >> "$W/$E60"
 out="$($J commit b1 verify-b1 "$B/verify.msg" 2>&1)" && echo "$out" | grep -q "NOT IN THE FILE.E2.exit 1" \
   && ok "commit names a run the file leaves out" || bad "left-out run: $out"
+if [ "$(id -u)" -ne 0 ]; then
+  echo again >> "$W/$E60"; echo x > "$W/sim/locked"; chmod 000 "$W/sim/locked"
+  expect_fail "a file nobody can read is not called a fault of an entry" "could not check $E60" $J commit b1 41 "$B/41.msg"
+  rm -f "$W/sim/locked"; git -C "$W" checkout -q -- "$E60"
+fi
 echo "# tampered" >> "$W/ops/aiops/guard.py"
 expect_fail "start refused after tampering" "changed protected paths itself" $J start 42 kiro-orchestrator b1 "$B/42-r1.md"
 expect_fail "commit refused after tampering" "protected paths" $J commit b1 41 "$B/41.msg"
@@ -203,7 +208,10 @@ $J merge-main b2 >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 3 ] && [ "$(cat "$W2.inflight")" = merge ] && ok "in a clean worktree the conflict is left for a fix ticket (exit 3)" \
   || bad "clean conflict: exit $rc, inflight $(cat "$W2.inflight" 2>/dev/null)"
 expect_ok   "discard the conflict"       $J discard b2
+R="$HOME/.aiops/evidence"; mkdir -p "$R/b2/aiops-b2"; echo log > "$R/b2/aiops-b2/E1.log"
 expect_ok   "cleanup b2"                 $J cleanup b2
+[ ! -e "$R/b2" ] && [ "$(cat "$R"/b2.closed-*/aiops-b2/E1.log)" = log ] \
+  && ok "cleanup keeps the batch's evidence logs, out of a later batch's way" || bad "evidence after cleanup: $(ls "$R")"
 
 # main moves while merge-main runs (a fetch elsewhere; the worktrees share the refs): its late commit is not undone
 mkdir -p "$T/repo/sim/ro"; on_main sim/ro/r.py "r"
@@ -261,7 +269,9 @@ s="$(ls -d "$HOME"/.aiops/jobs/smoke-orchestrator-*/ 2>/dev/null | head -n1)"
 [ -n "$s" ] && [ "$(cat "$s/worktree")" = "$HOME/.aiops/worktrees/_triage" ] && [ ! -f "$HOME/.aiops/worktrees/_triage.inflight" ] \
   && ok "smoke-sim runs the orchestrator in the triage worktree, holding no batch" || bad "smoke-sim job: ${s:-none}"
 for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
+S="$HOME/.aiops/evidence/_triage/smoke"; mkdir -p "$S"; : > "$S/lock"; echo '{"id": "E1", "exit": 0, "command": "x"}' > "$S/E1.json"
 expect_ok   "smoke-leads"                $J smoke-leads
+[ ! -e "$S/E1.json" ] && ok "the last smoke test's evidence is set aside" || bad "old smoke evidence: $(ls "$S")"
 for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
 
 # kiro.sh: a job's environment. Code finds no instance credentials; ops/aiops/bin (aws, sim) comes first on the PATH;

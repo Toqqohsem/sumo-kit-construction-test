@@ -753,6 +753,7 @@ def _unwrap(argv: list[str], depth: int):
             for k in range(i + 1, len(argv)):
                 if argv[k] in ("-c", "--command") or (name == "script" and SHELL_C.match(argv[k])):
                     yield from simple_commands(argv[k + 1] if k + 1 < len(argv) else "", depth + 1)
+                    yield from _redirections(rest)
                     return
             if name == "flock":  # flock [options] <lockfile> <command...>
                 j = i + 1
@@ -762,17 +763,19 @@ def _unwrap(argv: list[str], depth: int):
                     yield from _unwrap(argv[j + 1:], depth + 1)
                 return
         if name in SHELLS:
+            words = argv
             if any(os.path.basename(a) == EVIDENCE for a in rest):  # `> -c` would pass for its -c
-                argv = argv[:i + 1] + _without_redirections(rest)
-            for k in range(i + 1, len(argv)):
-                if SHELL_C.match(argv[k]):
+                words = argv[:i + 1] + _without_redirections(rest)
+            for k in range(i + 1, len(words)):
+                if SHELL_C.match(words[k]):
                     j = k + 1
-                    while j < len(argv) and argv[j][:1] in ("-", "+"):  # options after -c; `--` ends them
-                        if argv[j] == "--":
+                    while j < len(words) and words[j][:1] in ("-", "+"):  # options after -c; `--` ends them
+                        if words[j] == "--":
                             j += 1
                             break
-                        j += 2 if argv[j] in ("-o", "+o", "-O", "+O") else 1
-                    yield from simple_commands(argv[j] if j < len(argv) else "", depth + 1)
+                        j += 2 if words[j] in ("-o", "+o", "-O", "+O") else 1
+                    yield from simple_commands(words[j] if j < len(words) else "", depth + 1)
+                    yield from _redirections(rest)
                     return
         if name == "find":
             for j, a in enumerate(argv):
@@ -1201,6 +1204,13 @@ def _without_redirections(args: list[str]) -> list[str]:
         else:
             out.append(a)
     return out
+
+
+def _redirections(args: list[str]):
+    """The redirections of a shell whose -c script is read instead of its words: `bash -c x > f` writes f, too."""
+    for k, a in enumerate(args):
+        if REDIRECTION.fullmatch(a):
+            yield args[k:k + 2]
 
 
 def _sim_problem(args: list[str], level: str, claude: bool = False) -> str | None:

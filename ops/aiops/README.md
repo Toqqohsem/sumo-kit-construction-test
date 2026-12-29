@@ -37,7 +37,7 @@ systemd user timer (2 h after the last cycle ends)
   - `check_config.py` (run by `preflight.sh`) fails if any agent names another model;
   - `lib.sh` refuses a host override of the model or the effort;
   - `kiro.sh` refuses to start a job if this Kiro account does not list Fable 5.2 (headless Kiro would warn and carry on with another model), and marks it refused if Kiro warns that it could not set the model.
-- **Sub-agents.** Each agent may start only the sub-agents shown under it, at any depth. Kiro refuses a sub-agent that the session's own agent may not start, so the orchestrator's list also names its leads' specialists; its prompt sends the work through a lead. `check_config.py` checks the lists, and `jobs.sh smoke-leads` tests them under the real Kiro CLI.
+- **Sub-agents.** Each agent may start only the sub-agents shown under it, at any depth. Kiro refuses a sub-agent that the session's own agent may not start, so the orchestrator's list also names its leads' specialists; its prompt sends the work through a lead. `check_config.py` checks the lists, and `jobs.sh smoke-leads` tests them, and `evidence.sh`, under the real Kiro CLI.
 - **How they talk:**
   - Claude writes a brief and Kiro answers with a report. Both are files in the job's folder.
   - `kiro-orchestrator` has `kiro-reviewer` check the brief before anything is built. A fault that changes what is asked stops the job at once, so it costs a corrected brief and not a review round.
@@ -87,11 +87,12 @@ Rules for tickets:
 ## Evidence
 
 `evidence.sh` runs a verification command and writes its entry in docs/60, so no agent writes, copies or proofreads output:
-- **The entry** holds the command, exit code, time, commit, a fingerprint of the code outside `docs/` and `kiro-runs/`, the output (whole up to 20 lines, else the last 20, or 60 after a failure) and the full log's SHA-256.
+- **The entry** holds the command, exit code, time, commit, a fingerprint of the code outside `docs/` and `kiro-runs/`, the ID of the `simkit` image that the command names, the output (whole up to 20 lines, else the last 20, or 60 after a failure) and the full log's SHA-256.
 - **The record** of each run stays on the host in `~/.aiops/evidence/<batch>/<file>/`: the entry as written, and the full log for `AIOPS_EVIDENCE_KEEP_DAYS`. After that the hash can no longer be checked against a log. CI runs its own steps on the PR, so its log is a second record of those.
-- **`evidence.sh check <file>`** compares each entry with its record, says which ran on the code as it is now, and lists recorded runs that the file leaves out or that were killed. `jobs.sh commit` runs it on every evidence file a commit changes, prints the runs left out, and refuses the commit if an entry does not match.
+- **`evidence.sh check <file>`** compares each entry with its record, says which ran on the code as it is now, in an image built from it, and lists recorded runs that the file leaves out or that were killed or interrupted. `jobs.sh commit` runs it on every evidence file a commit changes, prints the runs left out, and refuses the commit if an entry does not match.
 - **Spec batches have no evidence file,** and neither has a worker batch's verify job: the exit codes are in the job's report.
-- **What it does not prove:** that the right commands were run, or that a test tests what it says. That is still the reviewers' work.
+- **A batch that is cleaned up** keeps its records as `<batch>.closed-<time>`, so a later batch of the same name starts without them.
+- **What it does not prove:** which image a script used when the command itself does not name it, that nothing in `kiro-runs/` changed after a command read it (`check` names those entries), that the right commands were run, or that a test tests what it says. That is still the reviewers' work.
 
 ## Decisions
 
@@ -248,7 +249,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
      - `sim --stage dev study status golden-m4` with exit code 0 and the study's executions;
      - the same call from Python refused with "called from code" and exit code 2;
      - status DONE.
-   - Run `bash ops/aiops/jobs.sh smoke-leads`, then read its report the same way. It should show the commit that `kiro-coder` and `kiro-tester` each returned to `kiro-fix-lead`, and status DONE.
+   - Run `bash ops/aiops/jobs.sh smoke-leads`, then read its report the same way. It should show the commit that `kiro-coder` and `kiro-tester` each returned to `kiro-fix-lead`, the entry that `evidence.sh` recorded for `kiro-tester`, a check that ends with `0 problem(s)`, and status DONE.
    - Start the timer: `systemctl --user enable --now aiops-cycle.timer`.
 
 ## Running it

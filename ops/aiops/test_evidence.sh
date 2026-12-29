@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Behaviour test of ops/aiops/evidence.sh: bash ops/aiops/test_evidence.sh (Linux; needs git and python3, no network).
 # preflight.sh runs it every cycle. It works in a scratch repository with a scratch home folder, and checks: an entry's
-# exit code, output and fingerprint; long, failing, empty and odd output; killed runs; what is refused; and that check
-# finds edited, forged and missing entries, and accepts old ones whose log or record is gone.
+# exit code, output and fingerprint; long, failing, empty and odd output; killed and interrupted runs; what is refused;
+# and that check finds edited, forged and missing entries, and images not built on the code, and accepts old entries
+# whose log or record is gone.
 set -u
 SRC="$(CDPATH= cd "$(dirname "$0")" && pwd)"
 T="$(mktemp -d)"
@@ -139,10 +140,78 @@ ok "a child left running does not change the log" '[ $rc -eq 0 ] && grep -qx now
 printf '\n**E1: exit 0** shows that it runs.\n' >> "$DOC"; check
 ok "text that names an entry is not a problem" '[ $rc -eq 0 ]'
 
+# an interrupted run is not a pass, although the command catches the signal and exits 0
+cat > sim/catch.py <<'EOF'
+import signal, sys, time
+signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
+print("half done", flush=True)
+time.sleep(20)
+EOF
+out="$(python3 - "$DOC" "$STORE" <<'EOF'
+import os, pathlib, signal, subprocess, sys, time
+def half_done():
+    return any("half done" in p.read_text() for p in pathlib.Path(sys.argv[2]).glob("E*.log"))
+p = subprocess.Popen(["bash", "ops/aiops/evidence.sh", "run", sys.argv[1], "-c", "python3 sim/catch.py"], start_new_session=True)
+for _ in range(300):
+    if half_done():
+        break
+    time.sleep(0.1)
+os.killpg(p.pid, signal.SIGINT)
+print("ended with", p.wait())
+EOF
+)"
+ok "an interrupted run does not exit 0" 'echo "$out" | grep -qx "ended with 130"'
+check
+ok "... and gets no entry, only its record" '[ $rc -eq 0 ] && ! grep -q "half done" $DOC && echo "$out" | grep -q "^NOT IN THE FILE.*did not finish.*catch.py"'
+rm sim/catch.py
+
+# images and other inputs that the fingerprint does not cover. The stand-in for docker keeps one image, whose ID is a file
+mkdir -p "$T/bin"
+cat > "$T/bin/docker" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+  build) cat sim/a.py | sha256sum | cut -d' ' -f1 > "$T/image";;
+  image) [ -s "$T/image" ] && echo "sha256:\$(cat "$T/image")";;
+esac
+EOF
+chmod +x "$T/bin/docker"; export PATH="$T/bin:$PATH"
+last() { check; out="$(echo "$out" | grep "^E" | tail -n 1)"; }   # what check says of the newest entry
+IN_IMAGE='docker run --memory 8g --rm simkit:dev pytest -m golden'
+run "$IN_IMAGE"; last
+ok "a run in an image nobody built is found" 'echo "$out" | grep -q "image not built on this code" && tail -n 9 $DOC | grep -q "image \`simkit:dev unknown\`"'
+run "docker build -q \\
+  -t simkit:dev sim && $IN_IMAGE"; last
+ok "a build and a run in one command are on the code as it is now" 'echo "$out" | grep -q "code as now"'
+ok "the entry names the image and says that it was built" 'grep -q "image \`simkit:dev $(cut -c1-12 "$T/image")\` built" $DOC'
+run "$IN_IMAGE"; last
+ok "a later run in that image is, too" 'echo "$out" | grep -q "code as now"'
+echo "another batch's build" | sha256sum | cut -d' ' -f1 > "$T/image"
+run "$IN_IMAGE"; last
+ok "a run in an image another batch built is found" 'echo "$out" | grep -q "image not built on this code"'
+run 'docker build -q -t simkit:dev sim'; echo changed >> sim/a.py; run "$IN_IMAGE"; last
+ok "a run in an image from before the change is found" 'echo "$out" | grep -q "image not built on this code"'
+git checkout -q sim/a.py; run 'cat kiro-runs/42/x'; last
+ok "a file that is not compared is named" 'echo "$out" | grep -q "code as now, kiro-runs/ not compared"'
+
+# files that cannot be read, and faults that main already holds
+if [ "$(id -u)" -ne 0 ]; then
+  echo x > sim/locked; chmod 000 sim/locked; run 'echo locked'
+  ok "an unreadable file refuses the run and is named" '[ $rc -eq 64 ] && echo "$out" | grep -q "cannot read .sim/locked."'
+  check
+  ok "check names it, too" '[ $rc -eq 1 ] && echo "$out" | grep -q "cannot read .sim/locked."'
+  chmod 600 sim/locked; rm sim/locked
+fi
+DOC=docs/60-evidence/damaged.md
+printf '# x\n\n<!-- evidence E4 -->\n**E4: exit 0** · t\n' > "$DOC"; check
+ok "a damaged entry is a problem" '[ $rc -eq 1 ] && echo "$out" | grep -q "first or last line is missing"'
+git add "$DOC"; git commit -qm damaged; run 'echo fine'; check
+ok "one that is committed blocks no later entry, and keeps its number" '[ $rc -eq 0 ] && grep -q "^\*\*E5: exit 0" $DOC'
+DOC=docs/60-evidence/aiops-m1-fix.md
+
 # several at once
 for i in 1 2 3 4 5 6 7 8; do bash ops/aiops/evidence.sh run "$DOC" -c "echo together-$i" >/dev/null 2>&1 & done; wait
 check
-ok "runs at once each get an entry" '[ $rc -eq 0 ] && [ "$(grep -cx "together-[1-8]" $DOC)" -eq 8 ] && grep -q "^\*\*E17:" $DOC'
+ok "runs at once each get an entry" '[ $rc -eq 0 ] && [ "$(grep -cx "together-[1-8]" $DOC)" -eq 8 ] && [ -z "$(grep "^<!-- evidence E" $DOC | sort | uniq -d)" ]'
 
 echo "evidence test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

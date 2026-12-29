@@ -6,10 +6,11 @@
 #       code, the time, the commit, a fingerprint of the code, and the output (whole when short, else its last lines).
 #       The full log stays on this host, in ~/.aiops/evidence/<worktree>/<file>/, and the entry holds its SHA-256.
 #       Prints the entry and exits with the command's own exit code. Exit 64: refused, and nothing ran. A run that is
-#       killed gets no entry, but its record stays, and check lists it.
+#       killed or interrupted gets no entry, but its record stays, and check lists it.
 #   bash ops/aiops/evidence.sh check <path to the file>
 #       Compares every entry with its record and changes nothing. Exit 1 if an entry was edited, or has no record and is
-#       in no commit. jobs.sh commit runs it on every evidence file a commit changes.
+#       in no commit. It also says what each entry ran on: `code as now`, `other code`, or `image not built on this
+#       code`. jobs.sh commit runs it on every evidence file a commit changes.
 #
 # The command must follow `-c` as one argument: guard.py reads what follows a shell's -c, so the agent's guard hook
 # checks the command as if the agent had typed it, and it refuses a call with no -c that it can read (test_guard.py,
@@ -47,8 +48,11 @@ root="$(git rev-parse --show-toplevel)" || refuse "not in a git worktree"
 cd "$root" || refuse "cannot enter $root"
 log="$(py begin "$root" "$2" "$4")" || refuse "cannot record the run"
 SECONDS=0
+stopped=""
+trap 'stopped=1' INT   # how systemd stops a job. A command may catch it and exit 0: a run cut short is not a pass
 bash -o pipefail -c "$4" < /dev/null > "$log" 2>&1
 rc=$?
+[ -z "$stopped" ] || { echo "evidence: interrupted before the command finished; no entry written" >&2; exit 130; }
 py end "$root" "$2" "$log" "$rc" "$SECONDS" \
   || { echo "evidence: the command ran (exit $rc) but was not recorded" >&2; exit 70; }
 exit "$rc"
