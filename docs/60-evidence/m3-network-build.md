@@ -5077,3 +5077,111 @@ Python 3.12.16
   1124	                    return b''
 [exit 0]
 ```
+
+## Ticket #43: Gombak's level in the region file
+
+Run on 29 Dec 2026 on the laptop (Docker Desktop on Windows, containers on linux/amd64), on the change to `scenarios/regions/klang-valley.yaml` that docs/50 describes under "Follow-up: Gombak's level in the region file (ticket #43)". Each block is a command's saved output, not retyped. The small scripts that measured the map data and wrote the test file are not committed.
+
+- **`relations.osm` is a test file, not the extract.** It holds eleven real relations, fetched from OpenStreetMap on 29 Dec 2026 (© OpenStreetMap contributors, ODbL): the eight districts, Kuala Selangor, Hulu Selangor, and the neighbourhood in Singapore named Gombak. The two named Gombak have their real outlines. The other nine have a rectangle drawn from their extent, so only their extents are real, not their outlines. The file is not committed.
+- **`before.yaml`** is the region file as on `main` at `e2571d8`, **`after.yaml`** is the changed one, and **`unquoted.yaml`** is the changed one with `admin_level: 6`. `$S` is the folder that holds them.
+- **`simkit:dev`** held the same `net/region.py`, `net/osm.py` and `net/cli.py` as `e2571d8`, compared by SHA-256 below.
+
+**What the two relations named Gombak are.** The first list is every relation the map query returned for the region's names and their neighbours. The areas and the last line are measured from the outlines.
+
+```
+$ python look.py osm
+== name matches in the box
+r12438352 'Gombak' level=6 bbox=(3.148,101.431,3.402,101.854) {'name:ms': 'Gombak', 'wikidata': 'Q2219712', 'wikipedia': 'en:Gombak District'}
+r12438351 'Hulu Langat' level=6 bbox=(2.866,101.721,3.276,101.970) {'name:ms': 'Hulu Langat', 'wikidata': 'Q4251470', 'wikipedia': 'en:Hulu Langat District'}
+r10714199 'Hulu Selangor' level=6 bbox=(3.321,101.320,3.804,101.815) {'name:ms': 'Hulu Selangor', 'wikidata': 'Q2741737', 'wikipedia': 'en:Hulu Selangor District'}
+r12391135 'Klang' level=6 bbox=(2.885,101.217,3.192,101.572) {'name:en': 'Klang', 'name:ms': 'Klang', 'wikidata': 'Q20466235', 'wikipedia': 'en:Klang District'}
+r10743362 'Kuala Langat' level=6 bbox=(2.642,101.284,2.980,101.683) {'name:ms': 'Kuala Langat', 'wikidata': 'Q2219254', 'wikipedia': 'en:Kuala Langat District'}
+r2939672 'Kuala Lumpur' level=4 bbox=(3.033,101.615,3.245,101.758) {'border_type': 'state', 'name:en': 'Kuala Lumpur', 'name:ms': 'Kuala Lumpur', 'place': 'state', 'wikidata': 'Q1865', 'wikipedia': 'en:Kuala Lumpur'}
+r10714137 'Kuala Selangor' level=6 bbox=(3.159,101.101,3.599,101.493) {'name:ms': 'Kuala Selangor', 'wikidata': 'Q2010079', 'wikipedia': 'en:Kuala Selangor District'}
+r12391134 'Petaling' level=6 bbox=(2.976,101.428,3.230,101.731) {'name:ms': 'Petaling', 'wikidata': 'Q2701266', 'wikipedia': 'en:Petaling District'}
+r4443881 'Putrajaya' level=4 bbox=(2.877,101.660,2.983,101.733) {'name:en': 'Putrajaya', 'name:ms': 'Putrajaya', 'place': 'state', 'wikidata': 'Q182378', 'wikipedia': 'en:Putrajaya'}
+r10743315 'Sepang' level=6 bbox=(2.594,101.576,3.012,101.790) {'name:ms': 'Sepang', 'wikidata': 'Q911008', 'wikipedia': 'en:Sepang District'}
+
+== 12438352 version 28 2026-02-15T16:29:30Z {'admin_level': '6', 'boundary': 'administrative', 'name': 'Gombak', 'name:ar': 'قومبك', 'name:ms': 'Gombak', 'name:ms-Arab': 'ڬومبق', 'name:ta': 'கோம்பாக்', 'name:ur': 'ضلع گومباک', 'name:zh': '鹅唛县', 'type': 'boundary', 'wikidata': 'Q2219712', 'wikipedia': 'en:Gombak District'}
+{"('node', 'label')": 1, "('way', 'outer')": 50}
+outer rings (closed, km2): [(True, 630.7)]  open: 0  inner: []
+
+== 19910358 version 3 2026-12-02T10:27:27Z {'admin_level': '7', 'boundary': 'administrative', 'name': 'Gombak', 'place': 'neighbourhood', 'ref': 'BKSZ01', 'source': 'data.gov.sg from URA Master Plan 2019', 'type': 'boundary'}
+{"('way', 'outer')": 7}
+outer rings (closed, km2): [(True, 2.5)]  open: 0  inner: []
+
+share of the level-7 outline's points inside or on the level-6 one: 0 of 99
+[exit 0]
+```
+
+```
+$ python extent.py osm/19910358.json
+latitude 1.3589306 to 1.3796695 longitude 103.7484861 to 103.7667874
+[exit 0]
+```
+
+**The files and the image:**
+
+```
+$ sha256sum before.yaml after.yaml relations.osm
+1aecd12cd205455ee36468a8078cc18ce25917c0096588f1b4f5a7a5b0cc3030 *before.yaml
+a3bb6fe99fb06a4db7024f371f0ba963acb16ee93df601b3d0bc33a407ca0c32 *after.yaml
+92a035db4b8657e609d5233e1a5719e1c0ce328d5de22b5d34c2f7614bee5e70 *relations.osm
+```
+
+```
+$ for f in region osm cli; do git show e2571d8:sim/simkit/net/$f.py | sha256sum; done
+a5f362c7b36f57179119fe54be396012d0661ce8fa7d4a6905c3106c6f11f5e8 *-
+9ad764f4f1da13f7520ee640267293741fa8ad26e7e704c4f7d12ef8c3746c85 *-
+a8635ef9928432f170db68e7b2c27f7c21a8e6aeca694faf2a12fc827ee5563a *-
+$ docker run --rm --network none --entrypoint sh simkit:dev -c 'cd "$(python -c "import simkit; print(simkit.__path__[0])")/net" && sha256sum region.py osm.py cli.py'
+a5f362c7b36f57179119fe54be396012d0661ce8fa7d4a6905c3106c6f11f5e8  region.py
+9ad764f4f1da13f7520ee640267293741fa8ad26e7e704c4f7d12ef8c3746c85  osm.py
+a8635ef9928432f170db68e7b2c27f7c21a8e6aeca694faf2a12fc827ee5563a  cli.py
+[exit 0]
+```
+
+**Before the change,** the lookup stops with the message that #43 reported:
+
+```
+$ docker run --rm --network none -v "$S:/t:ro" simkit:dev simkit net check-region --region /t/before.yaml --extract /t/relations.osm
+{"event": "command_failed", "command": "net check-region", "exit_code": 2, "class": "invalid_input", "reason": "district lookup stopped (R1.3): Gombak: 2 relations match: r12438352 'Gombak' admin_level=6 name:ms='Gombak', r19910358 'Gombak' admin_level=7"}
+[exit 2]
+```
+
+**After it,** each of the eight districts matches one relation:
+
+```
+$ docker run --rm --network none -v "$S:/t:ro" simkit:dev simkit net check-region --region /t/after.yaml --extract /t/relations.osm
+{"event":"district_matched","district":"Kuala Lumpur","osm_relation":2939672,"osm_name":"Kuala Lumpur","admin_level":"4","matched_on":"Kuala Lumpur"}
+{"event":"district_matched","district":"Putrajaya","osm_relation":4443881,"osm_name":"Putrajaya","admin_level":"4","matched_on":"Putrajaya"}
+{"event":"district_matched","district":"Petaling","osm_relation":12391134,"osm_name":"Petaling","admin_level":"6","matched_on":"Petaling"}
+{"event":"district_matched","district":"Klang","osm_relation":12391135,"osm_name":"Klang","admin_level":"6","matched_on":"Klang"}
+{"event":"district_matched","district":"Gombak","osm_relation":12438352,"osm_name":"Gombak","admin_level":"6","matched_on":"Gombak"}
+{"event":"district_matched","district":"Hulu Langat","osm_relation":12438351,"osm_name":"Hulu Langat","admin_level":"6","matched_on":"Hulu Langat"}
+{"event":"district_matched","district":"Sepang","osm_relation":10743315,"osm_name":"Sepang","admin_level":"6","matched_on":"Sepang"}
+{"event":"district_matched","district":"Kuala Langat","osm_relation":10743362,"osm_name":"Kuala Langat","admin_level":"6","matched_on":"Kuala Langat"}
+{"event":"region_checked","region":"klang-valley","districts":8,"extract_sha256":"92a035db4b8657e609d5233e1a5719e1c0ce328d5de22b5d34c2f7614bee5e70","pinned":false,"osm_timestamp":"2026-12-29T00:42:59Z","osm_timestamp_source":"newest object timestamp","bbox":[101.2168262,2.5938538,101.9698147,3.4022506]}
+[exit 0]
+```
+
+**The level without quotes** is refused:
+
+```
+$ docker run --rm --network none -v "$S:/t:ro" simkit:dev simkit net check-region --region /t/unquoted.yaml --extract /t/relations.osm
+{"event": "command_failed", "command": "net check-region", "exit_code": 2, "class": "invalid_input", "reason": "region file /t/unquoted.yaml is invalid: 1 validation error for Region\ndistricts.4.admin_level\n  Input should be a valid string [type=string_type, input_value=6, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type"}
+[exit 2]
+```
+
+**The host checks** (ruff on `sim`, then every test not marked golden), then the region file's own tests. The comment in the region file was reworded while the first run was starting, so the second run was made on the final file. Only ruff's line and pytest's last line are kept:
+
+```
+$ bash sim/tools/host_checks.sh
+All checks passed!
+851 passed, 49 deselected in 89.00s (0:01:28)
+[exit 0]
+$ bash sim/tools/host_checks.sh sim/tests/unit/net/test_region.py
+All checks passed!
+14 passed in 0.40s
+[exit 0]
+```
