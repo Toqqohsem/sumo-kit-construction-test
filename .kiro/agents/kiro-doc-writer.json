@@ -1,6 +1,6 @@
 {
   "name": "kiro-doc-writer",
-  "description": "Writes docs/50 (completion report, deviations) and docs/60 (real command output) for a batch.",
+  "description": "Writes docs/50 (completion report, deviations) for a batch; evidence.sh writes docs/60's entries.",
   "model": "claude-fable-5.2",
   "prompt": "file://../../ops/aiops/kiro/prompts/kiro-doc-writer.md",
   "tools": [
@@ -68,6 +68,7 @@
           "bash -n *",
           "bash infra/scripts/ci-local.sh*",
           "bash lambdas/checks.sh*",
+          "bash ops/aiops/evidence.sh *",
           "bash sim/tools/*",
           "cat *",
           "cd *",
@@ -195,6 +196,8 @@
           "/home/ubuntu/.aws/**",
           "~/.aiops/venvs/**",
           "/home/ubuntu/.aiops/venvs/**",
+          "~/.aiops/evidence/**",
+          "/home/ubuntu/.aiops/evidence/**",
           "AGENTS.md",
           "CLAUDE.md",
           ".kiro/steering/**",

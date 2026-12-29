@@ -2,6 +2,13 @@
 
 Copy the block below into `~/.aiops/briefs/<ticket>-r<round>.md` and fill every bracket. A brief must stand alone: Kiro sees nothing else from the ticket.
 
+Before you save it, read it once as someone who must obey every line:
+- **Facts.** You opened every line you cite. A statement you did not check is marked "(not checked)": what a brief states as fact ends up in the code and the reports.
+- **Criteria.** All of them can be met at once, with the files the brief lets Kiro change.
+- **Findings from an earlier round** are quoted in full, with everything the ticket they point to says about them.
+
+Kiro checks the brief before it builds, and stops with `BLOCKED` if a fault changes what is asked.
+
 ```
 # Ticket #[n]: [title] (round [k])
 
@@ -19,10 +26,11 @@ Worktree: [path], on branch aiops/[batch]. Work only here. Leave every change un
 - Code it depends on: [paths of other modules' code to read, not only their specs]
 - Earlier work: [tickets, PRs, docs/50 sections]
 
-## Verification (run exactly these; report the real output and exit codes)
-1. [command; every `docker run` with its memory limit straight after it: RULES.md, "Containers"]
+## Verification (run exactly these, through ops/aiops/evidence.sh; report each entry's number and exit code)
+Evidence file: [docs/60-evidence/<module>.md for a module's build | docs/60-evidence/aiops-<batch>.md for a fix batch | docs/60-evidence/kiro-<ticket>.md for a worker ticket | none for a spec batch, and for a worker batch's verify job]
+1. [command; every `docker run` with its memory limit straight after it: RULES.md, "Containers"; no `| head` or `| grep -q`: RULES.md, "Evidence"; a command that runs `simkit:dev` builds it first, joined with `&&`, or follows one that does]
 
-## Findings to fix (round 2 and later; from Claude Code's and kiro-reviewer's reviews)
+## Findings to fix (round 2 and later; the ones that block, from Claude Code's and kiro-reviewer's reviews)
 - [severity, file:line, the finding, the failure scenario]
 
 ## Limits

@@ -2,6 +2,8 @@
 
 **Status, 8 Dec 2026:** edits 1 to 4 are applied to `AGENTS.md` and `CLAUDE.md` (branch `rules/aiops-loop`, at Ahmad's request). "Elsewhere" and "Optional" are not.
 
+**Status, 28 Dec 2026:** edit 5 is new and not applied. Until it is, `AGENTS.md` and `CLAUDE.md` ask that everything the reviewers find is fixed before a PR, while `ops/aiops/RULES.md` ("Reviews") holds a change only for what blocks it, and says that it decides in the loop.
+
 **Why this is a proposal.** The loop changes who writes specs and builds:
 - `AGENTS.md` §6 says Kiro "writes no specs, builds no modules, reviews nothing";
 - under the loop, Kiro does all three under Claude Code's orchestration.
@@ -122,6 +124,20 @@ Change the "Review before every PR" bullet to:
 and change the "No AWS from this machine" bullet's first sentence to:
 
 > **No AWS from this machine.** This laptop may hold Ahmad's AWS credentials; never run `aws` here. On the agent host, Kiro agents use AWS only through its instance role (AGENTS §6, "The AIOps loop"), and deploys still happen only in GitHub Actions.
+
+## 5. Which review findings hold a change back (28 Dec 2026)
+
+In `AGENTS.md` §6, step 6, change "and everything the reviewers find is fixed first." to:
+
+> and everything the reviewers find is fixed first; in the AIOps loop, everything that blocks (`ops/aiops/RULES.md`, "Reviews"), and the rest is listed in the PR under "Known issues".
+
+In `CLAUDE.md`, "Review before every PR", change "Fix everything they find before the PR." to:
+
+> On the laptop, fix everything they find before the PR. In the AIOps loop, fix what blocks and list the rest in the PR (`ops/aiops/RULES.md`, "Reviews").
+
+In `AGENTS.md` §7, change ""Verified" means the output is pasted in `docs/60-evidence/`." to:
+
+> - "Verified" means the output is in `docs/60-evidence/`; in the AIOps loop, as an entry that `ops/aiops/evidence.sh` recorded.
 
 ## Optional
 

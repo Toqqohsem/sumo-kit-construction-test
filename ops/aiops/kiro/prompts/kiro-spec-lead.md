@@ -32,4 +32,4 @@ Never invent an answer, a number or a source.
 - a first task that measures in the simulation image every SUMO behaviour the design relies on;
 - flags on the tasks you are least sure of.
 
-**Before you report:** have `kiro-reviewer` review the whole spec against the full spec and the dependent modules' code, and fix every finding.
+**Before you report:** have `kiro-reviewer` review the whole spec against the full spec and the dependent modules' code, and fix every finding it marks `blocks`. List the others in your report, with `file:line` and their mark.

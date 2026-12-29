@@ -68,6 +68,22 @@ expect_fail "verify commit outside docs" "only docs/50 and docs/60" $J commit b1
 rm "$W/sim/b.py"
 mkdir -p "$W/docs/50-implementations"; echo "report" > "$W/docs/50-implementations/aiops-b1.md"
 expect_ok   "verify commit of docs"      $J commit b1 verify-b1 "$B/verify.msg"
+# an evidence file is committed only if its entries match their logs (evidence.sh)
+E60="docs/60-evidence/aiops-b1.md"
+expect_ok   "evidence.sh in a batch's worktree" bash -c "cd '$W' && bash ops/aiops/evidence.sh run $E60 -c 'echo measured'"
+sed -i 's/^measured$/invented/' "$W/$E60"
+expect_fail "commit of an edited evidence entry" "E1: EDITED" $J commit b1 verify-b1 "$B/verify.msg"
+sed -i 's/^invented$/measured/' "$W/$E60"
+expect_ok   "commit of evidence as recorded" $J commit b1 verify-b1 "$B/verify.msg"
+(cd "$W" && bash ops/aiops/evidence.sh run $E60 -c 'echo failed; exit 1' && true) >/dev/null 2>&1; git -C "$W" checkout -q -- "$E60"
+echo "by hand" >> "$W/$E60"
+out="$($J commit b1 verify-b1 "$B/verify.msg" 2>&1)" && echo "$out" | grep -q "NOT IN THE FILE.E2.exit 1" \
+  && ok "commit names a run the file leaves out" || bad "left-out run: $out"
+if [ "$(id -u)" -ne 0 ]; then
+  echo again >> "$W/$E60"; echo x > "$W/sim/locked"; chmod 000 "$W/sim/locked"
+  expect_fail "a file nobody can read is not called a fault of an entry" "could not check $E60" $J commit b1 41 "$B/41.msg"
+  rm -f "$W/sim/locked"; git -C "$W" checkout -q -- "$E60"
+fi
 echo "# tampered" >> "$W/ops/aiops/guard.py"
 expect_fail "start refused after tampering" "changed protected paths itself" $J start 42 kiro-orchestrator b1 "$B/42-r1.md"
 expect_fail "commit refused after tampering" "protected paths" $J commit b1 41 "$B/41.msg"
@@ -192,7 +208,10 @@ $J merge-main b2 >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 3 ] && [ "$(cat "$W2.inflight")" = merge ] && ok "in a clean worktree the conflict is left for a fix ticket (exit 3)" \
   || bad "clean conflict: exit $rc, inflight $(cat "$W2.inflight" 2>/dev/null)"
 expect_ok   "discard the conflict"       $J discard b2
+R="$HOME/.aiops/evidence"; mkdir -p "$R/b2/aiops-b2"; echo log > "$R/b2/aiops-b2/E1.log"
 expect_ok   "cleanup b2"                 $J cleanup b2
+[ ! -e "$R/b2" ] && [ "$(cat "$R"/b2.closed-*/aiops-b2/E1.log)" = log ] \
+  && ok "cleanup keeps the batch's evidence logs, out of a later batch's way" || bad "evidence after cleanup: $(ls "$R")"
 
 # main moves while merge-main runs (a fetch elsewhere; the worktrees share the refs): its late commit is not undone
 mkdir -p "$T/repo/sim/ro"; on_main sim/ro/r.py "r"
@@ -250,7 +269,9 @@ s="$(ls -d "$HOME"/.aiops/jobs/smoke-orchestrator-*/ 2>/dev/null | head -n1)"
 [ -n "$s" ] && [ "$(cat "$s/worktree")" = "$HOME/.aiops/worktrees/_triage" ] && [ ! -f "$HOME/.aiops/worktrees/_triage.inflight" ] \
   && ok "smoke-sim runs the orchestrator in the triage worktree, holding no batch" || bad "smoke-sim job: ${s:-none}"
 for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
+S="$HOME/.aiops/evidence/_triage/smoke"; mkdir -p "$S"; : > "$S/lock"; echo '{"id": "E1", "exit": 0, "command": "x"}' > "$S/E1.json"
 expect_ok   "smoke-leads"                $J smoke-leads
+[ ! -e "$S/E1.json" ] && ok "the last smoke test's evidence is set aside" || bad "old smoke evidence: $(ls "$S")"
 for d in "$HOME"/.aiops/jobs/*/; do [ -f "$d/status" ] || echo done > "$d/status"; done
 
 # kiro.sh: a job's environment. Code finds no instance credentials; ops/aiops/bin (aws, sim) comes first on the PATH;
@@ -281,6 +302,7 @@ grep -qE "^AIOPS_KIRO_SH=[0-9]+$" "$T/kiro-env.txt" && ok "the job names its kir
 has_env "AWS_REGION=ap-southeast-5" && ok "the job's Region" || bad "Region"
 d="$(kiro_job kiro-reviewer)"
 has_env "AIOPS_AWS_LEVEL=read" && ok "a reviewer job reads only" || bad "reviewer level"
+has_env "AIOPS_AGENT=kiro-reviewer" && ok "a job names its agent (evidence.sh records nothing in a review)" || bad "AIOPS_AGENT"
 d="$(kiro_job kiro-triage)"
 has_env "AIOPS_AWS_LEVEL=read" && ok "a triage job reads only (its researcher reads)" || bad "triage level"
 printf 'AIOPS_AWS_ROLE=\n' > "$HOME/.aiops/aiops.env"
