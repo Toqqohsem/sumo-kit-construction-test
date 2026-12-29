@@ -9,7 +9,9 @@ districts:
   - {name: "Putrajaya", osm_relation: null, osm_name: null, admin_level: null}
   - {name: "Petaling", osm_relation: null, osm_name: null, admin_level: null}
   - {name: "Klang", osm_relation: null, osm_name: null, admin_level: null}
-  - {name: "Gombak", osm_relation: null, osm_name: null, admin_level: null}
+  # The extract has two relations named Gombak. The level is written before the lookup to narrow it (OQ-15):
+  # 6 is the district in Selangor (Ahmad, 29 Dec 2026, #43).
+  - {name: "Gombak", osm_relation: null, osm_name: null, admin_level: "6"}
   # FS writes "Hulu Langat" in its text and "Ulu Langat" in its DOSM source line.
   - {name: "Hulu Langat", osm_relation: null, osm_name: null, admin_level: null, aliases: ["Ulu Langat"]}
   - {name: "Sepang", osm_relation: null, osm_name: null, admin_level: null}

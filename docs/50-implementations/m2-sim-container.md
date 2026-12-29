@@ -200,7 +200,7 @@ The second Kiro review read the code more closely. These defects were fixed; eac
 - **Departures before begin.** With no warm-up, a session starts on an empty network. The run record now shows how many vehicles that drops. The run stays valid, so KPIs from a late-starting session flatter the plan until OQ-1 is answered.
 - **Memory of sorted output.** `--vehroute-output.sorted` makes SUMO hold each route until every earlier-departing vehicle has finished. On the golden world it wrote all 106 arrived vehicles (golden test 6b checks this). In a region world, one early vehicle that stays on the road holds back everything after it, so the world task's memory must allow for that. Sorting the file after the run is the alternative.
 - **The order and pre-begin checks read the world file.** When M4b's `cut()` returns `cutRoutes.py` output, the count describes the world, not the cut. The skipped-vehicle guard still catches an unsorted cut file.
-- **Flows.** `bundles` counts a flow without `begin` from 0 s. It refuses, with exit 2, flows without `end` and random periods such as `exp(...)`. It does not check whether SUMO applies the same defaults. World vehroute output contains no flows.
+- **Flows.** `bundles` counts a flow without `begin` from 0 s. It refuses, with exit 2, flows without `end` and random periods such as `exp(...)`. It does not check whether SUMO applies the same defaults. World vehroute output contains no flows. Ticket #39 measured this on 12 Dec 2026 and changed what `bundles` does with a flow without `begin`, so the first and third sentences describe the code before that ticket: see "Ticket #39: how SUMO 1.28.0 expands flows" at the end of this file.
 
 ### Limits of the measurements (task 19)
 
@@ -270,3 +270,492 @@ M1 (PR #9) defines the Glue table `runs` over `runs/study_id=<id>/<variant_id>.j
 | 18 | review | Design §8: an unreadable endpoint exits 3 | Exits 3 after 3 attempts | One slow response should not fail a run. |
 | 19 | review | `expected.yaml`: 49.5 ± 2.5 m | One-sided, 49.5–52.0 m | Matches the derivation. |
 | 20 | review | Design §10.1 integrity checks | "Route file should be sorted" in SUMO's log is a hard failure (exit 5) | SUMO skips those vehicles: input lost. |
+
+## Ticket #39: how SUMO 1.28.0 expands flows (12 Dec 2026)
+
+A fix on M2, made in the AIOps loop (batch `aiops/m2-fix`) in three rounds, and a fourth that changed text only (the sub-section "After the loop's review of round 3"). Until this ticket nothing checked that SUMO expands a `<flow>` the way `simkit.bundles.flow_times` and `departure_stats` count it ("Flows", under "Findings for M4b and M5b"). A new golden module, `sim/tests/golden/test_m2_flows.py`, now measures it in the image. SUMO and simkit disagreed on a flow without `begin`, on a `number` flow, on a `vehsPerHour` flow, and on a `period` flow whose times are not exact in binary floating point or whose `begin`, `end` or `period` is not a whole number of milliseconds. `flow_times` now refuses a flow without `begin` and computes the `period`, `vehsPerHour` and `number` forms in whole milliseconds, which is what SUMO did in every run measured. Each of a `begin`, an `end` and a period is converted once to whole milliseconds: the float product of the value with 1000 goes to the nearest whole number, and up where that product is exactly on a half (rule 8 states it in full). Round 2's first result sent a product on a half to the even whole number; kiro-reviewer measured that SUMO sends a value with such a product up, and the fix is part of this section ("A value exactly halfway between two milliseconds", below). Round 3 changed no code. The loop's review of round 2 found, by measurement, that this section and the code's comments worded the rule wider than SUMO or simkit behave: a value written as a decimal half, such as 16.0005, is not always exact in binary floating point, and it goes where its float product lies, which can be below the half. Round 3 measured such values, added them to the golden module and corrected the sentences ("A value written as a decimal half", below).
+
+Every value in the test is an invented test value on an invented network: one edge of 50 m, one lane, 13.89 m/s. None is a real road or a real traffic figure.
+
+Each statement about SUMO in this section says what it rests on:
+- **measured:** a block of docs/60, "Ticket #39", shows it, for SUMO 1.28.0 in the image;
+- **SUMO's documentation:** read on the page cited, not run. The site describes the development version, not 1.28.0: "This Documentation is continuously updated and always refers to the latest development version" (https://sumo.dlr.de/docs/index.html);
+- **not known:** neither.
+
+The lists below cover the forms measured. None of them claims to cover every form of flow.
+
+### What was read from SUMO, and why
+
+- **The vehicles SUMO made** are the rows of the tripinfo output (`--tripinfo-output`): one row per vehicle that entered the network and arrived. The statistics output's `loaded` alone is not that number, because it also counts vehicles read ahead of the run's end (`sim/tools/confirm_semantics.py`, `check_b`). So every run must end with `loaded` = `inserted` = the tripinfo rows and `running` = `waiting` = 0, and the test asserts it.
+- **The departure time a flow gave a vehicle** is tripinfo's `depart` minus `departDelay`, read in whole milliseconds from a run with `--precision 3`.
+  - `depart` is the step on which the vehicle entered. With the default step of 1 s that is a whole second after the begin.
+  - `departDelay` is how long after its scheduled time that was.
+  - Measured: the vehicle due at 22.5 s entered at 23.0 s.
+  - SUMO's documentation: `depart` is "The real departure time (the time the vehicle was inserted into the network)" and `departDelay` is "The time the vehicle had to wait before it could start his journey" (https://sumo.dlr.de/docs/Simulation/Output/TripInfo.html).
+- **The comparison is exact.** Each value `flow_times` returns must equal SUMO's milliseconds / 1000 with `==`. simkit's value is never rounded first: on `main` the second vehicle of the `vehsPerHour="7"` flow was due 0.3 ms before SUMO's, and that is a difference.
+- **The run is complete.** Each flow runs twice from the same begin:
+  - with no `--end`, where SUMO must stop by itself and say "All vehicles have left the simulation.";
+  - with `--end 5000`, which is after every flow's `end` and which SUMO must reach.
+
+  Both runs must hold the same rows. The second run is needed because SUMO stops the first as soon as the flow can make no more vehicles and the last one has arrived, which can be before the flow's `end` (measured: at 95 s for a flow with `end="110"`).
+- **No vehicle waited for room.** Every `departDelay` is below one step, and every vehicle arrived before the next one entered.
+- **The vehicles SUMO dropped** come from SUMO alone: the rows of a run that begins at or before the flow's `begin`, minus the rows of a run that begins later. The test then asks `departure_stats` for its count on the same file and the same begin.
+- **No second copy of simkit's arithmetic.** The test parses the `<flow>` element out of the routes file it wrote for SUMO and gives it to the real `flow_times` and `departure_stats`. It holds no list of expected times.
+
+### What SUMO did, case by case (measured)
+
+"Due at" is the time the flow gave each vehicle. "simkit on `main`" is what `a0b265b`'s `bundles.py` returned for the same text; docs/60 has the failing run (block 4) and both columns side by side (block 5).
+
+| Form | Flow | Simulation begin | SUMO 1.28.0: vehicles made, due at (s) | simkit on `main` | Agreed |
+| --- | --- | --- | --- | --- | --- |
+| 1. no `begin` | `end="100" period="30"` | 50 | 2: 50, 80. The same flow with `begin="50"`: 50, 80. With `begin="0"`: 60, 90 | `flow_times` [0, 30, 60, 90]; `before_begin` 2; `first` 0.0 | no |
+| | the same | 65 | 2: 65, 95. With `begin="65"`: 65, 95. With `begin="0"`: 90 | [0, 30, 60, 90]; `before_begin` 3 | no |
+| 2. `number`, a whole period | `begin="10" end="110" number="5"` | 0 | 5: 10, 30, 50, 70, 90 | the same list | yes |
+| | the same | 45 | 3: 50, 70, 90 | `before_begin` 2 | yes |
+| 2. `number`, a period that is not whole | `begin="10" end="910" number="21"` | 0 | 21: 10, 52.857, …, 309.999 (the eighth), …, 867.14 | 22 times: 10, 52.857142…, …, 310.0 (the eighth), …, 909.9999999999999 | no |
+| | the same | 310 | 13: 352.856, …, 867.14, so 8 dropped | `before_begin` 7 | no |
+| | `begin="10" end="110" number="7"` | 0 | 7: 10, 24.285, 38.57, 52.855, 67.14, 81.425, 95.71 | 10, 24.2857…, 38.5714…, …, 95.7142… | no |
+| 3. `period`, whole | `begin="10" end="100" period="30"` | 0 | 3: 10, 40, 70 | the same list | yes |
+| | the same | 45 | 1: 70 | `before_begin` 2 | yes |
+| | the same | 40 | 2: 40, 70 | `before_begin` 1 | yes |
+| 3. `period`, not dividing `end` − `begin` | `begin="10" end="100" period="40"` | 0 | 3: 10, 50, 90 | the same list | yes |
+| | the same | 55 | 1: 90 | `before_begin` 2 | yes |
+| 3. `period`, half a second | `begin="10" end="60" period="12.5"` | 0 | 4: 10, 22.5, 35, 47.5 (entered at 10, 23, 35, 48) | the same list | yes |
+| 3. `period`, not exact in binary floating point (P1) | `begin="0" end="246" period="16.4"` | 0 | 15: 0, 16.4, …, 229.6. None at 246, the flow's `end` | 16 times, the last 245.99999999999997 | no |
+| 3. the same period, a longer flow (P2) | `begin="0" end="300" period="16.4"` | 0 | 19: 0, 16.4, …, 246.0, …, 295.2 | 19 times, the sixteenth 245.99999999999997 | the count yes, the times no |
+| | the same | 246 | 4: 246.0, 262.4, 278.8, 295.2, so 15 dropped | `before_begin` 16 | no |
+| 4. `vehsPerHour`, a whole period | `begin="10" end="100" vehsPerHour="120"` | 0 | 3: 10, 40, 70 | the same list | yes |
+| | the same | 45 | 1: 70 | `before_begin` 2 | yes |
+| 4. `vehsPerHour`, a period that is not whole | `begin="10" end="1810" vehsPerHour="7"` | 0 | 4: 10, 524.286, 1038.572, 1552.858 | 10, 524.2857142857143, 1038.5714285714287, 1552.8571428571431 | no |
+| | the same | 600 | 2: 1038.572, 1552.858 | `before_begin` 2, which agrees; the times do not | no |
+| 4. `vehsPerHour`, the count | `begin="0" end="3600" vehsPerHour="13"` | 0 | 14: 0, 276.923, …, 3323.076, 3599.999 (the last entered at 3600) | 13 times | no |
+
+**A `begin`, an `end` or a `period` that is not a whole number of milliseconds** (measured in round 2; all from a simulation begin of 0). Each pair differs in one value. One ends in …0004, where the nearest millisecond is the one below; the other ends in …0006, where it is the one above.
+
+| Form, and the value off the grid | Flow | SUMO 1.28.0: vehicles made, due at (s) | simkit on `main` | Agreed |
+| --- | --- | --- | --- | --- |
+| `period`, `begin` | `begin="10.0004" end="100" period="30"` | 3: 10, 40, 70 | 10.0004, 40.0004, 70.0004 | no |
+| | `begin="10.0006" end="100" period="30"` | 3: 10.001, 40.001, 70.001 (entered at 11, 41, 71) | 10.0006, 40.0006, 70.0006 | no |
+| `period`, `end` | `begin="10" end="100.0004" period="30"` | 3: 10, 40, 70. None at 100 | 4 times: 10, 40, 70, 100 | no |
+| | `begin="10" end="100.0006" period="30"` | 4: 10, 40, 70, 100 | the same list | yes |
+| `period`, `period` | `begin="10" end="60" period="12.5004"` | 4: 10, 22.5, 35, 47.5 | 10, 22.5004, 35.0008, 47.501200000000004 | no |
+| | `begin="10" end="60" period="12.5006"` | 4: 10, 22.501, 35.002, 47.503 | 10, 22.5006, 35.0012, 47.5018 | no |
+| `number`, `begin` | `begin="10.0004" end="110" number="5"` | 5: 10, 30, 50, 70, 90 | 10.0004, 30.000320000000002, … | no |
+| | `begin="10.0006" end="110" number="5"` | 5: 10.001, 30.0, 49.999, 69.998, 89.997 | 6 times: 10.0006, …, 109.99999999999999 | no |
+| `number`, `end` | `begin="10" end="110.0004" number="11"` | 11: 10, 19.09, 28.18, …, 100.9 | 10, 19.090945454545455, … | no |
+| | `begin="10" end="110.0006" number="11"` | 11: 10, 19.091, 28.182, …, 100.91 | 10, 19.09096363636364, … | no |
+| `vehsPerHour`, `begin` | `begin="10.0004" end="100" vehsPerHour="120"` | 3: 10, 40, 70 | 10.0004, 40.0004, 70.0004 | no |
+| | `begin="10.0006" end="100" vehsPerHour="120"` | 3: 10.001, 40.001, 70.001 | 10.0006, 40.0006, 70.0006 | no |
+| `vehsPerHour`, `end` | `begin="10" end="100.0004" vehsPerHour="120"` | 3: 10, 40, 70. None at 100 | 4 times: 10, 40, 70, 100 | no |
+| | `begin="10" end="100.0006" vehsPerHour="120"` | 4: 10, 40, 70, 100 | the same list | yes |
+
+**A `begin`, an `end` or a period exactly halfway between two milliseconds** (measured in the fixes after round 2's review; docs/60, block 8). Each pair differs in one value. One ends in …0625, which is 62.5 ms past a whole second, with an even millisecond below it; the other ends in …1875, which is 187.5 ms, with an odd one below. Both are whole sixteenths of a second, which binary floating point holds exactly, and so is their product with 1000; block 8 prints each product. The hourly period of `vehsPerHour="256"` is 3600 / 256 s = 14062.5 ms, and that of `vehsPerHour="153.6"` is 23437.5 ms as floats. The first sixteen flows ran from a simulation begin of 0.
+
+| Form, and the value on a half | Flow | SUMO 1.28.0: vehicles made, due at (s) | simkit on `main` | Agreed |
+| --- | --- | --- | --- | --- |
+| `period`, `begin` | `begin="10.0625" end="100" period="30"` | 3: 10.063, 40.063, 70.063 | 10.0625, 40.0625, 70.0625 | no |
+| | `begin="10.1875" end="100" period="30"` | 3: 10.188, 40.188, 70.188 | 10.1875, 40.1875, 70.1875 | no |
+| `period`, `end` | `begin="10.062" end="100.0625" period="30"` | 4: 10.062, 40.062, 70.062, 100.062. The fourth is due at the millisecond below the half | the same list | yes |
+| | `begin="10.187" end="100.1875" period="30"` | 4: 10.187, 40.187, 70.187, 100.187 | the same list | yes |
+| `period`, `period` | `begin="0" end="100" period="14.0625"` | 8: 0, 14.063, 28.126, …, 98.441 | 0, 14.0625, 28.125, …, 98.4375 | no |
+| | `begin="0" end="100" period="14.1875"` | 8: 0, 14.188, 28.376, …, 99.316 | 0, 14.1875, 28.375, …, 99.3125 | no |
+| `vehsPerHour`, the hourly period | `begin="0" end="100" vehsPerHour="256"` | 8: 0, 14.063, 28.126, …, 98.441 | 0, 14.0625, 28.125, …, 98.4375 | no |
+| | `begin="0" end="100" vehsPerHour="153.6"` | 5: 0, 23.438, 46.876, 70.314, 93.752 | 0, 23.4375, 46.875, 70.3125, 93.75 | no |
+| `vehsPerHour`, `begin` | `begin="10.0625" end="100" vehsPerHour="120"` | 3: 10.063, 40.063, 70.063 | 10.0625, 40.0625, 70.0625 | no |
+| | `begin="10.1875" end="100" vehsPerHour="120"` | 3: 10.188, 40.188, 70.188 | 10.1875, 40.1875, 70.1875 | no |
+| `vehsPerHour`, `end` | `begin="10.062" end="100.0625" vehsPerHour="120"` | 4: 10.062, 40.062, 70.062, 100.062 | the same list | yes |
+| | `begin="10.187" end="100.1875" vehsPerHour="120"` | 4: 10.187, 40.187, 70.187, 100.187 | the same list | yes |
+| `number`, `begin` | `begin="10.0625" end="110" number="5"` | 5: 10.063, 30.05, 50.037, 70.024, 90.011 | 10.0625, 30.05, 50.0375, 70.025, 90.0125 | no |
+| | `begin="10.1875" end="110" number="5"` | 5: 10.188, 30.15, 50.112, 70.074, 90.036 | 10.1875, 30.15, 50.1125, 70.07499999999999, 90.0375 | no |
+| `number`, `end` | `begin="10.007" end="110.0625" number="11"` | 11: 10.007, 19.103, 28.199, …, 100.967 | 10.007, 19.102954545454544, … | no |
+| | `begin="10" end="110.1875" number="11"` | 11: 10, 19.108, 28.216, …, 101.08 | 10, 19.107954545454547, … | no |
+| `vehsPerHour`, the count over one hour | `begin="0" end="3600" vehsPerHour="256"` | 256: 0, 14.063, 28.126, …, 3572.002, 3586.065 | 256 times: 0, 14.0625, …, 3585.9375 | the count yes, the times no |
+| | the same, from a simulation begin of 1800 | 128: 1800.064, 1814.127, …, 3586.065, so 128 dropped | `before_begin` 128, which agrees; the times do not | no |
+
+**A `begin`, an `end` or a period written as a decimal half that is not a whole sixteenth of a second** (measured in round 3; docs/60, block 12, and block 3 for the module). Binary floating point does not hold such a value exactly, so its float is not the written value. "The float product" is `float(text) * 1000` as block 12 prints it (for the hourly period, `3600 / float(rate) * 1000`), and the first column says where it lies against the half the value is written on. Each flow has one such value and ran from a simulation begin of 0; two ran again from a later begin. The one `vehsPerHour` row is of another make: its rate is not exact in binary floating point, and its hourly period as written is a half. `main` fails 20 of the 23 tests on these flows (docs/60, block 4).
+
+| Where the float product lies | Form, and the value | Flow | The float product | SUMO 1.28.0: vehicles made, due at (s) |
+| --- | --- | --- | --- | --- |
+| below the half | `period`, `begin` (an even millisecond below the half) | `begin="16.0005" end="100" period="30"` | 16000.499999999998 | 3: 16, 46, 76 |
+| | `period`, `begin` (an odd one below) | `begin="16.0035" end="100" period="30"` | 16003.499999999998 | 3: 16.003, 46.003, 76.003 |
+| | `period`, `end` | `begin="4.001" end="64.0015" period="30"` | 64001.49999999999 | 2: 4.001, 34.001. None at 64.001, the millisecond below the written half |
+| | `period`, `period` | `begin="0" end="100" period="16.0005"` | 16000.499999999998 | 7: 0, 16, 32, 48, 64, 80, 96 |
+| | `number`, `begin` | `begin="16.0005" end="116" number="5"` | 16000.499999999998 | 5: 16, 36, 56, 76, 96 |
+| | `number`, `end` | `begin="28" end="128.0005" number="11"` | 128000.49999999999 | 11: 28, 37.09, 46.18, …, 118.9 |
+| | `vehsPerHour`, `begin` | `begin="16.0005" end="100" vehsPerHour="120"` | 16000.499999999998 | 3: 16, 46, 76 |
+| | `vehsPerHour`, `end` | `begin="4.001" end="64.0015" vehsPerHour="120"` | 64001.49999999999 | 2: 4.001, 34.001. None at 64.001 |
+| | `period`, `begin`, with a period of 29.999 s | `begin="16.0005" end="100" period="29.999"` | 16000.499999999998 | 3: 16, 45.999, 75.998 |
+| | | the same, from a simulation begin of 46 | | 1: 75.998, so 2 dropped |
+| above the half | `period`, `begin` | `begin="16.0025" end="100" period="30"` | 16002.500000000002 | 3: 16.003, 46.003, 76.003 |
+| | `period`, `end` | `begin="4.036" end="64.0365" period="30"` | 64036.50000000001 | 3: 4.036, 34.036, 64.036. The third is due at the millisecond below the written half |
+| | `period`, `period` | `begin="0" end="100" period="16.0025"` | 16002.500000000002 | 7: 0, 16.003, 32.006, …, 96.018 |
+| | `vehsPerHour`, the hourly period | `begin="0" end="600" vehsPerHour="18.432"` | 195312.50000000003 (3600 / 18.432 s is 195312.5 ms) | 4: 0, 195.313, 390.626, 585.939 |
+| exactly on the half; the float lies below the written value | `period`, `begin` (an even millisecond below the half) | `begin="10.0025" end="100" period="30"` | 10002.5 | 3: 10.003, 40.003, 70.003 |
+| | `period`, `begin` (an odd one below) | `begin="10.0055" end="100" period="30"` | 10005.5 | 3: 10.006, 40.006, 70.006 |
+| | `period`, `end` | `begin="10.001" end="100.0015" period="30"` | 100001.5 | 4: 10.001, 40.001, 70.001, 100.001. The fourth is due at the millisecond below the written half |
+| | `period`, `period` | `begin="10" end="60" period="12.5025"` | 12502.5 | 4: 10, 22.503, 35.006, 47.509 |
+| | `period`, `begin`, with a period of 29.997 s | `begin="10.0025" end="100" period="29.997"` | 10002.5 | 4: 10.003, 40.0, 69.997, 99.994 |
+| | | the same, from a simulation begin of 40 | | 3: 40.0, 69.997, 99.994, so 1 dropped |
+| exactly on the half; the float lies above the written value | `period`, `begin` | `begin="10.0005" end="100" period="30"` | 10000.5 | 3: 10.001, 40.001, 70.001 |
+| | `period`, `end` | `begin="10" end="100.0005" period="30"` | 100000.5 | 4: 10, 40, 70, 100 |
+| | `period`, `period` | `begin="10" end="60" period="12.5005"` | 12500.5 | 4: 10, 22.501, 35.002, 47.503 |
+
+### The rules these runs show, and the readings each input tells apart
+
+All measured, for the forms measured:
+
+1. **A flow without `begin` starts at the simulation begin, not at 0.** Neither simulation begin (50, 65) is a multiple of the period (30). "Starts at 0 and the earlier vehicles are dropped" would give 60, 90 and then 90, which is what the flow with `begin="0"` gave. SUMO gave 50, 80 and then 65, 95, the same as the flow with its `begin` written out as the simulation begin.
+2. **A `number` flow makes exactly `number` vehicles, (`end` − `begin`) / `number` apart, with that period cut to a whole millisecond.**
+   - 100 s / 5 gave 20 s. Dividing by `number` − 1 would give 25 s.
+   - 100 s / 7 gave 14.285 s: the k-th vehicle was due at 10 + k × 14.285. Rounded would be 14.286, exact 14.2857…
+   - 900 s / 21 gave 42.857 s and 21 vehicles. `main`'s float quotient gave 22 times and put the eighth at 310.0, where SUMO put it at 309.999; so SUMO dropped 8 vehicles from a run beginning at 310 and `main` counted 7.
+3. **A `period` flow makes a vehicle at `begin` + k × `period` while that is below `end`.**
+   - The `end` is excluded: 100 would have been a fourth vehicle of the whole-second case, 60 a fifth of the half-second case, and 246 a sixteenth of P1.
+   - The count is not (`end` − `begin`) / `period`, rounded: 90 s / 40 s is 2.25, and SUMO made three vehicles, the last at 90.
+   - A period of half a second is kept as it is; the vehicle enters on the next step.
+   - SUMO applies this rule on its millisecond clock, and since round 2 so does simkit. `main` applied it in floats, and the two differed on a period such as 16.4 s (the section on that form, below).
+4. **A `vehsPerHour` flow has the period 3600 / `vehsPerHour`, taken to a whole millisecond, and makes a vehicle while `begin` + k × period is below `end`.** The periods measured went to the nearest millisecond; rule 8 is about a period on a half.
+   - 7 an hour gave 514.286 s. Cut would be 514.285, exact 514.2857…
+   - 13 an hour gave 276.923 s, and 14 vehicles in one hour, because 13 × 276.923 = 3599.999 is below 3600.
+   - 256 an hour is 14062.5 ms, exactly halfway; it gave 14.063 s, and 256 vehicles in one hour (rule 8).
+5. **A simulation begin after the flow's `begin`:** the vehicles due before it are not made, a vehicle due exactly at it is made (`period="30"` from 40, and P2 from 246), and the rest keep their schedule (it does not restart at the simulation begin). For a `number` flow the dropped vehicles count towards `number`: 3 were made of 5.
+6. **The periods SUMO used were whole milliseconds.** The runs wrote three decimals, and the k-th time was `begin` + k × the period at those three decimals, which a finer period would not give.
+7. **A `begin`, an `end` or a `period` that is not a whole number of milliseconds goes to a whole millisecond, and the values measured that are not written on a half went to the nearest one.** Measured for `begin` and `end` in all three forms and for `period` in the `period` form, on values ending in …0004 and …0006 (the second table above). "Cut" would send both values of a pair down, and "always up" would send both up; SUMO sent …0004 down and …0006 up in every pair. A value written on a half is rule 8's.
+   - **`begin`:** 10.0004 gave a first vehicle due at 10.000, and 10.0006 one due at 10.001 (it entered at 11 with a `departDelay` of 0.999).
+   - **`end`, in the `period` and `vehsPerHour` forms:** with 100.0004 no vehicle was made at 100, so the end was 100.000 and is excluded; with 100.0006 one was, so the end was 100.001.
+   - **`end`, in the `number` form:** with 110.0004 the eleven vehicles were 9.090 s apart (100000 ms / 11, cut), with 110.0006 they were 9.091 s apart (100001 ms / 11).
+   - **`period`:** 12.5004 gave vehicles 12.500 s apart, 12.5006 gave 12.501 s.
+   - **Not measured:** a negative `begin` or `end`, and a period finer than a millisecond. The briefs left both out.
+8. **A value written on a half goes where the float product of the value with 1000 lies: up where that product is exactly on the half or above it, down where it is below.** This is the rule that every measured flow agrees with, and it is what `_ms` computes: the float product of the value with 1000 (for an hourly period, of the float quotient 3600 / `vehsPerHour`) goes to the nearest whole number, and up where the product is exactly on a half. The rule is about the product, not about the value as written. The values of the third table are whole sixteenths of a second, which binary floating point holds exactly. The values of the fourth table are not, the `vehsPerHour="18.432"` row apart (its hourly period as written, 195.3125 s, is a whole sixteenth of a second, and it is the float quotient 3600 / `vehsPerHour` that lies above it): the float of each lies a little below or above the written value, and its product lies in one of three places (docs/60, block 12, prints each float and each product). One measured input for each place:
+   - **The product exactly on the half: up.** `begin="10.0625"` is a whole sixteenth of a second, its product is 10062.5, and the first vehicle was due at 10.063. `begin="10.0005"` is not: its float lies above the written value, the product is 10000.5, and the first vehicle was due at 10.001. The float of `begin="10.0025"` lies below the written value, the product is 10002.5 all the same, and the first vehicle was due at 10.003.
+   - **The product below the half: down.** `begin="16.0005"` gives 16000.499999999998, and the first vehicle was due at 16.000.
+   - **The product above the half: up.** `begin="16.0025"` gives 16002.500000000002, and the first vehicle was due at 16.003.
+
+   **The values that are whole sixteenths of a second** (the third table above; docs/60, block 8, and block 3 on the files as they end). The product of each is exactly on the half. Measured for a `begin` and an `end` in all three forms, for a `period` in the `period` form and for the hourly period of a `vehsPerHour` flow. For such a product, "to the even millisecond" would send the …0625 value of each pair down and the …1875 value up; "to the odd one" the reverse; "down" would send both down. SUMO sent both up in every pair.
+   - **`begin`:** 10.0625 gave a first vehicle due at 10.063, and 10.1875 one due at 10.188, in all three forms.
+   - **`end`, in the `period` and `vehsPerHour` forms:** with a `begin` of 10.062 and an `end` of 100.0625 a fourth vehicle was made, due at 100.062. So the end was 100.063: at 100.062 it would have excluded that vehicle (rule 3). The same with 10.187 and 100.1875.
+   - **`end`, in the `number` form:** from 10.007 to 110.0625 the eleven vehicles were 9.096 s apart (100056 ms / 11); an end of 110.062 would give 9.095 s. From 10 to 110.1875 they were 9.108 s apart (100188 ms / 11); an end of 110.187 would give 9.107 s.
+   - **`period`:** 14.0625 gave vehicles 14.063 s apart, and 14.1875 gave 14.188 s.
+   - **The hourly period:** `vehsPerHour="256"` gave 14.063 s and `vehsPerHour="153.6"` gave 23.438 s.
+   - **In the count:** `begin="0" end="3600" vehsPerHour="256"` made 256 vehicles, the last due at 3586.065, and 128 of them from a simulation begin of 1800. A period of 14.062 s would make 257 in the hour and put 129 before 1800.
+
+   **The values written as a decimal half that are not whole sixteenths of a second** (the fourth table above; docs/60, block 12, and block 3 for the module).
+   - **A product below the half went down.**
+     - `begin`: 16.0005 gave a first vehicle due at 16.000 in all three forms, and 16.0035 one due at 16.003.
+     - `end`, in the `period` and `vehsPerHour` forms: with a `begin` of 4.001 and an `end` of 64.0015 no vehicle was made at 64.001. So the end was 64.001, which is excluded (rule 3); at 64.002 it would have let that vehicle in.
+     - `end`, in the `number` form: from 28 to 128.0005 the eleven vehicles were 9.090 s apart (100000 ms / 11, cut); an end of 128.001 would give 9.091 s.
+     - `period`: 16.0005 gave vehicles 16.000 s apart.
+   - **A product above the half went up.** A `begin` of 16.0025 gave a first vehicle due at 16.003, and a `period` of 16.0025 vehicles 16.003 s apart. With a `begin` of 4.036 and an `end` of 64.0365 a third vehicle was made, due at 64.036, so the end was 64.037. `vehsPerHour="18.432"` gave 195.313 s; that row is of another make (rule 8): its hourly period as written, 195.3125 s, is a whole sixteenth of a second, and it is the float quotient 3600 / `vehsPerHour` that lies above it.
+   - **A product exactly on the half went up, on whichever side of the written value the float lies.**
+     - The float below the written value: a `begin` of 10.0025 gave a first vehicle due at 10.003, and 10.0055 one due at 10.006; with a `begin` of 10.001 and an `end` of 100.0015 a fourth vehicle was made, due at 100.001; a `period` of 12.5025 gave 12.503 s.
+     - The float above the written value: a `begin` of 10.0005 gave 10.001; with a `begin` of 10 and an `end` of 100.0005 a fourth vehicle was made, due at 100.000; a `period` of 12.5005 gave 12.501 s.
+   - **In the number dropped.** `begin="16.0005" end="100" period="29.999"` made vehicles due at 16.000, 45.999 and 75.998, and from a simulation begin of 46 only the third: 2 dropped. With the `begin` at 16.001 the second would be due at 46.000 and made. `begin="10.0025" end="100" period="29.997"` made 10.003, 40.000, 69.997 and 99.994, and from a simulation begin of 40 the last three: 1 dropped. With the `begin` at 10.002 the second would be due at 39.999 and dropped.
+   - **The readings these flows tell from the rule,** each run as a changed copy ("Each comparison can fail"):
+     - "the value as written, a half going up" (m14) would send 16.0005, 16.0035, 64.0015 and 128.0005 up;
+     - "the value as written, a half going to the even millisecond" (m16) would send 16.0035 up and 10.0005 down, among others;
+     - "the exact value of the float times 1000, a half going up" (m15) would send 10.0025, 10.0055, 100.0015 and 12.5025 down, because the float of each lies below the written half.
+   - **Not measured:** a negative value on a half, a half in more than one value of a flow, and an hourly period whose float product lies below the half ("What was not measured").
+
+### Whether simkit agreed, and the rule applied
+
+- **A flow without `begin`** disagreed. SUMO's rule needs the simulation begin. `departure_stats` receives it, but `flow_times` is also called by M5b's `_movers` (`sim/simkit/scenario/check.py`, line 118), which has no simulation begin and is not changed in an M2 batch. Reading the flow's start as the run's begin would also let `fetch` accept such a flow in any world, where before it passed only in a world whose `depart_range_s` began at 0; that would change what a world bundle may hold. So the ticket's third rule applied: **simkit refuses the flow**, with `InvalidInput` (exit 2) and a message that names the routes file, the flow's id and the reason. kiro-orchestrator took this decision in round 1's sub-brief, and Claude Code's round 2 brief keeps it. The alternative is under "Proposed spec or rule changes" below.
+- **The `number` and `vehsPerHour` forms** disagreed wherever the period is not a whole number of milliseconds, and in the count. SUMO's rule can be computed from the flow element alone, so the ticket's second rule applied: **simkit was brought in line with the measurement** in round 1. The two forms are computed in whole milliseconds, as integers.
+- **The `period` form with `begin`, `end` and `period` all given** (the golden worlds' form) agreed on every case whose values are whole or half seconds: periods of 30 s, 40 s and 12.5 s, each from a whole-second `begin`. It disagreed on the two inputs with a period of 16.4 s (P1 and P2) and on five of the six inputs with a value off the millisecond grid. **In round 2 simkit was brought in line with the measurement here too:** the form is computed in whole milliseconds by the same code as the other two.
+  - **Who decided.** Claude Code, the main orchestrator, in its round 2 brief, from the ticket's third acceptance criterion: "The test fails if `flow_times` and SUMO disagree on any of the four. If they disagreed on `main`, `flow_times` is corrected or refuses the case with exit 2, a host case in `sim/tests/unit/test_bundles.py` pins it, and docs/50 says which and why." The `period` flow is one of the four.
+  - **Why round 1 had stopped before this form.** Claude Code's own instruction for round 1 was to stop before changing it, for one reason: line 246 of `main`'s `test_bundles.py` (`== 42`; line 247 now, below the import line this ticket added) and the golden fixtures would be in question. Round 1 measured that they are not: the committed cases with periods of 30 s and 40 s agree with SUMO in the times and in the number dropped, and the float effect needs a product that is not exact. Round 2 then showed by a run that `flow_times` returns for each of the twelve golden flows a list equal to `main`'s (below, "The golden worlds do not move").
+- **A value off the millisecond grid.** The rule the measured flows agree with can be told (rules 7 and 8), so simkit follows it in all three forms: `_ms` takes the float product of a `begin`, an `end` and a `period` with 1000 to the nearest whole number, which for the values of rule 7 is the nearest millisecond. Round 1 had already written that for the `number` and `vehsPerHour` forms as a choice of its own; the measurement confirms it there, and round 1's code agreed with SUMO on all eight inputs of those two forms (docs/60, block 7, kept from round 2: the first run, on round 1's `bundles.py`, differs from round 2's run in no line of those two forms).
+- **A value exactly halfway between two milliseconds** disagreed in round 2's first result, and on `main`. The rule the measured flows agree with can be told (rule 8), so **simkit was brought in line with the measurement**: `_ms` sends a float product that is exactly on a half up. The next section says what the code did before, who found it and who ordered the fix.
+- **A value written as a decimal half that binary floating point does not hold exactly** agreed, on every flow round 3 measured: docs/60, block 12, whose first run was on round 2's files. So round 3 changed no code line (docs/60, block 13). What was wrong was the wording of the rule in this section and in the code's comments, and that no committed case told the rule the code follows from the readings beside it ("A value written as a decimal half", below).
+
+Each of `begin`, `end` and the period is converted once to whole milliseconds by `_ms`, which rounds a float product; the hourly period is first a float quotient, 3600 / `vehsPerHour`. Where that product lies decides the millisecond, and with it which vehicle is the last and which falls before a run's begin: the product of `end="64.0015"` is 64001.49999999999, so the end is 64.001 and the vehicle due there is not made. From there on the three forms share one path in integers, and each time is divided by 1000 on the last line. So no float sum of a `begin` and k periods is compared with the `end` or with a run's begin, which is what `main` did.
+
+Line 223 of M2's `design.md` ("Departures here means vehicles, trips, and flow `begin`/`end`") is unchanged and still true: `Departures.first` and `.last` are still the flow's `begin` and `end` attributes, as written. The design does not say what a flow without `begin` is; refusing it is new behaviour, recorded here and proposed for the design below.
+
+### The `period` form on times that are not exact in binary floating point (measured)
+
+kiro-reviewer raised this in its review of round 1's first result, and kiro-fix-lead measured it in round 1, outside the committed module. On `main`, `flow_times` computed `begin` + k × `period` in floats for this form. SUMO's times were whole milliseconds in every run (rule 6). A period of 16.4 s is not exact in binary floating point: 15 × 16.4 is 245.99999999999997 as a float, and exactly 246.
+
+| Input (invented test values) | Simulation begin | SUMO 1.28.0 (measured) | simkit on `main` | simkit now |
+| --- | --- | --- | --- | --- |
+| P1: `begin="0" end="246" period="16.4"` | 0 | 15 vehicles: 0, 16.4, …, 229.6. None at 246, the flow's `end` | `flow_times`: 16 times, the last 245.99999999999997. One departure too many | 15 times, each equal to SUMO's |
+| P2: `begin="0" end="300" period="16.4"` | 0 | 19 vehicles: 0, 16.4, …, 246.0, …, 295.2 | `flow_times`: 19 times, the sixteenth 245.99999999999997 | 19 times, each equal to SUMO's |
+| P2 | 246 | 4 vehicles: 246.0, 262.4, 278.8, 295.2, so 15 dropped | `departure_stats(…, 246).before_begin`: 16. One dropped vehicle too many | `before_begin` 15 |
+
+What `main`'s floats meant:
+- **The count at the flow's `end`.** Where a vehicle would be due exactly at `end` and the float product falls just below it, `flow_times` listed a departure that SUMO does not make (P1).
+- **The count before the run's begin.** Where a vehicle is due exactly at the run's begin and the float product falls just below it, `departure_stats` counted as dropped a vehicle that SUMO makes (P2). That count is `inputs.world.departures_before_begin` in the run record. M5b's `closed_edges` reads the same times (`_movers`).
+- **The times.** 6 of the 15 paired times of P1 and 8 of the 19 of P2 were not equal to SUMO's milliseconds / 1000 under `==`, for example 49.199999999999996 against 49.2 (docs/60, block 4, prints both lists in full).
+- **Not known:** how many real inputs `main` miscounted this way.
+
+What was done about it, in round 2:
+- `flow_times` computes the `period` form in whole milliseconds (`_ms_flow_times`): `begin`, `end` and `period` each to a whole millisecond by `_ms` (rule 8), one time for each k while `begin` + k × `period` is below `end`, each divided by 1000 at the end.
+- P1 and P2 are cases of the committed golden module: P1 from 0, P2 from 0 and from 246. Both pass on the code as it ends and fail on `main`'s `bundles.py` (docs/60, blocks 3 and 4).
+- Unit cases pin SUMO's fifteen and nineteen times and the 15 vehicles dropped from 246.
+
+### A value exactly halfway between two milliseconds (measured)
+
+**What round 2's first result did.** `_ms` used Python's `round()`, which sends a value exactly halfway between two whole numbers to the even one. Its docstring and this report called the half "not measured", a choice of simkit's. Claude Code's round 2 brief had left the halfway value as not asked for.
+
+**Who found it.** kiro-reviewer, in its review of round 2's first result, by measurement: it ran the module's own `measure()` on values whose float product with 1000 is exactly on a half (whole sixteenths of a second) and saw SUMO send each one up. A whole `vehsPerHour` reaches the half: 3600 / 256 s is exactly 14062.5 ms.
+
+**Who ordered the fix.** kiro-orchestrator, under the ticket's third acceptance criterion (quoted above, under "Whether simkit agreed"). The round 2 brief's "not asked for" set what had to be measured. Once the review had measured the half and found a wrong count, the criterion applied: `flow_times` and SUMO disagreed, so `flow_times` is corrected.
+
+**Measured again before `_ms` was changed.** kiro-fix-lead ran the sixteen flows of the third table and the hour-long flow on round 2's first result (`bundles.py` sha256 `8a091462…`), then changed `_ms`, then ran the same command on the changed code, whose code lines are the final ones (docs/60, block 13). docs/60, block 8, kept from round 2, has that second run in full and the `diff` of the first run against it: SUMO's lines are the same in both.
+
+| Input (invented test values) | Simulation begin | SUMO 1.28.0 (measured) | simkit, round 2's first result | simkit now |
+| --- | --- | --- | --- | --- |
+| `begin="0" end="3600" vehsPerHour="256"` | 0 | 256 vehicles, 14.063 s apart, the last due at 3586.065 | `flow_times`: 257 times, 14.062 s apart, the last 3599.872. One departure too many | 256 times, each equal to SUMO's |
+| the same | 1800 | 128 vehicles, the first due at 1800.064, so 128 dropped | `departure_stats(…, 1800).before_begin`: 129. One dropped vehicle too many | `before_begin` 128 |
+| `begin="10.062" end="100.0625" period="30"`, and the same with `vehsPerHour="120"` | 0 | 4 vehicles, the last due at 100.062 | 3 times. One departure too few | 4 times, each equal to SUMO's |
+| `begin="10.0625"` with `end="100" period="30"`, with `end="100" vehsPerHour="120"` and with `end="110" number="5"` | 0 | the first vehicle due at 10.063 | the first at 10.062 | the first at 10.063 |
+| `begin="0" end="100" period="14.0625"`, and `begin="0" end="100" vehsPerHour="256"` | 0 | 8 vehicles, 14.063 s apart | 8 times, 14.062 s apart | 14.063 s apart |
+| `begin="10.007" end="110.0625" number="11"` | 0 | 11 vehicles, 9.096 s apart | 11 times, 9.095 s apart | 9.096 s apart |
+| The eight flows with a value ending in …1875, and `vehsPerHour="153.6"` | 0 | the third table above | equal to SUMO's: the even millisecond is the upper one there | equal to SUMO's |
+
+What round 2's first result meant:
+- **No error, a wrong count.** On the hour-long flow `flow_times` held one departure that SUMO does not make, and `departures_before_begin` was one too high for a run beginning at 1800.
+- **Worse than `main` on that flow.** `main`'s float loop returns 256 times on it and counts 128 before 1800 (docs/60, block 5). Its times are not SUMO's (14.0625 s apart), so `main` fails the two new cases on that flow as well (block 4).
+- **Not known:** whether any real input holds a value on a half. The golden worlds hold none (the next section).
+
+What was done about it:
+- `_ms` takes the whole millisecond below the product (`math.floor`) and adds one when the rest is 0.5 or more. For a product that is not negative both steps are exact in floats, so a product that is exactly on a half is told exactly, and no sum such as `scaled + 0.5` is rounded on the way.
+- For a product that is not exactly on a half, the result is the one `round()` gave. The fix changes the result only where the product with 1000 is exactly on a half and the millisecond below it is even.
+- Seventeen flows joined the golden module, the hour-long one also from 1800 (18 tests). Unit cases pin SUMO's times for the sixteen flows of the third table, and for the hour-long flow the 256 times, seven of them by value, and the 128 dropped.
+- Two changed copies show that the cases can fail: m12 sends a product on a half to the even whole number, which is what the code did before this fix, and m13 sends it down ("Each comparison can fail").
+- **A negative product on a half** was not measured. `_ms` sends it up too, which is a choice ("What was not measured").
+
+### A value written as a decimal half that binary floating point does not hold exactly (measured in round 3)
+
+**What round 2 left.** The code agreed with SUMO; two things around it did not hold.
+- This section and the comments in `bundles.py` said that a value exactly halfway between two milliseconds goes up, and that no float product decides which vehicle is the last or which falls before a run's begin. Both were worded wider than SUMO or simkit behave. `_ms` rounds a float product, and for a value such as 64.0015 that product lies below the half: neither SUMO nor simkit makes the vehicle due at 64.001 in `begin="4.001" end="64.0015" period="30"`.
+- No committed case told the rule the code follows from "the value as written is rounded". Every value on a half in round 2's module is a whole sixteenth of a second, where the two readings agree.
+
+**Who found it.** kiro-reviewer and Claude Code, in the loop's review of round 2. Claude Code found the sentences on what floats decide and asked what SUMO does with a value written as a decimal half; kiro-reviewer measured it with the module's own `measure()`. That review's run is not in the repository, and every statement here rests on round 3's own run.
+
+**Who ordered the fix.** Claude Code, in its round 3 brief, under the ticket's third acceptance criterion (quoted above, under "Whether simkit agreed"). SUMO and `flow_times` disagreed on no flow, so the brief ordered no change of code: it ordered the measurement, cases that can fail, and true sentences.
+
+**Measured first.** kiro-fix-lead ran one script on round 2's files before any case or sentence of round 3 was written, and again on the files as they end. docs/60, block 12, has the final run in full and the `diff` of the first run against it, which shows the two hash lines and nothing else. The script ran 28 flows from a simulation begin of 0, two of them also from a later begin; for each value it prints the exact value of the float, the float product with 1000, and where that product lies against the written half.
+- SUMO and `flow_times` agreed on all 28, in the count and in every time under `==`, and on both later begins in the number dropped.
+- A product exactly on the half went up, a product below the half went down, and a product above it went up (rule 8, and the fourth table under "What SUMO did, case by case").
+- No hourly period with a product below the half was found: of thirteen rates tried by arithmetic, eleven have their product on the half and two above it ("What was not measured").
+
+What was done about it, in round 3:
+- **No code line of `bundles.py` changed.** Its docstrings and comments did. docs/60, block 13, has the whole `diff` against round 2's file and a comparison of the two syntax trees without their docstrings: they are equal.
+- Twenty-one flows joined the golden module, two of them also from a later simulation begin (23 tests). Their names begin with `product-` and say where the float product lies: `product-below-half-…`, `product-above-half-…`, `product-on-half-float-below-…` and `product-on-half-float-above-…`.
+- Unit cases pin SUMO's times for the twenty-one flows and the number dropped for the two later begins. A script compared every pinned list and count with SUMO's lines in the final run of the module: all equal (docs/60, block 3).
+- Three changed copies show that the new cases can fail: m14, m15 and m16, one for each reading beside the rule ("Each comparison can fail").
+- The sentences on the rule, and on what floats decide, were corrected in this section, in `bundles.py` and in the two test files. The rule is stated in full in rule 8 above and in the docstring of `_ms`.
+
+### The golden worlds do not move (shown by a run)
+
+The golden worlds hold only `period` flows: `begin="79200" end="80100"` with periods of 30, 40 and 45 s in `w1` and `w2`, and 5 s in `w1-overload` (`sim/tests/golden/src/w1.rou.xml` lines 22 to 25, `w2.rou.xml` lines 14 to 17, `w1-overload.rou.xml` lines 25 to 28).
+- One script in the image read the twelve `<flow>` elements out of those three files and gave each to `flow_times` of `main`'s `bundles.py` and of the final one. All twelve lists are equal under `==` and have the same text (docs/60, block 9).
+- No test of `main` was edited. The line `assert fetch(root, v, tmp_path).departures_before_begin == 42` of `test_departures_before_begin_are_counted` in `sim/tests/unit/test_bundles.py` (line 246 on `main`, line 247 now; 42 departures before 22:05 on `w1`) is unchanged and passes, `main`'s 49 golden tests pass, and `check_bundles.py` finds the five bundles' hashes unchanged (docs/60, block 11, verifications 2 to 5).
+
+### Files changed
+
+- `sim/tests/golden/test_m2_flows.py` (new): 76 golden tests, 18 from round 1, 17 from round 2's first result, 18 from the fixes after its review and 23 from round 3.
+  - `test_m2_flows_times_match_sumo`, 63 cases: the count and the times of each flow, run from a simulation begin at or before its `begin`. Round 2 added P1, P2 and the fourteen flows with a value off the millisecond grid; the fixes after its review added the sixteen flows with a value on a half and the hour-long `vehsPerHour="256"` flow; round 3 added the twenty-one flows of the fourth table.
+  - `test_m2_flows_later_begin_drops_the_vehicles_due_before_it`, 11 cases: forms 2, 3 and 4 from a later simulation begin. Round 2 added P2 from 246; the fixes added the hour-long flow from 1800; round 3 added two flows with a `begin` written as a decimal half, from 46 and from 40.
+  - `test_m2_flows_without_begin_starts_at_the_simulation_begin_and_simkit_refuses_it`, 2 cases (begin 50 and 65).
+  - Round 2 also changed one line of `measure()`: it compares the end of the second run with the flow's `end` through `Decimal` on both sides, so that an `end` off the millisecond grid can be measured. The check itself is the same. The fixes after the review did not change `measure()` or any other helper, and neither did round 3: it added entries to `FLOWS` and `LATER` and text to the module's docstring and to the comment above `FLOWS`.
+- `sim/simkit/bundles.py`:
+  - `flow_times` refuses a `<flow>` with no `begin` attribute, whatever its rate attribute;
+  - `_ms_flow_times` (new) computes the `period`, `vehsPerHour` and `number` forms in whole milliseconds, and `_ms` (new) takes the float product of a value in seconds with 1000 to the nearest whole number, up where the product is exactly on a half (rule 8). `flow_times` no longer holds a float loop;
+  - `departure_stats` no longer reads a missing `begin` as 0, which on `main` made its order check speak ("0.0 after …"). It hands such a flow to `flow_times` first, so the missing `begin` is the reason given. Its docstring says so;
+  - as before: the order of precedence (`period`, then `vehsPerHour`, then `number`; an attribute after the first one found is not parsed), the `None` for a flow with none of the three, the refusal of `period="exp(0.1)"` as non-numeric, the refusal of a flow without `end`, and the messages of those refusals;
+  - round 3 changed docstrings and comments only (docs/60, block 13).
+- `sim/tests/unit/test_bundles.py`: 189 cases appended under a "ticket #39" header (64 in round 1, 48 in round 2's first result, 33 in the fixes after its review, 44 in round 3), and one import line. They pin the times and counts the golden test measured, and the refusals. The last test pins what `main` returned for forms SUMO was not measured on, and says so. No test that `main` holds was edited. Round 3 also added five count assertions to one of the ticket's own tests (`test_flow_times_counts_and_boundaries_sumo_gave`) and corrected one comment and one docstring of round 2; no assertion that round 2 left was changed.
+
+### Inputs whose result changed
+
+Both columns are real output of one script run in the image on `main`'s `bundles.py` and on the final one (docs/60, "Ticket #39", block 5). The rows on a `begin`, an `end` or a `period` that is infinite or not a number were run in a container with a memory limit.
+
+| Input | `main` | This change |
+| --- | --- | --- |
+| A flow without `begin`: `end="100" period="30"` | [0, 30, 60, 90] | `InvalidInput`: "has no begin: SUMO starts it at the simulation begin, so its departures cannot be read from the routes file" |
+| The same with `probability="0.1"`, or with no rate attribute | `None` | the same refusal |
+| `departure_stats` on that flow, begin 50 | `first` 0.0, `before_begin` 2 | the same refusal |
+| `departure_stats`, that flow after a vehicle with `depart="20"` | `InvalidInput`: "not sorted by departure time … (0.0 after 20.0)" | the same refusal, for the missing `begin` |
+| `begin="10" end="910" number="21"` | 22 times, the eighth 310.0, the last 909.9999999999999 | 21 times, the eighth 309.999, the last 867.14 |
+| `departure_stats` on it, begin 310 | `before_begin` 7 | `before_begin` 8 |
+| `begin="10" end="110" number="7"` | 10, 24.285714285714285, … | 10, 24.285, 38.57, 52.855, 67.14, 81.425, 95.71 |
+| `begin="10" end="1810" vehsPerHour="7"` | 10, 524.2857142857143, … | 10, 524.286, 1038.572, 1552.858 |
+| `begin="0" end="3600" vehsPerHour="13"` | 13 times | 14 times, the last 3599.999 |
+| `number="0"`, `vehsPerHour="0"` | an uncaught `ZeroDivisionError` | `InvalidInput`: "needs an end and a positive period" |
+| `number="2.5"` | 3 times: 10, 50, 90 | `InvalidInput`: "needs a whole number of vehicles, not number=2.5" |
+| `begin="0" end="1" number="2000"` (half a millisecond apart) | 2000 times | `InvalidInput`: "needs an end and a positive period" |
+| `begin="0" end="100" vehsPerHour="7200001"` (a period below half a millisecond) | 200001 times | the same refusal |
+| `begin="inf"` or `begin="nan"`, with `end="110" vehsPerHour="120"` | no times | the same refusal |
+| `begin="10" end="inf" number="5"`, `begin="-inf" end="110" number="5"` | no times | the same refusal |
+| P1: `begin="0" end="246" period="16.4"` | 16 times, the last 245.99999999999997 | 15 times, the last 229.6 |
+| P2: `begin="0" end="300" period="16.4"` | 19 times, among them 114.79999999999998 and 278.79999999999995 | 19 times, among them 114.8 and 278.8 |
+| `departure_stats` on P2, begin 246 | `before_begin` 16 | `before_begin` 15 |
+| `begin="0" end="2.1" period="0.7"` (not run in SUMO) | 4 times, the last 2.0999999999999996 | 3 times: 0, 0.7, 1.4 |
+| The fourteen flows with a value off the millisecond grid, except the two with `end="100.0006"` | the float times of the second table above | SUMO's times of that table |
+| The sixteen flows with a value on a half, except the four whose `end` is on the half in the `period` and `vehsPerHour` forms | the float times of the third table above | SUMO's times of that table |
+| `begin="0" end="3600" vehsPerHour="256"` | 256 times, 14.0625 s apart, the last 3585.9375 | 256 times, 14.063 s apart, the last 3586.065 |
+| `begin="10" end="110" vehsPerHour="1e-320"` (an hourly period beyond any float) | no times | `InvalidInput`: "needs an end and a positive period" |
+| `begin="10" end="-inf" vehsPerHour="120"` | no times | the same refusal |
+| `begin="10" end="-inf" period="30"`, `begin="inf" end="110" period="30"`, `begin="nan" end="110" period="30"` | no times | `InvalidInput`: "needs an end and a positive period" |
+| `departure_stats` on `begin="inf" end="110" period="30"`, begin 50 | `first` inf, `before_begin` 0 | the same refusal |
+| `begin="10" end="110" period="inf"` | no times | the same refusal |
+| `begin="10" end="110" period="1e306"` (beyond any float once multiplied by 1000) | one time: 10.0 | the same refusal |
+| `begin="0" end="1" period="0.0004"` (zero whole milliseconds) | 2500 times | the same refusal |
+
+Unchanged, in the same run: `period="30"`, `period="40"` and `period="12.5"` from `begin="10"`, the golden worlds' `begin="79200" end="80100" period="45"` (and `departure_stats` on it from 79500: `before_begin` 7), `end="100.0006"` with `period="30"` or `vehsPerHour="120"`, the four flows whose `end` is on a half in the `period` and `vehsPerHour` forms (and `departure_stats` on `begin="10.062" end="100.0625" period="30"` from 40: `before_begin` 1), `departure_stats` on `begin="0" end="3600" vehsPerHour="256"` from 1800 (`before_begin` 128), `number="5"`, `number="5.0"`, `vehsPerHour="120"`, a negative `number`, a missing `end` (with `number`, and with `period`), `period="0"`, `period="-30"`, `period="nan"`, `end="nan"` with a `period`, `period` together with `number`, `vehsPerHour` together with `number`, all three together, `period="30" vehsPerHour="x" number="0"`, `perHour`, `probability` with a `begin`, a flow with a `begin` and no rate attribute, an empty interval (`begin` equal to `end`), and `period="exp(0.1)"`.
+
+Not in that run, because `main` does not return on them by kiro-fix-lead's reading of its loop, and no agent ran them on `main`. On the final code each is refused with "needs an end and a positive period", and that was run, in a container with `--memory 2g` (docs/60, block 10). Each has a unit case:
+- a `period` flow with `end="inf"`, and one with `begin="-inf"`;
+- a `vehsPerHour` flow with `end="inf"`, and one with `begin="-inf"` (`-inf + k * period` is `-inf`, which is below any `end`, so `main`'s loop does not end).
+
+In a run record, `inputs.world.departures_before_begin` can therefore differ from `main`'s for a world that holds a `number` or `vehsPerHour` flow, a `period` flow whose times are not exact in binary floating point, or a flow with a value off the millisecond grid, and only by the vehicles at such a boundary. For the golden worlds it does not (the section above).
+
+### Choices in the code that SUMO was not measured on
+
+These are simkit's own choices, not SUMO's behaviour. Each of the five below has a unit case in `test_bundles.py` (`NO_PERIOD` and the test on a `number` that is not whole), and the docstring of `_ms_flow_times` names them:
+- a `number` or `vehsPerHour` of zero is refused, like a negative one;
+- a period that comes to zero whole milliseconds is refused, in all three forms;
+- a `number` that is not whole is refused;
+- a `begin` or an `end` that is infinite or not a number is refused, in all three forms;
+- a period with no whole-millisecond value is refused: `period="inf"`, a period beyond any float once multiplied by 1000, and an hourly period beyond any float (`vehsPerHour="1e-320"`).
+
+One more choice has no unit case: a negative float product that is exactly on a half goes up, as one that is not negative does (the docstring of `_ms` names it). SUMO was not run on a negative `begin` or `end`. For a value that is not negative the rule is no longer a choice: every measured flow agrees with it (rule 8).
+
+### Inputs that do not return
+
+`flow_times` builds the whole list of a flow's departures, whatever their number. An input with a finite but huge count therefore never returns, and the list grows until memory runs out. Found by kiro-reviewer.
+
+| Input | `main` | This change | Run or read |
+| --- | --- | --- | --- |
+| `begin="10" end="1e305" number="1e305"` | does not return | accepted, does not return | Run once by kiro-reviewer in round 1, as kiro-orchestrator reports it. Both columns also by kiro-fix-lead's reading. Not run in round 2 |
+| A `period` or `vehsPerHour` flow with a huge finite `end` (such as `end="1e300"`) | does not return | accepted, does not return | Read by kiro-fix-lead, not run |
+| A `period` flow with `end="inf"` or `begin="-inf"` | does not return | refused | `main`: read by kiro-reviewer and kiro-fix-lead, not run. This change: run, in a container with a memory limit (docs/60, block 10) |
+| A `vehsPerHour` flow with `end="inf"` or `begin="-inf"` | does not return | refused | The same |
+
+What the one run cost, as kiro-orchestrator reports it: kiro-reviewer's probe ran in a container without a memory limit, and a container cannot be stopped from inside this loop's shell. It grew for about ten minutes until the kernel stopped it, with the host's memory and swap nearly used up. kiro-fix-lead ran no input that the code under test does not refuse and that cannot end, and gave every `docker run` of its own a memory limit (`--memory 2g`). The ticket's verifications are the exception: they are run as the ticket writes them, 2 and 5 directly and 3 and 4 through `host_checks.sh`.
+
+What is left: a limit on how many departures one flow may expand to. That is a number nobody has chosen, and it is Ahmad's (proposal 4 below).
+
+### What it means for M5b's closure checks
+
+`sim/simkit/scenario/` is not changed. `_movers` (`sim/simkit/scenario/check.py`, lines 94 to 123) calls `flow_times` for every flow of the route files it is given (line 118), and `closures` (line 184) and `closed_edges` (line 212) read `_movers`.
+
+Which files reach `_movers` as `route_files`, read in the code:
+- `sim/simkit/assemble.py` line 152 builds the list: `route_files = hooks.cut(run, ctx, net) + hooks.deliveries(run, ctx)`. Line 154 passes it to `_scenario`, whose lines 217 and 221 pass it to `check.closures` and `check.closed_edges`.
+- `hooks.cut` returns the world's routes file, `[ctx.inputs.routes_path]` (`sim/simkit/hooks.py`, lines 64 to 65). That is the file `fetch` has already run `departure_stats` on (`sim/simkit/bundles.py`, line 306).
+- `hooks.deliveries` returns nothing, or `deliveries.rou.xml` (`hooks.py`, lines 100 to 112), which `sim/simkit/scenario/deliveries.py` writes as `<trip>` elements (line 126). It holds no flow.
+
+What changes for the checks:
+- **A flow without `begin`:** `_movers` now raises `InvalidInput` (exit 2), where before it took the flow to start at 0. By the list above, the only file with flows that reaches `_movers` is the world's routes file, and `fetch` refuses such a flow there first.
+- **`closures`** does not read the departure times. It changes only through the refusals: a zero `number` or `vehsPerHour` is exit 2 instead of a crash, and the inputs under "Choices in the code" are refused. In a session those too are refused by `fetch` first.
+- **`closed_edges`** counts each flow vehicle due before the closure ends. It now counts SUMO's millisecond times for all three forms, `period` flows included, so its count can differ from `main`'s by the vehicles at a boundary such as P2's.
+- No M5b test was edited, and the whole host suite and M5b's golden tests pass (docs/60, block 11, verifications 2 and 3).
+
+### Each comparison can fail
+
+The new module was run against sixteen copies of the final `bundles.py`, each with one rule wrong. The copies lived under `/tmp/aiops-39-r3/changed/`, never in the worktree. Each was mounted read-only over both copies of `bundles.py` in the image (`/usr/local/lib/python3.12/site-packages/simkit/`, which `pytest` imports, and `/opt/simkit/simkit/`). `simkit:dev` was never built from a changed tree. docs/60 (block 6) has each copy's diff, its hash at both paths inside the container, and the failing run. Every row below is from round 3's run of that copy against the final module; the cases round 3 added fail under older copies too.
+
+| Changed copy | The rule made wrong | Tests that failed (of 76) |
+| --- | --- | --- |
+| m1 | The refusal of a flow without `begin` removed, and the default `"0"` back | 2: `without_begin…[begin-50]`, `[begin-65]` |
+| m2 | The `number` period rounded, not cut | 4: `times_match_sumo[number-cut-period-short]`, `[off-grid-number-begin-above-half]`, `[off-grid-number-end-below-half]`, `[product-below-half-number-end]` |
+| m3 | The `vehsPerHour` period cut, not rounded | 7: `times_match_sumo[vehsPerHour-rounded-period]`, `[halfway-vehsPerHour-period-even-below]`, `[halfway-vehsPerHour-period-odd-below]`, `[halfway-vehsPerHour-count-in-one-hour]`, `[product-above-half-vehsPerHour-period]`, `later_begin…[vehsPerHour-rounded-period-begin-600]`, `[halfway-vehsPerHour-count-in-one-hour-begin-1800]` |
+| m4 | The bound of a `period` flow made to include `end` | 9: `times_match_sumo[period-whole]`, `[period-half-second]`, `[period-inexact-in-binary-end-on-a-departure]`, `[off-grid-period-begin-below-half]`, `[off-grid-period-end-below-half]`, `[off-grid-period-period-below-half]`, `[product-below-half-period-end]`, `later_begin…[period-whole-begin-45]`, `[period-whole-begin-40]` |
+| m5 | The bound of a `vehsPerHour` flow made to include `end` | 5: `times_match_sumo[vehsPerHour-whole-period]`, `[off-grid-vehsPerHour-begin-below-half]`, `[off-grid-vehsPerHour-end-below-half]`, `[product-below-half-vehsPerHour-end]`, `later_begin…[vehsPerHour-whole-period-begin-45]` |
+| m6 | A `number` flow made to run to `end`, not to `number` vehicles | 8: `times_match_sumo[number-cut-period]`, `[number-cut-period-short]`, `[off-grid-number-begin-above-half]`, `[off-grid-number-end-below-half]`, `[halfway-number-begin-even-below]`, `[halfway-number-begin-odd-below]`, `[product-below-half-number-end]`, `later_begin…[number-cut-period-begin-310]` |
+| m7 | "Before begin" made to include a vehicle due exactly at the begin | 14: `times_match_sumo[period-inexact-in-binary-end-on-a-departure]`, `[period-inexact-in-binary]`, `[vehsPerHour-count-in-one-hour]`, `[halfway-period-period-even-below]`, `[halfway-period-period-odd-below]`, `[halfway-vehsPerHour-period-even-below]`, `[halfway-vehsPerHour-period-odd-below]`, `[halfway-vehsPerHour-count-in-one-hour]`, `[product-below-half-period-period]`, `[product-above-half-period-period]`, `[product-above-half-vehsPerHour-period]`, `later_begin…[period-whole-begin-40]`, `[period-inexact-in-binary-begin-246]`, `[product-on-half-float-below-period-begin-period-29.997-begin-40]` |
+| m8 | The number of vehicles of a `period` flow made (`end` − `begin`) / `period`, rounded | 17: `times_match_sumo[period-not-dividing]`, `[period-inexact-in-binary]`, `[off-grid-period-end-above-half]`, `[halfway-period-end-even-below]`, `[halfway-period-end-odd-below]`, `[halfway-period-period-even-below]`, `[halfway-period-period-odd-below]`, `[product-below-half-period-period]`, `[product-above-half-period-end]`, `[product-above-half-period-period]`, `[product-on-half-float-below-period-end]`, `[product-on-half-float-below-period-begin-period-29.997]`, `[product-on-half-float-above-period-end]`, `later_begin…[period-not-dividing-begin-55]`, `[period-inexact-in-binary-begin-246]`, `[product-on-half-float-below-period-begin-period-29.997-begin-40]`, `without_begin…[begin-65]` |
+| m9 | The `period` form back in floats, as on `main` (`b + k * p < e`); the refusals of the millisecond path kept | 27: `times_match_sumo[period-inexact-in-binary-end-on-a-departure]`, `[period-inexact-in-binary]`, `[off-grid-period-begin-below-half]`, `[off-grid-period-begin-above-half]`, `[off-grid-period-end-below-half]`, `[off-grid-period-period-below-half]`, `[off-grid-period-period-above-half]`, `[halfway-period-begin-even-below]`, `[halfway-period-begin-odd-below]`, `[halfway-period-period-even-below]`, `[halfway-period-period-odd-below]`, `[product-below-half-period-begin-even-below]`, `[product-below-half-period-begin-odd-below]`, `[product-below-half-period-end]`, `[product-below-half-period-period]`, `[product-below-half-period-begin-period-29.999]`, `[product-above-half-period-begin]`, `[product-above-half-period-period]`, `[product-on-half-float-below-period-begin-even-below]`, `[product-on-half-float-below-period-begin-odd-below]`, `[product-on-half-float-below-period-period]`, `[product-on-half-float-below-period-begin-period-29.997]`, `[product-on-half-float-above-period-begin]`, `[product-on-half-float-above-period-period]`, `later_begin…[period-inexact-in-binary-begin-246]`, `[product-below-half-period-begin-period-29.999-begin-46]`, `[product-on-half-float-below-period-begin-period-29.997-begin-40]` |
+| m10 | The float product cut to a whole number, not taken to the nearest: a `begin`, an `end` or a `period` off the millisecond grid goes down. The hourly period is kept rounded | 33: `times_match_sumo[off-grid-period-begin-above-half]`, `[off-grid-period-end-above-half]`, `[off-grid-period-period-above-half]`, `[off-grid-number-begin-above-half]`, `[off-grid-number-end-above-half]`, `[off-grid-vehsPerHour-begin-above-half]`, `[off-grid-vehsPerHour-end-above-half]`, `[halfway-period-begin-even-below]`, `[halfway-period-begin-odd-below]`, `[halfway-period-end-even-below]`, `[halfway-period-end-odd-below]`, `[halfway-period-period-even-below]`, `[halfway-period-period-odd-below]`, `[halfway-vehsPerHour-begin-even-below]`, `[halfway-vehsPerHour-begin-odd-below]`, `[halfway-vehsPerHour-end-even-below]`, `[halfway-vehsPerHour-end-odd-below]`, `[halfway-number-begin-even-below]`, `[halfway-number-begin-odd-below]`, `[halfway-number-end-even-below]`, `[halfway-number-end-odd-below]`, `[product-above-half-period-begin]`, `[product-above-half-period-end]`, `[product-above-half-period-period]`, `[product-on-half-float-below-period-begin-even-below]`, `[product-on-half-float-below-period-begin-odd-below]`, `[product-on-half-float-below-period-end]`, `[product-on-half-float-below-period-period]`, `[product-on-half-float-below-period-begin-period-29.997]`, `[product-on-half-float-above-period-begin]`, `[product-on-half-float-above-period-end]`, `[product-on-half-float-above-period-period]`, `later_begin…[product-on-half-float-below-period-begin-period-29.997-begin-40]` |
+| m11 | The float product taken up to a whole number, not to the nearest: the same values go up | 17: `times_match_sumo[off-grid-period-begin-below-half]`, `[off-grid-period-end-below-half]`, `[off-grid-period-period-below-half]`, `[off-grid-number-begin-below-half]`, `[off-grid-number-end-below-half]`, `[off-grid-vehsPerHour-begin-below-half]`, `[off-grid-vehsPerHour-end-below-half]`, `[product-below-half-period-begin-even-below]`, `[product-below-half-period-begin-odd-below]`, `[product-below-half-period-end]`, `[product-below-half-period-period]`, `[product-below-half-number-begin]`, `[product-below-half-number-end]`, `[product-below-half-vehsPerHour-begin]`, `[product-below-half-vehsPerHour-end]`, `[product-below-half-period-begin-period-29.999]`, `later_begin…[product-below-half-period-begin-period-29.999-begin-46]` |
+| m12 | A float product exactly on a half sent to the even whole number (Python `round()`), not up. This is what the code did before the fix after round 2 | 17: `times_match_sumo[halfway-period-begin-even-below]`, `[halfway-period-end-even-below]`, `[halfway-period-period-even-below]`, `[halfway-vehsPerHour-period-even-below]`, `[halfway-vehsPerHour-begin-even-below]`, `[halfway-vehsPerHour-end-even-below]`, `[halfway-number-begin-even-below]`, `[halfway-number-end-even-below]`, `[halfway-vehsPerHour-count-in-one-hour]`, `[product-on-half-float-below-period-begin-even-below]`, `[product-on-half-float-below-period-period]`, `[product-on-half-float-below-period-begin-period-29.997]`, `[product-on-half-float-above-period-begin]`, `[product-on-half-float-above-period-end]`, `[product-on-half-float-above-period-period]`, `later_begin…[halfway-vehsPerHour-count-in-one-hour-begin-1800]`, `[product-on-half-float-below-period-begin-period-29.997-begin-40]` |
+| m13 | A float product exactly on a half sent down, not up | 27: `times_match_sumo[halfway-period-begin-even-below]`, `[halfway-period-begin-odd-below]`, `[halfway-period-end-even-below]`, `[halfway-period-end-odd-below]`, `[halfway-period-period-even-below]`, `[halfway-period-period-odd-below]`, `[halfway-vehsPerHour-period-even-below]`, `[halfway-vehsPerHour-period-odd-below]`, `[halfway-vehsPerHour-begin-even-below]`, `[halfway-vehsPerHour-begin-odd-below]`, `[halfway-vehsPerHour-end-even-below]`, `[halfway-vehsPerHour-end-odd-below]`, `[halfway-number-begin-even-below]`, `[halfway-number-begin-odd-below]`, `[halfway-number-end-even-below]`, `[halfway-number-end-odd-below]`, `[halfway-vehsPerHour-count-in-one-hour]`, `[product-on-half-float-below-period-begin-even-below]`, `[product-on-half-float-below-period-begin-odd-below]`, `[product-on-half-float-below-period-end]`, `[product-on-half-float-below-period-period]`, `[product-on-half-float-below-period-begin-period-29.997]`, `[product-on-half-float-above-period-begin]`, `[product-on-half-float-above-period-end]`, `[product-on-half-float-above-period-period]`, `later_begin…[halfway-vehsPerHour-count-in-one-hour-begin-1800]`, `[product-on-half-float-below-period-begin-period-29.997-begin-40]` |
+| m14 | The value as written times 1000 in place of the float product, a half going up | 10: `times_match_sumo[product-below-half-period-begin-even-below]`, `[product-below-half-period-begin-odd-below]`, `[product-below-half-period-end]`, `[product-below-half-period-period]`, `[product-below-half-number-begin]`, `[product-below-half-number-end]`, `[product-below-half-vehsPerHour-begin]`, `[product-below-half-vehsPerHour-end]`, `[product-below-half-period-begin-period-29.999]`, `later_begin…[product-below-half-period-begin-period-29.999-begin-46]` |
+| m15 | The exact value of the float times 1000 in place of the float product, a half going up | 6: `times_match_sumo[product-on-half-float-below-period-begin-even-below]`, `[product-on-half-float-below-period-begin-odd-below]`, `[product-on-half-float-below-period-end]`, `[product-on-half-float-below-period-period]`, `[product-on-half-float-below-period-begin-period-29.997]`, `later_begin…[product-on-half-float-below-period-begin-period-29.997-begin-40]` |
+| m16 | The value as written times 1000 in place of the float product, a half going to the even whole number | 23: `times_match_sumo[halfway-period-begin-even-below]`, `[halfway-period-end-even-below]`, `[halfway-period-period-even-below]`, `[halfway-vehsPerHour-period-even-below]`, `[halfway-vehsPerHour-begin-even-below]`, `[halfway-vehsPerHour-end-even-below]`, `[halfway-number-begin-even-below]`, `[halfway-number-end-even-below]`, `[halfway-vehsPerHour-count-in-one-hour]`, `[product-below-half-period-begin-odd-below]`, `[product-below-half-period-end]`, `[product-below-half-vehsPerHour-end]`, `[product-above-half-period-begin]`, `[product-above-half-period-end]`, `[product-above-half-period-period]`, `[product-on-half-float-below-period-begin-even-below]`, `[product-on-half-float-below-period-period]`, `[product-on-half-float-below-period-begin-period-29.997]`, `[product-on-half-float-above-period-begin]`, `[product-on-half-float-above-period-end]`, `[product-on-half-float-above-period-period]`, `later_begin…[halfway-vehsPerHour-count-in-one-hour-begin-1800]`, `[product-on-half-float-below-period-begin-period-29.997-begin-40]` |
+
+No changed copy passed. Where they come from:
+- The ticket named four rules: the default `begin` (m1), the period of a `number` flow (m2), the period of a `vehsPerHour` flow (m3) and the bound of the loop (m4).
+- m5, m6 and m7 were added in round 1 because the change brought a second bound and a count, and because the "before begin" comparison is what reaches the run record. m8 was added after round 1's review, with the `period="40"` case: it is the reading that case tells apart. It also fails the no-`begin` test from 65, which compares `flow_times` with SUMO on `begin="65" end="100" period="30"` on its way.
+- m9, m10 and m11 are round 2's. m9 is what the form was before round 2. m10 and m11 are the two other readings of rule 7; the round 2 brief asked for m10, and m11 was added so that the …0004 cases are shown to fail too.
+- m12 and m13 came with the fix after round 2's review. m12 is the reading of a product on a half that the code held before the fix, and kiro-orchestrator's brief asked for it; m13 is the reading "down". With round 2's first result no test told m12 from the code, which was kiro-reviewer's second finding: all 35 golden tests and all 136 unit tests of `test_bundles.py` passed whatever the rule at a half.
+- m14, m15 and m16 are round 3's, and Claude Code's round 3 brief asked for them. Each puts another product in the place of the float product in `_ms`, and keeps its refusals of a value that is not finite (docs/60, block 6, runs block 10's inputs on each). They are three readings beside rule 8. Round 2's module could not tell m14 or m15 from the code: among its 53 tests no case had a value written as a decimal half that is not a whole sixteenth of a second, and each of the two fails only `product-…` tests. It told m16 from the code only by the half going to the even whole number, on the ten "halfway" tests that m12 fails too, and not by the value being taken as written.
+  - **m14** (the value as written, a half going up) fails the nine `product-below-half-…` cases and the later-begin test from 46, and nothing else.
+  - **m15** (the exact value of the float times 1000, a half going up) fails the five `product-on-half-float-below-…` cases and the later-begin test from 40, and nothing else.
+  - **m16** (the value as written, a half going to the even whole number) fails the ten "halfway" tests that m12 fails, and thirteen of round 3's: those where the millisecond below the written half is even and SUMO went up, and those where it is odd and SUMO went down. One case fits those words and passes: `product-above-half-vehsPerHour-period`, because for an hourly period m16 takes the text of the float quotient, not the period as written (docs/60, block 6).
+
+The `period` and `vehsPerHour` forms share the lines that round the period and build the times, so four replacements test `per_hour` inside the replaced line, so that each makes one form's rule wrong and not both: m3, m4, m5 and m8. The runs show it: m4 and m8 fail only `period` cases, m3 and m5 only `vehsPerHour` cases.
+
+m10 and m11 change `_ms`, which the hourly period also goes through, so each also replaces the shared line to keep the hourly period rounded; that rule is m3's. Two of their replacements changed with `_ms` in the fix after round 2's review:
+- the text they replace in `_ms` is now its last line, `return whole + (scaled - whole >= 0.5)`. They put the same wrong rules in its place as before: `math.floor(scaled + 1e-6)` (cut) and `math.ceil(scaled - 1e-6)` (up);
+- the line that keeps the hourly period rounded used Python's `round()`. That would now make a second rule wrong, the half of the hourly period, so it is `math.floor(period * 1000 + 0.5)`: the float product to the nearest whole number, a product on a half going up.
+
+m11 fails no case whose product is exactly on a half or above it, and that is as it must be: "always up" and "to the nearest, a product on a half going up" agree there. It fails the seven …0004 cases and every `product-below-half-…` case. m13 fails every case whose product is exactly on a half: the sixteen "halfway" flows and the hour-long one, and the eight `product-on-half-…` flows. m12 fails those of them with an even millisecond below the half.
+
+The `period="40"` case does not fail under m4: with 10, 50 and 90 below an `end` of 100, including the `end` adds nothing.
+
+Two inputs tell less apart than their names suggest, and the table shows it: 900 s / 21 rounds and cuts to the same millisecond, so the `number="7"` case, two of the off-grid `number` cases and `product-below-half-number-end` tell a cut period from a rounded one, and the `number="21"` case does not; and 3600 / 13 likewise, so for that form the `vehsPerHour="7"` case and the flows whose hourly period is on a half or above one tell the two apart, and the `vehsPerHour="13"` case does not.
+
+### SUMO options
+
+No SUMO option was added, removed or changed for runs; `sim/simkit/` builds those and only `bundles.py` changed there. The new test passes these in its own probes, each confirmed against `--help` in the image (docs/60, block 2):
+- `sumo`: `--net-file`, `--route-files`, `--begin`, `--end` (the second run of each measurement only), `--no-step-log true`, `--verbose true`, `--precision 3`, `--seed 1`, `--tripinfo-output`, `--statistic-output`;
+- `netconvert`: `--node-files`, `--edge-files`, `--output-file`.
+
+The three measurements made outside the module (docs/60, blocks 7, 8 and 12) call the module's own `measure()`, so they pass the same options and no other.
+
+### What was not measured
+
+Not known for SUMO 1.28.0, each with what simkit does:
+- **The `period="0.7"` inputs.** `begin="0" end="2.1" period="0.7"` and kiro-reviewer's example, `begin="0" end="100" period="0.7"` run from 63, were not run in SUMO. They are too dense for the module's checks: a vehicle takes about 5 s to cross the edge (measured: SUMO stopped at 95 s after the last vehicle entered at 90 s), so vehicles 0.7 s apart could not each arrive before the next one enters. The same float effect was measured on a period of 16.4 s instead. For the first input simkit now returns 0, 0.7 and 1.4, by the rule measured on the 16.4 s inputs.
+- **A negative `begin` or `end`, and a period finer than a millisecond.** simkit rounds the float product of a negative value as it does that of a positive one, a product on a half going up, and refuses a period that comes to zero milliseconds ("Choices in the code"). Whether SUMO accepts a negative `begin` at all is not known.
+- **A half in more than one value of a flow, and other values on a half than the ones run.** Run, each with one value on a half: sixteen flows whose value is a whole sixteenth of a second (ending in …0625 or …1875, or an hourly period of 3600 / 256 s or 3600 / 153.6 s), the hour-long flow, and round 3's twenty-one flows of the fourth table (twenty whose value is written as a decimal half that binary floating point does not hold exactly, and the `vehsPerHour="18.432"` flow, whose hourly period as written is on a half and whose float product lies above it). simkit takes every value through one rule, the float product to the nearest whole number and up from a product on a half (rule 8). That SUMO agrees on values that were not run is not measured.
+- **An hourly period whose float product lies below the half.** None was found. Thirteen rates whose exact hourly period is a whole number of milliseconds plus a half were tried by arithmetic (docs/60, block 12, part 4: `460.8`, `256`, `153.6`, `92.16`, `51.2`, `30.72`, `18.432`, `10.24`, `6.144`, `3.6864`, `2.048`, `1.2288`, `0.73728`): eleven have their product exactly on the half and two above it. Measured in SUMO: on the half (`256` and `153.6` in the module, `51.2` in block 12) and above it (`18.432`).
+- **A `begin`, an `end` or a `period` that is infinite, not a number, or beyond what SUMO's clock holds.** simkit refuses a value that is infinite, not a number, or beyond any float once multiplied by 1000. A finite value beyond SUMO's clock, such as `end="1e300"`, is accepted ("Inputs that do not return").
+- **`perHour`**. `flow_times` does not read it: a flow with `perHour` and no `period`, `vehsPerHour` or `number` returns `None`, so `departures_before_begin` becomes `None`. The flow table on SUMO's documentation page (below) does not name it.
+- **`probability`** and **`period="exp(…)"`**. simkit returns `None` for the first and refuses the second. A flow with `number`, `probability` and `end` is expanded by simkit as evenly spaced; SUMO's documentation describes random emission "until the specified number is reached" (https://sumo.dlr.de/docs/Simulation/Randomness.html).
+- **A flow without `end`.** simkit refuses it. SUMO's documentation: "end of departure interval (if undefined, defaults to 24 hours)".
+- **A `begin` written as a human-readable time or as `triggered`.** simkit refuses it as non-numeric.
+- **Two rate attributes on one flow** (`period` with `number`, and the like). simkit's order of precedence is unchanged. SUMO's documentation calls `vehsPerHour`, `period` and `probability` exclusive of each other and states no rule for `number` with `period` or `vehsPerHour`.
+- **A zero or non-whole `number`, and a zero `vehsPerHour`** (see "Choices in the code").
+- **A value off the millisecond grid in a run that begins after the flow's `begin`,** and an hourly period together with a `begin` or an `end` off the grid. Each off-grid input, each of the sixteen halfway inputs and each of round 3's twenty-one was run from a simulation begin of 0, with one value off the grid. The exceptions are the hour-long `vehsPerHour="256"` flow, whose hourly period is on a half and which was also run from 1800, and round 3's two flows with a `begin` written as a decimal half and a period of 29.999 s or 29.997 s, which were also run from 46 and from 40.
+- **A step length other than SUMO's default of 1 s, the mesoscopic model, and the sublane model.** The test runs SUMO's default microscopic model.
+- **A flow given by `from` and `to` instead of a route, a flow in an additional file, and several flows in one file.**
+- **Whether any world bundle in S3 holds a flow without `begin`.** This ticket uses no AWS. The golden worlds hold none, and this report says above that world vehroute output contains no flows.
+
+### What SUMO's documentation says (read on 12 Dec 2026, not run)
+
+From https://sumo.dlr.de/docs/Definition_of_Vehicles%2C_Vehicle_Types%2C_and_Routes.html, "Repeated vehicles (Flows)":
+- `begin`: "first vehicle departure time". The table states no default; what a flow does without `begin` is not on the pages read.
+- `end`: "end of departure interval (if undefined, defaults to 24 hours)".
+- `vehsPerHour`: "number of vehicles per hour, equally spaced (not together with period or probability)".
+- `period`: "if float is given, insert equally spaced vehicles at that period. …" and "(not together with vehsPerHour or probability)".
+- `number`: "total number of vehicles, equally spaced".
+
+Not found on the pages read (that page's flow and depart sections, and the pages on randomness, vehicle insertion, tripinfo output, statistic output and the `sumo` options): the spacing formula of a `number` flow, whether a vehicle can leave at `end`, what happens to a vehicle or flow due before the simulation's begin, any millisecond resolution of times, and how a period or a time is rounded. The measurement above is the only source for those.
+
+### Proposed spec or rule changes (not made)
+
+1. **M2 `design.md` §4.3, World bundle.** Add after the sentence on line 223: "It refuses a flow without `begin`: SUMO starts such a flow at the simulation begin, so its departures cannot be read from the routes file (measured, ticket #39)."
+2. **The alternative to the refusal.** Follow SUMO for a flow without `begin`: `flow_times` takes the run's begin, `_movers`, `closures` and `closed_edges` in M5b's `check.py` pass it, and the spec says whether a world bundle may hold such a flow and how `depart_range_s` is checked for it. That needs a change under `sim/simkit/scenario/` and a decision on the world bundle, so it is not made here.
+3. **`perHour`.** Decide whether `flow_times` should read it, after measuring what SUMO 1.28.0 does with it.
+4. **Inputs that do not return.** Decide a limit on how many departures one flow may expand to, or count the departures before a run's begin without building the list. The limit is a number to choose, and it is Ahmad's; it is not chosen here.
+
+### After the loop's review of round 3 (round 4, 29 Dec 2026: text only)
+
+Claude Code and kiro-reviewer reviewed round 3 on 12 Dec 2026; both reviews are on the ticket. Neither found wrong behaviour. They left one sentence of docs/60 that says more than SUMO does when read alone, one missing test case and four smaller points. Ahmad decided on the ticket on 28 Dec 2026: a fourth round on text only, and the rest in a follow-up ticket.
+
+Round 4 ran nothing and measured nothing. It changed no code and no test: `sim/simkit/bundles.py`, `sim/tests/golden/test_m2_flows.py` and `sim/tests/unit/test_bundles.py` are as round 3 left them, and every output in docs/60 is round 3's or older. Before the round, `main` at `c19e29a` was merged into the batch; the merge changed no file that this ticket changes. The runs of docs/60, "Ticket #39", were made on `a0b265b` and were not made again.
+
+What round 4 changed, besides this sub-section and the pointer to it in the section's first sentence:
+- **docs/60, block 8, "What it shows".** Its sentence that SUMO takes a value "to the nearest millisecond, and up from exactly halfway" is about values that binary floating point holds exactly. Read alone it says more than SUMO does (rule 8: `begin="16.0005"` went down). Blocks 7 and 8 are kept from round 2, so the sentence stays, and a dated note under it says how to read it. Block 7's sentence "to the nearest millisecond" has a note of the same kind.
+- **docs/60, the head of the section.** It speaks of the batch's head on 12 Dec and of round 3's scratch folder in the past tense, says that the script that assembled the section is not in the repository, names round 4's two notes where it says that blocks 7 and 8 are kept, and has a bullet on round 4.
+- **The `vehsPerHour="18.432"` row under rule 8.** It stands under "The values written as a decimal half that are not whole sixteenths of a second", and its hourly period as written is a whole sixteenth of a second. The line that reports it now says so.
+- **What m16 fails** ("Each comparison can fail", and docs/60, block 6). The description fitted one case that m16 passes, `product-above-half-vehsPerHour-period`. The count of thirteen was right.
+
+What ticket #89 carries ("fix(m2): pin the float quotient of an hourly period (vehsPerHour 51.2), and close what the reviews of #39 carried"), not done here:
+- **No committed case pins the float quotient of an hourly period.** kiro-reviewer put the exact quotient of the float rate in the place of the float quotient 3600 / `vehsPerHour`, in memory: all 76 golden tests and all 213 unit tests of `test_bundles.py` passed. That run is not in the repository. By arithmetic, `begin="0" end="300" vehsPerHour="51.2"` tells the two apart: the float of the rate lies above 51.2 (docs/60, block 12, "review flow 11"), so the exact quotient lies below 70.3125 s and would give vehicles 70.312 s apart, where SUMO's are 70.313 s apart. That flow is in block 12 only; it is not a case of the module.
+- **The docstring of `flow_times`** says "as SUMO 1.28.0 makes them", which is wider than "in every flow measured", and its next sentence gives simkit's order among `period`, `vehsPerHour` and `number`. SUMO was not run on a flow with two of them.
+- **The comment under the "ticket #39" header of `test_bundles.py`** describes the "product" cases in words that do not fit the `vehsPerHour="18.432"` case.
+- **Unit cases** for an infinite `begin` or `end` with `number`, and for an `end` of `nan` or `-inf` and a `begin` of `nan` with `vehsPerHour`. The sub-section "Choices in the code that SUMO was not measured on" says that a `begin` or an `end` that is infinite or not a number is refused in all three forms; `NO_PERIOD` has no case for these inputs.

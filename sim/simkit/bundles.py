@@ -7,6 +7,7 @@ input exits 3. Bundles are immutable once versioned (AGENTS §8), so any hash mi
 import gzip
 import hashlib
 import json
+import math
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
@@ -132,41 +133,104 @@ class Departures:
     before_begin: int | None  # departures SUMO drops without a warning; None if a flow cannot be expanded
 
 
+def _ms(seconds: float) -> int | None:
+    """Seconds in whole milliseconds: the float product of the value with 1000, taken to the nearest whole number,
+    and up where that product is exactly halfway between two. Every flow measured in SUMO 1.28.0 agrees with this
+    reading of a begin, an end and a period (tests/golden/test_m2_flows.py; ticket #39). The rule is about the
+    product, not about the value as written: a value written as a decimal half need not be exact in binary floating
+    point, and its product then lies in one of three places. One measured input for each:
+    - exactly on the half: "10.0005" gives 10000.5, and SUMO made the first vehicle due at 10.001. Every measured
+      product on a half went up, on whichever side of the written value the float lies and whether the millisecond
+      below is even or odd ("10.0025", "10.0055", "10.0625" and "10.1875"; the hourly period 14062.5 ms gave 14063);
+    - below the half: "16.0005" gives 16000.499999999998, and SUMO made the first vehicle due at 16.000;
+    - above the half: "16.0025" gives 16002.500000000002, and SUMO made the first vehicle due at 16.003.
+    None for nan and for a value with no whole-millisecond value (infinite, or beyond any float once multiplied by
+    1000). Not Python's round(), which sends a product on a half to the even whole number. Not measured: a negative
+    value. A negative product on a half goes up here too, which is a choice."""
+    scaled = seconds * 1000
+    if not math.isfinite(scaled):
+        return None
+    whole = math.floor(scaled)
+    # for a product that is not negative the difference is exact in floats, so a product on a half is told exactly
+    return whole + (scaled - whole >= 0.5)
+
+
+def _ms_flow_times(name: str, b: float, e: float, period: float | None = None, per_hour: float | None = None,
+                   number: float = 0) -> list[float]:
+    """Times of a period flow (`period`), else of a vehsPerHour flow (`per_hour`), else of a number flow, as SUMO
+    1.28.0 made them in every flow measured (tests/golden/test_m2_flows.py; ticket #39). Its clock counts whole
+    milliseconds. Each of begin, end and the period is converted once to whole milliseconds by `_ms`, which rounds
+    a float product; the hourly period is first a float quotient, 3600 / vehsPerHour seconds. Where that product
+    lies decides the millisecond, and with it which vehicle is the last one and which falls before a run's begin.
+    From there on the times are integers until the last line, which divides each by 1000: no float sum of a begin
+    and k periods is compared with the end or with a run's begin, which is what main did.
+
+    Not measured in SUMO, so these are choices and not its behaviour: a rate of zero and a period of zero
+    milliseconds are refused like a negative rate; a number that is not whole is refused; a begin, an end or a
+    period that is infinite, not a number or beyond any float in milliseconds is refused; a negative begin or end
+    is rounded as a positive one is, a product on a half going up (`_ms`)."""
+    begin, end = _ms(b), _ms(e)
+    refusal = InvalidInput(f"{name} needs an end and a positive period")
+    if begin is None or end is None:
+        raise refusal
+    if period is not None or per_hour is not None:
+        if period is None:
+            period = 3600 / per_hour if per_hour > 0 else 0  # vehsPerHour: 3600 / vehsPerHour seconds apart
+        step = _ms(period) if period > 0 else None  # period, vehsPerHour: to whole milliseconds, by the rule of `_ms`
+        if not step:
+            raise refusal
+        times = range(begin, end, step)  # period, vehsPerHour: a vehicle while begin + k * period is below end
+    else:
+        if not (number > 0 and math.isfinite(number)):
+            raise refusal
+        if number != int(number):
+            raise InvalidInput(f"{name} needs a whole number of vehicles, not number={number!r}")
+        step = (end - begin) // int(number)  # number: cut to a whole millisecond
+        if step <= 0:
+            raise refusal
+        times = range(begin, begin + int(number) * step, step)  # number: exactly `number` vehicles
+    return [t / 1000 for t in times]
+
+
 def flow_times(el: ET.Element, routes_name: str) -> list[float] | None:
-    """Departure times of a flow, or None for a probability flow (random, not countable)."""
+    """Departure times of a flow as SUMO 1.28.0 makes them, in whole milliseconds (`_ms_flow_times`), or None for
+    a probability flow (random, not countable). The first of period, vehsPerHour and number that the flow carries
+    decides; the others are not read. A flow without `begin` is refused: SUMO starts it at the simulation begin
+    (measured, tests/golden/test_m2_flows.py; ticket #39)."""
+    name = f"{routes_name}: flow {el.get('id')!r}"
+    if el.get("begin") is None:
+        raise InvalidInput(f"{name} has no begin: SUMO starts it at the simulation begin, so its departures cannot "
+                           "be read from the routes file")
     try:
-        b = float(el.get("begin", "0"))
+        b = float(el.get("begin"))
         e = float(el.get("end", "nan"))
         if el.get("period"):
-            p = float(el.get("period"))
-        elif el.get("vehsPerHour"):
-            p = 3600 / float(el.get("vehsPerHour"))
-        elif el.get("number"):
-            p = (e - b) / float(el.get("number"))
-        else:
-            return None
+            return _ms_flow_times(name, b, e, period=float(el.get("period")))
+        if el.get("vehsPerHour"):
+            return _ms_flow_times(name, b, e, per_hour=float(el.get("vehsPerHour")))
+        if el.get("number"):
+            return _ms_flow_times(name, b, e, number=float(el.get("number")))
+        return None
     except ValueError as exc:
-        raise InvalidInput(f"{routes_name}: flow {el.get('id')!r} has a non-numeric time attribute") from exc
-    if not (p > 0 and e == e):
-        raise InvalidInput(f"{routes_name}: flow {el.get('id')!r} needs an end and a positive period")
-    times, k = [], 0
-    while b + k * p < e:
-        times.append(b + k * p)
-        k += 1
-    return times
+        raise InvalidInput(f"{name} has a non-numeric time attribute") from exc
 
 
 def departure_stats(routes_path: Path, begin: float) -> Departures:
     """Departures in a routes file, streamed. Refuses a file not sorted by departure time: SUMO skips
     out-of-order vehicles with only a warning. Counts departures before `begin`, which SUMO drops with
-    no warning at all (task 6 follow-up; OQ-1)."""
+    no warning at all (task 6 follow-up; OQ-1). Refuses a flow without `begin`, as `flow_times` does
+    (ticket #39)."""
     lo, hi, n, before, countable, previous = float("inf"), float("-inf"), 0, 0, True, float("-inf")
     with _open(routes_path) as f:
         for _, el in ET.iterparse(f):
             if el.tag not in ("vehicle", "trip", "flow"):
                 continue
             key = "depart" if el.tag != "flow" else "begin"
-            raw = el.get(key, "0" if el.tag == "flow" else None)
+            raw = el.get(key)
+            if el.tag == "flow" and raw is None:
+                # refuses it, naming the missing begin; without this call the next lines would refuse it as a
+                # "non-numeric begin None"
+                flow_times(el, routes_path.name)
             try:
                 start = float(raw)
             except (TypeError, ValueError) as exc:
