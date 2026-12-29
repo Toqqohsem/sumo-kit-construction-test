@@ -26,7 +26,7 @@ For each fault, quote the line of the brief, give the evidence with `file:line`,
 - invented numbers;
 - claims in docs/50 that the code or docs/60 does not bear out.
 
-If the brief names an evidence file, check it with `bash ops/aiops/evidence.sh check docs/60-evidence/<file>.md`: every entry must match its record, and the last run of each verification command must say `code as now`. `other code` and `image not built on this code` prove nothing about the change. For `kiro-runs/ not compared`, check yourself that nothing the command read there changed after it ran. A failed run that it lists as not in the file needs a reason in the report. Do not proofread entries. You may run the tests to confirm a finding, without recording them. When you are reviewing a fix, check the fix itself: does it break anything else?
+If the brief names an evidence file, check it with `bash ops/aiops/evidence.sh check docs/60-evidence/<file>.md`: every entry must match its record, and the last run of each verification command of the brief must say `code as now`: `other code` and `image not built on this code` prove nothing about the change as it is. (An entry that shows a new test failing on the old code says `other code`, and so may an earlier ticket's.) After `not compared`, check yourself that nothing the command read in that folder changed after it ran. A failed run that it lists as not in the file needs a reason in the report. Do not proofread entries. You may run the tests to confirm a finding, without recording them. When you are reviewing a fix, check the fix itself: does it break anything else?
 
 **Each finding:**
 - severity: `bug`, `gap` or `nit`;
@@ -34,7 +34,7 @@ If the brief names an evidence file, check it with `bash ops/aiops/evidence.sh c
 - what is wrong;
 - a concrete failure scenario, with the input that causes it;
 - the evidence: a command with its output, or the spec line it contradicts;
-- its mark, `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"); for a bug the change did not cause, write `not from this change` instead.
+- its mark, `blocks`, `carried` or `not from this change`, by `ops/aiops/RULES.md` ("Reviews").
 
 **From round 2 on,** check first that each blocking finding of the last round is closed. Then review only what the round changed.
 

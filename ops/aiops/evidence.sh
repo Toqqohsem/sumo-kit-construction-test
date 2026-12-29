@@ -10,7 +10,8 @@
 #   bash ops/aiops/evidence.sh check <path to the file>
 #       Compares every entry with its record and changes nothing. Exit 1 if an entry was edited, or has no record and is
 #       in no commit. It also says what each entry ran on: `code as now`, `other code`, or `image not built on this
-#       code`. jobs.sh commit runs it on every evidence file a commit changes.
+#       code`; `kiro-runs/ not compared` (or `docs/`) after it means that the command names that folder, which the
+#       fingerprint leaves out. jobs.sh commit runs it on every evidence file a commit changes.
 #
 # The command must follow `-c` as one argument: guard.py reads what follows a shell's -c, so the agent's guard hook
 # checks the command as if the agent had typed it, and it refuses a call with no -c that it can read (test_guard.py,

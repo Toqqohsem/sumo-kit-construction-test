@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -62,6 +63,8 @@ def code_id(root: Path) -> str:
     listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate")
     if listed.returncode != 0:
         sys.exit("evidence: git ls-files failed: " + listed.stderr.decode(errors="replace").strip())
+    if b"could not open directory" in listed.stderr:  # git leaves its files out and carries on
+        sys.exit("evidence: " + listed.stderr.decode(errors="replace").strip() + " (a container that ran as root?)")
     total = hashlib.sha256()
     for name in sorted(n for n in listed.stdout.decode(errors="surrogateescape").split("\0") if n):
         path = root / name
@@ -82,6 +85,30 @@ def code_id(root: Path) -> str:
     return total.hexdigest()[:12]
 
 
+def builds(command: str, tag: str) -> bool:
+    """Whether the command builds the image, and stops if that fails. Only a chain of `&&` does: after `;`, a new line or
+    `||`, a build that failed would leave the old image to run. When in doubt, no."""
+    lexer = shlex.shlex(command.replace("\\\n", " "), posix=True, punctuation_chars="();<>|&\n")
+    lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
+    try:
+        words = list(lexer)
+    except ValueError:
+        return False
+    steps: list[list[str]] = [[]]
+    for word in words:
+        if not word or set(word) - set("();<>|&\n"):
+            steps[-1].append(word)
+        elif word.strip("()") in ("", "&&", "|"):
+            steps.append([])
+        elif not re.fullmatch(r"&?[<>]+&?", word):  # a redirection
+            return False
+    for step in steps:
+        named = re.match(r"docker (?:image |buildx )?build ", " ".join(step))
+        if named and any(step[k:k + 2] in (["-t", tag], ["--tag", tag]) or a == f"--tag={tag}" for k, a in enumerate(step)):
+            return True
+    return False
+
+
 def images(command: str) -> str:
     """The images the command names, for its entry's result line: a stale one is not the code of the fingerprint."""
     text = ""
@@ -92,8 +119,7 @@ def images(command: str) -> str:
             found = re.fullmatch(r"sha256:([0-9a-f]{12})[0-9a-f]*", asked.stdout.strip())
         except (OSError, subprocess.TimeoutExpired):
             found = None
-        built = re.search(rf"\bdocker build\b(?:[^;&|\n]|\\\n)*\b{re.escape(tag)}(?![\w.-])", command)
-        text += f" · image `{tag} {found[1] if found else 'unknown'}`{' built' if built else ''}"
+        text += f" · image `{tag} {found[1] if found else 'unknown'}`{' built' if builds(command, tag) else ''}"
     return text
 
 
@@ -216,13 +242,13 @@ def built_on(entries: list[str], now: str) -> set[tuple[str, str]]:
     return {(tag, image) for line in lines for tag, image, here in IMAGES.findall(line) if here and image != "unknown"}
 
 
-def ran_on(entry: str, now: str, built: set[tuple[str, str]]) -> str:
+def ran_on(entry: str, command: str, now: str, built: set[tuple[str, str]]) -> str:
     """What `check` says about the code an entry ran on."""
     if f"code `{now}`" not in result_line(entry):
         return "other code"
     if any(not here and (tag, image) not in built for tag, image, here in IMAGES.findall(result_line(entry))):
         return "image not built on this code"
-    unseen = [folder for folder in NOT_CODE if folder in entry.partition("\n$ ")[2]]
+    unseen = [folder for folder in NOT_CODE if folder in command]
     return "code as now" + (f", {' and '.join(unseen)} not compared" if unseen else "")
 
 
@@ -233,11 +259,14 @@ def check(file: str) -> int:
     old = committed(root, doc, "HEAD", "MERGE_HEAD")
     problems, seen, same = [], [], 0
     built = built_on([m.group(0) for m in ENTRY.finditer(text)], now)
+    commands = {r["id"]: r["command"] for r in records(store)}
     for m in ENTRY.finditer(text):
         name, entry = m.group(1), m.group(0)
         kept, log = store / f"{name}.md", store / f"{name}.log"
         seen.append(name)
+        command = entry.partition("\n$ ")[2].split("\n")[0]  # without its record, the first line is all that is sure
         if kept.is_file() and entry == read(kept):
+            command = commands.get(name, command)
             how = "as recorded; its log was deleted"
             if log.is_file():
                 how = "as recorded"
@@ -249,12 +278,12 @@ def check(file: str) -> int:
             how = "EDITED" if kept.is_file() else "NO RECORD on this host, and in no commit"
             problems.append(f"{name}: {how}")
         result = RESULT.search(entry)
-        code = ran_on(entry, now, built)
+        code = ran_on(entry, command, now, built)
         same += code.startswith("code as now")
         print(f"{name}\t{'exit ' + result.group(2) if result else '?'}\t{code}\t{how}")
     outside, outside_old = ENTRY.sub("", text), ENTRY.sub("", old)  # what a commit already holds is not this change's
-    if any(MARKER.match(line) and line not in outside_old.split("\n") for line in outside.split("\n")):
-        problems.append("an entry's first or last line is missing or changed")
+    problems += [f"an entry's first or last line is missing or changed; this one stands alone: {line}"
+                 for line in outside.split("\n") if MARKER.match(line) and line not in outside_old.split("\n")]
     problems += [f"{m.group(1)}: a result outside an entry" for m in RESULT.finditer(outside)
                  if m.group(0) not in outside_old]
     left_out = [r for r in records(store) if r["id"] not in seen]

@@ -37,12 +37,13 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
      - **`BLOCKED`:** answer it in a new brief if the answer is in the spec or the code (first bring in `main`, as step 5 says); otherwise park. If the report's `brief` line shows that the job stopped at the brief check, nothing was built. Park it if the fault is a decision of Ahmad's. Otherwise correct the brief as `<n>-r<round>b.md` and start the same round again; that does not count as a round. If `<n>-r<round>b.md` exists already, the corrected brief was stopped too: park the ticket with both faults.
      - **`FAILED`:** treat it as `failed:*` below.
    - **Reviewer, state `done`.** Put its findings next to yours.
-     - **Mark each finding** `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"). Where the two reviews differ, the finding blocks, unless you write on the ticket why it does not. A bug the change did not cause gets no mark but a ticket of its own, `aiops:new`; note its number in the manifest.
-     - **Save the carried ones now,** in every round, whether or not something blocks: add each to the batch's manifest with the ticket, `file:line` and one line. Include those that Kiro's own review carried (the `review:` line of the orchestrator's report). Take one out only when a later round fixed it. The PR's "Known issues" is written from this list, so a finding that is not in it is lost.
+     - **Mark each finding** `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"). Where the two reviews differ, the finding blocks, unless you write on the ticket why it does not.
+     - **Save the carried ones now,** in every round, whether or not something blocks: add each to the "Known issues" list of the batch's manifest, with the ticket, `file:line` and one line. Include those that Kiro's own review carried (the `review:` line of the orchestrator's report). Take one out only when a later round fixed it. The PR is written from this list, so a finding that is not in it is lost.
+     - **A finding marked `not from this change`,** from you, `kiro-reviewer` or that `review:` line, holds nothing up: open a ticket of its own for it, `aiops:new`, and name it in the same list. It is not one of the batch's tickets.
      - **Nothing blocks:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit and the carried findings.
-     - **`jobs.sh commit` refuses an evidence file:** an entry was edited or has no record. Start one more job for the same ticket (or `verify-<batch>`), with a brief `<n>-r<round>e.md` that only deletes the entries the refusal names, runs their commands again, and corrects any text that rests on them.
+     - **`jobs.sh commit` refuses an evidence file:** an entry was edited or has no record. Start one more job for the same ticket, with a brief `<n>-r<round>e.md` (for a verify job, `verify-<batch>-<short head>e.md`) that only deletes the entries the refusal names, runs their commands again, and corrects any text that rests on them.
        - It is not a round, but its result is reviewed like the one before it: the entries that were run again, the files their commands write (`kiro-runs/`), and every claim that rests on them. An entry that was edited is a reason to look, not to skip.
-       - **The commit is refused again,** and that brief exists already: park the ticket (for a verify job, the batch's last one).
+       - **The commit is refused again,** so that brief exists already: park the ticket. After a verify job, run `jobs.sh discard <batch>` instead, and park a new `kind:fix` ticket in the batch's list.
        - **"evidence.sh could not check":** no entry is at fault. The message names the cause, such as a file that a container left as root. Put it in the brief of that one job instead.
      - **Something blocks:** bring in `main`, as step 5 says. Then write the next round's brief and start `kiro-orchestrator`. Label it `aiops:kiro`. The brief lists the blocking findings only; a carried one joins them only if its fix is in lines the round changes anyway. Every round writes new text, and new text brings new nits.
      - **Still blocked after `AIOPS_REVIEW_ROUNDS` rounds:** start no further round. Rule on it, or park it:
@@ -76,7 +77,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - no build batch for a module whose spec PR has not merged.
 
    **Opening a batch:**
-   - Write its manifest: kind, module, and the list of its tickets.
+   - Write its manifest: kind, module, the list of its tickets, and an empty "Known issues" list.
    - **For a build,** the list is every task of `tasks.md` that can run now, one ticket each, which you open now with `gh issue create`.
      - Worker tasks get their own batches.
      - Tasks waiting for a decision are parked tickets outside the batch; they become a later build batch.
@@ -102,7 +103,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - Label the ticket `aiops:kiro`, and comment with the brief.
 
    Take each batch's tickets in its manifest's order, oldest batch first.
-6. **Complete batches.** A batch is complete when every ticket in its manifest is `aiops:batched`. In this order:
+6. **Complete batches.** A batch is complete when every ticket in its manifest's list of tickets is `aiops:batched`. In this order:
    1. `jobs.sh merge-main <batch>`, if `origin/main` moved; a conflict becomes a `kind:fix` ticket, and completion waits.
    2. **Verify:** start `jobs.sh start verify-<batch> kiro-orchestrator <batch> <brief>`. The verify brief asks for:
       - CI's steps (`CONTEXT.md`, "Commands that matter");
@@ -110,7 +111,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
       - for a build batch, every verification command of the batch's `tasks.md` tasks, run again on this commit, as AGENTS §12 requires;
       - if the batch changes `sim/`, `infra/`, `lambdas/`, `workflows/`, `viewer/` or `cli/`: docs/50, and the runs recorded in docs/60. CI fails code without them. For a module's build they are `<module>.md`; for any other batch, `aiops-<batch>.md`.
       - for a spec or worker batch: "Evidence file: none". Its verify job changes no file, and gives the exit codes in its report.
-   3. **Review** its report and its docs/50 like a ticket's, with the same marks, and save what is carried in the manifest. For docs/60, `bash ops/aiops/evidence.sh check <worktree>/docs/60-evidence/<file>.md` compares every entry with its record and says what it ran on. The last run of each command must say `code as now`; read the exit codes and results, not the text. If it wrote docs, `jobs.sh commit <batch> verify-<batch> <msg>`; a spec or worker batch writes none, and nothing is committed.
+   3. **Review** its report and its docs/50 like a ticket's, with the same marks, and save what is carried in the manifest's "Known issues". For docs/60, `bash ops/aiops/evidence.sh check <worktree>/docs/60-evidence/<file>.md` compares every entry with its record and says what it ran on. The last run of each command of the verify brief must say `code as now`; entries of the batch's earlier tickets may say `other code`. Read the exit codes and results, not the text. If it wrote docs, `jobs.sh commit <batch> verify-<batch> <msg>`; a spec or worker batch writes none, and nothing is committed.
    4. **Push** only if both hold, so the evidence describes exactly the code being pushed:
       - every step passed;
       - the verify job ran on the code being pushed: the report's "ran on" line equals `git -C <worktree> rev-parse HEAD~1` when a docs commit was made, and `HEAD` when none was.
@@ -119,7 +120,7 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    5. **Open the PR:** `gh pr create --base main --head aiops/<batch> --title "<spec|build|fix|worker>(<module>): …" --body-file <briefs>/pr-<batch>.md`. The body follows `.github/pull_request_template.md`. It lists:
       - `Closes #n` for every ticket;
       - both reviews per ticket;
-      - "Known issues": every carried finding and every ticket noted in the manifest, one line each;
+      - "Known issues": everything in the manifest's list of that name, one line each;
       - "Rulings": every ruling, as written on its ticket;
       - SUMO options added, removed or changed;
       - proposed spec or rule changes.

@@ -170,7 +170,7 @@ mkdir -p "$T/bin"
 cat > "$T/bin/docker" <<EOF
 #!/usr/bin/env bash
 case "\$1" in
-  build) cat sim/a.py | sha256sum | cut -d' ' -f1 > "$T/image";;
+  build) [ ! -e "$T/no-network" ] || exit 1; sha256sum < sim/a.py | cut -d' ' -f1 > "$T/image";;
   image) [ -s "$T/image" ] && echo "sha256:\$(cat "$T/image")";;
 esac
 EOF
@@ -190,8 +190,20 @@ run "$IN_IMAGE"; last
 ok "a run in an image another batch built is found" 'echo "$out" | grep -q "image not built on this code"'
 run 'docker build -q -t simkit:dev sim'; echo changed >> sim/a.py; run "$IN_IMAGE"; last
 ok "a run in an image from before the change is found" 'echo "$out" | grep -q "image not built on this code"'
+touch "$T/no-network"   # a build that fails and does not stop the command leaves the old image to run
+for after in '; ' ' || true; ' $'\n' ' && echo built; '; do
+  run "docker build -q -t simkit:dev sim$after$IN_IMAGE"; last
+  ok "a failed build followed by $(printf %q "$after") does not count" 'echo "$out" | grep -q "exit 0.image not built on this code"'
+done
+run "docker build -q -t simkit:dev sim && $IN_IMAGE"
+ok "a failed build with && fails the run" '[ $rc -eq 1 ]'
+rm "$T/no-network"
+run "docker build -q -t simkit:dev sim 2>&1 | tail -n 1 && docker run --memory 8g simkit:dev sh -c 'a; b'"; last
+ok "signs in quotes, a pipe and a redirection do not hide a build" 'echo "$out" | grep -q "exit 0.code as now"'
 git checkout -q sim/a.py; run 'cat kiro-runs/42/x'; last
-ok "a file that is not compared is named" 'echo "$out" | grep -q "code as now, kiro-runs/ not compared"'
+ok "a command that names kiro-runs/ is marked" 'echo "$out" | grep -q "code as now, kiro-runs/ not compared"'
+run 'printf "see kiro-%s\n" runs/42'; last
+ok "one that only prints the name is not" 'grep -qx "see kiro-runs/42" $DOC && echo "$out" | grep -q "code as now.as recorded"'
 
 # files that cannot be read, and faults that main already holds
 if [ "$(id -u)" -ne 0 ]; then
@@ -199,7 +211,9 @@ if [ "$(id -u)" -ne 0 ]; then
   ok "an unreadable file refuses the run and is named" '[ $rc -eq 64 ] && echo "$out" | grep -q "cannot read .sim/locked."'
   check
   ok "check names it, too" '[ $rc -eq 1 ] && echo "$out" | grep -q "cannot read .sim/locked."'
-  chmod 600 sim/locked; rm sim/locked
+  rm -f sim/locked; mkdir sim/closed; echo x > sim/closed/x; chmod 000 sim/closed; check
+  ok "so does an unreadable folder, whose files git would leave out" '[ $rc -eq 1 ] && echo "$out" | grep -q "could not open directory .sim/closed"'
+  chmod 700 sim/closed; rm -r sim/closed
 fi
 DOC=docs/60-evidence/damaged.md
 printf '# x\n\n<!-- evidence E4 -->\n**E4: exit 0** · t\n' > "$DOC"; check

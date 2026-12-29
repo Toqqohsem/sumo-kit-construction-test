@@ -42,9 +42,10 @@ systemd user timer (2 h after the last cycle ends)
   - Claude writes a brief and Kiro answers with a report. Both are files in the job's folder.
   - `kiro-orchestrator` has `kiro-reviewer` check the brief before anything is built. A fault that changes what is asked stops the job at once, so it costs a corrected brief and not a review round.
   - Claude posts each brief, report and review summary on the ticket, so the whole exchange can be read on GitHub.
-  - Claude asks `kiro-reviewer` for a second review of every result and reconciles both reviews. Each finding is marked `blocks` or `carried` (`RULES.md`, "Reviews"):
+  - Claude asks `kiro-reviewer` for a second review of every result and reconciles both reviews. Each finding is marked `blocks`, `carried` or `not from this change` (`RULES.md`, "Reviews"):
     - what blocks goes back to Kiro, at most three rounds;
     - what is carried is listed in the batch's PR under "Known issues", and holds nothing up;
+    - a bug the change did not cause gets a ticket of its own;
     - after the third round, Claude rules on the gaps that are left and writes the ruling on the ticket and in the PR. It parks the ticket for Ahmad when a bug is still open, when the choice is his, or when a later PR could not undo it.
 
 ## Tickets
@@ -92,7 +93,7 @@ Rules for tickets:
 - **`evidence.sh check <file>`** compares each entry with its record, says which ran on the code as it is now, in an image built from it, and lists recorded runs that the file leaves out or that were killed or interrupted. `jobs.sh commit` runs it on every evidence file a commit changes, prints the runs left out, and refuses the commit if an entry does not match.
 - **Spec batches have no evidence file,** and neither has a worker batch's verify job: the exit codes are in the job's report.
 - **A batch that is cleaned up** keeps its records as `<batch>.closed-<time>`, so a later batch of the same name starts without them.
-- **What it does not prove:** which image a script used when the command itself does not name it, that nothing in `kiro-runs/` changed after a command read it (`check` names those entries), that the right commands were run, or that a test tests what it says. That is still the reviewers' work.
+- **What it does not prove:** which image a script used when the command itself does not name it, that nothing in `kiro-runs/` changed after a command read it (`check` marks the entries whose command names that folder), that the right commands were run, or that a test tests what it says. That is still the reviewers' work.
 
 ## Decisions
 
