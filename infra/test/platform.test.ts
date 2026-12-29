@@ -1,9 +1,12 @@
 /**
- * The simulation image's platform against `tasks.architecture` (ticket #40).
+ * The simulation image's platform against `tasks.architecture` (ticket #40; more of its stated rules: ticket #73).
  *
  * A `--platform=` on a Dockerfile's last `FROM` decides the image's platform whatever the build asks for, so the
- * app refuses a pin that differs from the task architecture. Every test reaches that check through the compute
- * stack or through `buildApp`, as a synthesis does. No Dockerfile here is ever built.
+ * app refuses a pin that differs from the task architecture. That is ticket #40's premise, and it was not measured:
+ * of the two builds that M1's docs/60 holds of a pin against the build's platform, the one on `FROM scratch` gave
+ * the build's platform and not the pin, and the other settles nothing. Every test reaches that check through the
+ * compute stack or through `buildApp`, as a synthesis does. No Dockerfile here is ever built: the tests show what
+ * the guard does with a file, and nothing of what Docker does with it.
  */
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -259,6 +262,141 @@ describe('the simulation image platform and tasks.architecture (ticket #40)', ()
       const error = thrownBy(() => synth('X86_64', dir));
       expectRefusal(error, 'X86_64', dir, 'linux/arm64');
       expect((error as ConfigError).message).not.toContain('\r');
+    });
+  });
+
+  describe('ticket #73: the first two parts of the value, and the last FROM', () => {
+    // T1. Fails when only the architecture part of the value is compared.
+    test('a first part that differs is refused though the architecture matches: windows/amd64 with X86_64, windows/arm64 with ARM64', () => {
+      expectRefused('X86_64', folderWith('FROM --platform=windows/amd64 debian\nRUN true\n'), 'windows/amd64');
+      expectRefused('ARM64', folderWith('FROM --platform=windows/arm64 debian\nRUN true\n'), 'windows/arm64');
+    });
+
+    // T2. Fails with X86_64 when the last FROM that carries a --platform= is taken instead of the last FROM.
+    test('a first stage on linux/arm64 and a last FROM with no flag, on another image, is accepted with either architecture', () => {
+      const dir = folderWith(['FROM --platform=linux/arm64 alpine AS tools', 'RUN true', 'FROM debian', 'RUN true', ''].join('\n'));
+      expectAccepted('X86_64', dir);
+      expectAccepted('ARM64', dir);
+    });
+
+    // T11. Fails when the value only has to start with the wanted platform.
+    test('a second part that only starts with the wanted architecture is refused: linux/amd64x with X86_64, linux/arm64x with ARM64', () => {
+      expectRefused('X86_64', folderWith('FROM --platform=linux/amd64x debian\nRUN true\n'), 'linux/amd64x');
+      expectRefused('ARM64', folderWith('FROM --platform=linux/arm64x debian\nRUN true\n'), 'linux/arm64x');
+    });
+  });
+
+  describe('ticket #73: how the lines are read', () => {
+    // T3. Fails when white space before FROM is no longer allowed.
+    test('blanks or a tab before FROM: the FROM is read, and linux/arm64 with X86_64 is refused', () => {
+      for (const indent of ['  ', '\t']) {
+        const dir = folderWith(`${indent}FROM --platform=linux/arm64 debian\nRUN true\n`);
+        expectRefused('X86_64', dir, 'linux/arm64');
+      }
+    });
+
+    // T10. Fails when FROM is taken in upper case and in lower case only.
+    test('a mixed-case From is read too: linux/arm64 with X86_64 is refused', () => {
+      const dir = folderWith('From --platform=linux/arm64 debian\nRun true\n');
+      expectRefused('X86_64', dir, 'linux/arm64');
+    });
+
+    // T12. Fails when only a space, and no tab, may stand after the word FROM, before --platform= or after the value.
+    test('tabs between the words of a FROM: linux/arm64 is read, accepted with ARM64 and refused with X86_64', () => {
+      const dir = folderWith('FROM\t--platform=linux/arm64\tdebian\nRUN true\n');
+      expectAccepted('ARM64', dir);
+      expectRefused('X86_64', dir, 'linux/arm64');
+    });
+
+    // T13. Fails when a line counts as a FROM because it starts with the letters FROM.
+    test('a line whose first word only starts with FROM is not a FROM: accepted with X86_64, refused with ARM64 naming linux/amd64', () => {
+      const dir = folderWith(['FROM --platform=linux/amd64 debian', 'FROMX --platform=linux/arm64 debian', ''].join('\n'));
+      expectAccepted('X86_64', dir);
+      expectRefused('ARM64', dir, 'linux/amd64');
+    });
+
+    // T4. The indented comment line (a blank and a tab before #) fails it when white space before # is no longer
+    // allowed, or when only spaces are. The line of blanks only fails it when white space on an otherwise empty line
+    // is no longer allowed.
+    test('an indented comment line and a line of blanks only do not end a continued FROM: refused with X86_64', () => {
+      const dir = folderWith(['FROM \\', ' \t# the base image', ' \t ', '  --platform=linux/arm64 debian', 'RUN true', ''].join('\n'));
+      expect(backslashes(dir)).toBe(1);
+      const lines = fs.readFileSync(path.join(dir, 'Dockerfile'), 'utf8').split('\n');
+      expect(lines[1]).toBe(' \t# the base image');
+      expect(lines[2]).toBe(' \t ');
+      expectRefused('X86_64', dir, 'linux/arm64');
+    });
+
+    // T5. Fails when only spaces may follow the backslash, when at most one space or tab may, and when spaces and
+    // tabs may not be mixed.
+    test('a tab, or spaces and tabs mixed, after the backslash continue the FROM: refused with X86_64', () => {
+      for (const after of ['\t', ' \t \t']) {
+        const dir = folderWith([`FROM \\${after}`, '  --platform=linux/arm64 debian', 'RUN true', ''].join('\n'));
+        expect(backslashes(dir)).toBe(1);
+        expect(fs.readFileSync(path.join(dir, 'Dockerfile'), 'utf8').split('\n')[0]).toBe(after === '\t' ? 'FROM \\\t' : 'FROM \\ \t \t');
+        expectRefused('X86_64', dir, 'linux/arm64');
+      }
+    });
+
+    // T6. Fails when comment lines are kept: the comment's backslash then joins the FROM to the comment. The second
+    // comment line is indented (a blank and a tab before #): it fails the test when such a line is dropped only
+    // inside a continued instruction.
+    test('a comment line that ends in a backslash, before the FROM, does not swallow the FROM: refused with X86_64', () => {
+      for (const comment of ['# the base image, pinned below \\', ' \t# the base image, pinned below \\']) {
+        const dir = folderWith([comment, 'FROM --platform=linux/arm64 debian', 'RUN true', ''].join('\n'));
+        expect(backslashes(dir)).toBe(1);
+        expectRefused('X86_64', dir, 'linux/arm64');
+      }
+    });
+
+    // T8. M1's report states the rule on line 349 of docs/50-implementations/m1-infra-baseline.md, under "How the
+    // Dockerfile is read": "a line that ends in a backslash, with or without spaces or tabs after it, is joined with
+    // the next kept line". A form feed is neither a space nor a tab, so the guard does not join this line with the
+    // next one. It keeps the FROM without a platform, which it accepts with either architecture. Fails with X86_64
+    // when any white space may follow the backslash.
+    test('a form feed (U+000C) after the backslash does not continue the FROM: no platform is read, accepted with either architecture', () => {
+      const dir = folderWith(['FROM \\\f', '  --platform=linux/arm64 debian', 'RUN true', ''].join('\n'));
+      expect(backslashes(dir)).toBe(1);
+      expect(fs.readFileSync(path.join(dir, 'Dockerfile'), 'utf8').split('\n')[0]).toBe('FROM \\\f');
+      expectAccepted('X86_64', dir);
+      expectAccepted('ARM64', dir);
+    });
+  });
+
+  describe('ticket #73: the refusal’s line', () => {
+    // T7, and the test of the reason's words. The stage is the fixture config's, `test`. The values are ones the rule
+    // settles: the other platform as written, in both directions, and two values that are neither platform, one of
+    // them with the wanted architecture as its second part.
+    test('the line starts with config/test.json: tasks.architecture: and ends with the reason, for the other platform and for values that are neither', () => {
+      const cases: [Architecture, string][] = [
+        ['X86_64', 'linux/arm64'],
+        ['X86_64', 'linux/arm/v7'],
+        ['X86_64', 'windows/amd64'],
+        ['ARM64', 'linux/amd64'],
+      ];
+      for (const [architecture, pinned] of cases) {
+        const dir = folderWith(`FROM --platform=${pinned} debian\nRUN true\n`);
+        const error = thrownBy(() => synth(architecture, dir));
+        expectRefusal(error, architecture, dir, pinned);
+        expect((error as ConfigError).problems).toEqual([
+          `config/test.json: tasks.architecture: is ${architecture} (${WANTED[architecture]}) but ${path.join(dir, 'Dockerfile')} ` +
+            `pins --platform=${pinned} on its last FROM: compared as written, the first two parts of that value are not ` +
+            `${WANTED[architecture]}; if the image is then built for another CPU architecture than ${architecture}, ` +
+            'its tasks stop at start ("exec format error")',
+        ]);
+      }
+    });
+  });
+
+  describe('ticket #73: a Dockerfile that is a folder', () => {
+    // T9. Node's own error for a folder (EISDIR) names no path.
+    test('a Dockerfile that is a folder ends synthesis with an error that names its path, and that is no ConfigError', () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sumo-sim-platform-'));
+      temporaryFolders.push(dir);
+      fs.mkdirSync(path.join(dir, 'Dockerfile'));
+      const error = thrownBy(() => synth('X86_64', dir));
+      expect((error as Error).message).toContain(path.join(dir, 'Dockerfile'));
+      expect(error).not.toBeInstanceOf(ConfigError);
     });
   });
 });
