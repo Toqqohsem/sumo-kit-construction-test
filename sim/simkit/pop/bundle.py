@@ -63,10 +63,14 @@ def target(store: str, region: str, version: str) -> Path:
 
 
 def code_sha256(package: Path | None = None) -> str:
-    """The generator's code: every *.py of simkit/pop, plus simkit/rng.py and simkit/timewin.py, by relative path.
-    Compiled .pyc files never count: their headers carry timestamps (design §9)."""
+    """The simkit code that shapes the bundle (design §9): every *.py file of simkit/pop, plus simkit/rng.py,
+    simkit/timewin.py, simkit/outputs/rowhash.py, simkit/models.py, simkit/errors.py and simkit/__init__.py, and no
+    other file. They are sorted by POSIX path relative to the simkit package, in code-point order; each adds that path
+    in UTF-8, a newline, its length in bytes as a decimal number, a newline, then its bytes. Compiled .pyc files never
+    count: their headers carry timestamps."""
     root = package or Path(__file__).resolve().parents[1]  # the simkit package
-    files = sorted([p for p in (root / "pop").rglob("*.py")] + [root / "rng.py", root / "timewin.py"],
+    singles = ("rng.py", "timewin.py", "outputs/rowhash.py", "models.py", "errors.py", "__init__.py")
+    files = sorted([*(root / "pop").rglob("*.py"), *(root / name for name in singles)],
                    key=lambda p: p.relative_to(root).as_posix())
     h = hashlib.sha256()
     for p in files:

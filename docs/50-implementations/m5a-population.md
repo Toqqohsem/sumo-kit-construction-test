@@ -109,3 +109,38 @@ Built on `main` at `6e80d42`, after the spec revision that answers OQ-15 (PR #80
 - `code_sha256` changes with this task, because three files of `simkit/pop` change. No population has been built from real data yet, so no committed manifest is affected. Task 15 changes it again, before task 13.
 
 **Still to do before task 13:** task 15; M3's task 14, which commits the district polygons; and the polygons' hash and network version in `klang-valley.yaml`.
+
+## Task 15: `code_sha256` covers the four files design §9 adds (28 Dec 2026)
+
+Built by Kiro in the AIOps loop (ticket #82) on 28 Dec 2026 (UTC), on `main` at `c19e29a`, after the spec revision of 10 Dec 2026 (PR #71), which widened design §9's definition and added this task. The real output of every run named here is in `docs/60-evidence/m5a-population.md`, under "Task 15".
+
+**What was built**
+- **Design §9's change is built.** `bundle.code_sha256` hashes the seven items of design §9: every `*.py` file of `simkit/pop`, `simkit/rng.py` and `simkit/timewin.py`, as before, and now also `simkit/outputs/rowhash.py`, `simkit/models.py`, `simkit/errors.py` and `simkit/__init__.py`. The order of the files and what each one adds to the hash are as they were, and the docstring says what the code does. Nothing else in `bundle.py` changed.
+- **The value of `code_sha256` changed with it.** For the same commit the function gives another value than it gave before this task. Nothing had to be rewritten: task 15's search, repeated before any edit, finds the name on 28 lines of seven files, and none of them holds a value.
+- **What it costs:** from now on an edit to any of the four added files changes `code_sha256`, and with it the manifest's SHA-256, even an edit that leaves the population as it was. Design §9 names this cost for `simkit/models.py` and `simkit/errors.py`, which other modules edit. A rebuild from the same commit still matches (D14).
+- **Seven new test cases** in `test_pop_bundle_checks.py`, on a scratch copy of the seven items and of `simkit/outputs/__init__.py`, which design §9 names as not hashed:
+  - one computes the hash itself, from its own list of the six single files and `pop`, in the order of the paths, and compares it with the function's;
+  - four add a byte to one of the four new files each, and the hash changes;
+  - two leave the hash as it was: a byte added to `simkit/outputs/__init__.py`, and a new file under `simkit/`.
+
+  `test_code_sha256_ignores_pyc` builds its scratch copy with the same helper, so its copy now holds all seven items, and it keeps its three assertions.
+- **Each new case was seen failing**, as the ticket asks:
+  - on the function as it was, 5 tests fail: the four that add a byte, and the one that computes the hash itself (step A);
+  - on a function that hashed every `*.py` file of simkit, for that one run, 4 tests fail: the two that expect no change, the one that computes the hash itself, and `test_code_sha256_ignores_pyc` (step B);
+  - on the final function all pass: 36 tests in the task's verification (step C), and 851 in the full host run, with 49 deselected.
+- **A limit of the tests:** they see only the package as it is today, the scratch copy, and a few changes to that copy: a byte added to a file, `.pyc` files, a new file under `simkit/`. A wrong function that gives the same values as this one for all of those passes every test. Two examples: one sorts by path parts, where this one sorts the paths as strings, and for the files there are today the order is the same; the other leaves out the subfolders of `simkit/pop`, and no `*.py` file is in one today. Once files that are not in a `__pycache__` folder separate either of these two from this function, the test that computes the hash itself fails.
+
+**Beyond the task's text**
+1. **One more assertion.** Each of the two cases for a file outside the seven first checks its own setup: `simkit/outputs/__init__.py` is in the scratch copy, and the new file is not.
+2. **Step B** is the ticket's, not the task's. The function it ran on is shown in the evidence and was never part of the build.
+3. **One sentence of the evidence's introduction is corrected** (line 5 of `docs/60-evidence/m5a-population.md`). It said that Task 12, "at the end", was the one exception to "no real figure was read". Task 15's section now follows Task 12's, and its full host run includes `test_klang_valley_settings_and_sources_load_and_agree`, which checks the committed source files against their pinned hashes, so the sentence now names both tasks.
+
+**What changes for the sections above**
+- **Line 8** ("Three deliveries"): task 15 is a fourth delivery, a build PR of its own, as tasks.md says since the revision of 10 Dec 2026.
+- **Line 53** (deviation 11) still holds: each file adds its path, a newline, its length, a newline, then its bytes.
+- **Line 88** (the proposal for design §9): the revision of 10 Dec 2026 took it up, and it is now built. Its sentence "Today a change there would alter `row_hashes` or behaviour without changing `code_sha256`" no longer holds: a change to any of the four files now changes `code_sha256`.
+- **Line 109** (Task 12): "Task 15 changes it again, before task 13" has happened here.
+- **Line 111** (Task 12's "Still to do before task 13"): task 15 is done, and the list below takes that one's place.
+- **Not changed by this task:** no SUMO option is added, removed or changed, no file of another module is changed, and the open questions and their defaults stay as they are.
+
+**Still to do before task 13:** M3's task 14, which commits the district polygons; and the polygons' hash and network version in `klang-valley.yaml`.
