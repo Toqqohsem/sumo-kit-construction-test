@@ -32,7 +32,7 @@ Built by Claude Code from `.kiro/specs/m5b-personas-deliveries/tasks.md`, tasks 
 3. **`schedule.py` started in task 3**, holding only `STEP_S`. The persona gate needs the step to refuse a `tau` below it (OQ-17); task 4 added the schedule itself.
 4. **`test_study.py` changed in task 3.** The example study's condition is now `flash-flood-closure-v0` (M5b-P6), and two assertions named the old id.
 5. **Departure times snap within 1 µs before rounding up** (`schedule.SNAP = 1e-6`). Design §6.1 rounds every departure up to the next step. In floating point, a headway such as 1199.5/120 minutes lands a hair above a step boundary, and rounding up then adds a whole step: 80,400 s instead of 80,399.5 at a 0.5 s step. The schedule computes in `Decimal` from the decimal strings, subtracts 1 µs, then rounds up. A test pins the case, and M4's due counts are unchanged.
-6. **`lambdas/summary/tests/test_kpi.py` is unchanged.** Task 4 lists it; M4's existing tests already pin the due counts on M4's fixtures, and they pass unchanged with the shared schedule, which is the check the task asks for.
+6. **`lambdas/summary/tests/test_kpi.py` is unchanged.** Task 4 lists it; M4's existing tests already pin the due counts on M4's fixtures, and they pass unchanged with the shared schedule, which is the check the task asks for. Ticket #38 added cases to the file on 28 Dec 2026 that give the three delivery KPIs values; every such value is an invented test value, and the cases are described under "Ticket #38: the summary tested with real delivery KPI values" at the end of this report.
 7. **`sumoxml.py` is a new module.** It holds the XML helpers the four writers share: number formatting, the root element with its XSD, and reading plain or gzipped files. Design §2 does not list it.
 8. **Task 7's test networks are written in the test** (`_net` in `test_conditions_closures.py`), not committed under `sim/tests/fixtures/scenario/nets/`. The host container has no `netconvert`, so they are hand-written `.net.xml` text, small enough to read beside each case: the side road into lane 0, the left turn reached only from lane 0, the vehicle departing on lane 0, and a bus lane beside the kerb lane. Task 6's permission tests first used a hand-written network too; the review fixes add the cases on M3's fixture network (`sim/tests/fixtures/net/clean.net.xml`): a two-edge approach with `via`, origins on the approach, its service road open to `delivery` only (OQ-7), and an origin past its edge's end.
 9. **Task 8's host tests for the hook bodies, `bundles.fetch` and the run record with libraries came late.** Task 8 listed `test_hooks.py`, `test_bundles.py` and `test_record.py` as updated, but its commit covered the hooks only through `test_assemble.py`, `test_transfer.py` and the image's golden test. Writing this report found the gap, and commit `66cbae2` adds the cases:
@@ -186,3 +186,178 @@ M5b-P1 to M5b-P6, as in the requirements. Nothing in `docs/20-specs/`, `AGENTS.m
 - **M5b-P4:** add `scenarios/fleets/`, `scenarios/closures/` and `scenarios/origins/` to AGENTS §5.
 - **M5b-P5:** a run's inputs include its library files' SHA-256s; library ids carry a version.
 - **M5b-P6:** version the library names in FS's study-spec example. The repository's copy changed in task 3.
+
+## Ticket #38: the summary tested with real delivery KPI values (28 Dec 2026)
+
+Done in the AIOps loop on the agent host, by Kiro's fix lead, in two rounds with a review inside Kiro between them. It is a tests-only change: `lambdas/summary/tests/test_kpi.py` gained cases after its last line, and nothing under `lambdas/summary/sumo_summary/` changed (docs/60, block 38-16). Every value in the new cases is an invented test value, not a traffic figure. The evidence is in `docs/60-evidence/m5b-personas-deliveries.md`: the section "Ticket #38 (28 Dec 2026): the summary tested with real delivery KPI values", with blocks 38-1 to 38-16, and after it the section "Ticket #38, after the loop's review (28 Dec 2026)", with blocks 38-17 to 38-28.
+
+### What was untested
+
+- **No summary test gave a delivery KPI a value.** The three delivery KPIs are `delivery_median_duration_s`, `delivery_p90_duration_s` and `delivery_waiting_s`. The only assertions on them were null ones (`test_kpi.py`): the null reason of a delivery plan whose rows carry no value (lines 91 to 92), and a null median for every KPI of a study with no valid run (line 160).
+- **So a fault in how the summary reads, counts, rounds or compares them passed every test of the file.** Of the 28 changed copies of `kpi.py` below, 16 failed none of the file's 31 earlier tests (block 38-10): m1, m2, m4, m8, m9, m13, m16, m17, m18, m20, m21 and m24 to m28. Among them: all three KPIs read from one column, the mean in place of the median, no rounding, the narrower spread in place of the wider one, and a value of 0 dropped as if it were missing.
+- **The summary is what M6 will read.**
+
+### The new tests
+
+Seven test functions, 10 test ids (blocks 38-9 and 38-10). `test_kpi.py` had 31 test ids (block 38-2) and has 41 (block 38-9); none of the 31 is missing (block 38-10). The summary's package had 50 tests (block 38-1) and has 60 (block 38-13). The first round wrote six of the functions (8 test ids). The second round added `bound[mirrored]` and the zero test, after the review inside Kiro (the sub-section "Review inside Kiro: what it found").
+
+| Short name | Test | What it pins |
+| --- | --- | --- |
+| statistics | `test_delivery_kpis_give_median_min_and_max_per_plan_and_the_baseline_keeps_its_null_reason` | One condition; every seed of both delivery plans has values. The median, minimum and maximum of each delivery KPI of each plan equal hand-computed numbers. Within a plan no two KPIs share a statistic, no column is in seed order, and no median equals the mean. The baseline plan keeps `null` and "not computed until M5b" for all three. |
+| rounding | `test_delivery_kpi_statistics_are_rounded_to_two_decimals` | Inputs with three decimals, none on a half of the second decimal. Each KPI has a statistic that goes down and one that goes up. |
+| worst case | `test_delivery_kpi_worst_case_names_the_condition_with_the_higher_median` | Two conditions. The statistics per plan and condition, then each delivery KPI's worst case with its value and condition. In each plan one KPI is worst under `storm` and another under `dry`. For headway 4's waiting the highest single value is under `storm` and the higher median under `dry`. The baseline plan's worst case is `null` for all three. |
+| bound[below], bound[equal], bound[above], bound[mirrored] | `test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]`, `[equal]`, `[above]`, `[mirrored]` | Whole numbers. In the first three cases the median duration's spreads are 4 (headway 4) and 10 (headway 6), and the gap between medians is 8, 10 and 11: listed, listed, not listed. A gap of 8 is above the narrower spread, so the wider one decides. `[mirrored]` swaps the spreads: 10 for headway 4 and 4 for headway 6, with a gap of 8, and the pair is listed. So the wider spread counts whichever plan has it. The listed pair is under `dry` and names the two delivery plans. On the other two delivery KPIs the gaps (58 and 31) are above the wider spreads (12 and 5), and the same two plans are never listed. |
+| seed without a value | `test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed` | What the code does today. Of three valid seeds one has no delivery in `tripinfo`: the statistics run over the two seeds that have a value, while `seeds` and `counts.valid` are 3. See "Reported, not fixed" for the question this raises. |
+| invalid seed | `test_an_invalid_seed_with_delivery_values_does_not_move_the_delivery_statistics` | One seed is invalid in its record and in its row, and carries values far from the others (880, 895 and 790 s). The statistics run over the other two seeds; `seeds` is 2, and the counts are 3 planned, 2 valid and 1 invalid. |
+| zero | `test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_the_comparison` | One condition. Headway 4's waiting is 0, 7 and 0 s over its three seeds. Its median and minimum are 0, not `null`; its worst case is 0 under `dry`; and the two plans are listed on waiting (gap 4, spreads 7 and 2). Each of those three assertions answers one place where `kpi.py` tells a value from a missing one (lines 257, 268 and 284). |
+
+- **Rows the query can return.** A run with values keeps `delivery_trips` at its 3 deliveries due. A run without values has `delivery_trips` and all three KPIs `None`, with its 3 lorries waiting. A baseline run carries no delivery value. The helper `_delivery_rows` builds them.
+- **Expected numbers are literals,** each with its arithmetic in a comment beside it.
+- **No existing test changed,** and `conftest.py` and the file's imports are as they were.
+
+### The changed copies of `kpi.py`, and what each failed
+
+Each copy is `kpi.py` with one line changed. The copies live in a scratch folder outside the repository and were never in the worktree. Each was mounted read-only over `kpi.py` for one container run of `test_kpi.py`. There are 28 changed copies and one unchanged control (block 38-5); their diffs and runs are blocks 38-8a to 38-8f.
+
+- **The control passes:** 41 passed (block 38-8a).
+- **Every new test id fails under at least one copy** (block 38-10: "new test ids that failed under no changed copy: 0").
+- **Where the copies come from:** the ticket's brief names m1 to m10. m11 to m21 were added in Kiro while the tests were written, and m22 to m28 after the review inside Kiro. Each added copy is for an assertion or a fault that the others do not reach.
+- **Before the second round's cases, four of the seven new copies passed all 39 test ids** of the first round (block 38-7): m24, m26, m27 and m28.
+
+The counts in this table are block 38-10's.
+
+| Copy | Line | The change | New test ids failed (of 10) | Earlier tests failed (of 31) | The new tests it failed |
+| --- | --- | --- | --- | --- | --- |
+| m1 | 195 | all three delivery KPIs read the median duration's column | 10 | 0 | all |
+| m2 | 232 | the mean where the median is | 8 | 0 | statistics, rounding, worst case, bound[below], bound[equal], bound[above], bound[mirrored], zero |
+| m3 | 232 | the median where the maximum is | 10 | 1 | all |
+| m4 | 227 | no rounding | 1 | 0 | rounding |
+| m5 | 237 | invalid runs count as valid | 1 | 3 | invalid seed |
+| m6 | 257 | a missing value reads as 0 and is kept | 4 | 1 | statistics, worst case, seed without a value, zero |
+| m7 | 268 | the worst case keeps the lowest median | 1 | 2 | worst case |
+| m8 | 289 | `<` where `<=` is | 1 | 0 | bound[equal] |
+| m9 | 288 | the narrower spread | 4 | 0 | bound[below], bound[equal], bound[mirrored], zero |
+| m10 | 258 | another null reason ("no valid run") | 1 | 1 | statistics |
+| m11 | 232 | the median where the minimum is | 10 | 1 | all |
+| m12 | 257 | a KPI's values come from every run, not only the valid ones | 1 | 2 | invalid seed |
+| m13 | 288 | the sum of the two spreads | 1 | 0 | bound[above] |
+| m14 | 259 | `seeds` counts every run | 1 | 1 | invalid seed |
+| m15 | 259 | `seeds` counts the runs with a value | 1 | 4 | seed without a value |
+| m16 | 290 | the pair names one plan twice | 4 | 0 | bound[below], bound[equal], bound[mirrored], zero |
+| m17 | 227 | the third decimal is cut off | 1 | 0 | rounding |
+| m18 | 227 | the second decimal always goes up | 1 | 0 | rounding |
+| m19 | 290 | the pair carries the KPI's name as its condition | 4 | 1 | bound[below], bound[equal], bound[mirrored], zero |
+| m20 | 267 | the worst case goes by the maximum, not the median | 2 | 0 | worst case, zero |
+| m21 | 268 | the worst case names the last condition that has a value | 1 | 0 | worst case |
+| m22 | 259 | `seeds` counts the KPIs, not the runs | 3 | 2 | statistics, seed without a value, invalid seed |
+| m23 | 244 | every valid run counts as having no baseline | 1 | 3 | invalid seed |
+| m24 | 288 | the spread of the second plan of the pair only | 2 | 0 | bound[mirrored], zero |
+| m25 | 288 | the spread of the first plan of the pair only | 2 | 0 | bound[below], bound[equal] |
+| m26 | 257 | a value of 0 is dropped as if it were missing | 1 | 0 | zero |
+| m27 | 268 | a median of 0 never becomes the worst case | 1 | 0 | zero |
+| m28 | 284 | a plan whose median is 0 is left out of the comparison | 1 | 0 | zero |
+
+**Which assertion each copy reaches.** A second run of each copy, on the new tests only, prints the line each failed test stopped at (blocks 38-11a to 38-11f). Line numbers are `test_kpi.py`'s after this change.
+
+- **The other two KPIs are not listed:** under m1, bound[below], bound[equal] and bound[mirrored] stop at line 555.
+- **The baseline's null reason and null worst case:** m6 stops at lines 458 and 518, m10 at line 459.
+- **`seeds`:** m22 stops at line 454 (`seeds == 3` in the statistics test; it gives 5), m15 at line 585 (`seeds == 3`), m14 at line 605 (`seeds == 2`).
+- **The listed pair's plans and condition:** m16 and m19 stop at line 552 in bound[below], bound[equal] and bound[mirrored], and at line 627 in the zero test.
+- **The wider spread, whichever plan has it:** m24 stops at line 552 in bound[mirrored] and passes bound[below]; m25 stops there in bound[below] and bound[equal] and passes bound[mirrored]. So the second plan of the pair is headway 6's in these cases. m24 also stops at line 627 in the zero test, where headway 4 has the wider spread too.
+- **The worst case goes by the median and names its condition:** m20 stops at line 498 and, in the zero test, at line 623; m21 stops at line 500.
+- **The direction of rounding:** m17 gives 398.12 where 398.13 is expected; m18 gives 412.35 where 412.34 is expected (line 469).
+- **A value of 0:** m26 stops at line 619 (it gives 7, 7 and 7 where 0, 0 and 7 are expected), m27 at line 623 (a null worst case where 0 under `dry` is expected) and m28 at line 627 (no pair where one is expected). m11 stops at line 621, headway 6's statistics in that test.
+- **m5 fails the invalid-seed test inside `summarize`,** after the test's check of its own input row on line 596, which passes, and before its assertions on the summary (lines 600 to 606): `PlanCounts` refuses counts that do not add up (`kpi.py`, line 238). m12, m14 and m23 reach those assertions (lines 600, 605 and 606). m23 changes `no_baseline` only, and `PlanCounts` accepts any `no_baseline` up to the number of valid runs (`sim/simkit/summary.py`, line 60), so it reaches the counts at line 606.
+- **Not shown to fail on their own:**
+  - **`counts.valid == 3` in the seed-without-a-value test** (line 585, after `seeds == 3`). Two copies stop at line 585, m15 (block 38-11c, `assert (2 == 3)`) and m22 (block 38-11e, `assert (5 == 3)`), and both print the `seeds` comparison alone. `counts.valid` and `seeds` are the length of the same list (`kpi.py`, lines 240 and 259). A change to that list moves `seeds` as well, and `seeds == 3` is checked first on the same line. A change to line 240 alone gives counts that do not add up to the 3 planned runs, and `PlanCounts` refuses them inside `summarize`. The loop's review named one change that it read as reaching this assertion, on the `counts=` argument of `kpi.py`, line 259 (`counts=counts.model_copy(update={"valid": 2})`): read, not run.
+  - **The invalid-seed test's check of its own input row** (line 596). It runs before `summarize`, so no copy of `kpi.py` can reach it. It guards the test's input, not the summary.
+  - **Assertions behind an earlier one.** pytest stops a test at its first failed assertion, so blocks 38-11a to 38-11f show 28 of the new tests' 53 assertion lines. Of the other 25, one is line 596. The other 24 compare one more KPI, plan or condition in the same way as a line that is shown: 20 statistics lines and 4 worst-case lines. By their expected values, each of the 20 is false under m3 (every expected maximum is above its median), and each of the 4 under m7 (the two conditions' medians differ in each). No block shows that, because under those copies the test stops at an earlier line.
+
+**The copies ran against `test_kpi.py` only,** not the summary's other two test files.
+
+### Measured, not pinned
+
+Three behaviours were measured through `summarize` in a scratch script (block 38-12). No committed test asserts any of them, and nothing here decides them.
+
+1. **The bound of "cannot tell apart", with values written in decimal.** M4 design §5.2 lists a pair "when the gap between medians is not larger than the wider spread".
+   - **(a) Waiting 0.1, 0.2 and 0.3 s against 0.4 s in every seed.** As written, the gap is 0.2 and the wider spread is 0.2, so the design lists the pair. The summary has medians 0.2 and 0.4, spreads `0.19999999999999998` and `0.0`, and gap `0.2`. The pair is **not listed**.
+   - **(b) Median duration 300.1, 300.2 and 300.3 s against 300.4 s in every seed.** The same shape. The summary has medians 300.2 and 300.4, spreads `0.19999999999998863` and `0.0`, and gap `0.19999999999998863`. The pair is **listed**.
+2. **A statistic exactly on a half of the second decimal.** M4 design §5.2 says: "Floats are rounded as M2 rounds tables (two decimals), and plans and conditions are sorted." (`.kiro/specs/m4-study-runner/design.md`, line 224). M2 rounds with Python's `round(number, decimals)` (`sim/simkit/outputs/normalize.py`, line 46), and `kpi.py`, line 227, makes the same call with two decimals (`round(x, ROUND)`; `ROUND = 2` on line 27), so both results below are that method's. Neither result is pinned by a committed test: the rounding test's inputs avoid a half (`test_kpi.py`, line 467). Both medians print as a half before rounding, and they go opposite ways:
+   - two seeds with 10.01 and 10.02: `10.015` before rounding, 10.02 in the summary (up);
+   - two seeds with 410.01 and 410.02: `410.015` before rounding, 410.01 in the summary (down).
+3. **Two conditions with the same median.** Headway 4's waiting has median 66.0 under `dry` and under `storm`. The worst case is 66.0 under `dry`, the first of the two in the summary's sorted order. No design sentence was found that says which condition a tie names.
+
+### Reported, not fixed
+
+- **Finding: a pair exactly on the bound is listed or not, depending on the size of its values** (measurement 1). Case (a) departs from M4 design §5.2: the gap equals the wider spread as written, and the pair is not listed. Case (b), the same shape at another size, is listed. The cause is that `kpi.py` (lines 288 and 289) subtracts and compares binary floating-point numbers, and 0.3 − 0.1 is not exactly 0.2 there. Whole numbers are exact, so the bound cases and the zero case above are not affected. Nothing under `sumo_summary` was changed, and no committed test asserts either result. What to do about it is for a later ticket.
+- **Question, not decided here: what `seeds` means beside a delivery KPI.** The seed-without-a-value test pins what the code does today, as the ticket asks: `seeds` is 3, and each delivery statistic rests on 2 runs.
+  - **The design:** "`seeds` is the number of valid runs whose statistics count" (M4 design §7.3; `.kiro/specs/m4-study-runner/design.md`, line 407). `sim/simkit/summary.py`, line 92, says the same.
+  - **`extra_delay_s` has a count for the runs it leaves out:** `no_baseline`. The delivery KPIs have no such field, so `summary.json` does not say how many runs a delivery statistic rests on.
+  - **Why it matters:** a valid run in which no lorry entered the network is the insertion backlog of AGENTS §9. Its lorries are absent from `tripinfo`, the run is left out of the delivery statistics with no sign of it, and the plan looks better.
+  - **Not decided:** what `seeds` should mean is Ahmad's. The test was not changed, and nothing here proposes an answer.
+- The new cases showed nothing else to be wrong.
+
+### What the new cases still do not cover
+
+This list holds what is known so far; it does not claim to be complete.
+- **The query itself.** The rows are built by hand, as `workflows/sql/kpi.sql` can return them by reading it. No test runs the query, so `approx_percentile` and the NULL rules are not exercised.
+- **The handler.** `test_handler.py` passes no delivery value through `summarize`'s caller, so no test reads a `summary.json` that holds delivery statistics.
+- **Measurements 1 to 3 above,** on purpose.
+- **"Cannot tell apart" on a delivery KPI under two conditions.** The bound cases and the zero case have one condition. The two-condition case (worst case) asserts nothing about `cannot_tell_apart`.
+- **Late runs that carry delivery values,** more than two delivery plans, and studies with lane closures.
+- **A delivery run with some of its lorries in `tripinfo` and some still waiting.** The query still gives it values; no new case has such a row.
+- **What the loop's review added** is under "After the loop's review" at the end of this report.
+
+### Review inside Kiro: what it found
+
+`kiro-reviewer` and Kiro's orchestrator read the first round's result against the ticket, M4's design and `kpi.py`. The reviewer checked every expected number by hand and found none wrong. Everything else they found is fixed in the second round.
+
+**Gaps in the tests**
+1. **The bound cases never gave the first plan the wider spread.** In all three, headway 6's spread was the wider one on every delivery KPI. So a summary that looks at the second plan's spread only (m24) passed all 39 test ids (block 38-7a). `bound[mirrored]` now fails under it, and m25, the first plan's spread only, fails bound[below] and bound[equal] (block 38-10).
+2. **No case gave a delivery KPI the value 0.** The query can return 0: lorries that never stop have a median `waiting_time` of 0. Three one-line changes that take 0 for a missing value (m26, m27 and m28) each passed all 39 test ids (block 38-7b). The zero test now fails under each of them, at a different assertion for each (block 38-11f).
+3. **`seeds == 3` in the statistics test failed under none of the 21 copies,** and this report did not say so. m22 now stops there (line 454, block 38-11e).
+4. **The counts of the invalid-seed test were listed as not shown to fail.** m23 now stops at them (line 606, block 38-11e).
+
+**Corrections to this report and to docs/60**
+- **Where the copies come from.** The first version said the ticket's brief named m1 to m16. It names m1 to m10.
+- **The `seeds` question** moved from "What the new cases still do not cover" to "Reported, not fixed", with the design line and AGENTS §9.
+- **"The only assertion" on the delivery KPIs** was not the only one: line 160 also asserts a null median. "What was untested" now names both.
+- **One uncovered area was missing:** "cannot tell apart" on a delivery KPI under two conditions.
+- **"Not shown to fail on their own"** now gives the reason for each entry, and counts the assertion lines that no block shows.
+- **docs/60:**
+  - the text of `build_docs60.py` is shown (block 38-15);
+  - the stop lines (block 38-11) are the driver's own output. The first version was a `grep` over files that exist only in the scratch folder;
+  - every run on the final file was repeated after the last change to `test_kpi.py` (block 38-16).
+
+### After the loop's review (28 Dec 2026)
+
+Blocks 38-17 to 38-28 are in the docs/60 section "Ticket #38, after the loop's review (28 Dec 2026)". The date is block 38-17's.
+
+**What was corrected.** Line numbers are this report's, except the last.
+- **Line 35:** the sentence on ticket #38 called the new cases' delivery values "real". They are invented test values.
+- **Line 202:** it pointed to the review inside Kiro as the "last part of this section". With this sub-section added, that review is the part before the last, and the line now names it by its heading. This correction was made after blocks 38-27 and 38-28 ran (docs/60, the note under block 38-28).
+- **Line 270:** it placed m5's stop "before the test's own assertions". The test's check of its own input row (`test_kpi.py`, line 596) comes before `summarize` and passes.
+- **Line 272:** it said "No one-line change reaches it", which is more than the two reasons given there show.
+- **Line 285:** it quoted the design's sentence on rounding short, as "two decimals". The sentence is now quoted whole, with the code it points to.
+- **Line 294:** it cited line 408 of M4's `design.md` for the sentence on `seeds`. The sentence is on line 407.
+- **docs/60, line 1982:** the sentence that said `git status --short` was empty before the run of block 38-1 is removed, because no block shows that status. A note under block 38-15 records the removal.
+
+**Three behaviours that `test_kpi.py` does not pin** (blocks 38-24 to 38-26). The loop's review found three one-line changes to `kpi.py` under which all 41 test ids of `test_kpi.py` pass. Each was run again after the review, on a copy of the package inside a container, against `test_kpi.py` only. Ticket #87 adds a case for each.
+- **`kpi.py`, line 257:** `if r.kpi[name] is not None]` becomes `if r.kpi[name] is not None and not r.no_baseline]`. A valid run with no valid baseline is then left out of every KPI, not only of the extra delay. Result: 41 passed (block 38-24). It bears on R6.5, "its other KPIs still count" (`.kiro/specs/m4-study-runner/requirements.md`, line 98), and on M4 design §5.2 and §12 (`design.md` in the same folder, lines 206 and 543).
+- **`kpi.py`, line 289:** `abs(sa.median - sb.median)` becomes `sb.median - sa.median`. The gap between two plans' medians then keeps its sign. Result: 41 passed (block 38-25). It bears on M4 design §5.2, "the gap between medians is not larger than the wider spread" (`design.md`, line 219).
+- **`kpi.py`, line 232:** `median=_round(statistics.median(values))` becomes `median=statistics.median([_round(v) for v in values])`. Each run's value is then rounded, and their median is not. Result: 41 passed (block 38-26). It bears on M4 design §5.2, "Floats are rounded as M2 rounds tables (two decimals)" (`design.md`, line 224).
+
+**Named by the review, read and not run.** Ticket #87 has them too.
+- **`kpi.py`, line 258:** `if len(values) > 1 else` in place of `if values else`. A statistic that rests on one run would then be null.
+- **`kpi.py`, line 251:** the delivery KPIs given "not computed until M5b" where the line gives `no valid run`. `test_kpi.py`, line 365, asserts `no valid run` on `extra_delay_s`.
+
+**A row whose `valid` does not fit its backlog** (named by the review; `test_kpi.py` stays as it is; ticket #87). The row of a run without delivery values has 3 vehicles waiting (`test_kpi.py`, lines 398 to 402 and 423) beside `valid` "true" and `vehicles_inserted` "113" (`conftest.py`, lines 74 and 84), a pairing that line 373 of `test_kpi.py` already had. By `sim/simkit/gate.py`, lines 14, 24 and 30, such a run's backlog share is 3 / (113 + 3), above the 0.02 that the fixture record lists as the threshold (`lambdas/summary/tests/fixtures/golden-w1-seed1.record.json`), so its record would say invalid, and the query takes `valid` from the record (`workflows/sql/kpi.sql`, line 7).
+
+**Where the open points went**
+- The finding under "Reported, not fixed", a pair exactly on the bound compared in binary floating point, is ticket #86.
+- The question about `seeds` is part of ticket #85, which is parked for Ahmad.
+
+**The head moved**
+- The runs of blocks 38-1 to 38-16 were on commit `0ad1b89` (block 38-16). The branch head is now `c19e29a` (block 38-20).
+- Ten files differ between the two commits: `.kiro/agents/kiro-orchestrator.json` and nine under `ops/aiops/` (block 38-21).
+- The ticket's two verification commands were run again on `c19e29a`: 60 passed (block 38-22), and 30, 60 and 45 passed (block 38-23).
