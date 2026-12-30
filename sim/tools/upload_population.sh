@@ -2,6 +2,8 @@
 # AHMAD ONLY. Agents never run this script: it calls AWS (CLAUDE.md "No AWS from this machine"; AGENTS §1).
 # M5a design §9 (R4.5; D13, D14): upload one population bundle from a local store to the stage bucket, at
 #   inputs/population/<region>/<version>/
+# The bundle folder, <store>/inputs/population/<region>/<version>, is resolved once, by one `cd -P` with CDPATH
+# emptied, before any file in it is read; every check and every upload below reads that one folder.
 # 1. Refuses a version not of D13's form: <3 letters>-<4-digit year>-v<N>, N from 1 with no leading zero.
 # 2. Refuses unless the bundle's manifest.json has the SHA-256 given: the one in the Kiro task's evidence (D14). A
 #    rebuild that differs never reaches the bucket.
@@ -38,27 +40,33 @@ field() { sed -n "s/^  \"$1\": *\"\([^\"]*\)\".*/\1/p" "$2" | head -n 1; }  # a 
 [[ "$want_manifest" =~ ^[0-9a-f]{64}$ ]] || die "<manifest-sha256> must be 64 lowercase hex characters"
 prefix="inputs/population/$region/$version"
 dir="$store/$prefix"
-[ -f "$dir/manifest.json" ] || die "$dir/manifest.json not found"
+# The bundle folder, resolved once, before any file in it is read: every check and every upload below reads this one
+# folder, by names relative to it. CDPATH= (for this one command) so that cd cannot go to a folder of the same
+# relative name under an exported CDPATH, nor print it; -P so that the kernel resolves the path, `..` and symlinks
+# included, and not bash from the text of the path or of $PWD. No --, on purpose: a <store> that starts with - was
+# refused before this line existed (sha256sum took it for an option), and with -- it would start to pass; cd refuses
+# it here. There is no other cd, and nothing below reads "$dir/...": $dir is for messages only.
+CDPATH= cd -P "$dir" 2>/dev/null && [ -f manifest.json ] || die "$dir/manifest.json not found"
 
 # --- 2. the manifest is the one Kiro's evidence names
-got_manifest="$(sha256 "$dir/manifest.json")"
+got_manifest="$(sha256 manifest.json)"
 [ "$got_manifest" = "$want_manifest" ] || die "manifest.json has sha256 $got_manifest, not the $want_manifest given"
-[ "$(field region "$dir/manifest.json")" = "$region" ] || die "the manifest names another region"
-[ "$(field version "$dir/manifest.json")" = "$version" ] || die "the manifest names another version"
+[ "$(field region manifest.json)" = "$region" ] || die "the manifest names another region"
+[ "$(field version manifest.json)" = "$version" ] || die "the manifest names another version"
 
 # --- 3. every file the top-level "sha256" object lists, present with its hash
 expected=("manifest.json")
 while read -r rel hash; do
   case "$rel" in /*|*..*) die "the manifest lists '$rel', which is not a plain relative path" ;; esac
-  [ -f "$dir/$rel" ] || die "the manifest lists $rel, which is not in $dir"
-  [ "$(sha256 "$dir/$rel")" = "$hash" ] || die "$rel does not match its manifest hash"
+  # ./ before the name, so that a listed name starting with - is never an option to sha256sum or shasum here.
+  [ -f "./$rel" ] || die "the manifest lists $rel, which is not in $dir"
+  [ "$(sha256 "./$rel")" = "$hash" ] || die "$rel does not match its manifest hash"
   expected+=("$rel")
-done < <(sed -n '/^  "sha256": {$/,/^  }/p' "$dir/manifest.json" \
+done < <(sed -n '/^  "sha256": {$/,/^  }/p' manifest.json \
          | sed -n 's/^    "\([^"]*\)": "\([0-9a-f]\{64\}\)",\{0,1\}$/\1 \2/p')
 [ "${#expected[@]}" -ge 2 ] || die "the manifest's sha256 object lists no files"
 
 # --- 4. nothing else in the folder: only regular files and folders, exactly the listed files
-cd "$dir"
 odd="$(find . ! -type f ! -type d -print -quit)"  # -quit: no pipe, so no SIGPIPE under pipefail
 [ -z "$odd" ] || die "${odd#./} is not a regular file (a symlink or a special file); a bundle holds plain files only"
 files=()
