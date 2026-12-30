@@ -1228,3 +1228,250 @@ $ git diff --numstat
 206	0	lambdas/summary/tests/test_kpi.py
 ```
 <!-- /evidence E45 -->
+
+Batch aiops/m5b-fix-2, verify: CI's steps on the commit that is pushed. The entries from here on ran on the branch's head when they ran; they are committed after it.
+
+<!-- evidence E46 -->
+**E46: exit 0** · 2026-12-30 18:13:09 UTC · 0 s · commit `4661b72d40ed` · code `356e27aca661` · 1 line · SHA-256 `c49a97c5685268edcacc5ef269faf1ec1edfcfe233b2ff5296d76b8f0a2b9735`
+
+```
+$ git rev-parse HEAD
+4661b72d40ed61e4bdb00694aa62f9b612c1a7e7
+```
+<!-- /evidence E46 -->
+
+<!-- evidence E47 -->
+**E47: exit 0** · 2026-12-30 18:13:13 UTC · 0 s · commit `4661b72d40ed` · code `356e27aca661` · 1 line · SHA-256 `522488a6bc7a9376b57bf3a6fb3f04a12c2f3718830a0d93ffdaa344b19516e9`
+
+```
+$ git status --short --untracked-files=all
+ M docs/60-evidence/aiops-m5b-fix-2.md
+```
+<!-- /evidence E47 -->
+
+<!-- evidence E48 -->
+**E48: exit 0** · 2026-12-30 18:13:18 UTC · 0 s · commit `4661b72d40ed` · code `356e27aca661` · 4 lines · SHA-256 `46271b1333a14f50741b39dd4a53cbcb36e42ed377b15b51989fb6026d7d5675`
+
+```
+$ git diff --name-only origin/main...HEAD
+docs/50-implementations/m5b-personas-deliveries.md
+docs/60-evidence/aiops-m5b-fix-2.md
+lambdas/summary/sumo_summary/kpi.py
+lambdas/summary/tests/test_kpi.py
+```
+<!-- /evidence E48 -->
+
+<!-- evidence E49 -->
+**E49: exit 0** · 2026-12-30 18:13:22 UTC · 0 s · commit `4661b72d40ed` · code `356e27aca661` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ git diff --check origin/main...HEAD
+```
+<!-- /evidence E49 -->
+
+<!-- evidence E50 -->
+**E50: exit 0** · 2026-12-30 18:13:30 UTC · 0 s · commit `4661b72d40ed` · code `356e27aca661` · 4 lines · SHA-256 `434ef8dc1d1ed19a78651a4fbb9b8f69963173d015d57281234383141d4093e6`
+
+```
+$ git log --format="%H %P %s" origin/main..HEAD
+4661b72d40ed61e4bdb00694aa62f9b612c1a7e7 167da48eb23f3afacf17234c60105711dcada923 b810970834fad2a3d0a249c139f1d0b5e13e0fa5 Merge remote-tracking branch 'origin/main' into aiops/m5b-fix-2
+167da48eb23f3afacf17234c60105711dcada923 38fc5834c28b62c292c38d40f5ce6a18f7ca2c79 fix(m5b): tests pin five delivery KPI behaviours of the summary, and the gap taken in decimal (#87)
+38fc5834c28b62c292c38d40f5ce6a18f7ca2c79 73b5d6073f8c92bf4d89f13ef6a346fb9b8d9564 2480dd815ff47ad5fb8d855386b3c9e79a08091e Merge remote-tracking branch 'origin/main' into aiops/m5b-fix-2
+73b5d6073f8c92bf4d89f13ef6a346fb9b8d9564 deba315dad070cdc5824e9d1de0b4bda145789fc fix(m5b): "cannot tell apart" compares the gap and the wider spread as the statistics are printed (#86)
+```
+<!-- /evidence E50 -->
+
+<!-- evidence E51 -->
+**E51: exit 0** · 2026-12-30 18:13:36 UTC · 0 s · commit `4661b72d40ed` · code `356e27aca661` · 1 line · SHA-256 `c8978d443d0be120a51e533fa48eccb5c01321313ef62184a7136adbf12e2662`
+
+```
+$ git rev-parse --abbrev-ref HEAD
+aiops/m5b-fix-2
+```
+<!-- /evidence E51 -->
+
+<!-- evidence E52 -->
+**E52: exit 0** · 2026-12-30 18:13:41 UTC · 0 s · commit `4661b72d40ed` · code `356e27aca661` · 3 lines · SHA-256 `71462765bfd56e0b5a18b5ee75bd7b03809d939e3c82ca66050739c83d198f1c`
+
+```
+$ sha256sum lambdas/summary/sumo_summary/kpi.py lambdas/summary/tests/test_kpi.py docs/50-implementations/m5b-personas-deliveries.md
+dbc5d82d6f84f47ec64c3ae9f9b572b63dd965c99e435eeca7a8026bbb0e67ec  lambdas/summary/sumo_summary/kpi.py
+af39715848f770d14c7b53d22666d199f6755146d1ee4546fa9cfdfef272bf00  lambdas/summary/tests/test_kpi.py
+389649c15a03bf030a1643a5580301f48da8ec4d20c5c3b687c4963f6c1e7d1e  docs/50-implementations/m5b-personas-deliveries.md
+```
+<!-- /evidence E52 -->
+
+<!-- evidence E53 -->
+**E53: exit 0** · 2026-12-30 18:13:45 UTC · 68 s · commit `4661b72d40ed` · code `356e27aca661` · 21 lines, the last 20 shown · SHA-256 `161623008f8ab6cd3b0c0621e4dc3a7dd8e9942ac9d048cff32b1c1d785c6af5`
+
+```
+$ bash sim/tools/host_checks.sh
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+........................................................................ [ 25%]
+........................................................................ [ 31%]
+........................................................................ [ 37%]
+........................................................................ [ 44%]
+........................................................................ [ 50%]
+........................................................................ [ 56%]
+........................................................................ [ 62%]
+........................................................................ [ 69%]
+........................................................................ [ 75%]
+........................................................................ [ 81%]
+........................................................................ [ 88%]
+........................................................................ [ 94%]
+...............................................................          [100%]
+1143 passed, 125 deselected in 59.78s
+```
+<!-- /evidence E53 -->
+
+<!-- evidence E54 -->
+**E54: exit 0** · 2026-12-30 18:15:04 UTC · 16 s · commit `4661b72d40ed` · code `356e27aca661` · 22 lines, the last 20 shown · SHA-256 `046ac7003e9afdf2a25661cb2f4ff39557c2409cd306ba2c213b6d17374e42fe`
+
+```
+$ bash lambdas/checks.sh lambdas/expand lambdas/summary cli
+[notice] To update, run: pip install --upgrade pip
+== lambdas/expand
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+..............................                                           [100%]
+30 passed in 0.17s
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+........................................................................ [ 85%]
+............                                                             [100%]
+84 passed in 0.24s
+== cli
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+.............................................                            [100%]
+45 passed in 0.77s
+```
+<!-- /evidence E54 -->
+
+<!-- evidence E55 -->
+**E55: exit 0** · 2026-12-30 18:15:24 UTC · 33 s · commit `4661b72d40ed` · code `356e27aca661` · 437 lines, the last 20 shown · SHA-256 `50b5db6337c43beeddb4752d278562877f7e78957cf93e0d551b353b33256182`
+
+```
+$ bash infra/scripts/ci-local.sh
++ npx cdk synth --quiet -c stage=dev
+WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference- [line cut]
+   Compute
+   Acknowledge with 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong'
+Successfully synthesized to /w/infra/cdk.out
+Supply a stack id (Network, Data, Compute, Capacity, Workflow, Cost) to display its template.
+86 feature flags are not configured. Run 'cdk flags --unstable=flags' to learn more.
++ node scripts/synth-summary.js cdk.out
+sumo-sim-dev-network     aws://614817374855/ap-southeast-5     17 resources
+    EC2::VPC x1, EC2::Subnet x2, EC2::RouteTable x2, EC2::SubnetRouteTableAssociation x2, Custom::VpcRestrictDefaultSG x1, EC2::VPCEndpoint x4, IAM::Role x1, Lambda::Function x1, EC2::SecurityGroup x2, EC2::SecurityGroupIngress x1
+sumo-sim-dev-data        aws://614817374855/ap-southeast-5     10 resources
+    S3::Bucket x1, S3::BucketPolicy x1, Glue::Database x1, Athena::WorkGroup x1, Glue::Table x6
+sumo-sim-dev-compute     aws://614817374855/ap-southeast-5      6 resources
+    ECS::Cluster x1, Logs::LogGroup x1, IAM::Role x2, ECS::TaskDefinition x2
+sumo-sim-dev-capacity    aws://614817374855/ap-southeast-5      1 resources
+    ECS::ClusterCapacityProviderAssociations x1
+sumo-sim-dev-workflow    aws://614817374855/ap-southeast-5     15 resources
+    Logs::LogGroup x3, IAM::Role x3, Lambda::Function x2, StepFunctions::StateMachine x1, SNS::Topic x1, SNS::Subscription x1, SNS::TopicPolicy x1, Events::Rule x3
+sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
+    Budgets::Budget x1, CDK::Metadata x1
+```
+<!-- /evidence E55 -->
+
+<!-- evidence E56 -->
+**E56: exit 0** · 2026-12-30 18:16:04 UTC · 141 s · commit `4661b72d40ed` · code `356e27aca661` · image `simkit:dev 20c2adcfb3cf` built · 153 lines, the last 20 shown · SHA-256 `c8924d6f346f3cf70710428993a41be2a03fd3deff179cb3e0fc08d15296fe72`
+
+```
+$ docker build -q -t simkit:dev sim && docker run --memory 8g --rm --network none simkit:dev pytest -m golden -v
+PASSED                  [ 86%]
+tests/golden/test_m5b.py::test_world_routes_are_sorted_and_hold_no_types PASSED [ 87%]
+tests/golden/test_m5b.py::test_same_routes_in_both_worlds PASSED         [ 88%]
+tests/golden/test_m5b_defaults.py::test_m5b_defaults_packaged_file_equals_the_image PASSED [ 88%]
+tests/golden/test_m5b_defaults.py::test_m5b_defaults_regenerate_byte_identical PASSED [ 89%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_distribution_members_seed_and_shared_stream PASSED [ 90%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_types_defined_twice_or_not_at_all_exit_1 PASSED [ 91%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_fractional_departures_and_run_edges PASSED [ 92%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_variable_speed_signs PASSED [ 92%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_rerouter_needs_edges_and_soft_closing PASSED [ 93%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_lane_closings PASSED        [ 94%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_lane_closing_cuts_a_kerb_lane_turn PASSED [ 95%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_trips PASSED       [ 96%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[delivery pedestrian bicycle--truck-True-1-is not allowed on any lane of via edge] PASSED [ 96%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[delivery pedestrian bicycle--truck-False-1-has no valid route] PASSED [ 97%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[delivery pedestrian bicycle--delivery-True-0-] PASSED [ 98%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[-delivery pedestrian bicycle-truck-False-1-is not allowed to depart] PASSED [ 99%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_traci_from_sumo_tools PASSED [100%]
+
+=============== 125 passed, 1143 deselected in 139.71s (0:02:19) ===============
+```
+<!-- /evidence E56 -->
+
+<!-- evidence E57 -->
+**E57: exit 0** · 2026-12-30 18:18:31 UTC · 2 s · commit `4661b72d40ed` · code `356e27aca661` · image `simkit:dev 20c2adcfb3cf` · 9 lines · SHA-256 `34b95bab3a1fce628ba99664f832177b9be2a759d96a5723f3765c4814169ba9`
+
+```
+$ docker run --memory 8g --rm --network none -v "$PWD/sim/tests:/s:ro" -v "$PWD/sim/tools:/t:ro" simkit:dev python /t/check_bundles.py /s/golden
+net: 2 file hashes match
+w1: 1 file hashes match
+w1: begin 79200.0 end 80100.0; loaded 113 inserted 113 running 8 waiting 0; teleports 0; collisions 0; warnings 0
+w1-overload: 1 file hashes match
+w1-overload: begin 79200.0 end 80100.0; loaded 722 inserted 128 running 124 waiting 594; teleports 4; collisions 0; warnings 8
+w2-dry: 1 file hashes match
+w2-dry: begin 79200.0 end 80100.0; loaded 103 inserted 103 running 9 waiting 0; teleports 0; collisions 0; warnings 0
+w2-storm: 1 file hashes match
+w2-storm: begin 79200.0 end 80100.0; loaded 103 inserted 103 running 9 waiting 0; teleports 0; collisions 0; warnings 0
+```
+<!-- /evidence E57 -->
+
+<!-- evidence E58 -->
+**E58: exit 0** · 2026-12-30 18:18:42 UTC · 21 s · commit `4661b72d40ed` · code `356e27aca661` · 123 lines, the last 20 shown · SHA-256 `db651fc5aaebb7db4ee44b6eed9cd31759f9f56f9c8ae2397b7361ebd04f4c5d`
+
+```
+$ bash sim/tools/check_golden_m4.sh
+PASS  twin bf4ed23afb8a stats: byte-identical Parquet
+twin bf4ed23afb8a: record fields that differ: ['study_id', 'tables.edgedata.key', 'tables.gate_queue.key', 'tables.stats.key', 'tables.tripinfo.key', 'timing', 'variant.study_id']
+PASS  twin bf4ed23afb8a: records differ only in study_id, variant.study_id, tables.<t>.key and timing
+PASS  twin e80119dedb04 tripinfo: byte-identical Parquet
+PASS  twin e80119dedb04 edgedata: byte-identical Parquet
+PASS  twin e80119dedb04 gate_queue: byte-identical Parquet
+PASS  twin e80119dedb04 stats: byte-identical Parquet
+twin e80119dedb04: record fields that differ: ['study_id', 'tables.edgedata.key', 'tables.gate_queue.key', 'tables.stats.key', 'tables.tripinfo.key', 'timing', 'variant.study_id']
+PASS  twin e80119dedb04: records differ only in study_id, variant.study_id, tables.<t>.key and timing
+golden-m4 seed 1 tripinfo: {'rows': 113, 'unfinished': 8, 'null_vtype': 0, 'null_depart_delay': 0, 'null_time_loss': 0}
+PASS  golden-m4 seed 1 tripinfo: 113 rows, 8 unfinished, no null vtype, depart_delay or time_loss
+golden-m4-overload seed 1 tripinfo: {'rows': 128, 'unfinished': 124, 'null_vtype': 0, 'null_depart_delay': 0, 'null_time_loss': 0}
+PASS  golden-m4-overload seed 1 tripinfo: 128 rows, 124 unfinished
+timeLoss case blocker: depart 0.00 departDelay 0.00 duration 137.00 timeLoss 6.32
+timeLoss case late: depart 64.00 departDelay 63.00 duration 85.00 timeLoss 7.72
+timeLoss case free: depart 300.00 departDelay 0.00 duration 78.00 timeLoss 6.16
+PASS  the held vehicle's timeLoss is well below its departDelay: timeLoss leaves out departDelay
+PASS  the held vehicle loses about as much time on the road as the free one
+
+ALL PASS
+```
+<!-- /evidence E58 -->
+
+<!-- evidence E59 -->
+**E59: exit 0** · 2026-12-30 18:19:08 UTC · 0 s · commit `4661b72d40ed` · code `356e27aca661` · 1 line · SHA-256 `522488a6bc7a9376b57bf3a6fb3f04a12c2f3718830a0d93ffdaa344b19516e9`
+
+```
+$ git status --short --untracked-files=all
+ M docs/60-evidence/aiops-m5b-fix-2.md
+```
+<!-- /evidence E59 -->
+
+<!-- evidence E60 -->
+**E60: exit 0** · 2026-12-30 18:19:12 UTC · 0 s · commit `4661b72d40ed` · code `356e27aca661` · 1 line · SHA-256 `0bba9ed8e97b5a15c0a9030b0c498eba421c308214cdd0ba34d4b706fa12db09`
+
+```
+$ git diff --numstat
+238	0	docs/60-evidence/aiops-m5b-fix-2.md
+```
+<!-- /evidence E60 -->
