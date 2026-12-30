@@ -193,10 +193,10 @@ def _ms_flow_times(name: str, b: float, e: float, period: float | None = None, p
 
 
 def flow_times(el: ET.Element, routes_name: str) -> list[float] | None:
-    """Departure times of a flow as SUMO 1.28.0 makes them, in whole milliseconds (`_ms_flow_times`), or None for
-    a probability flow (random, not countable). The first of period, vehsPerHour and number that the flow carries
-    decides; the others are not read. A flow without `begin` is refused: SUMO starts it at the simulation begin
-    (measured, tests/golden/test_m2_flows.py; ticket #39)."""
+    """Departure times of a flow as SUMO 1.28.0 made them in every flow measured (`_ms_flow_times`), or None for a
+    probability flow (random, not countable). Only the first of period, vehsPerHour and number that the flow carries is
+    read. That order is simkit's own: SUMO 1.28.0 was not run on a flow that carries two of them. A flow without `begin`
+    is refused: SUMO starts it at the simulation begin (measured, tests/golden/test_m2_flows.py; ticket #39)."""
     name = f"{routes_name}: flow {el.get('id')!r}"
     if el.get("begin") is None:
         raise InvalidInput(f"{name} has no begin: SUMO starts it at the simulation begin, so its departures cannot "

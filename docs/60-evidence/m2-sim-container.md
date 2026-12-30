@@ -1448,11 +1448,11 @@ exit 0
 Run on the agent host (Linux, Docker with the legacy builder) on 12 Dec 2026, from the root of the worktree of branch `aiops/m2-fix`. Its head was `a0b265b`, which was `main` on that day, with this ticket's changes uncommitted. `date -u` printed `Sat Dec 12 10:59:13 UTC 2026` when the image runs of round 3 were done.
 
 How this section was made:
-- **Three rounds.** Round 1 of the ticket wrote this section for its own code. Round 2 changed `bundles.py` again (the `period` form in whole milliseconds), and the fix after round 2's review changed it once more (`_ms` sends a float product that is exactly on a half up, where it had sent it to the even whole number). Each time the whole section was made again. Round 3 changed no code line of `bundles.py`, only docstrings and comments (block 13). It added 23 tests to the golden module and 44 unit cases that pin them, and made this section again.
+- **Rounds 1 to 3.** Round 1 of the ticket wrote this section for its own code. Round 2 changed `bundles.py` again (the `period` form in whole milliseconds), and the fix after round 2's review changed it once more (`_ms` sends a float product that is exactly on a half up, where it had sent it to the even whole number). Each time the whole section was made again. Round 3 changed no code line of `bundles.py`, only docstrings and comments (block 13). It added 23 tests to the golden module and 44 unit cases that pin them, and made this section again.
 - **Made again in round 3, on the files as they end:** blocks 1, 2, 3, 4, 5, 6, 9, 10 and 11. Blocks 12 and 13 are new. Every output in these blocks is from a run on the files as they end, `bundles.py` sha256 `c9403886...` and the test module `3400d35c...`, and every image run among them on the image of block 1. The one exception is by design and is marked: the first run of block 12, made on round 2's files before any case or sentence of round 3 was written, and shown as its `diff` against the final run.
 - **Kept byte for byte from round 2:** blocks 7 and 8, but for one note of round 4 in each, under its "What it shows" paragraph. Each holds the `diff` of a first run on code that no longer exists, so it cannot be made again. How to read them:
   - Both ran on round 2's files: `bundles.py` sha256 `7b93411a...` and the test module `82b4ec9b...`, which the first two lines of each output print. "The code as it ends", "the final run" and "the final `flow_times`" in the two blocks mean those files. Round 3 changed no code line of `bundles.py` after them (block 13).
-  - Their words are round 2's, about the values they ran. Block 7 ran values ending in ...0004 and ...0006; its sentence that SUMO 1.28.0 takes a `begin`, an `end` and a `period` "to the nearest millisecond" is about those. Block 8 ran values that are whole sixteenths of a second, which binary floating point holds exactly; its sentence that SUMO takes them "to the nearest millisecond, and up from exactly halfway" is about those. Neither block ran a value written as a decimal half that binary floating point does not hold exactly. Block 12 does. The rule that every measured flow agrees with is in rule 8 of docs/50 and in the docstring of `_ms`: it is about the float product of the value with 1000, not about the value as written.
+  - Their words, but for round 4's note in each, are round 2's, about the values they ran. Block 7 ran values ending in ...0004 and ...0006; its sentence that SUMO 1.28.0 takes a `begin`, an `end` and a `period` "to the nearest millisecond" is about those. Block 8 ran values that are whole sixteenths of a second, which binary floating point holds exactly; its sentence that SUMO takes them "to the nearest millisecond, and up from exactly halfway" is about those. Neither block ran a value written as a decimal half that binary floating point does not hold exactly. Block 12 does. The rule that every measured flow agrees with is in rule 8 of docs/50 and in the docstring of `_ms`: it is about the float product of the value with 1000, not about the value as written.
   - Every flow of the two blocks is a case of the module that block 3 runs on the final files: the fourteen flows of block 7, and the sixteen flows and the hour-long flow (from 0 and from 1800) of block 8. The script that made this section checked it: each of the 14 and 18 lines that begin with "SUMO 1.28.0, flow" in the final runs of the two blocks is, character for character, a line of block 3's output.
   - The paths under `/tmp/aiops-39/` in the two blocks are round 2's scratch folder, which no longer exists.
 - **One command per shell call**, with its output sent to a file under `/tmp/aiops-39-r3/out/` (`> file 2>&1`) and the shell's exit code added as a last line. The redirection is left out of the commands shown. The sixteen `diff -u` commands of block 6 and the `diff` of block 13 ran in two shell calls, each command with its own output file and exit line.
@@ -1480,7 +1480,7 @@ What the blocks show, in order:
 
 ### 1. The image and the files under test
 
-`simkit:dev` was built from the worktree as it ends, before every run of blocks 2 to 6 and 9 to 13 except the first run of block 12. The build printed the same image id as verification 1 in block 11. The hashes show that both copies of `bundles.py` in the image, and the new test module, are the worktree's.
+`simkit:dev` was built from the worktree as it was on 12 Dec 2026, before every run of blocks 2 to 6 and 9 to 13 except the first run of block 12. The build printed the same image id as verification 1 in block 11. The hashes show that both copies of `bundles.py` in the image, and the new test module, are the worktree's.
 
 ```
 $ docker build -q -t simkit:dev sim
@@ -2043,7 +2043,7 @@ PASSED tests/golden/test_m2_flows.py::test_m2_flows_without_begin_starts_at_the_
 exit 0
 ```
 
-The unit pins against this run. A script on the host read the `MEASURED` lists and the `DROPPED` counts out of `sim/tests/unit/test_bundles.py` and compared each with SUMO's lines above (the file `/tmp/aiops-39-r3/out/b3-module.txt` is the output above): for each flow, the times SUMO printed from a simulation begin of 0, and for each `DROPPED` entry the vehicles of the run from 0 minus those of the later run. It exits 1 unless every one is equal.
+The unit pins against this run. A script on the host read the `MEASURED` lists and the `DROPPED` counts out of `sim/tests/unit/test_bundles.py` and compared each with SUMO's lines above (the file `/tmp/aiops-39-r3/out/b3-module.txt` was the output above): for each flow, the times SUMO printed from a simulation begin of 0, and for each `DROPPED` entry the vehicles of the run from 0 minus those of the later run. It exits 1 unless every one is equal.
 
 ```python
 # Every MEASURED list and every DROPPED count of sim/tests/unit/test_bundles.py against SUMO's own lines in a run of
@@ -2091,7 +2091,7 @@ exit 0
 
 ### 4. The same module against `main`'s `bundles.py`
 
-`/tmp/aiops-39-r3/main/bundles.py` is `git show a0b265b:sim/simkit/bundles.py`. It is mounted over both copies in the image; the first two lines of the output are its hash at both paths. The module fails (57 failed, 19 passed), and that is what `main` did. Among the failures are the two 16.4 s flows, P1 (`period-inexact-in-binary-end-on-a-departure`) and P2 (`period-inexact-in-binary`, from 0 and from 246), the two cases on the hour-long `vehsPerHour="256"` flow, where `main`'s count agrees with SUMO's and its times do not, and 20 of the 23 tests round 3 added. The three of those that pass are the `period` flows whose `end` SUMO sent up (`product-above-half-period-end`, `product-on-half-float-below-period-end`, `product-on-half-float-above-period-end`). Every flow of the module is finite and has an `end`, so `main` returns on each.
+`/tmp/aiops-39-r3/main/bundles.py` was `git show a0b265b:sim/simkit/bundles.py`. It is mounted over both copies in the image; the first two lines of the output are its hash at both paths. The module fails (57 failed, 19 passed), and that is what `main` did. Among the failures are the two 16.4 s flows, P1 (`period-inexact-in-binary-end-on-a-departure`) and P2 (`period-inexact-in-binary`, from 0 and from 246), the two cases on the hour-long `vehsPerHour="256"` flow, where `main`'s count agrees with SUMO's and its times do not, and 20 of the 23 tests round 3 added. The three of those that pass are the `period` flows whose `end` SUMO sent up (`product-above-half-period-end`, `product-on-half-float-below-period-end`, `product-on-half-float-above-period-end`). Every flow of the module is finite and has an `end`, so `main` returns on each.
 
 ```
 $ docker run --rm --network none --memory 2g -v /tmp/aiops-39-r3/main/bundles.py:/usr/local/lib/python3.12/site-packages/simkit/bundles.py:ro -v /tmp/aiops-39-r3/main/bundles.py:/opt/simkit/simkit/bundles.py:ro simkit:dev sh -c 'sha256sum /usr/local/lib/python3.12/site-packages/simkit/bundles.py /opt/simkit/simkit/bundles.py && pytest tests/golden/test_m2_flows.py -v --tb=line'
@@ -9591,7 +9591,7 @@ exit 0
 
 ### 11. Verifications 1 to 5 of the ticket
 
-Run last among the image runs, in this order, on the worktree as it ends.
+Run last among the image runs, in this order, on the worktree as it was on 12 Dec 2026.
 
 Verification 1. The image id is the one block 1 printed.
 
