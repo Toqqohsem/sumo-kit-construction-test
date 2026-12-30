@@ -1417,3 +1417,532 @@ $ git diff --numstat
 10	3	sim/simkit/pop/config.py
 ```
 <!-- /evidence E48 -->
+
+Ticket #97, S1: the code and the tests at the head, before any edit.
+
+<!-- evidence E49 -->
+**E49: exit 0** · 2026-12-30 06:45:32 UTC · 40 s · commit `39e8f7cbfc7a` · code `dbffa7438134` · 341 lines, the last 20 shown · SHA-256 `403f2c92b897be2f386b31ec071693a065fa8734d2e36f60c6bc997a1df6e753`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop -vv
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[in-a-list] PASSED [ 94%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[yes-and-true] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[a-and-quoted-a] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_keys_that_stay_apart_as_loaded_are_not_a_repeated_key PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[klang-valley] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[sources] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[trip-model-template] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-settings] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-trip-model] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2 PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[settings] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[sources] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[trip-model] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2 PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[open-bracket] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[unhashable-key] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_trip_model_that_is_not_yaml_exits_2 PASSED [100%]
+
+============================= 328 passed in 31.52s =============================
+```
+<!-- /evidence E49 -->
+
+<!-- evidence E50 -->
+**E50: exit 0** · 2026-12-30 06:46:20 UTC · 66 s · commit `39e8f7cbfc7a` · code `dbffa7438134` · 21 lines, the last 20 shown · SHA-256 `8a4643ee8dd9b69487b9bcce0367fa3f29997d96cece4f45f6b8162a58403c8b`
+
+```
+$ bash sim/tools/host_checks.sh
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 19%]
+........................................................................ [ 25%]
+........................................................................ [ 32%]
+........................................................................ [ 38%]
+........................................................................ [ 45%]
+........................................................................ [ 51%]
+........................................................................ [ 58%]
+........................................................................ [ 64%]
+........................................................................ [ 71%]
+........................................................................ [ 77%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+........................................................................ [ 97%]
+.................................                                        [100%]
+1113 passed, 125 deselected in 57.60s
+```
+<!-- /evidence E50 -->
+
+Ticket #97, S2: the code at the head against the tests as they end: every case that asserts a new reason fails, and the four cases of test_true_is_not_a_whole_number pass. A command that starts with cd /tmp/aiops-97-r1/before ran on that copy of the tree (the head's tracked files plus the new test file), whatever its code fingerprint says.
+
+<!-- evidence E51 -->
+**E51: exit 0** · 2026-12-30 07:48:33 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 4 lines · SHA-256 `c231629eb3c52c29466532c69a1746dcf2f7a73098528a4bdbf141d55239f865`
+
+```
+$ sha256sum /tmp/aiops-97-r1/before/sim/simkit/pop/config.py && git show HEAD:sim/simkit/pop/config.py | sha256sum && sha256sum sim/tests/unit/pop/test_pop_gate_quote_and_keys.py /tmp/aiops-97-r1/before/sim/tests/unit/pop/test_pop_gate_quote_and_keys.py
+9484abeb7a1cd1e9040e17f7f097b60016fbe4677d40bd3591e7cf34f595412f  /tmp/aiops-97-r1/before/sim/simkit/pop/config.py
+9484abeb7a1cd1e9040e17f7f097b60016fbe4677d40bd3591e7cf34f595412f  -
+b7dd35b055ef5eafe2dc308b755bf7c16c6a9969de95e260ccf5eb8403c40535  sim/tests/unit/pop/test_pop_gate_quote_and_keys.py
+b7dd35b055ef5eafe2dc308b755bf7c16c6a9969de95e260ccf5eb8403c40535  /tmp/aiops-97-r1/before/sim/tests/unit/pop/test_pop_gate_quote_and_keys.py
+```
+<!-- /evidence E51 -->
+
+<!-- evidence E52 -->
+**E52: exit 1** · 2026-12-30 07:48:38 UTC · 11 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 70 lines, the last 60 shown · SHA-256 `0b8282bdf4d4f6f4b9706326d6cf3d345e87f768c6a6ebbd32a1b287d7bf3128`
+
+```
+$ cd /tmp/aiops-97-r1/before && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_quote_and_keys.py -vvv --tb=no
+
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_date[alone] FAILED [  3%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_date[beside-another] FAILED [  6%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_unquoted_trip_counts FAILED [ 10%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_bin[both] FAILED [ 13%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_bin[start] FAILED [ 16%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_bin[end] FAILED [ 20%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_time_beside_a_text_that_is_no_time[text-start] FAILED [ 23%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_time_beside_a_text_that_is_no_time[text-end] FAILED [ 26%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_day_start FAILED [ 30%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_every_time_unquoted FAILED [ 33%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_plain_number_where_a_time_belongs[bin] FAILED [ 36%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_plain_number_where_a_time_belongs[day_start] FAILED [ 40%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[count] PASSED [ 43%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[day_start] PASSED [ 46%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin] PASSED [ 50%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin-end] PASSED [ 53%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_an_unquoted_date_writes_no_trips FAILED [ 56%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[femal] FAILED [ 60%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1] FAILED [ 63%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[list] FAILED [ 66%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[null] FAILED [ 70%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[mapping] FAILED [ 73%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[5] FAILED [ 76%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1.5] FAILED [ 80%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[age-85] FAILED [ 83%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[purposes] FAILED [ 86%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[modes] FAILED [ 90%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing_where_no_row_covers FAILED [ 93%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_binary_key_value_names_nothing FAILED [ 96%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_a_key_value_that_names_nothing_writes_no_trips FAILED [100%]
+
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_date[alone] - Failed: the gate gave ['trip model shape: 1 validation error for TripModel\napproval.date\n  Input should be a valid string [type=string_type, input_value=datetime.date(2026, 12, 20), input_type=date]\n    For further information visit https://errors.pydantic.de
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_date[beside-another] - Failed: the gate gave ['return_home must be true or false']
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_unquoted_trip_counts - Failed: the gate gave ['trip model shape: 4 validation errors for TripModel\ntrips_per_day.0.distribution.0.[key]\n  Input should be a valid string [type=string_type, input_value=0, input_type=int]\n    For further information visit https://errors.pydantic.dev/2
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_bin[both] - Failed: a reason holds 'is not HH:MM': the gate gave ["depart_profiles[1].bins[0]: '1080' is not HH:MM"]
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_bin[start] - Failed: a reason holds 'is not HH:MM': the gate gave ["depart_profiles[1].bins[0]: '1080' is not HH:MM"]
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_bin[end] - Failed: a reason holds 'is not HH:MM': the gate gave ["depart_profiles[1].bins[0]: '1439' is not HH:MM"]
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_time_beside_a_text_that_is_no_time[text-start] - Failed: the gate gave ["depart_profiles[1].bins[0]: '25:00' is not HH:MM"]
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_time_beside_a_text_that_is_no_time[text-end] - Failed: the gate gave ["depart_profiles[1].bins[0]: '1080' is not HH:MM"]
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_an_unquoted_day_start - Failed: a reason holds 'is not HH:MM': the gate gave ['day_start 600 is not HH:MM']
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_every_time_unquoted - Failed: the gate gave ['day_start 600 is not HH:MM']
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_plain_number_where_a_time_belongs[bin] - Failed: the gate gave ["depart_profiles[1].bins[0]: '1080' is not HH:MM"]
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_plain_number_where_a_time_belongs[day_start] - Failed: the gate gave ['day_start 600 is not HH:MM']
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_an_unquoted_date_writes_no_trips - Failed: exit 2; stderr ends: {"event": "command_failed", "command": "pop build", "exit_code": 2, "class": "invalid_input", "reason": "trip model /tmp/pytest-of-root/pytest-0/test_a_build_with_an_unquoted_0/model.yaml is invalid:
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[femal] - Failed: the gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1] - Failed: the gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[list] - Failed: the gate gave ["trip model shape: 2 validation errors for TripModel\ntrips_per_day.1.key.sex.str\n  Input should be a valid string [type=string_type, input_value=['female'], input_type=list]\n    For further information visit https://errors.pydantic.dev/
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[null] - Failed: the gate gave ['trip model shape: 2 validation errors for TripModel\ntrips_per_day.1.key.sex.str\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[mapping] - Failed: the gate gave ["trip model shape: 2 validation errors for TripModel\ntrips_per_day.1.key.sex.str\n  Input should be a valid string [type=string_type, input_value={'a': 1}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[5] - Failed: the gate gave ['trip model shape: 2 validation errors for TripModel\ntrips_per_day.1.key.sex.str\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.14/v/str
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1.5] - Failed: the gate gave ['trip model shape: 2 validation errors for TripModel\ntrips_per_day.1.key.sex.str\n  Input should be a valid string [type=string_type, input_value=1.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.14/v
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[age-85] - Failed: the gate gave ['trip model shape: 2 validation errors for TripModel\ntrips_per_day.1.key.age_band.str\n  Input should be a valid string [type=string_type, input_value=85, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.14
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[purposes] - Failed: the gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[modes] - Failed: the gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing_where_no_row_covers - Failed: the gate gave ["trips_per_day: no row matches {'age_band': '0-4', 'labour_status': 'employed', 'sex': 'female', 'owns_car': False, 'owns_motorcycle': False}; every person who travels needs one"]
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_binary_key_value_names_nothing - Failed: the gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_a_key_value_that_names_nothing_writes_no_trips - Failed: exit 0; trips.parquet written; trips reasons []
+========================= 26 failed, 4 passed in 1.79s =========================
+```
+<!-- /evidence E52 -->
+
+Ticket #97, S3: the four cases that pass at the head (test_true_is_not_a_whole_number) against copies of the tree as it ends. c0 is the unchanged control; c1, c2 and c3 each change one line of config.py so that a bool is taken for a whole number at one place: c1 at a key of a distribution (line 709), c2 at day_start (line 569), c3 at the start and the end of a bin (line 763). A command that starts with cd /tmp/aiops-97-r1/c ran on that copy, whatever its code fingerprint says.
+
+<!-- evidence E53 -->
+**E53: exit 0** · 2026-12-30 07:49:47 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 4 lines · SHA-256 `9168de2df427dcd8c2e370ee64d25b22b9330eb3affd71053dafd301cf48e6a0`
+
+```
+$ sha256sum sim/simkit/pop/config.py /tmp/aiops-97-r1/c0/sim/simkit/pop/config.py sim/tests/unit/pop/test_pop_gate_quote_and_keys.py /tmp/aiops-97-r1/c0/sim/tests/unit/pop/test_pop_gate_quote_and_keys.py
+d82869a5e67491ede5a92a29e0c4612ccb13c2af9eb21ca0fd08dd69331d7339  sim/simkit/pop/config.py
+d82869a5e67491ede5a92a29e0c4612ccb13c2af9eb21ca0fd08dd69331d7339  /tmp/aiops-97-r1/c0/sim/simkit/pop/config.py
+b7dd35b055ef5eafe2dc308b755bf7c16c6a9969de95e260ccf5eb8403c40535  sim/tests/unit/pop/test_pop_gate_quote_and_keys.py
+b7dd35b055ef5eafe2dc308b755bf7c16c6a9969de95e260ccf5eb8403c40535  /tmp/aiops-97-r1/c0/sim/tests/unit/pop/test_pop_gate_quote_and_keys.py
+```
+<!-- /evidence E53 -->
+
+<!-- evidence E54 -->
+**E54: exit 0** · 2026-12-30 07:49:56 UTC · 10 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 43 lines, the last 20 shown · SHA-256 `c09dbb3e323751593add37a255d81f1dcc6950e290387bf2c2d3ccea67b36548`
+
+```
+$ cd /tmp/aiops-97-r1/c0 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_quote_and_keys.py -vv
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[count] PASSED [ 43%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[day_start] PASSED [ 46%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin] PASSED [ 50%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin-end] PASSED [ 53%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_an_unquoted_date_writes_no_trips PASSED [ 56%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[femal] PASSED [ 60%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1] PASSED [ 63%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[list] PASSED [ 66%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[null] PASSED [ 70%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[mapping] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[5] PASSED [ 76%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1.5] PASSED [ 80%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[age-85] PASSED [ 83%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[purposes] PASSED [ 86%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[modes] PASSED [ 90%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing_where_no_row_covers PASSED [ 93%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_binary_key_value_names_nothing PASSED [ 96%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_a_key_value_that_names_nothing_writes_no_trips PASSED [100%]
+
+============================== 30 passed in 1.52s ==============================
+```
+<!-- /evidence E54 -->
+
+<!-- evidence E55 -->
+**E55: exit 1** · 2026-12-30 07:50:12 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 4 lines · SHA-256 `d72cd7d73d172f8c40626e6b98c7c71c8f7a4904b8a2fa369097b14c074e809f`
+
+```
+$ diff sim/simkit/pop/config.py /tmp/aiops-97-r1/c1/sim/simkit/pop/config.py
+709c709
+<             if _is_whole_number(k):
+---
+>             if isinstance(k, int):
+```
+<!-- /evidence E55 -->
+
+<!-- evidence E56 -->
+**E56: exit 1** · 2026-12-30 07:50:17 UTC · 10 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 82 lines, the last 60 shown · SHA-256 `943892083b661a553c16f1465ac0128ede510e9e0cd0fd497bc04484c67ff2eb`
+
+```
+$ cd /tmp/aiops-97-r1/c1 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_quote_and_keys.py -vv
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_plain_number_where_a_time_belongs[day_start] PASSED [ 40%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[count] FAILED [ 43%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[day_start] PASSED [ 46%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin] PASSED [ 50%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin-end] PASSED [ 53%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_an_unquoted_date_writes_no_trips PASSED [ 56%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[femal] PASSED [ 60%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1] PASSED [ 63%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[list] PASSED [ 66%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[null] PASSED [ 70%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[mapping] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[5] PASSED [ 76%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1.5] PASSED [ 80%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[age-85] PASSED [ 83%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[purposes] PASSED [ 86%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[modes] PASSED [ 90%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing_where_no_row_covers PASSED [ 93%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_binary_key_value_names_nothing PASSED [ 96%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_a_key_value_that_names_nothing_writes_no_trips PASSED [100%]
+
+=================================== FAILURES ===================================
+____________________ test_true_is_not_a_whole_number[count] ____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_true_is_not_a_whole_numbe0')
+swap = ('distribution: {"0": 0.2, "1": 0.3, "2": 0.4, "3": 0.1}', 'distribution: {true: 0.2, "1": 0.3, "2": 0.4, "3": 0.1}')
+loaded_true = <function _true_count at 0x79e7f6e80d60>
+expected = 'trips_per_day[0].distribution: True is not a trip count'
+
+    @pytest.mark.parametrize(("swap", "loaded_true", "expected"), [
+        # beside a quoted "1": the loader refuses `true` beside an unquoted 1 as a repeated key
+        pytest.param((COUNTS, 'distribution: {true: 0.2, "1": 0.3, "2": 0.4, "3": 0.1}'), _true_count,
+                     "trips_per_day[0].distribution: True is not a trip count", id="count"),
+        pytest.param((DAY_START, "day_start: true"), _true_day_start, "day_start True is not HH:MM", id="day_start"),
+        pytest.param((LEISURE_BIN, '[true, "23:59", 0.5]'), _true_bin_start,
+                     "depart_profiles[1].bins[0]: 'True' is not HH:MM", id="bin"),
+        pytest.param((LEISURE_BIN, '["18:00", true, 0.5]'), _true_bin_end,
+                     "depart_profiles[1].bins[0]: 'True' is not HH:MM", id="bin-end"),
+    ])
+    def test_true_is_not_a_whole_number(tmp_path, swap, loaded_true, expected):
+        """To Python `true` is an int. It is no unquoted count or time: it keeps its reason and is not told to quote."""
+        _, raw = _model(tmp_path, swap)
+        assert loaded_true(raw)
+        reasons = config.gate(raw, ENV)
+>       _none_holds(reasons, "quote")
+
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py:271:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+reasons = ['trips_per_day[0].distribution: True is not a trip count', 'trips_per_day[0].distribution: the trip count True is a number to YAML, not text; quote it ("True")']
+words = 'quote'
+
+    def _none_holds(reasons: list[str], words: str) -> None:
+        if any(words in r for r in reasons):
+>           pytest.fail(f"a reason holds {words!r}: the gate gave {str(reasons)[:200]}")
+E           Failed: a reason holds 'quote': the gate gave ['trips_per_day[0].distribution: True is not a trip count', 'trips_per_day[0].distribution: the trip count True is a number to YAML, not text; quote it ("True")']
+
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py:107: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[count]
+========================= 1 failed, 29 passed in 1.53s =========================
+```
+<!-- /evidence E56 -->
+
+<!-- evidence E57 -->
+**E57: exit 1** · 2026-12-30 07:50:37 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 4 lines · SHA-256 `0ddfeb2fce9bc43776de482c7c29698e1c53c41d2a083acae7844b1a4fd70004`
+
+```
+$ diff sim/simkit/pop/config.py /tmp/aiops-97-r1/c2/sim/simkit/pop/config.py
+569c569
+<     if _is_whole_number(raw.get("day_start")):
+---
+>     if isinstance(raw.get("day_start"), int):
+```
+<!-- /evidence E57 -->
+
+<!-- evidence E58 -->
+**E58: exit 1** · 2026-12-30 07:50:43 UTC · 10 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 82 lines, the last 60 shown · SHA-256 `6a2992cfce7422d4ed3effd01577ccb2ebf983c449e91a57c3a8c285ab67cae6`
+
+```
+$ cd /tmp/aiops-97-r1/c2 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_quote_and_keys.py -vv
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_plain_number_where_a_time_belongs[day_start] PASSED [ 40%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[count] PASSED [ 43%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[day_start] FAILED [ 46%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin] PASSED [ 50%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin-end] PASSED [ 53%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_an_unquoted_date_writes_no_trips PASSED [ 56%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[femal] PASSED [ 60%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1] PASSED [ 63%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[list] PASSED [ 66%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[null] PASSED [ 70%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[mapping] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[5] PASSED [ 76%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[1.5] PASSED [ 80%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[age-85] PASSED [ 83%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[purposes] PASSED [ 86%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing[modes] PASSED [ 90%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_key_value_that_names_nothing_where_no_row_covers PASSED [ 93%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_binary_key_value_names_nothing PASSED [ 96%]
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_a_build_with_a_key_value_that_names_nothing_writes_no_trips PASSED [100%]
+
+=================================== FAILURES ===================================
+__________________ test_true_is_not_a_whole_number[day_start] __________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_true_is_not_a_whole_numbe1')
+swap = ('day_start: "04:00"', 'day_start: true')
+loaded_true = <function _true_day_start at 0x71de41f70e00>
+expected = 'day_start True is not HH:MM'
+
+    @pytest.mark.parametrize(("swap", "loaded_true", "expected"), [
+        # beside a quoted "1": the loader refuses `true` beside an unquoted 1 as a repeated key
+        pytest.param((COUNTS, 'distribution: {true: 0.2, "1": 0.3, "2": 0.4, "3": 0.1}'), _true_count,
+                     "trips_per_day[0].distribution: True is not a trip count", id="count"),
+        pytest.param((DAY_START, "day_start: true"), _true_day_start, "day_start True is not HH:MM", id="day_start"),
+        pytest.param((LEISURE_BIN, '[true, "23:59", 0.5]'), _true_bin_start,
+                     "depart_profiles[1].bins[0]: 'True' is not HH:MM", id="bin"),
+        pytest.param((LEISURE_BIN, '["18:00", true, 0.5]'), _true_bin_end,
+                     "depart_profiles[1].bins[0]: 'True' is not HH:MM", id="bin-end"),
+    ])
+    def test_true_is_not_a_whole_number(tmp_path, swap, loaded_true, expected):
+        """To Python `true` is an int. It is no unquoted count or time: it keeps its reason and is not told to quote."""
+        _, raw = _model(tmp_path, swap)
+        assert loaded_true(raw)
+        reasons = config.gate(raw, ENV)
+>       _none_holds(reasons, "quote")
+
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py:271:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+reasons = ['day_start: True is a number where a time belongs; YAML reads an unquoted time such as 18:00 as a number, so quote the time, as in "18:00"']
+words = 'quote'
+
+    def _none_holds(reasons: list[str], words: str) -> None:
+        if any(words in r for r in reasons):
+>           pytest.fail(f"a reason holds {words!r}: the gate gave {str(reasons)[:200]}")
+E           Failed: a reason holds 'quote': the gate gave ['day_start: True is a number where a time belongs; YAML reads an unquoted time such as 18:00 as a number, so quote the time, as in "18:00"']
+
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py:107: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[day_start]
+========================= 1 failed, 29 passed in 1.54s =========================
+```
+<!-- /evidence E58 -->
+
+<!-- evidence E59 -->
+**E59: exit 1** · 2026-12-30 07:50:59 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 4 lines · SHA-256 `ea507eb70b788f5cf605af952a4553c36bcc9e51e191867379a13014f0b78b9c`
+
+```
+$ diff sim/simkit/pop/config.py /tmp/aiops-97-r1/c3/sim/simkit/pop/config.py
+763c763
+<             if any(_is_whole_number(x) for x in b[:2]):
+---
+>             if any(isinstance(x, int) for x in b[:2]):
+```
+<!-- /evidence E59 -->
+
+<!-- evidence E60 -->
+**E60: exit 1** · 2026-12-30 07:51:04 UTC · 10 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 119 lines, the last 60 shown · SHA-256 `59231eb49b2e415a48b40b58a3176795844c25e9309595d76727e6b797ae5b17`
+
+```
+$ cd /tmp/aiops-97-r1/c3 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_quote_and_keys.py -vv
+    ])
+    def test_true_is_not_a_whole_number(tmp_path, swap, loaded_true, expected):
+        """To Python `true` is an int. It is no unquoted count or time: it keeps its reason and is not told to quote."""
+        _, raw = _model(tmp_path, swap)
+        assert loaded_true(raw)
+        reasons = config.gate(raw, ENV)
+>       _none_holds(reasons, "quote")
+
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py:271:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+reasons = ["depart_profiles[1].bins[0]: 'True' is not HH:MM", 'depart_profiles[1].bins[0]: [True, \'23:59\'] holds a number where a time belongs; YAML reads an unquoted time such as 18:00 as a number, so quote each time, as in "18:00"']
+words = 'quote'
+
+    def _none_holds(reasons: list[str], words: str) -> None:
+        if any(words in r for r in reasons):
+>           pytest.fail(f"a reason holds {words!r}: the gate gave {str(reasons)[:200]}")
+E           Failed: a reason holds 'quote': the gate gave ["depart_profiles[1].bins[0]: 'True' is not HH:MM", 'depart_profiles[1].bins[0]: [True, \'23:59\'] holds a number where a time belongs; YAML reads an unquoted time such as 18:00 as a number, so quote
+
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py:107: Failed
+___________________ test_true_is_not_a_whole_number[bin-end] ___________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_true_is_not_a_whole_numbe3')
+swap = ('["18:00", "23:59", 0.5]', '["18:00", true, 0.5]')
+loaded_true = <function _true_bin_end at 0x76fd3f79cf40>
+expected = "depart_profiles[1].bins[0]: 'True' is not HH:MM"
+
+    @pytest.mark.parametrize(("swap", "loaded_true", "expected"), [
+        # beside a quoted "1": the loader refuses `true` beside an unquoted 1 as a repeated key
+        pytest.param((COUNTS, 'distribution: {true: 0.2, "1": 0.3, "2": 0.4, "3": 0.1}'), _true_count,
+                     "trips_per_day[0].distribution: True is not a trip count", id="count"),
+        pytest.param((DAY_START, "day_start: true"), _true_day_start, "day_start True is not HH:MM", id="day_start"),
+        pytest.param((LEISURE_BIN, '[true, "23:59", 0.5]'), _true_bin_start,
+                     "depart_profiles[1].bins[0]: 'True' is not HH:MM", id="bin"),
+        pytest.param((LEISURE_BIN, '["18:00", true, 0.5]'), _true_bin_end,
+                     "depart_profiles[1].bins[0]: 'True' is not HH:MM", id="bin-end"),
+    ])
+    def test_true_is_not_a_whole_number(tmp_path, swap, loaded_true, expected):
+        """To Python `true` is an int. It is no unquoted count or time: it keeps its reason and is not told to quote."""
+        _, raw = _model(tmp_path, swap)
+        assert loaded_true(raw)
+        reasons = config.gate(raw, ENV)
+>       _none_holds(reasons, "quote")
+
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py:271:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+reasons = ["depart_profiles[1].bins[0]: 'True' is not HH:MM", 'depart_profiles[1].bins[0]: [\'18:00\', True] holds a number where a time belongs; YAML reads an unquoted time such as 18:00 as a number, so quote each time, as in "18:00"']
+words = 'quote'
+
+    def _none_holds(reasons: list[str], words: str) -> None:
+        if any(words in r for r in reasons):
+>           pytest.fail(f"a reason holds {words!r}: the gate gave {str(reasons)[:200]}")
+E           Failed: a reason holds 'quote': the gate gave ["depart_profiles[1].bins[0]: 'True' is not HH:MM", 'depart_profiles[1].bins[0]: [\'18:00\', True] holds a number where a time belongs; YAML reads an unquoted time such as 18:00 as a number, so quote
+
+sim/tests/unit/pop/test_pop_gate_quote_and_keys.py:107: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin]
+FAILED sim/tests/unit/pop/test_pop_gate_quote_and_keys.py::test_true_is_not_a_whole_number[bin-end]
+========================= 2 failed, 28 passed in 1.53s =========================
+```
+<!-- /evidence E60 -->
+
+Ticket #97, S4: the code as it ends: the seven verification commands of the brief, after the last edit.
+
+<!-- evidence E61 -->
+**E61: exit 0** · 2026-12-30 08:22:18 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 2 lines · SHA-256 `0183ed2d3c4ffe923ff2a5206e5b4bef0988cafca6242912ed27398c537c8f71`
+
+```
+$ git rev-parse HEAD origin/main
+39e8f7cbfc7a45f1caebb8297410f7d2718d0749
+deba315dad070cdc5824e9d1de0b4bda145789fc
+```
+<!-- /evidence E61 -->
+
+<!-- evidence E62 -->
+**E62: exit 0** · 2026-12-30 08:22:22 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 4 lines · SHA-256 `59bf071b6e08e06fab93abfcd3df71310fec39c42e5438d9440c2070c7a05052`
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/aiops-m5a-fix.md
+ M sim/simkit/pop/config.py
+?? sim/tests/unit/pop/test_pop_gate_quote_and_keys.py
+```
+<!-- /evidence E62 -->
+
+<!-- evidence E63 -->
+**E63: exit 0** · 2026-12-30 08:22:27 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ git diff --check
+```
+<!-- /evidence E63 -->
+
+<!-- evidence E64 -->
+**E64: exit 0** · 2026-12-30 08:22:32 UTC · 42 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 371 lines, the last 20 shown · SHA-256 `00644dcf758f0a13973f887485e7cb316e6551664f3f695a20372cff4ce3caca`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop -vv
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[in-a-list] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[yes-and-true] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[a-and-quoted-a] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_keys_that_stay_apart_as_loaded_are_not_a_repeated_key PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[klang-valley] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[sources] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[trip-model-template] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-settings] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-trip-model] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2 PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[settings] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[sources] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[trip-model] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2 PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[open-bracket] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[unhashable-key] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_trip_model_that_is_not_yaml_exits_2 PASSED [100%]
+
+============================= 358 passed in 33.03s =============================
+```
+<!-- /evidence E64 -->
+
+<!-- evidence E65 -->
+**E65: exit 0** · 2026-12-30 08:23:20 UTC · 68 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 21 lines, the last 20 shown · SHA-256 `6e70e32ab06b80681a9e5c752469c15051d773e58fa5cb2d10d0525b588ecc1e`
+
+```
+$ bash sim/tools/host_checks.sh
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+........................................................................ [ 25%]
+........................................................................ [ 31%]
+........................................................................ [ 37%]
+........................................................................ [ 44%]
+........................................................................ [ 50%]
+........................................................................ [ 56%]
+........................................................................ [ 62%]
+........................................................................ [ 69%]
+........................................................................ [ 75%]
+........................................................................ [ 81%]
+........................................................................ [ 88%]
+........................................................................ [ 94%]
+...............................................................          [100%]
+1143 passed, 125 deselected in 59.46s
+```
+<!-- /evidence E65 -->
+
+<!-- evidence E66 -->
+**E66: exit 0** · 2026-12-30 08:24:35 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ ! grep -rnE "code_sha256.{0,12}[0-9a-f]{64}" --exclude-dir=.git --exclude-dir=node_modules .
+```
+<!-- /evidence E66 -->
+
+<!-- evidence E67 -->
+**E67: exit 0** · 2026-12-30 08:24:40 UTC · 0 s · commit `39e8f7cbfc7a` · code `3b3f8f859f2d` · 3 lines · SHA-256 `bca5d5e5958f951c6f29581bac4938bc373870a49ff050ddfb936efffebf4329`
+
+```
+$ git diff --numstat
+92	0	docs/50-implementations/m5a-population.md
+518	0	docs/60-evidence/aiops-m5a-fix.md
+59	6	sim/simkit/pop/config.py
+```
+<!-- /evidence E67 -->

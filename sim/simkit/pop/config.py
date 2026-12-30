@@ -5,6 +5,7 @@ The settings and sources files are pydantic models. The trip model is read as pl
 passes the gate is turned into the typed `TripModel` (R3.1, R3.2).
 """
 
+import datetime
 import os
 import re
 from collections.abc import Hashable
@@ -416,6 +417,15 @@ WHO_RULES = ("every_person", "employed_only", "by_age_band")
 DESTINATION_RULES = ("same_district", "uniform_in_region")  # gravity: not in this build (docs/50)
 KEY_FIELDS = ("age_band", "labour_status", "sex", "owns_car", "owns_motorcycle")
 PERSONAL_KEYS = ("age_band", "labour_status", "sex")  # reading these needs a published citation (R3.4, OQ-19)
+# The values a person or a household can have for each key field. `_profiles` builds its profiles from these and the
+# gate tests a row's key against them, so the two cannot drift apart.
+KEY_VALUES = {
+    "age_band": AGE_BANDS,
+    "labour_status": (*LABOUR_STATUSES, "not_working_age"),
+    "sex": SEXES,
+    "owns_car": (False, True),
+    "owns_motorcycle": (False, True),
+}
 
 
 class TripSource(BaseModel):
@@ -523,6 +533,22 @@ def _is_synthetic_approver(by) -> bool:
     return by == SYNTHETIC_APPROVER
 
 
+_UNQUOTED_TIME = "YAML reads an unquoted time such as 18:00 as a number"
+
+
+def _is_whole_number(value) -> bool:
+    """A whole number as YAML loads one. To Python `true` is an int too; here it is not a whole number."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _shown(value) -> str:
+    """`repr()` for a gate reason. Python refuses to print a very long integer, also inside a list or a mapping."""
+    try:
+        return repr(value)
+    except ValueError:
+        return "<a value that holds an integer too long to print>"
+
+
 def gate(raw, environ=None) -> list[str]:
     """Every reason the trip model cannot be used; an empty list means it passed (design §7)."""
     environ = os.environ if environ is None else environ
@@ -536,8 +562,14 @@ def gate(raw, environ=None) -> list[str]:
         reasons.append("approval missing: approval.by and approval.date must be set")
     elif _is_synthetic_approver(approval.get("by")) and environ.get(SYNTHETIC_ENV) != "1":
         reasons.append(f"approved by '{SYNTHETIC_APPROVER}': a test fixture, refused outside tests")
+    if isinstance(approval, dict) and isinstance(approval.get("date"), datetime.date):
+        reasons.append(f'approval.date: {approval["date"]} is a date to YAML, not text; '
+                       f'quote it ("{approval["date"]}")')
     day_start = None
-    if not _todo_paths(raw.get("day_start")):
+    if _is_whole_number(raw.get("day_start")):
+        reasons.append(f"day_start: {_shown(raw.get('day_start'))} is a number where a time belongs; "
+                       f"{_UNQUOTED_TIME}, so quote the time, as in \"18:00\"")
+    elif not _todo_paths(raw.get("day_start")):
         try:
             day_start = hhmm_seconds(str(raw.get("day_start")))
         except ValueError:
@@ -613,6 +645,17 @@ def gate(raw, environ=None) -> list[str]:
             bad = sorted(str(k) for k in set(key) - set(KEY_FIELDS))
             if bad:
                 reasons.append(f"{name}: unknown key fields {bad}")
+            for key_field in KEY_FIELDS:
+                if key_field not in key:
+                    continue
+                value = key[key_field]
+                if isinstance(value, str) and TODO in value:
+                    continue  # it has its TODO(calibration) reason
+                if not any(value == real for real in KEY_VALUES[key_field]):
+                    listed = ", ".join(str(real).lower() if isinstance(real, bool) else real
+                                       for real in KEY_VALUES[key_field])
+                    reasons.append(f"{name}: key {key_field} is {_shown(value)}, which names nothing: no person or "
+                                   f"household has that value ({key_field} is one of: {listed})")
             check_source(name, row, personal=bool(set(key) & set(PERSONAL_KEYS)))
             numbers(f"{name}.{field}", row.get(field))
         _overlaps(block_name, rows)
@@ -663,6 +706,9 @@ def gate(raw, environ=None) -> list[str]:
     for i, row in enumerate(rows_of("trips_per_day")):
         dist = row.get("distribution") if isinstance(row, dict) else None
         for k in dist if isinstance(dist, dict) else {}:
+            if _is_whole_number(k):
+                reasons.append(f"trips_per_day[{i}].distribution: the trip count {_shown(k)} is a number to YAML, "
+                               f"not text; quote it (\"{_shown(k)}\")")
             if not str(k).isdigit():
                 reasons.append(f"trips_per_day[{i}].distribution: {k!r} is not a trip count")
     keyed("purposes", raw.get("purposes"), "shares")
@@ -714,9 +760,16 @@ def gate(raw, environ=None) -> list[str]:
                 reasons.append(f"{name}.bins[{j}]: must be [from, to, share]")
                 continue
             shares[str(j)] = b[2]
+            if any(_is_whole_number(x) for x in b[:2]):
+                reasons.append(f"{name}.bins[{j}]: {_shown(b[:2])} holds a number where a time belongs; "
+                               f"{_UNQUOTED_TIME}, so quote each time, as in \"18:00\"")
             if day_start is not None and not any(TODO in str(x) for x in b[:2]):
                 try:
+                    if _is_whole_number(b[0]):
+                        continue  # the reason above stands in place of "is not HH:MM"; the check ends where it did
                     lo = map_to_day(hhmm_seconds(str(b[0])), day_start)
+                    if _is_whole_number(b[1]):
+                        continue
                     hi = map_end_to_day(hhmm_seconds(str(b[1])), day_start)
                     if str(b[0]) == str(b[1]):
                         reasons.append(f"{name}.bins[{j}]: starts and ends at {b[0]}; a bin needs a width")
@@ -771,11 +824,11 @@ def _unknown_keys(raw: dict) -> list[str]:
 def _profiles() -> list[dict]:
     """Every combination of the key fields a person and household can have, for the overlap check."""
     out = []
-    for band in AGE_BANDS:
-        for status in (*LABOUR_STATUSES, "not_working_age"):
-            for sex in SEXES:
-                for car in (False, True):
-                    for moto in (False, True):
+    for band in KEY_VALUES["age_band"]:
+        for status in KEY_VALUES["labour_status"]:
+            for sex in KEY_VALUES["sex"]:
+                for car in KEY_VALUES["owns_car"]:
+                    for moto in KEY_VALUES["owns_motorcycle"]:
                         out.append({"age_band": band, "labour_status": status, "sex": sex, "owns_car": car,
                                     "owns_motorcycle": moto})
     return out
