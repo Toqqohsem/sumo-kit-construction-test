@@ -740,3 +740,251 @@ $ grep -n -i -e "next section" -e "section above" -e "section below" -e "at the 
 3076:Added to the lists after round 2's review, at the end of each:
 ```
 <!-- /evidence E31 -->
+
+Batch aiops/m2-fix-2, verify: CI's steps on the commit that is pushed. The entries from here on ran on the branch's head when they ran; they are committed after it.
+
+<!-- evidence E32 -->
+**E32: exit 0** · 2026-12-30 22:06:21 UTC · 0 s · commit `56f846138329` · code `b4d05b3795c7` · 1 line · SHA-256 `88c7e8c1ee883b68d500142c84532454e4fc3bbb640f7e95b4b4c960c31a0f9f`
+
+```
+$ git rev-parse HEAD
+56f846138329b6fe9d9eac5cb7309371b5ef1ba5
+```
+<!-- /evidence E32 -->
+
+<!-- evidence E33 -->
+**E33: exit 0** · 2026-12-30 22:06:25 UTC · 0 s · commit `56f846138329` · code `b4d05b3795c7` · 1 line · SHA-256 `a929782a7101ac3168d207d870ee0e923b297d3e87f65fb66da472eae515818e`
+
+```
+$ git status --short --untracked-files=all
+ M docs/60-evidence/aiops-m2-fix-2.md
+```
+<!-- /evidence E33 -->
+
+<!-- evidence E34 -->
+**E34: exit 0** · 2026-12-30 22:06:30 UTC · 0 s · commit `56f846138329` · code `b4d05b3795c7` · 6 lines · SHA-256 `d128af2ba9e677522e8b18735919469f59b6500fc2fc2c359babc9637f2396ec`
+
+```
+$ git diff --name-only origin/main...HEAD
+docs/50-implementations/m2-sim-container.md
+docs/60-evidence/aiops-m2-fix-2.md
+docs/60-evidence/m2-sim-container.md
+sim/simkit/bundles.py
+sim/tests/golden/test_m2_flows.py
+sim/tests/unit/test_bundles.py
+```
+<!-- /evidence E34 -->
+
+<!-- evidence E35 -->
+**E35: exit 0** · 2026-12-30 22:06:35 UTC · 0 s · commit `56f846138329` · code `b4d05b3795c7` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ git diff --check origin/main...HEAD
+```
+<!-- /evidence E35 -->
+
+<!-- evidence E36 -->
+**E36: exit 0** · 2026-12-30 22:06:40 UTC · 0 s · commit `56f846138329` · code `b4d05b3795c7` · 1 line · SHA-256 `f6ab6d807d09ffb7ae655a4d91cb4516233dced9949e0038ff540fe7ce13f943`
+
+```
+$ git log --format="%H %P %s" origin/main..HEAD
+56f846138329b6fe9d9eac5cb7309371b5ef1ba5 b810970834fad2a3d0a249c139f1d0b5e13e0fa5 fix(m2): pin the float quotient of an hourly period (vehsPerHour 51.2) in a golden case and a unit case (#89)
+```
+<!-- /evidence E36 -->
+
+<!-- evidence E37 -->
+**E37: exit 0** · 2026-12-30 22:06:45 UTC · 0 s · commit `56f846138329` · code `b4d05b3795c7` · 1 line · SHA-256 `e79c951953f31c9b43d7a4c555e82dd76aba0576e29ac6529096fcf3280a9210`
+
+```
+$ git rev-parse --abbrev-ref HEAD
+aiops/m2-fix-2
+```
+<!-- /evidence E37 -->
+
+<!-- evidence E38 -->
+**E38: exit 0** · 2026-12-30 22:06:49 UTC · 0 s · commit `56f846138329` · code `b4d05b3795c7` · 5 lines · SHA-256 `bdac55256eca92c0a2fcf524251fdf4f882d7b05e4bd8582c14d0f02371ab6a8`
+
+```
+$ sha256sum sim/simkit/bundles.py sim/tests/golden/test_m2_flows.py sim/tests/unit/test_bundles.py docs/50-implementations/m2-sim-container.md docs/60-evidence/m2-sim-container.md
+7b5714e05c1cb1368cb2bd2dce630769c536b5baae396e71de6d8c0382794946  sim/simkit/bundles.py
+7bc2fad952310faf62c2b7a35e1a27aabf3359a6c987687cda2ac45e32550f57  sim/tests/golden/test_m2_flows.py
+6046eb09953969a8571d49cbf294f37c5534b914e96f7fa962895701e5da5db8  sim/tests/unit/test_bundles.py
+74a194579f96bf78b36af43589b97c3aae3b9e2ba9c7b77128c361734923f43c  docs/50-implementations/m2-sim-container.md
+37e1dac1faa755c377d693dfbfe7ce416dce2d23c00f85468143efc40659e1f9  docs/60-evidence/m2-sim-container.md
+```
+<!-- /evidence E38 -->
+
+<!-- evidence E39 -->
+**E39: exit 0** · 2026-12-30 22:06:54 UTC · 68 s · commit `56f846138329` · code `b4d05b3795c7` · 21 lines, the last 20 shown · SHA-256 `ed9fb9a2a7d6895822da3fe7beacdbf77c7542a6a4d73fa2b1f2e60e274bee50`
+
+```
+$ bash sim/tools/host_checks.sh
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+........................................................................ [ 25%]
+........................................................................ [ 31%]
+........................................................................ [ 37%]
+........................................................................ [ 43%]
+........................................................................ [ 50%]
+........................................................................ [ 56%]
+........................................................................ [ 62%]
+........................................................................ [ 68%]
+........................................................................ [ 75%]
+........................................................................ [ 81%]
+........................................................................ [ 87%]
+........................................................................ [ 93%]
+........................................................................ [100%]
+1152 passed, 126 deselected in 59.09s
+```
+<!-- /evidence E39 -->
+
+<!-- evidence E40 -->
+**E40: exit 0** · 2026-12-30 22:08:11 UTC · 16 s · commit `56f846138329` · code `b4d05b3795c7` · 21 lines, the last 20 shown · SHA-256 `27c390ed38942305b514ce84098a7b8fc4661c39abc1cae533faa0ebc4633745`
+
+```
+$ bash lambdas/checks.sh lambdas/expand lambdas/summary cli
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/expand
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+..............................                                           [100%]
+30 passed in 0.19s
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+............................................................             [100%]
+60 passed in 0.26s
+== cli
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+.............................................                            [100%]
+45 passed in 0.79s
+```
+<!-- /evidence E40 -->
+
+<!-- evidence E41 -->
+**E41: exit 0** · 2026-12-30 22:08:32 UTC · 32 s · commit `56f846138329` · code `b4d05b3795c7` · 437 lines, the last 20 shown · SHA-256 `f179538e84eaad4b2079f3fc453f32c69dc778c422b98a89eafc322e5db0e92c`
+
+```
+$ bash infra/scripts/ci-local.sh
++ npx cdk synth --quiet -c stage=dev
+WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference- [line cut]
+   Compute
+   Acknowledge with 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong'
+Successfully synthesized to /w/infra/cdk.out
+Supply a stack id (Network, Data, Compute, Capacity, Workflow, Cost) to display its template.
+86 feature flags are not configured. Run 'cdk flags --unstable=flags' to learn more.
++ node scripts/synth-summary.js cdk.out
+sumo-sim-dev-network     aws://614817374855/ap-southeast-5     17 resources
+    EC2::VPC x1, EC2::Subnet x2, EC2::RouteTable x2, EC2::SubnetRouteTableAssociation x2, Custom::VpcRestrictDefaultSG x1, EC2::VPCEndpoint x4, IAM::Role x1, Lambda::Function x1, EC2::SecurityGroup x2, EC2::SecurityGroupIngress x1
+sumo-sim-dev-data        aws://614817374855/ap-southeast-5     10 resources
+    S3::Bucket x1, S3::BucketPolicy x1, Glue::Database x1, Athena::WorkGroup x1, Glue::Table x6
+sumo-sim-dev-compute     aws://614817374855/ap-southeast-5      6 resources
+    ECS::Cluster x1, Logs::LogGroup x1, IAM::Role x2, ECS::TaskDefinition x2
+sumo-sim-dev-capacity    aws://614817374855/ap-southeast-5      1 resources
+    ECS::ClusterCapacityProviderAssociations x1
+sumo-sim-dev-workflow    aws://614817374855/ap-southeast-5     15 resources
+    Logs::LogGroup x3, IAM::Role x3, Lambda::Function x2, StepFunctions::StateMachine x1, SNS::Topic x1, SNS::Subscription x1, SNS::TopicPolicy x1, Events::Rule x3
+sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
+    Budgets::Budget x1, CDK::Metadata x1
+```
+<!-- /evidence E41 -->
+
+<!-- evidence E42 -->
+**E42: exit 0** · 2026-12-30 22:09:11 UTC · 141 s · commit `56f846138329` · code `b4d05b3795c7` · image `simkit:dev e9c7720bd7f4` built · 154 lines, the last 20 shown · SHA-256 `da474efaa5c62ecfb2dc0a6cf1418b33a842dc08dedc378ddc5ea290cebfc5c3`
+
+```
+$ docker build -q -t simkit:dev sim && docker run --memory 8g --rm --network none simkit:dev pytest -m golden -v
+PASSED                  [ 86%]
+tests/golden/test_m5b.py::test_world_routes_are_sorted_and_hold_no_types PASSED [ 87%]
+tests/golden/test_m5b.py::test_same_routes_in_both_worlds PASSED         [ 88%]
+tests/golden/test_m5b_defaults.py::test_m5b_defaults_packaged_file_equals_the_image PASSED [ 88%]
+tests/golden/test_m5b_defaults.py::test_m5b_defaults_regenerate_byte_identical PASSED [ 89%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_distribution_members_seed_and_shared_stream PASSED [ 90%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_types_defined_twice_or_not_at_all_exit_1 PASSED [ 91%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_fractional_departures_and_run_edges PASSED [ 92%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_variable_speed_signs PASSED [ 92%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_rerouter_needs_edges_and_soft_closing PASSED [ 93%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_lane_closings PASSED        [ 94%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_lane_closing_cuts_a_kerb_lane_turn PASSED [ 95%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_trips PASSED       [ 96%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[delivery pedestrian bicycle--truck-True-1-is not allowed on any lane of via edge] PASSED [ 96%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[delivery pedestrian bicycle--truck-False-1-has no valid route] PASSED [ 97%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[delivery pedestrian bicycle--delivery-True-0-] PASSED [ 98%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[-delivery pedestrian bicycle-truck-False-1-is not allowed to depart] PASSED [ 99%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_traci_from_sumo_tools PASSED [100%]
+
+=============== 126 passed, 1152 deselected in 139.48s (0:02:19) ===============
+```
+<!-- /evidence E42 -->
+
+<!-- evidence E43 -->
+**E43: exit 0** · 2026-12-30 22:11:37 UTC · 3 s · commit `56f846138329` · code `b4d05b3795c7` · image `simkit:dev e9c7720bd7f4` · 9 lines · SHA-256 `34b95bab3a1fce628ba99664f832177b9be2a759d96a5723f3765c4814169ba9`
+
+```
+$ docker run --memory 8g --rm --network none -v "$PWD/sim/tests:/s:ro" -v "$PWD/sim/tools:/t:ro" simkit:dev python /t/check_bundles.py /s/golden
+net: 2 file hashes match
+w1: 1 file hashes match
+w1: begin 79200.0 end 80100.0; loaded 113 inserted 113 running 8 waiting 0; teleports 0; collisions 0; warnings 0
+w1-overload: 1 file hashes match
+w1-overload: begin 79200.0 end 80100.0; loaded 722 inserted 128 running 124 waiting 594; teleports 4; collisions 0; warnings 8
+w2-dry: 1 file hashes match
+w2-dry: begin 79200.0 end 80100.0; loaded 103 inserted 103 running 9 waiting 0; teleports 0; collisions 0; warnings 0
+w2-storm: 1 file hashes match
+w2-storm: begin 79200.0 end 80100.0; loaded 103 inserted 103 running 9 waiting 0; teleports 0; collisions 0; warnings 0
+```
+<!-- /evidence E43 -->
+
+<!-- evidence E44 -->
+**E44: exit 0** · 2026-12-30 22:11:48 UTC · 21 s · commit `56f846138329` · code `b4d05b3795c7` · 123 lines, the last 20 shown · SHA-256 `003f44b3da4eeb77055edbfe350d8bc3ce1ae157b0be4041df5cae15db28f376`
+
+```
+$ bash sim/tools/check_golden_m4.sh
+PASS  twin bf4ed23afb8a stats: byte-identical Parquet
+twin bf4ed23afb8a: record fields that differ: ['study_id', 'tables.edgedata.key', 'tables.gate_queue.key', 'tables.stats.key', 'tables.tripinfo.key', 'timing', 'variant.study_id']
+PASS  twin bf4ed23afb8a: records differ only in study_id, variant.study_id, tables.<t>.key and timing
+PASS  twin e80119dedb04 tripinfo: byte-identical Parquet
+PASS  twin e80119dedb04 edgedata: byte-identical Parquet
+PASS  twin e80119dedb04 gate_queue: byte-identical Parquet
+PASS  twin e80119dedb04 stats: byte-identical Parquet
+twin e80119dedb04: record fields that differ: ['study_id', 'tables.edgedata.key', 'tables.gate_queue.key', 'tables.stats.key', 'tables.tripinfo.key', 'timing', 'variant.study_id']
+PASS  twin e80119dedb04: records differ only in study_id, variant.study_id, tables.<t>.key and timing
+golden-m4 seed 1 tripinfo: {'rows': 113, 'unfinished': 8, 'null_vtype': 0, 'null_depart_delay': 0, 'null_time_loss': 0}
+PASS  golden-m4 seed 1 tripinfo: 113 rows, 8 unfinished, no null vtype, depart_delay or time_loss
+golden-m4-overload seed 1 tripinfo: {'rows': 128, 'unfinished': 124, 'null_vtype': 0, 'null_depart_delay': 0, 'null_time_loss': 0}
+PASS  golden-m4-overload seed 1 tripinfo: 128 rows, 124 unfinished
+timeLoss case blocker: depart 0.00 departDelay 0.00 duration 137.00 timeLoss 6.32
+timeLoss case late: depart 64.00 departDelay 63.00 duration 85.00 timeLoss 7.72
+timeLoss case free: depart 300.00 departDelay 0.00 duration 78.00 timeLoss 6.16
+PASS  the held vehicle's timeLoss is well below its departDelay: timeLoss leaves out departDelay
+PASS  the held vehicle loses about as much time on the road as the free one
+
+ALL PASS
+```
+<!-- /evidence E44 -->
+
+<!-- evidence E45 -->
+**E45: exit 0** · 2026-12-30 22:12:14 UTC · 0 s · commit `56f846138329` · code `b4d05b3795c7` · 1 line · SHA-256 `a929782a7101ac3168d207d870ee0e923b297d3e87f65fb66da472eae515818e`
+
+```
+$ git status --short --untracked-files=all
+ M docs/60-evidence/aiops-m2-fix-2.md
+```
+<!-- /evidence E45 -->
+
+<!-- evidence E46 -->
+**E46: exit 0** · 2026-12-30 22:12:19 UTC · 0 s · commit `56f846138329` · code `b4d05b3795c7` · 1 line · SHA-256 `6e1fe741f3978edec6cdb7eea69d7236feccc3cabd6408ded5f21e50ae6c841e`
+
+```
+$ git diff --numstat
+239	0	docs/60-evidence/aiops-m2-fix-2.md
+```
+<!-- /evidence E46 -->
