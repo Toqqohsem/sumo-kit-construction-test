@@ -144,3 +144,187 @@ Built by Kiro in the AIOps loop (ticket #82) on 28 Dec 2026 (UTC), on `main` at 
 - **Not changed by this task:** no SUMO option is added, removed or changed, no file of another module is changed, and the open questions and their defaults stay as they are.
 
 **Still to do before task 13:** M3's task 14, which commits the district polygons; and the polygons' hash and network version in `klang-valley.yaml`.
+
+## Ticket #51: the upload script checks and uploads one resolved folder (29 Dec 2026)
+
+Fixed by Kiro in the AIOps loop (ticket #51, batch `aiops/m5a-fix`) on 29 Dec 2026 (UTC), on `main` at `77dffde`. The real output of every test run and of every other command that this section cites from docs/60 is in `docs/60-evidence/m5a-population.md`, under the same title; "docs/60" below means that section, and its parts are named by their headings. What is not there is marked where it stands: three small outputs (the count of the search's hits, `git show HEAD:<file> | wc -l`, and the orchestrator's probe of `CDPATH`), and the runs of earlier rounds, which are kept on the agent host. Line numbers are those of the files as this ticket leaves them, and "at HEAD" means `77dffde`. "The script" is `sim/tools/upload_population.sh`, and "the test file" is `sim/tests/unit/pop/test_pop_upload.py`.
+
+**The fault**
+
+At HEAD the script tested and hashed the bundle's files as `"$dir/..."`, a path the kernel resolves from the current folder (lines 41 to 56 at HEAD), then ran its own `cd "$dir"` (line 61 at HEAD) and listed, counted and uploaded relative names from the folder that bash's `cd` reached (lines 62, 65, 71, 98, 102 and 107 at HEAD). Where `cd` reaches another folder than the kernel does, the script uploaded bytes it had never hashed, then that folder's manifest, and exited 0; a version is never rewritten (R4.3), so the version's name was then spent.
+
+**The three routes** on which `cd "$dir"` and the kernel part ways:
+- **R1:** `CDPATH` is exported, `<store>` is a relative name that does not start with `./` or `../`, and the same relative path exists under one of `CDPATH`'s folders. `cd` goes there and prints the folder.
+- **R2:** `<store>` is relative and holds `..`, and the current folder was entered through a symlink. `cd` takes the `..` from the text of `$PWD`, the kernel from the real folder. A new bash keeps the symlinked `$PWD` only when it inherits a `PWD` that names the current folder.
+- **R3:** `<store>` itself holds a `..` after a part that is a symlink, for example `/data/current/../store` with `/data/current` a symlink to a folder elsewhere. `cd` drops `current/..` from the text; the kernel follows the symlink first. It needs no `CDPATH` and no symlinked current folder.
+
+Each route was run on HEAD's script and on the script as it ends ("The tests" below).
+
+**The form chosen, and why**
+
+One `cd`, made safe, made early. Line 49:
+
+```
+CDPATH= cd -P "$dir" 2>/dev/null && [ -f manifest.json ] || die "$dir/manifest.json not found"
+```
+
+- **It is the first access to the bundle folder and the only `cd`.** docs/60, "The script as it ends", `grep -nw cd`: lines 5, 44, 47 and 48 are comments, and line 49 is the one command. After it every read names its file relative to the current folder: `manifest.json` (lines 52, 54, 55, 65 and 115), `"./$rel"` (lines 62 and 63), `find .` (lines 70 and 73) and `"$rel"` (lines 106 and 110). `$dir` is left on line 49, for the `cd` and its message, and in the message of line 62 (`grep -n -F '$dir'`; line 48 is a comment).
+- **Why this form and not "no `cd` at all".** The ticket leaves the form to the implementer and asks for the reason. The reasons are read from the script and from how bash and the kernel resolve a path. What was measured is in "The tests".
+  1. After the `cd` the folder is the process's current folder, held by the kernel, and a relative name is resolved from it. No later read consults `CDPATH`, `$PWD` or the text of the path again. With no `cd`, every read would walk `"$dir/..."` anew.
+  2. Every check now comes after the `cd`. So the folder that is checked is the folder that is uploaded, wherever `cd` lands, and a folder whose manifest has another hash than the one given stops at step 2 (line 53).
+  3. `CDPATH=` and `-P` then decide which folder it is: the one the kernel resolves `"$dir"` to, as for every other program. `CDPATH=` holds for that one command, so `cd` searches no `CDPATH` folder and prints nothing. `-P` makes the kernel resolve the path, `..` and symlinks included, and not bash from the text of the path or of `$PWD`.
+  4. The upload half is untouched. Lines 70 to 116 are HEAD's lines 62 to 108, unchanged (docs/60, `git diff -U0 -- sim/tools/upload_population.sh`: the last hunk removes HEAD's line 61).
+  5. It uses no tool that the script did not use at HEAD.
+- **The hazard that comes with this form, and how it is held.** Every read now names its file relative to the current folder. So a script that went on after a failed `cd` would read the folder it was started in.
+  - At HEAD that could not happen. The `manifest.json not found` test (HEAD's line 41) came before any read, and a failed `cd` (HEAD's line 61) ended the script under `set -e`. This is read from HEAD's script.
+  - Now the `|| die` that ends line 49 rules it out.
+  - The sixth new case pins it ("The tests" below). On a mutant, the script as it ends without that `|| die`, the case fails: the mutant went on after the failed `cd`, exited 0 and put the eight keys of the bundle it was started in (docs/60, "The sixth case on a script without the refusal"). That is measured.
+- **No `--` on that `cd`, on purpose.** At HEAD a `<store>` that starts with `-` stopped at HEAD's line 44, the script's first call of `sha256`, where `sha256sum` took the path for an option: exit 1 and no AWS call. With `--` the script would start to accept such a store, which the ticket rules out ("what the script accepts and refuses today stays"). That is read from the script: no run in docs/60 has a `--` on line 49. An earlier round of this ticket did run a line 49 with `--`, by the orchestrator's account: a case that copies a whole store under the name `-s`, gives `-s` as `<store>` and asserts exit 0 with every listed file and the manifest put passed on the script of that round, and failed on HEAD's script with exit 1 and `sha256sum`'s complaint. The two outputs are kept on the agent host under `/tmp/aiops-51-r1/lead/` (`run4-controls-final-script.out`, and `run4-controls-head-script.out`, which shows the case's text) and are not in docs/60. They do not show that round's line 49, and no copy of that script is kept. Without `--`, `cd` takes the path for an option and fails, and line 49's refusal follows. Control C6 measured this on four names (`-s`, `-P`, `--` and `-`), each with a whole store under that name in the current folder: exit 1 and no call to the stub, on both scripts. Only the words differ. HEAD's script printed `sha256sum`'s complaint. The script now prints `refusing: -s/inputs/population/synthland/syn-2024-v1/manifest.json not found`, for a file that is there. In that case the message is wrong and the refusal is right.
+- **`./` before a listed name** (lines 62 and 63; the comment is line 61). At HEAD the hash checks read `"$dir/$rel"`, so a listed name never stood at the start of an argument. `"./$rel"` keeps that for a listed name that starts with `-`. Control C7 ran a bundle that lists `-x.txt`: under the stub both scripts exit 0 and put all nine keys.
+- **The header.** Lines 5 and 6 are new:
+
+  ```
+  # The bundle folder, <store>/inputs/population/<region>/<version>, is resolved once, by one `cd -P` with CDPATH
+  # emptied, before any file in it is read; every check and every upload below reads that one folder.
+  ```
+
+  Line 2, the steps 1 to 8, the `Usage` line and the `Needs` line are as they were.
+- **No line captures `cd`'s output in a command substitution.** Line 49 is the only command with `cd`, and it is not inside `$(...)`.
+
+**What ticket #50 would copy** (read from the two files named here, not tried)
+
+Ticket #50 (`fix(m3): upload_network.sh must upload exactly the files it checked`) carries the same fault for `sim/tools/upload_network.sh` (112 lines at this commit), which this ticket does not change. There the bundle folder is first read at line 36 (the `manifest.json not found` test) and at line 44 (`find -H "$dir"`), the checks read `"$dir/..."` up to line 62, and the script's own `cd "$dir"` is line 65.
+- **From the script,** #50 would copy:
+  - line 49 here with its comment (lines 43 to 48), placed before the first read of a bundle file;
+  - the header's sentence (lines 5 and 6), with the network prefix;
+  - the turn of every later read to a name relative to the current folder;
+  - the removal of its own `cd "$dir"`.
+- **#50's to settle:** whether its `find -H "$dir"` then becomes `find .`, and what that means for its `Needs` line (line 18, which asks for a `find` with `-H`) and for the comment on its lines 39 to 43, which gives a reason for running that `find` with no `cd`.
+- **From the test file,** #50 would copy:
+  - the stub's record of each body's SHA-256 (lines 60 to 66);
+  - `run`'s keyword parameters and `STUB_BODIES` (lines 100 to 129);
+  - the helpers of lines 282 to 424: `_files`, `_assert_decoy`, `_lay`, `_bash`, `_assert_route`, `_r1`, `_r2`, `_r3`, `_bodies`, `_went_up`, `_checked_up`, `_story` and `_assert_the_checked_bundle_goes_up`;
+  - the sixth case with its comment (lines 462 to 482), since the same form brings the same hazard there: a script that went on after a failed `cd` would read the folder it was started in.
+- **What differs there:** in `sim/tests/unit/net/test_upload_network.py` the stub's `put-object` is one line (line 45), `run` (lines 79 to 98) takes no keyword parameters, and the bundle is written by the `store` fixture (lines 58 to 76), not by a build. So its decoy has to be made another way than `decoy_built` here.
+
+**The tests**
+
+Six new cases. Five are on a route, each with a decoy where `cd "$dir"` lands, and each fails on HEAD's script. The sixth guards the form of the fix, and it passes on HEAD's script. "HEAD's script" is docs/60, "The script at HEAD against the tests as they end" (`5 failed, 26 passed`), quoted from the failure messages for the five that fail. The last column is docs/60, "The script as it ends" (`31 passed`); a case that passes prints no story, so that column says only that the assertion held.
+
+| Case | Route | It asserts | HEAD's script | The script as it ends |
+| --- | --- | --- | --- | --- |
+| `test_r1_an_exported_cdpath_cannot_swap_the_bundle` | R1 | the checked bundle's bytes went up | exit 0; the decoy's bytes went up for `checks.json`, `households.parquet`, `inputs/settings.yaml`, `persons.parquet` and `manifest.json`; stdout began with the folder that `cd` printed | passes |
+| `test_r2_a_symlinked_current_folder_cannot_swap_the_bundle` | R2 | the same | exit 0; the decoy's bytes went up for the same five keys | passes |
+| `test_r3_a_dotdot_after_a_symlink_in_the_store_cannot_swap_the_bundle` | R3 | the same | exit 0; the decoy's bytes went up for the same five keys | passes |
+| `test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-checked]` | R3, the skip rule (line 106; HEAD's line 98). The bucket already holds the checked bundle's data files. | exit 0; all seven data keys reported `already there, same bytes`; one put, the manifest, with the checked bytes | exit 1; nothing went up; `already holds other bytes` for `checks.json`, after one key skipped | passes |
+| `test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-decoy]` | R3, the mirror. The bucket holds the decoy's data files. | a refusal: exit 1, `already holds other bytes` on the first key whose bytes differ, and no put | exit 0; all seven keys skipped as the same bytes; the decoy's manifest went up | passes |
+| `test_a_store_that_is_not_there_stops_even_when_started_inside_a_bundle` | none: it tests the form of the fix. `<store>` is a relative name that is not there, and the script is started inside a whole bundle and given that bundle's manifest hash. | a refusal: exit 1; stderr ends with the line `refusing: no-such-store/inputs/population/synthland/syn-2024-v1/manifest.json not found`; no call to the stub; nothing recorded as put | passes. HEAD's script refused the same input at its line 41. | passes. On the mutant it fails: exit 0, and the eight keys of the start folder's bundle put. |
+
+- **The sixth case passes on HEAD's script, and is reported as that.** The ticket's rule is: "Each new test fails on the script as it is at HEAD and passes on the script as it ends", and "A new test that passes on the script at HEAD is reported as that, under open, and is not explained away."
+  - Five of the six new cases meet the rule's first sentence. The sixth does not: it is not a test of the fault.
+  - It is in the suite all the same, because a review inside Kiro found that no case pinned the refusal the form depends on, the `|| die` of line 49 ("The form chosen" above).
+  - What shows that it can fail is a run on a mutant: the script as it ends, with ` || die "$dir/manifest.json not found"` taken off line 49. There the sixth case fails and the other 30 pass (docs/60, "The sixth case on a script without the refusal", `1 failed, 30 passed`). The mutant is not in the repository.
+  - The trap is armed before the script runs (lines 472 to 477): the name is not there, the current folder holds `manifest.json`, the folder's files are exactly the listed files and the manifest, and each listed file has its listed hash. The hash the script is given is that manifest's (line 478).
+  - That HEAD's line 41 is the line that refused is read from HEAD's script. The run shows only that the case passes there. Control C3, with the same setup, printed the same words of refusal on HEAD's script.
+  - It is for the ticket's report to list this case under `open`, as the rule asks.
+- **"The checked bundle's bytes went up"** is one assertion (lines 421 to 424): exit 0; every listed file and the manifest put, each with the checked bundle's bytes; the manifest last; and no line on stdout but the script's own.
+- **`both`.** `ATTRIBUTION.txt`, `inputs/sources.yaml` and `lineage.json` hold the same bytes in both bundles, and the messages show them as `both`.
+- **The skip rule.** The three route cases never reach it: their data keys answer 404, so line 106 does not run. The skip-rule test is the one that fails on that line alone. In its first case HEAD's script refused `checks.json` although the bucket held the checked bundle's bytes, so the MD5 it set against the ETag was not the checked file's. The mirror is added beyond the ticket's one case.
+- **What each of the five route cases shows before it runs the script.** `_assert_route` (lines 313 to 324) is called from inside `run`, with the environment and the current folder that the script gets. It shows that the kernel takes `"$dir"` to the checked bundle's manifest, and that a plain `cd` to `"$dir"`, followed by `pwd -P`, in a bash started the same way prints the decoy's folder. Each route adds its own checks:
+  - R1 (lines 334 to 336): `declare -p` prints `declare -x CDPATH=...`; `<store>` starts with neither `/`, `./` nor `../`; and the decoy lies under the `CDPATH` folder at the same relative path.
+  - R2 (lines 353 to 356): the current folder is a symlink, `<store>` starts with `../`, `$PWD` is the symlinked path and `pwd -P` the real one. The test hands `PWD` over, because `subprocess`'s `cwd=` does not set it.
+  - R3 (lines 375 to 377): `<store>` is absolute, the part of it before `/../` is a symlink, and the current folder is a real one.
+
+  A setup that is not a route fails here instead of passing.
+- **The decoy** (`decoy_built`, lines 85 to 90; `_assert_decoy`, lines 286 to 294) is a second real build of the same region and version from seed 8; the fixture's seed is 7. Each of the five route cases asserts: the same file names, a manifest whose `sha256` object equals its files' hashes, the same region and version, other bytes in at least one data file, and another manifest hash.
+- **Which bytes went up.** For each put the stub appends `<key> <sha256>` to a file `aws.bodies`. It reads the body by the name it was given, from its own current folder (lines 60 to 66). The sixth case asserts that this file stays empty.
+- **The existing cases:** 25, all pass on both scripts, none skipped. No line of an existing test changed. The hunks of the test file's change lie in the docstring, the stub, one new fixture and `run`, and the rest is appended after HEAD's last line (docs/60, the hunk headers at the end of "The script as it ends"). `run` gained the keyword-only parameters `store_arg`, `cwd`, `extra_env` and `check_route`. `extra_env` is merged in before the `AWS_*` filter (line 116) and under the seal's own values (lines 117 to 120), so it cannot unseal.
+
+**What did not move (the controls)**
+
+A control file of 11 cases ran against HEAD's script and against the script as it ends, each in a scratch copy of the tree (docs/60, "Controls: what did not move", which holds the file's text). Every case passes on both. Each prints the exit code, the number of calls the stub saw, the keys put and stderr, and `diff` finds these the same on both scripts, but for the words of C6.
+
+| Control | The setup | Both scripts |
+| --- | --- | --- |
+| C1 | a folder that is not there: the store exists, the version's folder does not | exit 1, no call, `manifest.json not found` |
+| C2 | a folder with no manifest | exit 1, no call, `manifest.json not found` |
+| C3 | a `<store>` that is not there, with the script started inside a folder that is itself a whole bundle with the hash given | exit 1, no call, `manifest.json not found` |
+| C4 | a bundle folder that is a symlink to the real folder | exit 0, 17 calls, the eight keys put |
+| C5 | a `<store>` that is a symlink to the real store | exit 0, 17 calls, the eight keys put |
+| C6 | a `<store>` that starts with `-`, on four names: `-s`, `-P`, `--` and `-` | exit 1, no call. HEAD's script: `sha256sum: invalid option -- 's'` and the like. The script as it ends: `refusing: -s/inputs/population/synthland/syn-2024-v1/manifest.json not found` and the like. |
+| C7 | a listed name that starts with `-` | exit 0, 19 calls, the nine keys put |
+| C7b | the same bundle on a rerun, the bucket holding every data key | exit 1, 3 calls, nothing put: `md5sum` complains, then `already holds other bytes` |
+
+- **The limit.** The controls are not in the repository, because each passes on HEAD's script and the ticket asks that each new test fail there.
+  - One of them is now in the suite all the same: C3, as the sixth case, because the hazard it guards is new with the form ("The tests" above). C3 has the same setup as that case.
+  - C1's words of refusal are now pinned by the sixth case as well. Both take the same branch of line 49: the `cd` fails.
+  - Still pinned by no case of the suite: the refusal for a folder that holds no manifest (C2; the `[ -f manifest.json ]` half of line 49), the acceptance of a symlinked bundle folder or store (C4 and C5; R3 does pass through a symlinked part of `<store>`), the refusal of a `<store>` that starts with `-` (C6; the `--` that line 49 leaves out), and the `./` of lines 62 and 63 (C7). A later edit that broke one of them would pass all 31 cases. This is read from the test file and the script.
+- The control file's text is in docs/60. Whether the other controls go into the suite is left open ("Left open" below).
+
+**Read, not run**
+- **bash 3.2.** No bash 3.2 was run. That line 49 works there is read: an assignment before a builtin holds for that command only, `cd` takes `-P`, and the line has no syntax that the script did not already use.
+- **R2's `PWD`.** That a new bash takes a symlinked `$PWD` only from an inherited `PWD` is read. The test shows one direction: bash took the `PWD` it was handed.
+- **The container's bash.** Its version was not printed. The three route cases pass in it, each after showing in that same bash that a plain `cd` to `"$dir"` lands in the decoy.
+- **`shasum` and `openssl`.** Those branches of the script's `sha256` and `md5` (lines 32 and 33) were not run. The container has `sha256sum` and `md5sum`: their names are in the controls' stderr.
+- **The real AWS CLI** never ran. How it takes `--body` with a relative name, or with one that starts with `-`, is not known from here.
+- **`CDPATH` after line 49.** That an exported `CDPATH` is still set after that line is read from bash's rule for an assignment before a builtin. The orchestrator reports one probe of it on the agent host's bash, outside the suite; its output is not in docs/60. Nothing in the script depends on it, since there is no later `cd`.
+- **What #50 would copy** is read from the network script and its test file.
+- **The container and the instance role.** Whether a container on the agent host can reach the instance role was not checked. The statement about AWS below rests on the stub.
+
+**Reported, not fixed.** These lie outside the ticket, and each is the same at HEAD unless it says otherwise. All but the second are read from the script or the test file, not run.
+- **A file that changes after its hash check.** Another process can change, add or remove a file in the folder after the check: each file is read again for the MD5 (line 106) and for `--body` (lines 110 and 115).
+- **A listed name that starts with `-`, on a rerun.** Lines 106 and 110 hand a listed name to `md5sum` and to `--body` as it is. Control C7b: on a rerun `md5sum` takes `-x.txt` for an option, and the script refuses a key that holds the same bytes (exit 1, nothing put), on both scripts. It errs on the safe side.
+- **A relative or empty entry in `PATH`.** With one, programs are looked up from the current folder. At HEAD that was the bundle folder for the commands after its line 61. Now it is the bundle folder for every command after line 49, the hash checks included.
+- **An exported function named `cd`** would run in place of the builtin, as at HEAD. Since every check now follows the `cd`, the folder checked and the folder uploaded stay the same one.
+- **The test file's stub needs `sha256sum` and `md5sum`** (from the review inside Kiro). The stub hashes each body with `sha256sum` (line 66, new with this ticket), and its `same` mode uses `md5sum` (line 49, as at HEAD's line 46). The script falls back to `shasum` and `openssl` (lines 32 and 33); the stub does not. On a host without them the five route cases would fail, not pass: without `sha256sum` the stub records no hash for a body, and without `md5sum` its `same` answer is empty. The file's docstring names where it runs (line 10): CI's Ubuntu job, or `bash sim/tools/host_checks.sh <this file>`.
+
+**What changes for the sections above**
+
+No sentence above this section is made untrue, and none is edited. The search was `grep -n -i` over lines 1 to 146 for: upload, bash 3.2, symlink, AWS, last, end, below, above. It hits 19 lines, counted from its output while this section was written. Every hit:
+- **Line 3** ("Nothing here ran against AWS"): holds for this ticket too.
+- **Line 23** (task 9's row): it still names the two files, which this ticket changes.
+- **Line 58** (deviation 15): each clause holds for the script as it ends. What it did not say, and what was not so at HEAD on the three routes: that the folder whose files step 3 hashes is the folder step 4 lists. Now it is. Its "runs on bash 3.2" is a statement from reading, here as well.
+- **Line 59** (deviation 16 names item 15 "above"): unaffected.
+- **Line 89** ("For M3"): not touched by this ticket. Ticket #36 has since dealt with that weakness (`docs/50-implementations/m3-network-build.md`, "Follow-up after M5a", from its line 100), and ticket #50 carries the network script's own `cd`.
+- **Lines 106 and 138** (the two headings "What changes for the sections above") and **line 143** ("the list below"): they point within Task 12's and Task 15's own sections, and still do.
+- **Line 136** ("at the end"): it speaks of the order of the sections in docs/60, where this ticket's section now follows Task 15's. Line 5 of docs/60 is not edited this time; this ticket's section there says what its own runs read.
+- **Lines 22, 32, 38, 41, 42, 43, 44, 48, 80 and 103:** not about the script. A word hit by chance in each: "End to end" in task 8's row (22), `lastname` (32), "ends" (38 and 48), a departure bin's "end" (41), "intends" (42), the "last" category of a draw and its "end" (43), "draws" (44), "depend" (80) and "independent" (103).
+- **Line 146** ("Still to do before task 13"), found by reading, since it holds none of the words: it was the document's last line and is now followed by this section. It is still the list for task 13, and this ticket adds nothing to it. Ahmad runs the script after task 13's build, with the manifest hash that task 14 records (`.kiro/specs/m5a-population/tasks.md`, tasks 13 and 14).
+- **A line map for other documents that cite this script's lines,** from HEAD to now:
+
+  | At HEAD | Now | What |
+  | --- | --- | --- |
+  | 37 | 39 | the check of `<region>` |
+  | 52 | 60 | the refusal of a listed path that is absolute or holds `..` |
+  | 56 and 57 | 65 and 66 | the read of the top-level `sha256` object |
+  | 61 | gone | the `cd "$dir"`; the one `cd` is now line 49 |
+  | 98, 102 and 107 | 106, 110 and 115 | the MD5 of the skip rule and the two `--body` |
+
+  HEAD's lines 1 to 4 keep their numbers, its lines 5 to 40 are now two higher, and its lines 62 to 108 are now eight higher, each with its text unchanged. Those documents are other modules' and are not edited: `docs/50-implementations/m3-network-build.md` (lines 182, 183, 195, 196 and 199) and `docs/50-implementations/aiops-m3-fix.md` (line 90).
+
+**Counts, and how each was taken**
+- **25 older cases:** the lines that end `PASSED [ nn%]` in the upload tests' run of docs/60, "Before any edit", and its result line.
+- **6 new cases:** `collected 31 items` in the run of "The script as it ends", less 25.
+  - Five fail on HEAD's script: the lines that end `FAILED [ nn%]` in the list of cases of the run on HEAD's script, and its result line, `5 failed, 26 passed`. That run holds ten lines with `FAILED`: these five, and the five of its short summary.
+  - One passes there: the last line of that list, the sixth case.
+- **1040 and 1046 passed, 125 deselected both times:** the result lines of the two full host runs, before any edit and at the end.
+- **11 control cases:** `collected 11 items` in both control runs. C1 to C5, C7 and C7b run once each and C6 on four names.
+- **Of the suite's 31 cases 30 run the script:** the test file has 19 test functions, counted as the lines that start `def test_`. Each but `test_header_says_agents_never_run_it` calls `run`, itself or through `_assert_the_checked_bundle_goes_up`. That one only reads the script, and it is one case.
+- **The script: 108 lines at HEAD, 116 now. The test file: 246 and 482. The control file: 194. The mutant: 116.** Today's counts are `wc -l` in docs/60. HEAD's are `git show HEAD:<file> | wc -l`, run while this section was written and not in docs/60; the hunk headers of the two diffs in docs/60 give the same difference, 8 lines and 236 lines.
+- **Seven data keys and eight keys in all:** the names in the failure messages of the run on HEAD's script. The failure message of the run on the mutant names eight keys as well.
+
+**Proposed spec or rule changes** (proposed here, not made; `.kiro/specs/` is not edited)
+- **Design §9, the list of the script's steps** (`.kiro/specs/m5a-population/design.md`, from line 404): it does not say that the bundle folder is resolved once. Proposed sentence, before step 1: "It resolves the bundle folder, `<store>/inputs/population/<region>/<version>`, once, with one `cd -P` under an emptied `CDPATH`, before it reads any file in it; every check and every upload reads that one folder." And in the paragraph on its test (line 414): "The stub records the SHA-256 of each `--body` it is given."
+- **Design §14, the row "Upload"** (line 500): add what is now tested. "On each of three routes where bash's `cd` and the kernel part ways (an exported `CDPATH`; a relative `<store>` with `..` from a current folder entered through a symlink; a `<store>` with `..` after a symlink), with a second whole bundle of other bytes where `cd` would land, the checked bundle's bytes go up; and on one of them the skip rule compares the bucket's ETag with the checked bundle's file. A `<store>` that is not there stops the script before any AWS call, even when the script is started inside a whole bundle and given that bundle's manifest hash."
+- **tasks.md, task 9's list of cases** (lines 142 to 145): the same additions as for §14's row.
+- **Not proposed here:** anything for `AGENTS.md` or the full spec.
+
+**No agent ran the script against AWS**
+- **How it is known.** The script reaches AWS only through the `aws` program (lines 82, 88, 102, 110 and 115). Every run of the script in docs/60 was a pytest case that went through `run` of the test file. `run` writes the stub, puts its folder first on `PATH`, and asserts before it starts the script that `command -v aws` is the stub (lines 121 and 122). It also removes every `AWS_*` variable, points the AWS config and credentials files at an empty file, and sets `AWS_EC2_METADATA_DISABLED=true` and a temporary `HOME` (lines 116 to 120).
+- **Which runs.** Of the suite's 31 cases 30 run the script, and `test_header_says_agents_never_run_it` only reads it. The 11 control cases run it through the same `run`. The run on the mutant is the same 31 pytest cases with the mutant in the script's place, and the 30 that run a script run the mutant through the same `run`: the mutant keeps every `aws` call of the script (docs/60, the `diff` of the two files shows line 49 alone), and each goes to the stub. All ran in the container that `sim/tools/host_checks.sh` starts.
+- **Runs that are not in docs/60.** The lead and the tester ran the same two test files in earlier rounds, and their outputs are kept under `/tmp/aiops-51-r1/lead/` and `/tmp/aiops-51-r1/tester/` on the agent host. The run named under "No `--` on that `cd`" above is one of the lead's. The two earlier evidence sets (`/tmp/aiops-51-r1/final/` and `/tmp/aiops-51-r1/final2/`), which docs/60 names as superseded, and the lead's runs of rounds 3 and 4 (`r3-*.out` and `r4-*.out` under `/tmp/aiops-51-r1/lead/`) are of the same kind. The outputs looked at there are pytest runs in the same container. They were not read in full for this section.
+- The script stays AHMAD ONLY.
+
+**Left open.** No decision of Ahmad's was taken here. The proposed spec changes above are his to accept. Whether the other controls (C2, C4, C5, C6 and C7) go into the suite is left to a later ticket.
+
+**Not changed by this ticket:** no SUMO option is added, removed or changed; no file of another module is changed, `sim/tools/upload_network.sh` included; the open questions and their defaults stay as they are; and the script's arguments are as before.
