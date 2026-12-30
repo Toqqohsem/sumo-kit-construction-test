@@ -1,0 +1,1123 @@
+# aiops-m5a-fix: evidence (stage 60)
+
+`ops/aiops/evidence.sh` ran every command below and wrote its entry. Do not edit an entry: `jobs.sh commit` compares each one with its record.
+
+- **Exit code:** the command's own. A pipeline's is that of the last part that failed.
+- **Code:** a fingerprint of every file outside `docs/` and `kiro-runs/`, with uncommitted changes. Two entries with the same one ran on the same code.
+- **Image:** the ID that a `simkit` tag in the command had after the run, since the fingerprint does not cover images. `built` means that the command built it.
+- **Output:** whole up to 20 lines, else the last 20 (60 after a failure). Colour codes and blanks at line ends are left out, and a line over 400 characters is cut. The SHA-256 is of the full log, kept on the host that ran it.
+
+Ticket #65, S1: the code and the tests at the head, before any edit.
+
+<!-- evidence E1 -->
+**E1: exit 0** · 2026-12-30 01:14:54 UTC · 34 s · commit `1635e80dd384` · code `c21012c768da` · 274 lines, the last 20 shown · SHA-256 `26b159217f8400579b7c7f176439633295181cdd023e97521f90d01c398e46cb`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop -vv
+sim/tests/unit/pop/test_pop_upload.py::test_only_the_top_level_sha256_object_is_read PASSED [ 93%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another region] PASSED [ 93%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another version] PASSED [ 94%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path0] PASSED [ 94%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path1] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-lists no files] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_symlink_in_the_bundle_stops_before_any_aws_call PASSED [ 95%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_network_error_is_not_taken_as_absent PASSED [ 96%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_refused_conditional_put_stops_before_the_manifest PASSED [ 96%]
+sim/tests/unit/pop/test_pop_upload.py::test_an_existing_version_stops_before_any_upload PASSED [ 96%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_403_is_not_taken_as_absent PASSED [ 97%]
+sim/tests/unit/pop/test_pop_upload.py::test_header_says_agents_never_run_it PASSED [ 97%]
+sim/tests/unit/pop/test_pop_upload.py::test_r1_an_exported_cdpath_cannot_swap_the_bundle PASSED [ 98%]
+sim/tests/unit/pop/test_pop_upload.py::test_r2_a_symlinked_current_folder_cannot_swap_the_bundle PASSED [ 98%]
+sim/tests/unit/pop/test_pop_upload.py::test_r3_a_dotdot_after_a_symlink_in_the_store_cannot_swap_the_bundle PASSED [ 98%]
+sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-checked] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-decoy] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_store_that_is_not_there_stops_even_when_started_inside_a_bundle PASSED [100%]
+
+============================= 261 passed in 24.82s =============================
+```
+<!-- /evidence E1 -->
+
+<!-- evidence E2 -->
+**E2: exit 0** · 2026-12-30 01:15:58 UTC · 60 s · commit `1635e80dd384` · code `c21012c768da` · 20 lines · SHA-256 `68ff53e75f68f381434b0b6072b7bc97fbde60382399ff43e204052424690462`
+
+```
+$ bash sim/tools/host_checks.sh
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 13%]
+........................................................................ [ 20%]
+........................................................................ [ 27%]
+........................................................................ [ 34%]
+........................................................................ [ 41%]
+........................................................................ [ 48%]
+........................................................................ [ 55%]
+........................................................................ [ 61%]
+........................................................................ [ 68%]
+........................................................................ [ 75%]
+........................................................................ [ 82%]
+........................................................................ [ 89%]
+........................................................................ [ 96%]
+......................................                                   [100%]
+1046 passed, 125 deselected in 51.23s
+```
+<!-- /evidence E2 -->
+
+Ticket #65, S2: the code at the head against the tests as they end. A command that starts with cd /tmp/aiops-65-r1/before ran on that copy of the tree (the head's tracked files plus the two new test files), whatever its code fingerprint says.
+
+<!-- evidence E3 -->
+**E3: exit 0** · 2026-12-30 02:12:53 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 6 lines · SHA-256 `2ac9609921fd020289f211039cfb390f27cd893f48af5c6e037cb8208790b398`
+
+```
+$ sha256sum /tmp/aiops-65-r1/before/sim/simkit/pop/config.py && git show HEAD:sim/simkit/pop/config.py | sha256sum && sha256sum sim/tests/unit/pop/test_pop_yaml_loader.py /tmp/aiops-65-r1/before/sim/tests/unit/pop/test_pop_yaml_loader.py sim/tests/unit/pop/test_pop_gate_numbers.py /tmp/aiops-65-r1/before/sim/tests/unit/pop/test_pop_gate_numbers.py
+9a12ef74bc1cadd43a855dc7a3e31f705b91ed08fb760e07de7b4b1ffb508eac  /tmp/aiops-65-r1/before/sim/simkit/pop/config.py
+9a12ef74bc1cadd43a855dc7a3e31f705b91ed08fb760e07de7b4b1ffb508eac  -
+ab581ad2dddedfdbb7b81397e0c14d0e76b1f0fdad29f0565a30058c69306507  sim/tests/unit/pop/test_pop_yaml_loader.py
+ab581ad2dddedfdbb7b81397e0c14d0e76b1f0fdad29f0565a30058c69306507  /tmp/aiops-65-r1/before/sim/tests/unit/pop/test_pop_yaml_loader.py
+cee5c8c1381ef6d80596e27faf62d789265d65eb2a2edd112948a3e028ad184c  sim/tests/unit/pop/test_pop_gate_numbers.py
+cee5c8c1381ef6d80596e27faf62d789265d65eb2a2edd112948a3e028ad184c  /tmp/aiops-65-r1/before/sim/tests/unit/pop/test_pop_gate_numbers.py
+```
+<!-- /evidence E3 -->
+
+<!-- evidence E4 -->
+**E4: exit 1** · 2026-12-30 02:13:00 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 1 line · SHA-256 `fb1965a652223867026f30a2525e539325ad2a8171e3a68b4f7a7749d8a78193`
+
+```
+$ diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/before/sim
+Files sim/simkit/pop/config.py and /tmp/aiops-65-r1/before/sim/simkit/pop/config.py differ
+```
+<!-- /evidence E4 -->
+
+<!-- evidence E5 -->
+**E5: exit 1** · 2026-12-30 02:13:11 UTC · 41 s · commit `1635e80dd384` · code `4a6a4be768bb` · 1807 lines, the last 60 shown · SHA-256 `2d3a85ef36ab8cc4459cf568249aadc059f709b8ef853306bcf7e6ebe1f88a8c`
+
+```
+$ cd /tmp/aiops-65-r1/before && bash sim/tools/host_checks.sh sim/tests/unit/pop -vv
+
+sim/tests/unit/pop/test_pop_yaml_loader.py:293:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+r = CompletedProcess(args=['/usr/local/bin/python3.12', '-m', 'simkit.cli', 'pop', 'build', '--settings', '/tmp/pytest-of-...^^^^^^^^^^^^^^^^^^^^^^\n  [Previous line repeated 988 more times]\nRecursionError: maximum recursion depth exceeded\n')
+store = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_an_alias_tha0/store')
+exit_code = 2, error_class = 'invalid_input'
+
+    def _refused(r, store: Path, exit_code: int, error_class: str) -> str:
+        """The build ended with that exit code and one `command_failed` line, and wrote nothing; return its reason."""
+        last = (r.stderr.strip().splitlines() or [""])[-1]
+        if r.returncode != exit_code:
+>           pytest.fail(f"exit {r.returncode}, not {exit_code}; stderr ends: {last[:200] or '(nothing on stderr)'}")
+E           Failed: exit 1, not 2; stderr ends: RecursionError: maximum recursion depth exceeded
+
+sim/tests/unit/pop/test_pop_yaml_loader.py:77: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[trips_per_day]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[purposes]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[modes]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[depart-bin]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_written_in_yaml_is_a_gate_reason
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_nan_share_writes_no_trips
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[positive]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[negative]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_written_in_yaml_is_a_gate_reason
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_an_integer_beyond_the_float_range_writes_no_trips
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_is_not_utf8_is_invalid_input[settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_is_not_utf8_is_invalid_input[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_is_not_utf8_is_invalid_input[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_is_not_utf8_exits_2[settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_is_not_utf8_exits_2[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_is_not_utf8_exits_2[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_folder_is_input_unreadable[settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_folder_is_input_unreadable[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_folder_is_input_unreadable[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_folder_exits_3[settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_folder_exits_3[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_folder_exits_3[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_cannot_be_read_is_access_denied[settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_cannot_be_read_is_access_denied[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_cannot_be_read_is_access_denied[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused[settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[top]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[nested]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[in-a-list]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[yes-and-true]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[a-and-quoted-a]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2
+======================= 42 failed, 283 passed in 32.64s ========================
+```
+<!-- /evidence E5 -->
+
+<!-- evidence E6 -->
+**E6: exit 1** · 2026-12-30 02:14:00 UTC · 13 s · commit `1635e80dd384` · code `4a6a4be768bb` · 87 lines, the last 60 shown · SHA-256 `8ad3c5571283cdab31c9c2ee4c2a08f062f449dc444081b653e2500901a8799f`
+
+```
+$ cd /tmp/aiops-65-r1/before && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_yaml_loader.py -vvv --tb=no
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[sources] FAILED [ 41%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[trip-model] FAILED [ 43%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused[settings] FAILED [ 46%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused[sources] FAILED [ 48%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused[trip-model] FAILED [ 51%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[top] FAILED [ 53%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[nested] FAILED [ 56%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[in-a-list] FAILED [ 58%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0] FAILED [ 60%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[yes-and-true] FAILED [ 63%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[a-and-quoted-a] FAILED [ 65%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_keys_that_stay_apart_as_loaded_are_not_a_repeated_key PASSED [ 68%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[klang-valley] PASSED [ 70%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[sources] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[trip-model-template] PASSED [ 75%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-settings] PASSED [ 78%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-trip-model] PASSED [ 80%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2 FAILED [ 82%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[settings] FAILED [ 85%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[sources] FAILED [ 87%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[trip-model] FAILED [ 90%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2 FAILED [ 92%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[open-bracket] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[unhashable-key] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_trip_model_that_is_not_yaml_exits_2 PASSED [100%]
+
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_is_not_utf8_is_invalid_input[settings] - UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 1548: invalid continuation byte
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_is_not_utf8_is_invalid_input[sources] - UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 3632: invalid continuation byte
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_is_not_utf8_is_invalid_input[trip-model] - UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 1506: invalid continuation byte
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_is_not_utf8_exits_2[settings] - Failed: exit 1, not 2; stderr ends: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 1548: invalid continuation byte
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_is_not_utf8_exits_2[sources] - Failed: exit 1, not 2; stderr ends: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 3632: invalid continuation byte
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_is_not_utf8_exits_2[trip-model] - Failed: exit 1, not 2; stderr ends: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 1506: invalid continuation byte
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_folder_is_input_unreadable[settings] - IsADirectoryError: [Errno 21] Is a directory: '/tmp/pytest-of-root/pytest-0/test_a_folder_is_input_unreada0/region/settings.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_folder_is_input_unreadable[sources] - IsADirectoryError: [Errno 21] Is a directory: '/tmp/pytest-of-root/pytest-0/test_a_folder_is_input_unreada1/region/sources.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_folder_is_input_unreadable[trip-model] - IsADirectoryError: [Errno 21] Is a directory: '/tmp/pytest-of-root/pytest-0/test_a_folder_is_input_unreada2/trip-model.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_folder_exits_3[settings] - Failed: exit 1, not 3; stderr ends: IsADirectoryError: [Errno 21] Is a directory: '/tmp/pytest-of-root/pytest-0/test_a_build_with_a_folder_exi0/region/settings.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_folder_exits_3[sources] - Failed: exit 1, not 3; stderr ends: IsADirectoryError: [Errno 21] Is a directory: '/tmp/pytest-of-root/pytest-0/test_a_build_with_a_folder_exi1/region/sources.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_folder_exits_3[trip-model] - Failed: exit 1, not 3; stderr ends: IsADirectoryError: [Errno 21] Is a directory: '/tmp/pytest-of-root/pytest-0/test_a_build_with_a_folder_exi2/trip-model.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_cannot_be_read_is_access_denied[settings] - PermissionError: [Errno 13] Permission denied: '/tmp/simkit-pop-65-72n4he_r/region/settings.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_cannot_be_read_is_access_denied[sources] - PermissionError: [Errno 13] Permission denied: '/tmp/simkit-pop-65-6ntntqrn/region/sources.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_cannot_be_read_is_access_denied[trip-model] - PermissionError: [Errno 13] Permission denied: '/tmp/simkit-pop-65-hje46rh8/trip-model.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[settings] - Failed: exit 1, not 3; stderr ends: PermissionError: [Errno 13] Permission denied: '/tmp/simkit-pop-65-20owtjtd/region/settings.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[sources] - Failed: exit 1, not 3; stderr ends: PermissionError: [Errno 13] Permission denied: '/tmp/simkit-pop-65-tlutyfvr/region/sources.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[trip-model] - Failed: exit 1, not 3; stderr ends: PermissionError: [Errno 13] Permission denied: '/tmp/simkit-pop-65-_g5jlrjc/trip-model.yaml'
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused[settings] - Failed: loaded with no refusal: the last value won
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused[sources] - Failed: loaded with no refusal: the last value won
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused[trip-model] - Failed: loaded with no refusal: the last value won
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[top] - Failed: loaded with no refusal: the last value won
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[nested] - Failed: loaded with no refusal: the last value won
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[in-a-list] - Failed: loaded with no refusal: the last value won
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0] - Failed: loaded with no refusal: the last value won
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[yes-and-true] - Failed: loaded with no refusal: the last value won
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[a-and-quoted-a] - Failed: loaded with no refusal: the last value won
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2 - Failed: exit 0, not 2; stderr ends: (nothing on stderr)
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[settings] - Failed: refused, but not for the alias: settings file /tmp/pytest-of-root/pytest-0/test_an_alias_that_refers_to_i0/file.yaml is invalid: 12 validation errors for Settings
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[sources] - Failed: refused, but not for the alias: sources file /tmp/pytest-of-root/pytest-0/test_an_alias_that_refers_to_i1/file.yaml is invalid: 2 validation errors for SourcesFile
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[trip-model] - Failed: loaded with no refusal: the value holds itself
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2 - Failed: exit 1, not 2; stderr ends: RecursionError: maximum recursion depth exceeded
+========================= 32 failed, 9 passed in 4.44s =========================
+```
+<!-- /evidence E6 -->
+
+<!-- evidence E7 -->
+**E7: exit 1** · 2026-12-30 02:14:19 UTC · 11 s · commit `1635e80dd384` · code `4a6a4be768bb` · 47 lines · SHA-256 `550986d6dfe4d8ecd603e504351ba0bd9c6bc762718eff36d425f0587e2d70d6`
+
+```
+$ cd /tmp/aiops-65-r1/before && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_numbers.py -vvv --tb=no
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 23 items
+
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[trips_per_day] FAILED [  4%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[purposes] FAILED [  8%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[modes] FAILED [ 13%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[depart-bin] FAILED [ 17%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_written_in_yaml_is_a_gate_reason FAILED [ 21%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_nan_share_writes_no_trips FAILED [ 26%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_alone_is_still_refused_through_the_sum PASSED [ 30%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_beside_minus_infinity_is_still_refused_as_negative PASSED [ 34%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[positive] FAILED [ 39%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[negative] FAILED [ 43%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_written_in_yaml_is_a_gate_reason FAILED [ 47%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_an_integer_beyond_the_float_range_writes_no_trips FAILED [ 52%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_a_float_can_hold_is_refused_through_the_sum PASSED [ 56%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1_0e309_loads_as_infinity_and_is_refused_through_the_sum PASSED [ 60%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1e309_loads_as_text_and_is_refused_as_not_a_number PASSED [ 65%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[list] PASSED [ 69%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[number] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[text] PASSED [ 78%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[empty] PASSED [ 82%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[list] PASSED [ 86%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[empty] PASSED [ 91%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_model_that_meets_every_gate_rule_but_not_the_shape_is_invalid_input PASSED [ 95%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_model_that_misses_the_shape_exits_2 PASSED [100%]
+
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[trips_per_day] - Failed: gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[purposes] - Failed: gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[modes] - Failed: gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[depart-bin] - Failed: gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_written_in_yaml_is_a_gate_reason - Failed: gate gave []
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_nan_share_writes_no_trips - Failed: exit 0; trips.parquet written; trips reasons []
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[positive] - OverflowError: int too large to convert to float
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[negative] - OverflowError: int too large to convert to float
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_written_in_yaml_is_a_gate_reason - OverflowError: int too large to convert to float
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_an_integer_beyond_the_float_range_writes_no_trips - Failed: exit 1; stderr ends: OverflowError: int too large to convert to float
+======================== 10 failed, 13 passed in 2.96s =========================
+```
+<!-- /evidence E7 -->
+
+Ticket #65, S3: the three outcome tests of criterion 5 against changed copies of the tree as it ends. c0 is the unchanged control; c1, c2 and c3 each change one outcome in config.py. A command that starts with cd /tmp/aiops-65-r1/c ran on that copy, whatever its code fingerprint says.
+
+<!-- evidence E8 -->
+**E8: exit 0** · 2026-12-30 02:16:20 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 8 lines · SHA-256 `5122b6cf4b875ecd73fd367ed20eb1e751ca64c2b60ba13e0dfd1d818e39c4f5`
+
+```
+$ sha256sum sim/simkit/pop/config.py /tmp/aiops-65-r1/c0/sim/simkit/pop/config.py sim/simkit/pop/trips.py /tmp/aiops-65-r1/c0/sim/simkit/pop/trips.py sim/tests/unit/pop/test_pop_yaml_loader.py /tmp/aiops-65-r1/c0/sim/tests/unit/pop/test_pop_yaml_loader.py sim/tests/unit/pop/test_pop_gate_numbers.py /tmp/aiops-65-r1/c0/sim/tests/unit/pop/test_pop_gate_numbers.py && diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/c0/sim
+b0d45c8824f518c0d9edc5e2616b0ec7092652dec9ba77415376077b3b7ef4c5  sim/simkit/pop/config.py
+b0d45c8824f518c0d9edc5e2616b0ec7092652dec9ba77415376077b3b7ef4c5  /tmp/aiops-65-r1/c0/sim/simkit/pop/config.py
+11a0c481a4b4aea90afc92a20df3326171e1bb75feeb33de0a55f19e75d91014  sim/simkit/pop/trips.py
+11a0c481a4b4aea90afc92a20df3326171e1bb75feeb33de0a55f19e75d91014  /tmp/aiops-65-r1/c0/sim/simkit/pop/trips.py
+ab581ad2dddedfdbb7b81397e0c14d0e76b1f0fdad29f0565a30058c69306507  sim/tests/unit/pop/test_pop_yaml_loader.py
+ab581ad2dddedfdbb7b81397e0c14d0e76b1f0fdad29f0565a30058c69306507  /tmp/aiops-65-r1/c0/sim/tests/unit/pop/test_pop_yaml_loader.py
+cee5c8c1381ef6d80596e27faf62d789265d65eb2a2edd112948a3e028ad184c  sim/tests/unit/pop/test_pop_gate_numbers.py
+cee5c8c1381ef6d80596e27faf62d789265d65eb2a2edd112948a3e028ad184c  /tmp/aiops-65-r1/c0/sim/tests/unit/pop/test_pop_gate_numbers.py
+```
+<!-- /evidence E8 -->
+
+<!-- evidence E9 -->
+**E9: exit 0** · 2026-12-30 02:16:26 UTC · 12 s · commit `1635e80dd384` · code `4a6a4be768bb` · 54 lines, the last 20 shown · SHA-256 `706206dc75895c157aa2f196201aa99b4620f8690ff5ca2033c20d160286fdfe`
+
+```
+$ cd /tmp/aiops-65-r1/c0 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_yaml_loader.py -vv
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[in-a-list] PASSED [ 58%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0] PASSED [ 60%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[yes-and-true] PASSED [ 63%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[a-and-quoted-a] PASSED [ 65%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_keys_that_stay_apart_as_loaded_are_not_a_repeated_key PASSED [ 68%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[klang-valley] PASSED [ 70%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[sources] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[trip-model-template] PASSED [ 75%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-settings] PASSED [ 78%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-trip-model] PASSED [ 80%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2 PASSED [ 82%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[settings] PASSED [ 85%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[sources] PASSED [ 87%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[trip-model] PASSED [ 90%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2 PASSED [ 92%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[open-bracket] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[unhashable-key] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_trip_model_that_is_not_yaml_exits_2 PASSED [100%]
+
+============================== 41 passed in 3.60s ==============================
+```
+<!-- /evidence E9 -->
+
+<!-- evidence E10 -->
+**E10: exit 0** · 2026-12-30 02:16:43 UTC · 11 s · commit `1635e80dd384` · code `4a6a4be768bb` · 36 lines, the last 20 shown · SHA-256 `5168b65b9a46ad517a1cc593c7ecd1d643b1b0af2930acfede4a50c5dbc987c4`
+
+```
+$ cd /tmp/aiops-65-r1/c0 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_numbers.py -vv
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_nan_share_writes_no_trips PASSED [ 26%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_alone_is_still_refused_through_the_sum PASSED [ 30%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_beside_minus_infinity_is_still_refused_as_negative PASSED [ 34%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[positive] PASSED [ 39%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[negative] PASSED [ 43%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_written_in_yaml_is_a_gate_reason PASSED [ 47%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_an_integer_beyond_the_float_range_writes_no_trips PASSED [ 52%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_a_float_can_hold_is_refused_through_the_sum PASSED [ 56%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1_0e309_loads_as_infinity_and_is_refused_through_the_sum PASSED [ 60%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1e309_loads_as_text_and_is_refused_as_not_a_number PASSED [ 65%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[list] PASSED [ 69%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[number] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[text] PASSED [ 78%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[empty] PASSED [ 82%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[list] PASSED [ 86%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[empty] PASSED [ 91%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_model_that_meets_every_gate_rule_but_not_the_shape_is_invalid_input PASSED [ 95%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_model_that_misses_the_shape_exits_2 PASSED [100%]
+
+============================== 23 passed in 2.70s ==============================
+```
+<!-- /evidence E10 -->
+
+<!-- evidence E11 -->
+**E11: exit 1** · 2026-12-30 02:17:00 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 5 lines · SHA-256 `3971bce3f8910cd7bff141f53cbb3cd5559cfbdea91c281cf0fe764b25b83004`
+
+```
+$ diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/c1/sim; diff sim/simkit/pop/config.py /tmp/aiops-65-r1/c1/sim/simkit/pop/config.py
+Files sim/simkit/pop/config.py and /tmp/aiops-65-r1/c1/sim/simkit/pop/config.py differ
+177c177
+<         raise InvalidInput(f"{what} {path} is not YAML: {exc}") from exc
+---
+>         raise MissingInput(f"{what} {path} is not YAML: {exc}") from exc
+```
+<!-- /evidence E11 -->
+
+<!-- evidence E12 -->
+**E12: exit 1** · 2026-12-30 02:17:05 UTC · 12 s · commit `1635e80dd384` · code `4a6a4be768bb` · 381 lines, the last 60 shown · SHA-256 `eed22a75d3900a194299ee95d7a60bb7bb54e9f453bae0189c1a06a3f2de1ac6`
+
+```
+$ cd /tmp/aiops-65-r1/c1 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_yaml_loader.py -vv
+            try:
+                node = loader.get_single_node()
+                if node is None:
+                    return None
+                # Before construction: a mapping that merges itself (`&a {<<: *a}`) would recurse without end in
+                # `flatten_mapping`.
+                loop = _self_reference(node)
+                if loop is not None:
+                    raise InvalidInput(f"{what} {path} holds an alias that refers to itself: the value that starts at "
+                                       f"line {loop.start_mark.line + 1} contains itself")
+                return loader.construct_document(node)
+            finally:
+                loader.dispose()
+        except _RepeatedKey as exc:
+            raise InvalidInput(f"{what} {path} repeats a key: {exc.second!r} at line {exc.second_line} is the same key "
+                               f"as {exc.first!r} at line {exc.first_line}; a mapping may write each key once") from exc
+        except yaml.YAMLError as exc:
+>           raise MissingInput(f"{what} {path} is not YAML: {exc}") from exc
+E           simkit.errors.MissingInput: trip model /tmp/pytest-of-root/pytest-0/test_a_trip_model_that_is_not_1/model.yaml is not YAML: while constructing a mapping
+E             in "<unicode string>", line 1, column 1:
+E               ? [a, b]
+E               ^
+E           found unhashable key
+E             in "<unicode string>", line 1, column 3:
+E               ? [a, b]
+E                 ^
+
+sim/simkit/pop/config.py:177: MissingInput
+___________ test_a_build_with_a_trip_model_that_is_not_yaml_exits_2 ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model0')
+
+    def test_a_build_with_a_trip_model_that_is_not_yaml_exits_2(tmp_path):
+        settings = popfix.region(tmp_path / "region")
+        model = tmp_path / "model.yaml"
+        model.write_text("a: [1\n", encoding="utf-8")
+        r = _build(settings, tmp_path / "store", model)
+>       reason = _refused(r, tmp_path / "store", 2, "invalid_input")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+sim/tests/unit/pop/test_pop_yaml_loader.py:319:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+r = CompletedProcess(args=['/usr/local/bin/python3.12', '-m', 'simkit.cli', 'pop', 'build', '--settings', '/tmp/pytest-of-...expected \',\' or \']\', but got \'<stream end>\'\\n  in \\"<unicode string>\\", line 2, column 1:\\n    \\n    ^"}\n')
+store = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model0/store')
+exit_code = 2, error_class = 'invalid_input'
+
+    def _refused(r, store: Path, exit_code: int, error_class: str) -> str:
+        """The build ended with that exit code and one `command_failed` line, and wrote nothing; return its reason."""
+        last = (r.stderr.strip().splitlines() or [""])[-1]
+        if r.returncode != exit_code:
+>           pytest.fail(f"exit {r.returncode}, not {exit_code}; stderr ends: {last[:200] or '(nothing on stderr)'}")
+E           Failed: exit 3, not 2; stderr ends: {"event": "command_failed", "command": "pop build", "exit_code": 3, "class": "missing_input", "reason": "trip model /tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model0/model.yaml is not YAML:
+
+sim/tests/unit/pop/test_pop_yaml_loader.py:77: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[open-bracket]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[unhashable-key]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_trip_model_that_is_not_yaml_exits_2
+========================= 3 failed, 38 passed in 3.70s =========================
+```
+<!-- /evidence E12 -->
+
+<!-- evidence E13 -->
+**E13: exit 1** · 2026-12-30 02:17:23 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 5 lines · SHA-256 `7a981e8b3ea79e68944693b281365ebdc00cbeaf35c52d780ddfef46db63edc1`
+
+```
+$ diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/c2/sim; diff sim/simkit/pop/config.py /tmp/aiops-65-r1/c2/sim/simkit/pop/config.py
+Files sim/simkit/pop/config.py and /tmp/aiops-65-r1/c2/sim/simkit/pop/config.py differ
+524c524
+<         return ["the trip model is not a mapping"]
+---
+>         return []
+```
+<!-- /evidence E13 -->
+
+<!-- evidence E14 -->
+**E14: exit 1** · 2026-12-30 02:17:29 UTC · 11 s · commit `1635e80dd384` · code `4a6a4be768bb` · 208 lines, the last 60 shown · SHA-256 `5a2b351b71f7e566f2066144c770bdbb8e8ad6a89c6a782d57c7d82e0a38faca`
+
+```
+$ cd /tmp/aiops-65-r1/c2 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_numbers.py -vv
+
+    @pytest.mark.parametrize("text", [
+        pytest.param("- 1\n", id="list"),
+        pytest.param("", id="empty"),
+    ])
+    def test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips(tmp_path, text):
+        settings = popfix.region(tmp_path / "region")
+        r = _build(settings, tmp_path / "store", _written(tmp_path, text))
+>       _no_trips(r, tmp_path / "store", NOT_A_MAPPING)
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:205:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+r = CompletedProcess(args=['/usr/local/bin/python3.12', '-m', 'simkit.cli', 'pop', 'build', '--settings', '/tmp/pytest-of-... input_value=[1], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.14/v/model_type\n')
+store = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model0/store')
+reason = 'the trip model is not a mapping'
+
+    def _no_trips(r, store: Path, reason: str) -> None:
+        """The build completed without trips, and its manifest and its checks report both give the reason."""
+        if r.returncode != 0:
+>           pytest.fail(f"exit {r.returncode}; stderr ends: {_last_line(r.stderr)[:200]}")
+E           Failed: exit 1; stderr ends:     For further information visit https://errors.pydantic.dev/2.14/v/model_type
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:69: Failed
+_ test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[empty] __
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model1')
+text = ''
+
+    @pytest.mark.parametrize("text", [
+        pytest.param("- 1\n", id="list"),
+        pytest.param("", id="empty"),
+    ])
+    def test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips(tmp_path, text):
+        settings = popfix.region(tmp_path / "region")
+        r = _build(settings, tmp_path / "store", _written(tmp_path, text))
+>       _no_trips(r, tmp_path / "store", NOT_A_MAPPING)
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:205:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+r = CompletedProcess(args=['/usr/local/bin/python3.12', '-m', 'simkit.cli', 'pop', 'build', '--settings', '/tmp/pytest-of-...t_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.14/v/model_type\n')
+store = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model1/store')
+reason = 'the trip model is not a mapping'
+
+    def _no_trips(r, store: Path, reason: str) -> None:
+        """The build completed without trips, and its manifest and its checks report both give the reason."""
+        if r.returncode != 0:
+>           pytest.fail(f"exit {r.returncode}; stderr ends: {_last_line(r.stderr)[:200]}")
+E           Failed: exit 1; stderr ends:     For further information visit https://errors.pydantic.dev/2.14/v/model_type
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:69: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[list]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[number]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[text]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[empty]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[list]
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[empty]
+========================= 6 failed, 17 passed in 2.26s =========================
+```
+<!-- /evidence E14 -->
+
+<!-- evidence E15 -->
+**E15: exit 1** · 2026-12-30 02:17:45 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 7 lines · SHA-256 `13e20598bfe08ee3859642b8825696230d471d790fd62d0f8b2a13df252e21f8`
+
+```
+$ diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/c3/sim; diff sim/simkit/pop/config.py /tmp/aiops-65-r1/c3/sim/simkit/pop/config.py
+Files sim/simkit/pop/config.py and /tmp/aiops-65-r1/c3/sim/simkit/pop/config.py differ
+738,742d737
+<     if not reasons:
+<         try:
+<             TripModel.model_validate(raw)
+<         except ValidationError as exc:
+<             reasons.append(f"{SHAPE_REASON}{exc}")
+```
+<!-- /evidence E15 -->
+
+<!-- evidence E16 -->
+**E16: exit 1** · 2026-12-30 02:17:53 UTC · 11 s · commit `1635e80dd384` · code `4a6a4be768bb` · 66 lines, the last 60 shown · SHA-256 `74b027fe039e396006b774c8cd04d97cce6d3a60a88a6a730ec49606df7f331d`
+
+```
+$ cd /tmp/aiops-65-r1/c3 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_numbers.py -vv
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 23 items
+
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[trips_per_day] PASSED [  4%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[purposes] PASSED [  8%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[modes] PASSED [ 13%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[depart-bin] PASSED [ 17%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_written_in_yaml_is_a_gate_reason PASSED [ 21%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_nan_share_writes_no_trips PASSED [ 26%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_alone_is_still_refused_through_the_sum PASSED [ 30%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_beside_minus_infinity_is_still_refused_as_negative PASSED [ 34%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[positive] PASSED [ 39%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[negative] PASSED [ 43%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_written_in_yaml_is_a_gate_reason PASSED [ 47%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_an_integer_beyond_the_float_range_writes_no_trips PASSED [ 52%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_a_float_can_hold_is_refused_through_the_sum PASSED [ 56%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1_0e309_loads_as_infinity_and_is_refused_through_the_sum PASSED [ 60%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1e309_loads_as_text_and_is_refused_as_not_a_number PASSED [ 65%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[list] PASSED [ 69%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[number] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[text] PASSED [ 78%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[empty] PASSED [ 82%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[list] PASSED [ 86%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[empty] PASSED [ 91%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_model_that_meets_every_gate_rule_but_not_the_shape_is_invalid_input FAILED [ 95%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_model_that_misses_the_shape_exits_2 FAILED [100%]
+
+=================================== FAILURES ===================================
+__ test_a_model_that_meets_every_gate_rule_but_not_the_shape_is_invalid_input __
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_model_that_meets_every_0')
+
+    def test_a_model_that_meets_every_gate_rule_but_not_the_shape_is_invalid_input(tmp_path):
+        raw = _raw()
+        raw["who_travels"] = {"source": "assumption"}  # no rule: the gate has no rule about it, the typed model does
+        reasons = config.gate(raw, ENV)
+        if len(reasons) != 1 or not reasons[0].startswith(config.SHAPE_REASON):
+>           pytest.fail(f"gate gave {len(reasons)} reasons; the first starts: {str(reasons[:1])[:150].splitlines()[0]}")
+E           Failed: gate gave 0 reasons; the first starts: []
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:213: Failed
+___________ test_a_build_with_a_model_that_misses_the_shape_exits_2 ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_a_model_that0')
+
+    def test_a_build_with_a_model_that_misses_the_shape_exits_2(tmp_path):
+        settings = popfix.region(tmp_path / "region")
+        r = _build(settings, tmp_path / "store", popfix.trip_model(tmp_path, {"who_travels": {"source": "assumption"}}))
+        last = _last_line(r.stderr)
+        if r.returncode != 2:
+>           pytest.fail(f"exit {r.returncode}, not 2; stderr ends: {last[:200]}")
+E           Failed: exit 1, not 2; stderr ends:     For further information visit https://errors.pydantic.dev/2.14/v/missing
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:233: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_model_that_meets_every_gate_rule_but_not_the_shape_is_invalid_input
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_model_that_misses_the_shape_exits_2
+========================= 2 failed, 21 passed in 2.75s =========================
+```
+<!-- /evidence E16 -->
+
+Ticket #65, S3b: the other new cases that pass on the head's code, each against a changed copy of the tree as it ends (c4 to c8, one change in config.py each; c0 above is their control). A command that starts with cd /tmp/aiops-65-r1/c ran on that copy, whatever its code fingerprint says.
+
+<!-- evidence E17 -->
+**E17: exit 1** · 2026-12-30 02:19:35 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 5 lines · SHA-256 `66031f9657fb7cd4451ac4c609dfe19efa25ed5305847e830ace9b88c62ad47e`
+
+```
+$ diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/c4/sim; diff sim/simkit/pop/config.py /tmp/aiops-65-r1/c4/sim/simkit/pop/config.py
+Files sim/simkit/pop/config.py and /tmp/aiops-65-r1/c4/sim/simkit/pop/config.py differ
+590c590
+<         if summable and abs(sum(vals) - 1.0) > 1e-9:
+---
+>         if summable and abs(sum(vals) - 1.0) > float("inf"):
+```
+<!-- /evidence E17 -->
+
+<!-- evidence E18 -->
+**E18: exit 1** · 2026-12-30 02:19:40 UTC · 11 s · commit `1635e80dd384` · code `4a6a4be768bb` · 105 lines, the last 60 shown · SHA-256 `1abd8fa641746b28a5921340f24b51819b013f7febc748eda596559e83dd5b31`
+
+```
+$ cd /tmp/aiops-65-r1/c4 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_numbers.py -vv
+
+raw = {'note': 'INVENTED test trip model (M5a D7, design §7): every value is made up, so the build can be tested end to end...., 'citation': 'Synthetic fixture, invented values', 'url': 'https://example.invalid/synthetic', 'where': 'none'}], ...}
+expected = ['purposes[0].shares: shares sum to inf, not 1']
+
+    def _gate_gives(raw, expected: list[str]) -> None:
+        reasons = config.gate(raw, ENV)
+        if reasons != expected:
+>           pytest.fail(f"gate gave {str(reasons)[:300]}")
+E           Failed: gate gave []
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:51: Failed
+_________ test_an_integer_a_float_can_hold_is_refused_through_the_sum __________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_an_integer_a_float_can_ho0')
+
+    def test_an_integer_a_float_can_hold_is_refused_through_the_sum(tmp_path):
+        raw = config.load_trip_model(_written(tmp_path, _text_with_share(str(10**308))))
+        assert raw["purposes"][0]["shares"]["leisure"] == 10**308
+>       _gate_gives(raw, ["purposes[0].shares: shares sum to 1e+308, not 1"])
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:168:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = {'note': 'INVENTED test trip model (M5a D7, design §7): every value is made up, so the build can be tested end to end...., 'citation': 'Synthetic fixture, invented values', 'url': 'https://example.invalid/synthetic', 'where': 'none'}], ...}
+expected = ['purposes[0].shares: shares sum to 1e+308, not 1']
+
+    def _gate_gives(raw, expected: list[str]) -> None:
+        reasons = config.gate(raw, ENV)
+        if reasons != expected:
+>           pytest.fail(f"gate gave {str(reasons)[:300]}")
+E           Failed: gate gave []
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:51: Failed
+________ test_1_0e309_loads_as_infinity_and_is_refused_through_the_sum _________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_1_0e309_loads_as_infinity0')
+
+    def test_1_0e309_loads_as_infinity_and_is_refused_through_the_sum(tmp_path):
+        raw = config.load_trip_model(_written(tmp_path, _text_with_share("1.0e+309")))
+        assert raw["purposes"][0]["shares"]["leisure"] == float("inf")
+>       _gate_gives(raw, ["purposes[0].shares: shares sum to inf, not 1"])
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:174:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = {'note': 'INVENTED test trip model (M5a D7, design §7): every value is made up, so the build can be tested end to end...., 'citation': 'Synthetic fixture, invented values', 'url': 'https://example.invalid/synthetic', 'where': 'none'}], ...}
+expected = ['purposes[0].shares: shares sum to inf, not 1']
+
+    def _gate_gives(raw, expected: list[str]) -> None:
+        reasons = config.gate(raw, ENV)
+        if reasons != expected:
+>           pytest.fail(f"gate gave {str(reasons)[:300]}")
+E           Failed: gate gave []
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:51: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_alone_is_still_refused_through_the_sum
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_a_float_can_hold_is_refused_through_the_sum
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_1_0e309_loads_as_infinity_and_is_refused_through_the_sum
+========================= 3 failed, 20 passed in 2.78s =========================
+```
+<!-- /evidence E18 -->
+
+<!-- evidence E19 -->
+**E19: exit 1** · 2026-12-30 02:19:57 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 4 lines · SHA-256 `ea56a7ae86771dde78028608994b7763f58776bebf18980b955fb3e635f5ef55`
+
+```
+$ diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/c5/sim; diff sim/simkit/pop/config.py /tmp/aiops-65-r1/c5/sim/simkit/pop/config.py
+Files sim/simkit/pop/config.py and /tmp/aiops-65-r1/c5/sim/simkit/pop/config.py differ
+583,584d582
+<             if v < 0:
+<                 reasons.append(f"{block_name}.{k}: negative")
+```
+<!-- /evidence E19 -->
+
+<!-- evidence E20 -->
+**E20: exit 1** · 2026-12-30 02:20:02 UTC · 11 s · commit `1635e80dd384` · code `4a6a4be768bb` · 80 lines, the last 60 shown · SHA-256 `4218bf5aea1e8c28bd5e817f0bfad25a677a51609ac31b373977faa79185401f`
+
+```
+$ cd /tmp/aiops-65-r1/c5 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_numbers.py -vv
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[negative] FAILED [ 43%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_written_in_yaml_is_a_gate_reason PASSED [ 47%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_an_integer_beyond_the_float_range_writes_no_trips PASSED [ 52%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_a_float_can_hold_is_refused_through_the_sum PASSED [ 56%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1_0e309_loads_as_infinity_and_is_refused_through_the_sum PASSED [ 60%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1e309_loads_as_text_and_is_refused_as_not_a_number PASSED [ 65%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[list] PASSED [ 69%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[number] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[text] PASSED [ 78%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[empty] PASSED [ 82%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[list] PASSED [ 86%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[empty] PASSED [ 91%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_model_that_meets_every_gate_rule_but_not_the_shape_is_invalid_input PASSED [ 95%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_model_that_misses_the_shape_exits_2 PASSED [100%]
+
+=================================== FAILURES ===================================
+_______ test_infinity_beside_minus_infinity_is_still_refused_as_negative _______
+
+    def test_infinity_beside_minus_infinity_is_still_refused_as_negative():
+        raw = _raw()
+        raw["purposes"][0]["shares"] = {"leisure": float("inf"), "work": float("-inf")}  # their sum is NaN
+>       _gate_gives(raw, ["purposes[0].shares.work: negative"])
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:134:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = {'note': 'INVENTED test trip model (M5a D7, design §7): every value is made up, so the build can be tested end to end...., 'citation': 'Synthetic fixture, invented values', 'url': 'https://example.invalid/synthetic', 'where': 'none'}], ...}
+expected = ['purposes[0].shares.work: negative']
+
+    def _gate_gives(raw, expected: list[str]) -> None:
+        reasons = config.gate(raw, ENV)
+        if reasons != expected:
+>           pytest.fail(f"gate gave {str(reasons)[:300]}")
+E           Failed: gate gave []
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:51: Failed
+______ test_an_integer_beyond_the_float_range_is_a_gate_reason[negative] _______
+
+value = -10000000000000000...0000000000000000000
+expected = ['purposes[0].shares.leisure: an integer beyond the float range is not a share', 'purposes[0].shares.leisure: negative']
+
+    @pytest.mark.parametrize(("value", "expected"), [
+        pytest.param(10**309, [BEYOND], id="positive"),
+        pytest.param(-10**309, [BEYOND, f"{LEISURE}: negative"], id="negative"),
+    ])
+    def test_an_integer_beyond_the_float_range_is_a_gate_reason(value, expected):
+        raw = _raw()
+        raw["purposes"][0]["shares"]["leisure"] = value
+        reasons = config.gate(raw, ENV)
+        if any("0000000000" in r for r in reasons):
+            pytest.fail(f"a gate reason prints the integer's digits: {str(reasons)[:150]}")
+        if reasons != expected:
+>           pytest.fail(f"gate gave {str(reasons)[:300]}")
+E           Failed: gate gave ['purposes[0].shares.leisure: an integer beyond the float range is not a share']
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:151: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_beside_minus_infinity_is_still_refused_as_negative
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[negative]
+========================= 2 failed, 21 passed in 2.77s =========================
+```
+<!-- /evidence E20 -->
+
+<!-- evidence E21 -->
+**E21: exit 1** · 2026-12-30 02:20:20 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 5 lines · SHA-256 `32f2bd79462f64ee7f9ada4d8f45731c9fbb4d29b6117879928bafa40c25a18f`
+
+```
+$ diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/c6/sim; diff sim/simkit/pop/config.py /tmp/aiops-65-r1/c6/sim/simkit/pop/config.py
+Files sim/simkit/pop/config.py and /tmp/aiops-65-r1/c6/sim/simkit/pop/config.py differ
+577c577
+<                     reasons.append(f"{block_name}.{k}: {v!r} is not a number")
+---
+>                     pass
+```
+<!-- /evidence E21 -->
+
+<!-- evidence E22 -->
+**E22: exit 1** · 2026-12-30 02:20:26 UTC · 12 s · commit `1635e80dd384` · code `4a6a4be768bb` · 61 lines, the last 60 shown · SHA-256 `210cf409c6018be0dbc552f4ebbaddda7a446517c0bdf7b68d91ed898e24a8b8`
+
+```
+$ cd /tmp/aiops-65-r1/c6 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_numbers.py -vv
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 23 items
+
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[trips_per_day] PASSED [  4%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[purposes] PASSED [  8%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[modes] PASSED [ 13%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_is_a_gate_reason[depart-bin] PASSED [ 17%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_nan_share_written_in_yaml_is_a_gate_reason PASSED [ 21%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_nan_share_writes_no_trips PASSED [ 26%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_alone_is_still_refused_through_the_sum PASSED [ 30%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_infinity_beside_minus_infinity_is_still_refused_as_negative PASSED [ 34%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[positive] PASSED [ 39%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_is_a_gate_reason[negative] PASSED [ 43%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_beyond_the_float_range_written_in_yaml_is_a_gate_reason PASSED [ 47%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_an_integer_beyond_the_float_range_writes_no_trips PASSED [ 52%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_an_integer_a_float_can_hold_is_refused_through_the_sum PASSED [ 56%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1_0e309_loads_as_infinity_and_is_refused_through_the_sum PASSED [ 60%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_1e309_loads_as_text_and_is_refused_as_not_a_number FAILED [ 65%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[list] PASSED [ 69%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[number] PASSED [ 73%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[text] PASSED [ 78%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_trip_model_that_is_not_a_mapping_fails_the_gate[empty] PASSED [ 82%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[list] PASSED [ 86%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_trip_model_that_is_not_a_mapping_writes_no_trips[empty] PASSED [ 91%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_model_that_meets_every_gate_rule_but_not_the_shape_is_invalid_input PASSED [ 95%]
+sim/tests/unit/pop/test_pop_gate_numbers.py::test_a_build_with_a_model_that_misses_the_shape_exits_2 PASSED [100%]
+
+=================================== FAILURES ===================================
+___________ test_1e309_loads_as_text_and_is_refused_as_not_a_number ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_1e309_loads_as_text_and_i0')
+
+    def test_1e309_loads_as_text_and_is_refused_as_not_a_number(tmp_path):
+        raw = config.load_trip_model(_written(tmp_path, _text_with_share("1e309")))  # no dot: YAML 1.1 reads it as text
+        assert raw["purposes"][0]["shares"]["leisure"] == "1e309"
+>       _gate_gives(raw, [f"{LEISURE}: '1e309' is not a number"])
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:180:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+raw = {'note': 'INVENTED test trip model (M5a D7, design §7): every value is made up, so the build can be tested end to end...., 'citation': 'Synthetic fixture, invented values', 'url': 'https://example.invalid/synthetic', 'where': 'none'}], ...}
+expected = ["purposes[0].shares.leisure: '1e309' is not a number"]
+
+    def _gate_gives(raw, expected: list[str]) -> None:
+        reasons = config.gate(raw, ENV)
+        if reasons != expected:
+>           pytest.fail(f"gate gave {str(reasons)[:300]}")
+E           Failed: gate gave []
+
+sim/tests/unit/pop/test_pop_gate_numbers.py:51: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_numbers.py::test_1e309_loads_as_text_and_is_refused_as_not_a_number
+========================= 1 failed, 22 passed in 2.76s =========================
+```
+<!-- /evidence E22 -->
+
+<!-- evidence E23 -->
+**E23: exit 1** · 2026-12-30 02:20:44 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 5 lines · SHA-256 `be6d2f5de37a2a6b16e043f9f876dbc25087b902b28874f1fd431865c92d6223`
+
+```
+$ diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/c7/sim; diff sim/simkit/pop/config.py /tmp/aiops-65-r1/c7/sim/simkit/pop/config.py
+Files sim/simkit/pop/config.py and /tmp/aiops-65-r1/c7/sim/simkit/pop/config.py differ
+90c90
+<                 key = self.construct_object(key_node, deep=True)  # cached per node: built once
+---
+>                 key = str(self.construct_object(key_node, deep=True))  # cached per node: built once
+```
+<!-- /evidence E23 -->
+
+<!-- evidence E24 -->
+**E24: exit 1** · 2026-12-30 02:20:50 UTC · 12 s · commit `1635e80dd384` · code `4a6a4be768bb` · 226 lines, the last 60 shown · SHA-256 `fb478663f202ff90fcb26da564ff7f66b244088eb5ea0b70f3f76d51e2f709bf`
+
+```
+$ cd /tmp/aiops-65-r1/c7 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_yaml_loader.py -vv
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_two_keys_that_stay_apart_0')
+
+    def test_two_keys_that_stay_apart_as_loaded_are_not_a_repeated_key(tmp_path):
+        path = tmp_path / "model.yaml"
+        path.write_text('0: x\n"0": y\n', encoding="utf-8")
+>       assert config.load_trip_model(path) == {0: "x", "0": "y"}
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+sim/tests/unit/pop/test_pop_yaml_loader.py:249:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+sim/simkit/pop/config.py:794: in load_trip_model
+    return _load_yaml(path, "trip model")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = PosixPath('/tmp/pytest-of-root/pytest-0/test_two_keys_that_stay_apart_0/model.yaml')
+what = 'trip model'
+
+    def _load_yaml(path: Path, what: str):
+        # The classes below are the known ways a read fails, not all of them: a path that holds a NUL byte, for one,
+        # raises ValueError and is not caught.
+        try:
+            text = path.read_text(encoding="utf-8")
+        except FileNotFoundError as exc:
+            raise MissingInput(f"{what} {path} not found") from exc
+        except PermissionError as exc:
+            raise InputAccessDenied(f"{what} {path} cannot be read: {exc.strerror or exc}") from exc
+        except OSError as exc:  # a folder, a path under a file, a symlink loop, an I/O error
+            raise InputUnreadable(f"{what} {path} cannot be read: {exc.strerror or exc}") from exc
+        except UnicodeDecodeError as exc:
+            raise InvalidInput(f"{what} {path} is not UTF-8 text: {exc}") from exc
+        # An exception of the load that is not a `yaml.YAMLError` is not handled here. The known ones, not all: ValueError
+        # (an unquoted date that does not exist, 2026-02-30; `0x_`; an integer of more than 4300 digits), KeyError,
+        # IndexError or AttributeError (`!!bool`, `!!int`, `!!timestamp` on text that is not one), RecursionError (depth).
+        try:
+            loader = _UniqueKeyLoader(text)  # inside the try: the reader refuses unprintable characters here
+            try:
+                node = loader.get_single_node()
+                if node is None:
+                    return None
+                # Before construction: a mapping that merges itself (`&a {<<: *a}`) would recurse without end in
+                # `flatten_mapping`.
+                loop = _self_reference(node)
+                if loop is not None:
+                    raise InvalidInput(f"{what} {path} holds an alias that refers to itself: the value that starts at "
+                                       f"line {loop.start_mark.line + 1} contains itself")
+                return loader.construct_document(node)
+            finally:
+                loader.dispose()
+        except _RepeatedKey as exc:
+>           raise InvalidInput(f"{what} {path} repeats a key: {exc.second!r} at line {exc.second_line} is the same key "
+                               f"as {exc.first!r} at line {exc.first_line}; a mapping may write each key once") from exc
+E           simkit.errors.InvalidInput: trip model /tmp/pytest-of-root/pytest-0/test_two_keys_that_stay_apart_0/model.yaml repeats a key: '0' at line 2 is the same key as '0' at line 1; a mapping may write each key once
+
+sim/simkit/pop/config.py:174: InvalidInput
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_keys_that_stay_apart_as_loaded_are_not_a_repeated_key
+========================= 2 failed, 39 passed in 3.64s =========================
+```
+<!-- /evidence E24 -->
+
+<!-- evidence E25 -->
+**E25: exit 1** · 2026-12-30 02:21:09 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 5 lines · SHA-256 `69bb88d7cb4ae1d2f37ea53450b35949faf975ec7e642d81968958e98ffc4de2`
+
+```
+$ diff -rq --exclude=__pycache__ --exclude=.pytest_cache --exclude=.ruff_cache --exclude=simkit.egg-info sim /tmp/aiops-65-r1/c8/sim; diff sim/simkit/pop/config.py /tmp/aiops-65-r1/c8/sim/simkit/pop/config.py
+Files sim/simkit/pop/config.py and /tmp/aiops-65-r1/c8/sim/simkit/pop/config.py differ
+80c80
+<         seen: dict = {}  # loaded key -> its key node, for this mapping only
+---
+>         seen = self.__dict__.setdefault("_seen", {})  # loaded key -> its key node, for the whole document
+```
+<!-- /evidence E25 -->
+
+<!-- evidence E26 -->
+**E26: exit 1** · 2026-12-30 02:21:19 UTC · 12 s · commit `1635e80dd384` · code `4a6a4be768bb` · 1483 lines, the last 60 shown · SHA-256 `b08b2e087cc2fe0d9d7408059a18eddb010984418d9c46a7a08ae3cda148f057`
+
+```
+$ cd /tmp/aiops-65-r1/c8 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_yaml_loader.py -vv
+message = "settings file /tmp/pytest-of-root/pytest-0/test_a_build_with_an_alias_tha0/region/settings.yaml repeats a key: 'household_size' at line 63 is the same key as 'household_size' at line 59; a mapping may write each key once"
+topic = 'the alias', what = 'trip model'
+path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_an_alias_tha0/model.yaml')
+parts = ('an alias that refers to itself',)
+
+    def _holds(message, topic: str, what: str, path: Path, *parts: str) -> None:
+        """The message starts with which file it is and its path, and holds every part; else one line says what it was."""
+        text = str(message)
+        if not text.startswith(f"{what} {path} ") or any(part not in text for part in parts):
+>           pytest.fail(f"refused, but not for {topic}: {_first_line(text)[:150]}")
+E           Failed: refused, but not for the alias: settings file /tmp/pytest-of-root/pytest-0/test_a_build_with_an_alias_tha0/region/settings.yaml repeats a key: 'household_size' at line 63 is the same
+
+sim/tests/unit/pop/test_pop_yaml_loader.py:61: Failed
+___________ test_a_build_with_a_trip_model_that_is_not_yaml_exits_2 ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model0')
+
+    def test_a_build_with_a_trip_model_that_is_not_yaml_exits_2(tmp_path):
+        settings = popfix.region(tmp_path / "region")
+        model = tmp_path / "model.yaml"
+        model.write_text("a: [1\n", encoding="utf-8")
+        r = _build(settings, tmp_path / "store", model)
+        reason = _refused(r, tmp_path / "store", 2, "invalid_input")
+>       _holds(reason, "the YAML error", "trip model", model, "is not YAML")
+
+sim/tests/unit/pop/test_pop_yaml_loader.py:320:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+message = "settings file /tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model0/region/settings.yaml repeats a key: 'household_size' at line 63 is the same key as 'household_size' at line 59; a mapping may write each key once"
+topic = 'the YAML error', what = 'trip model'
+path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model0/model.yaml')
+parts = ('is not YAML',)
+
+    def _holds(message, topic: str, what: str, path: Path, *parts: str) -> None:
+        """The message starts with which file it is and its path, and holds every part; else one line says what it was."""
+        text = str(message)
+        if not text.startswith(f"{what} {path} ") or any(part not in text for part in parts):
+>           pytest.fail(f"refused, but not for {topic}: {_first_line(text)[:150]}")
+E           Failed: refused, but not for the YAML error: settings file /tmp/pytest-of-root/pytest-0/test_a_build_with_a_trip_model0/region/settings.yaml repeats a key: 'household_size' at line 63 is the same
+
+sim/tests/unit/pop/test_pop_yaml_loader.py:61: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_is_not_utf8_exits_2[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_is_not_utf8_exits_2[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_folder_exits_3[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_folder_exits_3[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_cannot_be_read_is_access_denied[settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_cannot_be_read_is_access_denied[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_file_that_cannot_be_read_is_access_denied[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_file_that_cannot_be_read_exits_3[trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[klang-valley]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[sources]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[trip-model-template]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-settings]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-trip-model]
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2
+FAILED sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_trip_model_that_is_not_yaml_exits_2
+======================== 17 failed, 24 passed in 3.44s =========================
+```
+<!-- /evidence E26 -->
+
+Ticket #65, S4: the code as it ends: the seven verification commands of the brief, after the last edit.
+
+<!-- evidence E27 -->
+**E27: exit 0** · 2026-12-30 02:39:55 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 2 lines · SHA-256 `a307b28a0e6b4008e79c95f118a603bd920bdb1ea663f3d6929f56a951bab75b`
+
+```
+$ git rev-parse HEAD origin/main
+1635e80dd384b921b817e461f0d5b35b589b6abe
+deba315dad070cdc5824e9d1de0b4bda145789fc
+```
+<!-- /evidence E27 -->
+
+<!-- evidence E28 -->
+**E28: exit 0** · 2026-12-30 02:40:00 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 6 lines · SHA-256 `eec7a7ad75c52af5f128a8f0bbd4f7a466fdbb8729231f9f3642a3a21c0c62e7`
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+ M sim/simkit/pop/config.py
+?? docs/60-evidence/aiops-m5a-fix.md
+?? sim/tests/unit/pop/test_pop_gate_numbers.py
+?? sim/tests/unit/pop/test_pop_yaml_loader.py
+```
+<!-- /evidence E28 -->
+
+<!-- evidence E29 -->
+**E29: exit 0** · 2026-12-30 02:40:04 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ git diff --check
+```
+<!-- /evidence E29 -->
+
+<!-- evidence E30 -->
+**E30: exit 0** · 2026-12-30 02:40:08 UTC · 40 s · commit `1635e80dd384` · code `4a6a4be768bb` · 338 lines, the last 20 shown · SHA-256 `dcd4741f97cb0f9f118a9808e62aa16f74c52678307a412216efefeb309addf8`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop -vv
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[in-a-list] PASSED [ 94%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[yes-and-true] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[a-and-quoted-a] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_keys_that_stay_apart_as_loaded_are_not_a_repeated_key PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[klang-valley] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[sources] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[trip-model-template] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-settings] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-trip-model] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2 PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[settings] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[sources] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[trip-model] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2 PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[open-bracket] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[unhashable-key] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_trip_model_that_is_not_yaml_exits_2 PASSED [100%]
+
+============================= 325 passed in 30.95s =============================
+```
+<!-- /evidence E30 -->
+
+<!-- evidence E31 -->
+**E31: exit 0** · 2026-12-30 02:40:59 UTC · 65 s · commit `1635e80dd384` · code `4a6a4be768bb` · 21 lines, the last 20 shown · SHA-256 `c35b98fedc872bd28623655458ef54a2503c187d5b1ab13b408d1670101ac41a`
+
+```
+$ bash sim/tools/host_checks.sh
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 19%]
+........................................................................ [ 25%]
+........................................................................ [ 32%]
+........................................................................ [ 38%]
+........................................................................ [ 45%]
+........................................................................ [ 51%]
+........................................................................ [ 58%]
+........................................................................ [ 64%]
+........................................................................ [ 71%]
+........................................................................ [ 77%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+........................................................................ [ 97%]
+..............................                                           [100%]
+1110 passed, 125 deselected in 56.84s
+```
+<!-- /evidence E31 -->
+
+<!-- evidence E32 -->
+**E32: exit 0** · 2026-12-30 02:42:10 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ ! grep -rnE "code_sha256.{0,12}[0-9a-f]{64}" --exclude-dir=.git --exclude-dir=node_modules .
+```
+<!-- /evidence E32 -->
+
+<!-- evidence E33 -->
+**E33: exit 0** · 2026-12-30 02:42:15 UTC · 0 s · commit `1635e80dd384` · code `4a6a4be768bb` · 10 lines · SHA-256 `e090aecfdf0bf0320c03ca7bb100933a2eff402872d4ae39d2f0e56f9b3b6cc4`
+
+```
+$ git diff -U0 -- docs/60-evidence/m5a-population.md
+diff --git a/docs/60-evidence/m5a-population.md b/docs/60-evidence/m5a-population.md
+index 12c5877..5527538 100644
+--- a/docs/60-evidence/m5a-population.md
++++ b/docs/60-evidence/m5a-population.md
+@@ -5 +5 @@ Real output of every task's verification command from `.kiro/specs/m5a-populatio
+-Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only in its test, in a container, against a stub `aws` first on `PATH` with the environment sealed. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read. Tasks 12 and 15, each in its own s [line cut]
++Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only inside pytest cases, in a container, against a stub `aws` first on `PATH` with the environment sealed; the section of ticket #51 says which cases, and which copies of the script. Every table, polygon and trip model used here is the invente [line cut]
+@@ -1408 +1408 @@ Run on 29 Dec 2026 (UTC) by Kiro's agents in the AIOps loop on the agent host (t
+-- **Real figures.** The introduction of this document (line 5) names Tasks 12 and 15 as the exceptions to "no real figure was read". The two full host runs of this section are a further one: they include `test_klang_valley_settings_and_sources_load_and_agree` (`sim/tests/unit/pop/test_pop_config.py`), which checks the committed source files against their pinned hashes. The ticket asks that nothin [line cut]
++- **Real figures.** The two full host runs of this section include `test_klang_valley_settings_and_sources_load_and_agree` (`sim/tests/unit/pop/test_pop_config.py`), which checks the committed source files against their pinned hashes. The introduction of this document (line 5) names this section among the exceptions to "no real figure was read" since ticket #65 corrected it; as this section was f [line cut]
+```
+<!-- /evidence E33 -->

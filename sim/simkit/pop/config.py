@@ -7,6 +7,7 @@ passes the gate is turned into the typed `TripModel` (R3.1, R3.2).
 
 import os
 import re
+from collections.abc import Hashable
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Annotated, Literal
@@ -14,7 +15,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from simkit.errors import InvalidInput, MissingInput
+from simkit.errors import InputAccessDenied, InputUnreadable, InvalidInput, MissingInput
 from simkit.models import Name, Sha256, Strict
 from simkit.pop import AGE_BANDS, LABOUR_STATUSES, SEXES
 from simkit.timewin import hhmm_to_seconds
@@ -34,11 +35,144 @@ SYNTHETIC_ENV = "SIMKIT_ALLOW_SYNTHETIC_TRIP_MODEL"
 SHAPE_REASON = "trip model shape: "
 
 
+_MERGE_TAG = "tag:yaml.org,2002:merge"  # the key `<<`
+_VALUE_TAG = "tag:yaml.org,2002:value"  # the key `=`
+_SPELLING_MAX = 80
+
+
+class _RepeatedKey(Exception):
+    """One mapping writes a key twice. Not a `yaml.YAMLError`, so the `is not YAML` branch never sees it."""
+
+    def __init__(self, first: str, first_line: int, second: str, second_line: int):
+        super().__init__(f"{second!r} at line {second_line} is the same key as {first!r} at line {first_line}")
+        self.first = first
+        self.first_line = first_line
+        self.second = second
+        self.second_line = second_line
+
+
+def _spelling(key_node: yaml.Node) -> str:
+    """A key as its text writes it, never `repr()` of the loaded key: Python refuses to print a very long integer."""
+    if isinstance(key_node, yaml.ScalarNode):
+        return key_node.value[:_SPELLING_MAX]
+    return f"<{key_node.id}>"
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """`yaml.SafeLoader` that refuses a mapping that, as loaded, would hold fewer keys than its text writes.
+
+    The keys of one mapping are compared as loaded, so two spellings of one dictionary key (`1` and `1.0`, `yes` and
+    `true`, `a` and `"a"`, `1` and `true`) are a repeated key, and keys that stay apart as loaded (`0` and `"0"`)
+    are not. A merge key (`<<`) is not a key of its own: it merges another mapping in, and a key written beside it
+    overrides the merged one, which is YAML's merge rule and not a repeat.
+    """
+
+    def __init__(self, stream):
+        super().__init__(stream)
+        self._keys_checked: set[yaml.MappingNode] = set()
+
+    def _refuse_repeated_keys(self, node: yaml.MappingNode) -> None:
+        # Once per mapping, at its first sight: `flatten_mapping` rewrites `node.value` in place, and after that
+        # the pairs are no longer the ones written (merged keys stand beside the keys that override them).
+        if node in self._keys_checked:
+            return
+        self._keys_checked.add(node)
+        seen: dict = {}  # loaded key -> its key node, for this mapping only
+        for key_node, _ in node.value:
+            if key_node.tag == _MERGE_TAG:
+                continue
+            if key_node.tag == _VALUE_TAG:
+                # SafeLoader has no constructor for this tag: `flatten_mapping` loads the key as the string written.
+                if not isinstance(key_node, yaml.ScalarNode):
+                    continue
+                key = key_node.value
+            else:
+                key = self.construct_object(key_node, deep=True)  # cached per node: built once
+            if not isinstance(key, Hashable):
+                continue  # PyYAML's own `found unhashable key` follows
+            if key in seen:
+                first = seen[key]
+                raise _RepeatedKey(_spelling(first), first.start_mark.line + 1,
+                                   _spelling(key_node), key_node.start_mark.line + 1)
+            seen[key] = key_node
+
+    def construct_mapping(self, node, deep=False):
+        if isinstance(node, yaml.MappingNode):
+            self._refuse_repeated_keys(node)
+        return super().construct_mapping(node, deep=deep)
+
+    def flatten_mapping(self, node):
+        # A mapping that another one merges in is flattened here, before (or without) its own `construct_mapping`.
+        self._refuse_repeated_keys(node)
+        super().flatten_mapping(node)
+
+
+def _children(node: yaml.Node):
+    if isinstance(node, yaml.MappingNode):
+        for key_node, value_node in node.value:
+            yield key_node
+            yield value_node
+    elif isinstance(node, yaml.SequenceNode):
+        yield from node.value
+
+
+def _self_reference(root: yaml.Node) -> yaml.Node | None:
+    """The first collection node that is reachable from itself, or None.
+
+    Depth-first with an explicit stack, no recursion. Each node is walked once, however many aliases lead to it.
+    """
+    finished: set[int] = set()
+    on_path = {id(root)}
+    stack = [(root, _children(root))]
+    while stack:
+        node, children = stack[-1]
+        child = next(children, None)
+        if child is None:
+            stack.pop()
+            on_path.discard(id(node))
+            finished.add(id(node))
+        elif id(child) in on_path:
+            return child
+        elif isinstance(child, yaml.CollectionNode) and id(child) not in finished:
+            on_path.add(id(child))
+            stack.append((child, _children(child)))
+    return None
+
+
 def _load_yaml(path: Path, what: str):
+    # The classes below are the known ways a read fails, not all of them: a path that holds a NUL byte, for one,
+    # raises ValueError and is not caught.
     try:
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError as exc:
         raise MissingInput(f"{what} {path} not found") from exc
+    except PermissionError as exc:
+        raise InputAccessDenied(f"{what} {path} cannot be read: {exc.strerror or exc}") from exc
+    except OSError as exc:  # a folder, a path under a file, a symlink loop, an I/O error
+        raise InputUnreadable(f"{what} {path} cannot be read: {exc.strerror or exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise InvalidInput(f"{what} {path} is not UTF-8 text: {exc}") from exc
+    # An exception of the load that is not a `yaml.YAMLError` is not handled here. The known ones, not all: ValueError
+    # (an unquoted date that does not exist, 2026-02-30; `0x_`; an integer of more than 4300 digits), KeyError,
+    # IndexError or AttributeError (`!!bool`, `!!int`, `!!timestamp` on text that is not one), RecursionError (depth).
+    try:
+        loader = _UniqueKeyLoader(text)  # inside the try: the reader refuses unprintable characters here
+        try:
+            node = loader.get_single_node()
+            if node is None:
+                return None
+            # Before construction: a mapping that merges itself (`&a {<<: *a}`) would recurse without end in
+            # `flatten_mapping`.
+            loop = _self_reference(node)
+            if loop is not None:
+                raise InvalidInput(f"{what} {path} holds an alias that refers to itself: the value that starts at "
+                                   f"line {loop.start_mark.line + 1} contains itself")
+            return loader.construct_document(node)
+        finally:
+            loader.dispose()
+    except _RepeatedKey as exc:
+        raise InvalidInput(f"{what} {path} repeats a key: {exc.second!r} at line {exc.second_line} is the same key "
+                           f"as {exc.first!r} at line {exc.first_line}; a mapping may write each key once") from exc
     except yaml.YAMLError as exc:
         raise InvalidInput(f"{what} {path} is not YAML: {exc}") from exc
 
@@ -435,16 +569,25 @@ def gate(raw, environ=None) -> list[str]:
             reasons.append(f"{block_name}: empty")
             return
         vals = []
+        summable = True  # False once a value has no place in a sum: a NaN, an integer beyond the float range
         for k in sorted(mapping, key=str):
             v = mapping[k]
             if isinstance(v, bool) or not isinstance(v, (int, float)):
                 if not (isinstance(v, str) and TODO in v):
                     reasons.append(f"{block_name}.{k}: {v!r} is not a number")
                 return
+            if v != v:  # NaN. Not math.isnan: it raises OverflowError for an integer beyond the float range.
+                reasons.append(f"{block_name}.{k}: NaN is not a share")
+                summable = False
+                continue
             if v < 0:
                 reasons.append(f"{block_name}.{k}: negative")
-            vals.append(float(v))
-        if abs(sum(vals) - 1.0) > 1e-9:
+            try:
+                vals.append(float(v))
+            except OverflowError:
+                reasons.append(f"{block_name}.{k}: an integer beyond the float range is not a share")
+                summable = False
+        if summable and abs(sum(vals) - 1.0) > 1e-9:
             reasons.append(f"{block_name}: shares sum to {sum(vals)}, not 1")
 
     def keyed(block_name: str, rows, field: str) -> None:
