@@ -10,6 +10,33 @@ GUARD = Path(__file__).with_name("guard.py")
 NL = "\n"
 
 BLOCK = [
+    # 28 Dec: evidence.sh runs the command after its -c, which the guard reads like any shell's -c
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'git push origin HEAD'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'true && gh pr merge 5'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'docker run --rm simkit:dev pytest -m golden'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'env -i python3 x.py'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'aws s3 rm s3://sumo-sim-1-ap-southeast-5/studies/x'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c \"$C\"",
+    # ... and a call that hides its command from the guard is refused
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md {-c,'aws s3 cp f s3://sumo-sim-1-ap-southeast-5/studies/x'}",
+    "bash ops/aiops/evidence.sh > -c run docs/60-evidence/x.md -c 'git push origin HEAD'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md $'-c' 'true'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md \"$@\"",
+    "bash -c 'bash ops/aiops/evidence.sh \"$@\"' _ run docs/60-evidence/x.md -c 'git push'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md",
+    "source ops/aiops/evidence.sh run docs/60-evidence/x.md -c true",
+    # 29 Dec: what the shell itself writes or reads is checked too, with a -c and without one
+    "bash ops/aiops/evidence.sh check docs/60-evidence/x.md > ~/.aws/config",
+    "bash ops/aiops/evidence.sh check docs/60-evidence/x.md 2> ~/.claude/.credentials.json",
+    "bash ops/aiops/evidence.sh check docs/60-evidence/x.md > /home/ubuntu/.aiops/venvs/sim/bin/python",
+    "bash ops/aiops/evidence.sh check docs/60-evidence/x.md < ~/.aiops/secrets.env",
+    "bash -n ops/aiops/evidence.sh > ~/.aws/config",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'true' > ~/.aws/config",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'true' 2>> ~/.claude/.credentials.json",
+    "bash -c 'true' > ~/.aws/config",
+    "bash -c 'cat' < ~/.aiops/secrets.env",
+    "sh -c 'true' > /tmp/x 2> ~/.aws/credentials",
+    "flock /tmp/l -c 'true' > ~/.aws/config",
     # 9 Dec: undoing the Kiro job's no-credentials default (kiro.sh), and the loop's own settings
     "unset AWS_EC2_METADATA_DISABLED; python3 x.py",
     "unset -v AIOPS_AWS_LEVEL",
@@ -524,6 +551,20 @@ ALLOW = [
     "git restore sim/simkit/x.py",
     "git fetch -q origin",
     "bash ops/aiops/jobs.sh push m4b-spec",
+    "bash ops/aiops/evidence.sh check docs/60-evidence/aiops-m1-fix.md",
+    "bash ops/aiops/evidence.sh check docs/60-evidence/aiops-m1-fix.md > /tmp/check.txt 2>&1",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'ruff check sim' 2>&1 | tail -n 5",
+    "bash -n ops/aiops/evidence.sh",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'ruff check sim' > /tmp/run.txt 2>&1",
+    "bash -c 'ruff check sim' > /tmp/run.txt 2>&1 < /dev/null",
+    "bash -c 'cat; echo done' <<< 'some words'",
+    "flock /tmp/l -c 'ruff check sim' > /tmp/run.txt",
+    "cat ops/aiops/evidence.sh",
+    "printf '%s\\n' 'What: `evidence.sh` loses a run' | gh issue create --title 'fix(ops): x' --label aiops:new --body-file -",
+    "git diff -- ops/aiops/evidence.sh",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/aiops-m1-fix.md -c 'bash infra/scripts/ci-local.sh'",
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'docker build -q -t simkit:dev sim && docker run --memory 8g "
+    "--rm --network none simkit:dev pytest -m golden -v'",
     "bash ops/aiops/jobs.sh commit m4b-spec 41 /home/ubuntu/.aiops/briefs/41.msg",
     "bash ops/aiops/jobs.sh start 41 kiro-orchestrator m4b-spec /home/ubuntu/.aiops/briefs/41-r1.md",
     "gh issue create --title x --body y --label aiops:new",
@@ -657,6 +698,7 @@ AWS_FULL_ONLY = [  # blocked at --aws=read (and none), allowed at --aws=full
 ]
 
 SIM_FULL_ONLY = [  # the study CLI: Kiro agents with full AWS only; not read, none, no level, or Claude Code
+    "bash ops/aiops/evidence.sh run docs/60-evidence/x.md -c 'sim --stage dev study status golden-m4'",
     "sim --stage dev study status golden-m4",
     "sim --stage=dev study start scenarios/studies/golden-m5b.yaml",
     "sim --stage dev study start scenarios/studies/golden-m5b.yaml --scenarios scenarios",

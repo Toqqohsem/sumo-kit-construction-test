@@ -9,12 +9,14 @@
 #   ack <job>             mark a finished job as handled, so list stops showing it
 #   smoke                 a short kiro-reviewer run that tests the model, the permissions and the guard
 #   smoke-sim             a short kiro-orchestrator run that tests the sim route for the agents with full AWS
-#   smoke-leads           a short kiro-orchestrator run that tests that a lead can start kiro-coder and kiro-tester
+#   smoke-leads           a short kiro-orchestrator run that tests that a lead can start kiro-coder and kiro-tester, and
+#                         that evidence.sh records a command under the real Kiro CLI
 #
 # Batches: one branch aiops/<batch> and one worktree ~/.aiops/worktrees/<batch> each.
 #   worktree <batch>                          create the batch's worktree (from origin/main, or its existing branch)
-#   commit <batch> <ticket> <message-file>    commit the worktree (hooks off; refuses protected paths and files over
-#                                             50 MB; a verify-<batch> commit may touch only docs/50 and docs/60)
+#   commit <batch> <ticket> <message-file>    commit the worktree (hooks off; refuses protected paths, files over
+#                                             50 MB, and an evidence file whose entries do not match their records
+#                                             (evidence.sh); a verify-<batch> commit may touch only docs/50 and docs/60)
 #   merge-main <batch>                        merge origin/main, and the remote aiops/<batch> if it moved; on a
 #                                             conflict, leaves it for a kind:fix ticket (exit 3). Beside a ticket's
 #                                             uncommitted work it merges only what leaves that work alone, or refuses
@@ -78,6 +80,7 @@ triage_worktree() {
   if [ ! -d "$w" ]; then git -C "$AIOPS_REPO" "${NOHOOKS[@]}" worktree add -q --detach "$w" origin/main
   else git -C "$w" "${NOHOOKS[@]}" checkout -q --detach --force origin/main && git -C "$w" clean -qfd
   fi
+  python3 -I "$AIOPS_DIR/evidence.py" drop "$w" >&2 || true   # what the last smoke-leads recorded there
   printf '%s' "$w"
 }
 
@@ -211,12 +214,19 @@ EOF
 cmd_smoke_leads() {
   local brief="$BRIEFS/smoke-leads.md"
   cat > "$brief" <<'EOF'
-Smoke test of the agent hierarchy. Change no file. Start kiro-fix-lead, and only it, with this brief:
-"Smoke test: change no file. Start kiro-coder and ask it to run `git rev-parse --short HEAD` and return the output.
-Then start kiro-tester and ask it for the same. Do not run the command yourself. Report, for each of the two, the
-output it returned, or the exact refusal if it could not be started."
-Pass on what kiro-fix-lead reports. If kiro-coder or kiro-tester could not be started, do not start it yourself: the
-status is then FAILED. Otherwise end with the report block your instructions describe, with status DONE.
+Smoke test of the agent hierarchy and of the evidence script. Edit no file. Start kiro-fix-lead, and only it, with this
+brief:
+"Smoke test: edit no file. Start kiro-coder and ask it to run `git rev-parse --short HEAD` and return the output. Then
+start kiro-tester and ask it to run these three in order, exactly as written, and return each one's output and exit code:
+1. `git rev-parse --short HEAD`
+2. `bash ops/aiops/evidence.sh run docs/60-evidence/smoke.md -c 'git rev-parse --short HEAD'`
+3. `bash ops/aiops/evidence.sh check docs/60-evidence/smoke.md`
+The second writes docs/60-evidence/smoke.md; that is expected, and this worktree is thrown away. Do not run any of them
+yourself. Report, for each of the two agents, what it returned, or the exact refusal if it could not be started or a
+command was refused."
+Pass on what kiro-fix-lead reports. The status is DONE if both agents ran, every exit code is 0 and the third command
+ends with `0 problem(s)`; otherwise it is FAILED, and you do not try again yourself. End with the report block your
+instructions describe.
 EOF
   smoke_orchestrator=1
   cmd_start smoke kiro-orchestrator _triage "$brief"
@@ -246,7 +256,7 @@ changed_paths() {  # NUL-safe list of the worktree's changed and untracked paths
 
 cmd_commit() {
   [ $# -eq 3 ] || aiops_die "usage: jobs.sh commit <batch> <ticket> <message-file>"
-  local batch="$1" ticket="$2" msg w f
+  local batch="$1" ticket="$2" msg w f checked why
   w="$(batch_dir "$batch")"
   msg="$(realpath "$3")"
   case "$msg" in "$BRIEFS"/*) ;; *) aiops_die "commit messages live in $BRIEFS";; esac
@@ -263,6 +273,14 @@ cmd_commit() {
     if [[ "$ticket" == verify-* ]]; then
       case "$f" in docs/50-implementations/*|docs/60-evidence/*) ;;
         *) aiops_die "refusing: a verify commit may touch only docs/50 and docs/60, not $f";; esac
+    fi
+    if [[ "$f" == docs/60-evidence/*.md ]] && [ -f "$w/$f" ]; then
+      checked="$(bash "$AIOPS_DIR/evidence.sh" check "$w/$f")" || {
+        why="$(echo "$checked" | grep '^problem:' | tr '\n' ' ' || true)"
+        [ -n "$why" ] || aiops_die "refusing: evidence.sh could not check $f, for the reason above; no entry is at fault"
+        aiops_die "refusing: $f does not match its records: $why"
+      }
+      echo "$checked" | grep '^NOT IN THE FILE' | sed "s#^#$f: #" || true   # runs the file leaves out
     fi
   done < <(changed_paths "$w")
   git -C "$w" "${NOHOOKS[@]}" add -A
@@ -375,6 +393,7 @@ cmd_discard() {
   hand_back "$w"
   git -C "$w" "${NOHOOKS[@]}" reset -q --hard HEAD
   git -C "$w" clean -qfd
+  python3 -I "$AIOPS_DIR/evidence.py" drop "$w" || true   # their entries are gone: check must not list them
   rm -f "$w.inflight"
   echo "discarded the uncommitted changes in aiops/$1"
 }
@@ -389,6 +408,8 @@ cmd_cleanup() {
     git -C "$AIOPS_REPO" "${NOHOOKS[@]}" worktree remove --force "$w"
   fi
   rm -f "$w.inflight"
+  # the records stay for their logs, under another name: a later batch may be called the same
+  [ ! -d "$AIOPS_HOME/evidence/$1" ] || mv "$AIOPS_HOME/evidence/$1" "$AIOPS_HOME/evidence/$1.closed-$(date -u +%Y%m%dT%H%M%SZ)"
   git -C "$AIOPS_REPO" "${NOHOOKS[@]}" branch -q -D "aiops/$1" 2>/dev/null || true
   echo "removed the worktree and local branch of aiops/$1"
 }

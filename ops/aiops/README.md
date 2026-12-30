@@ -37,11 +37,16 @@ systemd user timer (2 h after the last cycle ends)
   - `check_config.py` (run by `preflight.sh`) fails if any agent names another model;
   - `lib.sh` refuses a host override of the model or the effort;
   - `kiro.sh` refuses to start a job if this Kiro account does not list Fable 5.2 (headless Kiro would warn and carry on with another model), and marks it refused if Kiro warns that it could not set the model.
-- **Sub-agents.** Each agent may start only the sub-agents shown under it, at any depth. Kiro refuses a sub-agent that the session's own agent may not start, so the orchestrator's list also names its leads' specialists; its prompt sends the work through a lead. `check_config.py` checks the lists, and `jobs.sh smoke-leads` tests them under the real Kiro CLI.
+- **Sub-agents.** Each agent may start only the sub-agents shown under it, at any depth. Kiro refuses a sub-agent that the session's own agent may not start, so the orchestrator's list also names its leads' specialists; its prompt sends the work through a lead. `check_config.py` checks the lists, and `jobs.sh smoke-leads` tests them, and `evidence.sh`, under the real Kiro CLI.
 - **How they talk:**
   - Claude writes a brief and Kiro answers with a report. Both are files in the job's folder.
+  - `kiro-orchestrator` has `kiro-reviewer` check the brief before anything is built. A fault that changes what is asked stops the job at once, so it costs a corrected brief and not a review round.
   - Claude posts each brief, report and review summary on the ticket, so the whole exchange can be read on GitHub.
-  - Claude asks `kiro-reviewer` for a second review of every result and reconciles both reviews. Each finding goes back to Kiro until both reviews are clean, at most three rounds; then the ticket is parked for Ahmad.
+  - Claude asks `kiro-reviewer` for a second review of every result and reconciles both reviews. Each finding is marked `blocks`, `carried` or `not from this change` (`RULES.md`, "Reviews"):
+    - what blocks goes back to Kiro, at most three rounds;
+    - what is carried is listed in the batch's PR under "Known issues", and holds nothing up;
+    - a bug the change did not cause gets a ticket of its own;
+    - after the third round, Claude rules on the gaps that are left and writes the ruling on the ticket and in the PR. It parks the ticket for Ahmad when a bug is still open, when the choice is his, or when a later PR could not undo it.
 
 ## Tickets
 
@@ -53,7 +58,7 @@ Each ticket is a GitHub issue shaped like `templates/aiops-ticket.md`. These lab
 | `aiops:ready` | Accepted into a batch's manifest; waiting for its turn |
 | `aiops:kiro` | A Kiro job is working on it |
 | `aiops:review` | Claude and `kiro-reviewer` are reviewing the result |
-| `aiops:batched` | Reviewed clean and committed on its batch branch |
+| `aiops:batched` | Reviewed, nothing blocking, and committed on its batch branch |
 | `aiops:in-pr` | Its batch PR is open; the PR body says `Closes #n` |
 | `needs-ahmad` | Parked: it needs a decision only Ahmad can make (see "Decisions") |
 | `kind:spec`, `kind:build`, `kind:fix`, `kind:worker` | What sort of work it is |
@@ -69,16 +74,26 @@ Rules for tickets:
 - **Kinds.** A batch is one module's spec, one module's build, a group of fixes, or a single worker ticket. It has:
   - one branch, `aiops/<batch>`, cut from `origin/main`;
   - one worktree, `~/.aiops/worktrees/<batch>`;
-  - one manifest listing its tickets, set when it opens. A build's manifest lists every task of `tasks.md` that can run now; worker tasks and tasks waiting for a decision come later, and docs/50 says so. Review and CI fixes join the manifest as `kind:fix` tickets.
+  - one manifest listing its tickets, set when it opens. A build's manifest lists every task of `tasks.md` that can run now; worker tasks and tasks waiting for a decision come later, and docs/50 says so. Blocking findings on a complete batch and CI fixes join the manifest as `kind:fix` tickets; carried findings get at most one such ticket per batch.
 - **One ticket in flight per batch.** `jobs.sh` refuses a second ticket while the first one's uncommitted changes are in the worktree.
-- **One commit per ticket.** It is made with `jobs.sh commit` once both reviews are clean. Git hooks are off, and the commit is refused if it touches protected paths or adds a file over 50 MB.
+- **One commit per ticket.** It is made with `jobs.sh commit` once neither review has a blocking finding, or by a ruling. Git hooks are off, and the commit is refused if it touches protected paths or adds a file over 50 MB.
 - **Before every push**, including a fix to an open PR:
   - the batch is brought up to date (`jobs.sh merge-main`, never a rebase);
   - Kiro runs CI's steps on its final commit;
-  - for any batch that changes code, Kiro writes docs/50 and docs/60;
+  - for any batch that changes code, Kiro writes docs/50, and `evidence.sh` records the runs in docs/60;
   - only then `jobs.sh push` pushes `aiops/<batch>` and Claude opens or updates the PR.
 - **Merging:** Ahmad merges. No agent merges, approves, pushes to `main`, or force-pushes.
 - **One Kiro job at a time by default** (`AIOPS_MAX_JOBS=1`, triage not counted). Each job still fans out inside Kiro. The limit stays at 1 until verification commands use a per-batch image tag: `tasks.md` commands build and run the fixed tag `simkit:dev`, so two batches verifying at once could test each other's code.
+
+## Evidence
+
+`evidence.sh` runs a verification command and writes its entry in docs/60, so no agent writes, copies or proofreads output:
+- **The entry** holds the command, exit code, time, commit, a fingerprint of the code outside `docs/` and `kiro-runs/`, the ID of the `simkit` image that the command names, the output (whole up to 20 lines, else the last 20, or 60 after a failure) and the full log's SHA-256.
+- **The record** of each run stays on the host in `~/.aiops/evidence/<batch>/<file>/`: the entry as written, and the full log for `AIOPS_EVIDENCE_KEEP_DAYS`. After that the hash can no longer be checked against a log. CI runs its own steps on the PR, so its log is a second record of those.
+- **`evidence.sh check <file>`** compares each entry with its record, says which ran on the code as it is now, in an image built from it, and lists recorded runs that the file leaves out or that were killed or interrupted. `jobs.sh commit` runs it on every evidence file a commit changes, prints the runs left out, and refuses the commit if an entry does not match.
+- **Spec batches have no evidence file,** and neither has a worker batch's verify job: the exit codes are in the job's report.
+- **A batch that is cleaned up** keeps its records as `<batch>.closed-<time>`, so a later batch of the same name starts without them.
+- **What it does not prove:** which image a script used when the command itself does not name it, that nothing in `kiro-runs/` changed after a command read it (`check` marks the entries whose command names that folder), that the right commands were run, or that a test tests what it says. That is still the reviewers' work.
 
 ## Decisions
 
@@ -184,6 +199,8 @@ These are the boundaries, from hardest to softest:
    - starting agents;
    - programs run through `sed`, `awk`, `rg --pre`, `tar --to-command` and the like.
 
+   `evidence.sh` runs the command it is given, so its entry on the agents' lists allows what `python3 *` and `bash sim/tools/*` already do. The guard reads the command after its `-c`, and refuses a call with no `-c` that it can read. The script asks `guard.py` again before it runs anything, at the job's AWS level, for a call the hook did not see through.
+
    `test_guard.py` holds over 1,000 checks on Linux (what must be blocked, ordinary commands that must pass, and the wrappers' calls), and `test_aws_route.sh` runs the two wrappers against stand-ins. `preflight.sh` runs both every cycle.
 6. **Kiro jobs never see Claude Code's sign-in.** Secrets are loaded only by `cycle.sh`, and `kiro.sh` unsets them.
 7. **Never** `--trust-all-tools` (AGENTS §11 rule 4), never `--dangerously-skip-permissions`, never `--bare` (it would skip `CLAUDE.md`). `check_config.py` checks the scripts.
@@ -199,7 +216,7 @@ All of these break `RULES.md`, and the ones in committed files show in review. O
 ## One-time setup (Ahmad)
 
 These need Ahmad's own decisions and sign-ins, so no agent can do them:
-1. **The rule change.** Apply `PROPOSED-RULES.md` to `AGENTS.md` and `CLAUDE.md` on `main` (agents may not edit them). Until then `preflight.sh` refuses to start a cycle.
+1. **The rule change.** Apply edits 1 to 4 of `PROPOSED-RULES.md` to `AGENTS.md` and `CLAUDE.md` on `main` (agents may not edit them). Until then `preflight.sh` refuses to start a cycle. Edit 5 brings their review rule in line with `RULES.md`; the loop runs without it.
 2. **The instance role** (only if the agents get AWS; `AIOPS_AWS_ROLE` empty turns AWS off):
    - attach `kiro-agents-ec2-policy.json` to `kiro-agents-ec2`, with `${ACCOUNT_ID}` and `${REGION}` filled in, and remove broader policies;
    - set the instance's metadata hop limit to 1, and require IMDSv2 (`HttpTokens=required`);
@@ -233,7 +250,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
      - `sim --stage dev study status golden-m4` with exit code 0 and the study's executions;
      - the same call from Python refused with "called from code" and exit code 2;
      - status DONE.
-   - Run `bash ops/aiops/jobs.sh smoke-leads`, then read its report the same way. It should show the commit that `kiro-coder` and `kiro-tester` each returned to `kiro-fix-lead`, and status DONE.
+   - Run `bash ops/aiops/jobs.sh smoke-leads`, then read its report the same way. It should show the commit that `kiro-coder` and `kiro-tester` each returned to `kiro-fix-lead`, the entry that `evidence.sh` recorded for `kiro-tester`, a check that ends with `0 problem(s)`, and status DONE.
    - Start the timer: `systemctl --user enable --now aiops-cycle.timer`.
 
 ## Running it
@@ -246,7 +263,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
 | Run one cycle now | `systemctl --user start aiops-cycle.service` |
 | Watch the cycles | `journalctl --user -u aiops-cycle -f`; each cycle's stream is in `~/.aiops/logs/` |
 | Kiro jobs | `bash ops/aiops/jobs.sh list [--all]`, `bash ops/aiops/jobs.sh report <job>` |
-| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_route.sh`, `bash ops/aiops/test_aws_files.sh`, `bash ops/aiops/test_unit_path.sh`, `python3 ops/aiops/check_config.py` |
+| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_route.sh`, `bash ops/aiops/test_aws_files.sh`, `bash ops/aiops/test_unit_path.sh`, `bash ops/aiops/test_evidence.sh`, `python3 ops/aiops/check_config.py` |
 | Check the agents' sim route by hand (as the agent user, from the main checkout, in an SSH shell) | `env -i HOME="$HOME" PATH="$PWD/ops/aiops/bin:/usr/bin:/bin" AWS_EC2_METADATA_DISABLED=true AIOPS_AWS_LEVEL=full sim --stage dev study status golden-m4` |
 | Settings | `ops/aiops/aiops.env` (committed); `~/.aiops/aiops.env` (host overrides, but not of the models) |
 

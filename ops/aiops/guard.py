@@ -58,6 +58,7 @@ import sys
 import time
 
 SHELLS = {"sh", "bash", "dash", "zsh"}
+EVIDENCE = "evidence.sh"  # runs the command after its -c and records it (ops/aiops/evidence.sh)
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # Wrappers and the options of theirs that take a separate argument.
 WRAPPERS = {"env": {"-u", "--unset", "-C", "--chdir"},
@@ -752,6 +753,7 @@ def _unwrap(argv: list[str], depth: int):
             for k in range(i + 1, len(argv)):
                 if argv[k] in ("-c", "--command") or (name == "script" and SHELL_C.match(argv[k])):
                     yield from simple_commands(argv[k + 1] if k + 1 < len(argv) else "", depth + 1)
+                    yield from _redirections(rest)
                     return
             if name == "flock":  # flock [options] <lockfile> <command...>
                 j = i + 1
@@ -761,15 +763,19 @@ def _unwrap(argv: list[str], depth: int):
                     yield from _unwrap(argv[j + 1:], depth + 1)
                 return
         if name in SHELLS:
-            for k in range(i + 1, len(argv)):
-                if SHELL_C.match(argv[k]):
+            words = argv
+            if any(os.path.basename(a) == EVIDENCE for a in rest):  # `> -c` would pass for its -c
+                words = argv[:i + 1] + _without_redirections(rest)
+            for k in range(i + 1, len(words)):
+                if SHELL_C.match(words[k]):
                     j = k + 1
-                    while j < len(argv) and argv[j][:1] in ("-", "+"):  # options after -c; `--` ends them
-                        if argv[j] == "--":
+                    while j < len(words) and words[j][:1] in ("-", "+"):  # options after -c; `--` ends them
+                        if words[j] == "--":
                             j += 1
                             break
-                        j += 2 if argv[j] in ("-o", "+o", "-O", "+O") else 1
-                    yield from simple_commands(argv[j] if j < len(argv) else "", depth + 1)
+                        j += 2 if words[j] in ("-o", "+o", "-O", "+O") else 1
+                    yield from simple_commands(words[j] if j < len(words) else "", depth + 1)
+                    yield from _redirections(rest)
                     return
         if name == "find":
             for j, a in enumerate(argv):
@@ -1200,6 +1206,13 @@ def _without_redirections(args: list[str]) -> list[str]:
     return out
 
 
+def _redirections(args: list[str]):
+    """The redirections of a shell whose -c script is read instead of its words: `bash -c x > f` writes f, too."""
+    for k, a in enumerate(args):
+        if REDIRECTION.fullmatch(a):
+            yield args[k:k + 2]
+
+
 def _sim_problem(args: list[str], level: str, claude: bool = False) -> str | None:
     """`sim --stage dev study start <spec> [--scenarios <folder>]`, or `study status|rerun-failed|publish <id>`,
     for agents with full AWS; anything else is refused (fail closed)."""
@@ -1236,8 +1249,22 @@ def _sim_problem(args: list[str], level: str, claude: bool = False) -> str | Non
 
 # ---------------------------------------------------------------- everything else
 
+def _evidence_problem(name: str, args: list[str]) -> str | None:
+    """evidence.sh runs the command after its -c, which _unwrap reads. A call that reaches this point has no -c it
+    could read: only `check <file>` and `bash -n` may. (The script is not executable, so it needs a shell in front.)"""
+    words = _without_redirections(args)
+    at = next((k for k, a in enumerate(words) if os.path.basename(a) == EVIDENCE), None)
+    if at is None or (name not in SHELLS and name not in ("source", ".")):
+        return None
+    if words[:at] == ["-n"] or (at == 0 and name in SHELLS and words[1:2] == ["check"] and len(words) == 3):
+        return None
+    return f"{EVIDENCE}: write `bash ops/aiops/{EVIDENCE} run <file> -c '<command>'`, or `check <file>` (fail closed)"
+
+
 def _program_problem(name: str, argv: list[str]) -> str | None:
     args = argv[1:]
+    if evidence := _evidence_problem(name, args):
+        return evidence
     if name == "docker":
         return _docker_problem(args)
     if name == "sed":

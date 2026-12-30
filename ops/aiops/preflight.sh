@@ -160,6 +160,7 @@ aiops_kiro_model_available || fail "Kiro does not list $AIOPS_KIRO_MODEL for thi
 python3 "$AIOPS_DIR/check_config.py" || fail "configuration check (ops/aiops/check_config.py)"
 python3 "$AIOPS_DIR/test_guard.py" >/dev/null || fail "guard self-test (python3 ops/aiops/test_guard.py)"
 bash "$AIOPS_DIR/test_aws_route.sh" >/dev/null || fail "AWS route self-test (bash ops/aiops/test_aws_route.sh)"
+bash "$AIOPS_DIR/test_evidence.sh" >/dev/null || fail "evidence self-test (bash ops/aiops/test_evidence.sh)"
 for agent in "$AIOPS_REPO"/.kiro/agents/*.json; do
   kiro-cli agent validate --path "$agent" >/dev/null 2>&1 || fail "kiro-cli agent validate --path $agent"
 done

@@ -163,6 +163,8 @@
           "/home/ubuntu/.aws/**",
           "~/.aiops/venvs/**",
           "/home/ubuntu/.aiops/venvs/**",
+          "~/.aiops/evidence/**",
+          "/home/ubuntu/.aiops/evidence/**",
           "AGENTS.md",
           "CLAUDE.md",
           ".kiro/steering/**",
