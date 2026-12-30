@@ -5,8 +5,10 @@ The settings and sources files are pydantic models. The trip model is read as pl
 passes the gate is turned into the typed `TripModel` (R3.1, R3.2).
 """
 
+import datetime
 import os
 import re
+from collections.abc import Hashable
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Annotated, Literal
@@ -14,7 +16,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from simkit.errors import InvalidInput, MissingInput
+from simkit.errors import InputAccessDenied, InputUnreadable, InvalidInput, MissingInput
 from simkit.models import Name, Sha256, Strict
 from simkit.pop import AGE_BANDS, LABOUR_STATUSES, SEXES
 from simkit.timewin import hhmm_to_seconds
@@ -34,11 +36,144 @@ SYNTHETIC_ENV = "SIMKIT_ALLOW_SYNTHETIC_TRIP_MODEL"
 SHAPE_REASON = "trip model shape: "
 
 
+_MERGE_TAG = "tag:yaml.org,2002:merge"  # the key `<<`
+_VALUE_TAG = "tag:yaml.org,2002:value"  # the key `=`
+_SPELLING_MAX = 80
+
+
+class _RepeatedKey(Exception):
+    """One mapping writes a key twice. Not a `yaml.YAMLError`, so the `is not YAML` branch never sees it."""
+
+    def __init__(self, first: str, first_line: int, second: str, second_line: int):
+        super().__init__(f"{second!r} at line {second_line} is the same key as {first!r} at line {first_line}")
+        self.first = first
+        self.first_line = first_line
+        self.second = second
+        self.second_line = second_line
+
+
+def _spelling(key_node: yaml.Node) -> str:
+    """A key as its text writes it, never `repr()` of the loaded key: Python refuses to print a very long integer."""
+    if isinstance(key_node, yaml.ScalarNode):
+        return key_node.value[:_SPELLING_MAX]
+    return f"<{key_node.id}>"
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """`yaml.SafeLoader` that refuses a mapping that, as loaded, would hold fewer keys than its text writes.
+
+    The keys of one mapping are compared as loaded, so two spellings of one dictionary key (`1` and `1.0`, `yes` and
+    `true`, `a` and `"a"`, `1` and `true`) are a repeated key, and keys that stay apart as loaded (`0` and `"0"`)
+    are not. A merge key (`<<`) is not a key of its own: it merges another mapping in, and a key written beside it
+    overrides the merged one, which is YAML's merge rule and not a repeat.
+    """
+
+    def __init__(self, stream):
+        super().__init__(stream)
+        self._keys_checked: set[yaml.MappingNode] = set()
+
+    def _refuse_repeated_keys(self, node: yaml.MappingNode) -> None:
+        # Once per mapping, at its first sight: `flatten_mapping` rewrites `node.value` in place, and after that
+        # the pairs are no longer the ones written (merged keys stand beside the keys that override them).
+        if node in self._keys_checked:
+            return
+        self._keys_checked.add(node)
+        seen: dict = {}  # loaded key -> its key node, for this mapping only
+        for key_node, _ in node.value:
+            if key_node.tag == _MERGE_TAG:
+                continue
+            if key_node.tag == _VALUE_TAG:
+                # SafeLoader has no constructor for this tag: `flatten_mapping` loads the key as the string written.
+                if not isinstance(key_node, yaml.ScalarNode):
+                    continue
+                key = key_node.value
+            else:
+                key = self.construct_object(key_node, deep=True)  # cached per node: built once
+            if not isinstance(key, Hashable):
+                continue  # PyYAML's own `found unhashable key` follows
+            if key in seen:
+                first = seen[key]
+                raise _RepeatedKey(_spelling(first), first.start_mark.line + 1,
+                                   _spelling(key_node), key_node.start_mark.line + 1)
+            seen[key] = key_node
+
+    def construct_mapping(self, node, deep=False):
+        if isinstance(node, yaml.MappingNode):
+            self._refuse_repeated_keys(node)
+        return super().construct_mapping(node, deep=deep)
+
+    def flatten_mapping(self, node):
+        # A mapping that another one merges in is flattened here, before (or without) its own `construct_mapping`.
+        self._refuse_repeated_keys(node)
+        super().flatten_mapping(node)
+
+
+def _children(node: yaml.Node):
+    if isinstance(node, yaml.MappingNode):
+        for key_node, value_node in node.value:
+            yield key_node
+            yield value_node
+    elif isinstance(node, yaml.SequenceNode):
+        yield from node.value
+
+
+def _self_reference(root: yaml.Node) -> yaml.Node | None:
+    """The first collection node that is reachable from itself, or None.
+
+    Depth-first with an explicit stack, no recursion. Each node is walked once, however many aliases lead to it.
+    """
+    finished: set[int] = set()
+    on_path = {id(root)}
+    stack = [(root, _children(root))]
+    while stack:
+        node, children = stack[-1]
+        child = next(children, None)
+        if child is None:
+            stack.pop()
+            on_path.discard(id(node))
+            finished.add(id(node))
+        elif id(child) in on_path:
+            return child
+        elif isinstance(child, yaml.CollectionNode) and id(child) not in finished:
+            on_path.add(id(child))
+            stack.append((child, _children(child)))
+    return None
+
+
 def _load_yaml(path: Path, what: str):
+    # The classes below are the known ways a read fails, not all of them: a path that holds a NUL byte, for one,
+    # raises ValueError and is not caught.
     try:
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError as exc:
         raise MissingInput(f"{what} {path} not found") from exc
+    except PermissionError as exc:
+        raise InputAccessDenied(f"{what} {path} cannot be read: {exc.strerror or exc}") from exc
+    except OSError as exc:  # a folder, a path under a file, a symlink loop, an I/O error
+        raise InputUnreadable(f"{what} {path} cannot be read: {exc.strerror or exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise InvalidInput(f"{what} {path} is not UTF-8 text: {exc}") from exc
+    # An exception of the load that is not a `yaml.YAMLError` is not handled here. The known ones, not all: ValueError
+    # (an unquoted date that does not exist, 2026-02-30; `0x_`; an integer of more than 4300 digits), KeyError,
+    # IndexError or AttributeError (`!!bool`, `!!int`, `!!timestamp` on text that is not one), RecursionError (depth).
+    try:
+        loader = _UniqueKeyLoader(text)  # inside the try: the reader refuses unprintable characters here
+        try:
+            node = loader.get_single_node()
+            if node is None:
+                return None
+            # Before construction: `flatten_mapping` takes the merge pair out of a mapping that merges itself
+            # (`&a {<<: *a}`), so after it this check would find nothing and that mapping would load as `{}`.
+            loop = _self_reference(node)
+            if loop is not None:
+                raise InvalidInput(f"{what} {path} holds an alias that refers to itself: the value that starts at "
+                                   f"line {loop.start_mark.line + 1} contains itself")
+            return loader.construct_document(node)
+        finally:
+            loader.dispose()
+    except _RepeatedKey as exc:
+        raise InvalidInput(f"{what} {path} repeats a key: {exc.second!r} at line {exc.second_line} is the same key "
+                           f"as {exc.first!r} at line {exc.first_line}; a mapping may write each key once") from exc
     except yaml.YAMLError as exc:
         raise InvalidInput(f"{what} {path} is not YAML: {exc}") from exc
 
@@ -282,6 +417,15 @@ WHO_RULES = ("every_person", "employed_only", "by_age_band")
 DESTINATION_RULES = ("same_district", "uniform_in_region")  # gravity: not in this build (docs/50)
 KEY_FIELDS = ("age_band", "labour_status", "sex", "owns_car", "owns_motorcycle")
 PERSONAL_KEYS = ("age_band", "labour_status", "sex")  # reading these needs a published citation (R3.4, OQ-19)
+# The values a person or a household can have for each key field. `_profiles` builds its profiles from these and the
+# gate tests a row's key against them, so the two cannot drift apart.
+KEY_VALUES = {
+    "age_band": AGE_BANDS,
+    "labour_status": (*LABOUR_STATUSES, "not_working_age"),
+    "sex": SEXES,
+    "owns_car": (False, True),
+    "owns_motorcycle": (False, True),
+}
 
 
 class TripSource(BaseModel):
@@ -382,6 +526,29 @@ def map_end_to_day(t: int, day_start: int) -> int:
     return t + 86_400 if t <= day_start else t
 
 
+def _is_synthetic_approver(by) -> bool:
+    # A `!!binary` value loads as bytes, and the typed model takes bytes that are UTF-8 as that text.
+    if isinstance(by, bytes):
+        return by == SYNTHETIC_APPROVER.encode()
+    return by == SYNTHETIC_APPROVER
+
+
+_UNQUOTED_TIME = "YAML reads an unquoted time such as 18:00 as a number"
+
+
+def _is_whole_number(value) -> bool:
+    """A whole number as YAML loads one. To Python `true` is an int too; here it is not a whole number."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _shown(value) -> str:
+    """`repr()` for a gate reason. Python refuses to print a very long integer, also inside a list or a mapping."""
+    try:
+        return repr(value)
+    except ValueError:
+        return "<a value that holds an integer too long to print>"
+
+
 def gate(raw, environ=None) -> list[str]:
     """Every reason the trip model cannot be used; an empty list means it passed (design §7)."""
     environ = os.environ if environ is None else environ
@@ -393,10 +560,16 @@ def gate(raw, environ=None) -> list[str]:
     approval = raw.get("approval") or {}
     if not isinstance(approval, dict) or not approval.get("by") or not approval.get("date"):
         reasons.append("approval missing: approval.by and approval.date must be set")
-    elif approval.get("by") == SYNTHETIC_APPROVER and environ.get(SYNTHETIC_ENV) != "1":
+    elif _is_synthetic_approver(approval.get("by")) and environ.get(SYNTHETIC_ENV) != "1":
         reasons.append(f"approved by '{SYNTHETIC_APPROVER}': a test fixture, refused outside tests")
+    if isinstance(approval, dict) and isinstance(approval.get("date"), datetime.date):
+        reasons.append(f'approval.date: {approval["date"]} is a date to YAML, not text; '
+                       f'quote it ("{approval["date"]}")')
     day_start = None
-    if not _todo_paths(raw.get("day_start")):
+    if _is_whole_number(raw.get("day_start")):
+        reasons.append(f"day_start: {_shown(raw.get('day_start'))} is a number where a time belongs; "
+                       f"{_UNQUOTED_TIME}, so quote the time, as in \"18:00\"")
+    elif not _todo_paths(raw.get("day_start")):
         try:
             day_start = hhmm_seconds(str(raw.get("day_start")))
         except ValueError:
@@ -435,16 +608,25 @@ def gate(raw, environ=None) -> list[str]:
             reasons.append(f"{block_name}: empty")
             return
         vals = []
+        summable = True  # False once a value has no place in a sum: a NaN, an integer beyond the float range
         for k in sorted(mapping, key=str):
             v = mapping[k]
             if isinstance(v, bool) or not isinstance(v, (int, float)):
                 if not (isinstance(v, str) and TODO in v):
                     reasons.append(f"{block_name}.{k}: {v!r} is not a number")
                 return
+            if v != v:  # NaN. Not math.isnan: it raises OverflowError for an integer beyond the float range.
+                reasons.append(f"{block_name}.{k}: NaN is not a share")
+                summable = False
+                continue
             if v < 0:
                 reasons.append(f"{block_name}.{k}: negative")
-            vals.append(float(v))
-        if abs(sum(vals) - 1.0) > 1e-9:
+            try:
+                vals.append(float(v))
+            except OverflowError:
+                reasons.append(f"{block_name}.{k}: an integer beyond the float range is not a share")
+                summable = False
+        if summable and abs(sum(vals) - 1.0) > 1e-9:
             reasons.append(f"{block_name}: shares sum to {sum(vals)}, not 1")
 
     def keyed(block_name: str, rows, field: str) -> None:
@@ -463,6 +645,17 @@ def gate(raw, environ=None) -> list[str]:
             bad = sorted(str(k) for k in set(key) - set(KEY_FIELDS))
             if bad:
                 reasons.append(f"{name}: unknown key fields {bad}")
+            for key_field in KEY_FIELDS:
+                if key_field not in key:
+                    continue
+                value = key[key_field]
+                if isinstance(value, str) and TODO in value:
+                    continue  # it has its TODO(calibration) reason
+                if not any(value == real for real in KEY_VALUES[key_field]):
+                    listed = ", ".join(str(real).lower() if isinstance(real, bool) else real
+                                       for real in KEY_VALUES[key_field])
+                    reasons.append(f"{name}: key {key_field} is {_shown(value)}, which names nothing: no person or "
+                                   f"household has that value ({key_field} is one of: {listed})")
             check_source(name, row, personal=bool(set(key) & set(PERSONAL_KEYS)))
             numbers(f"{name}.{field}", row.get(field))
         _overlaps(block_name, rows)
@@ -513,6 +706,9 @@ def gate(raw, environ=None) -> list[str]:
     for i, row in enumerate(rows_of("trips_per_day")):
         dist = row.get("distribution") if isinstance(row, dict) else None
         for k in dist if isinstance(dist, dict) else {}:
+            if _is_whole_number(k):
+                reasons.append(f"trips_per_day[{i}].distribution: the trip count {_shown(k)} is a number to YAML, "
+                               f"not text; quote it (\"{_shown(k)}\")")
             if not str(k).isdigit():
                 reasons.append(f"trips_per_day[{i}].distribution: {k!r} is not a trip count")
     keyed("purposes", raw.get("purposes"), "shares")
@@ -564,9 +760,16 @@ def gate(raw, environ=None) -> list[str]:
                 reasons.append(f"{name}.bins[{j}]: must be [from, to, share]")
                 continue
             shares[str(j)] = b[2]
+            if any(_is_whole_number(x) for x in b[:2]):
+                reasons.append(f"{name}.bins[{j}]: {_shown(b[:2])} holds a number where a time belongs; "
+                               f"{_UNQUOTED_TIME}, so quote each time, as in \"18:00\"")
             if day_start is not None and not any(TODO in str(x) for x in b[:2]):
                 try:
+                    if _is_whole_number(b[0]):
+                        continue  # the reason above stands in place of "is not HH:MM"; the check ends where it did
                     lo = map_to_day(hhmm_seconds(str(b[0])), day_start)
+                    if _is_whole_number(b[1]):
+                        continue
                     hi = map_end_to_day(hhmm_seconds(str(b[1])), day_start)
                     if str(b[0]) == str(b[1]):
                         reasons.append(f"{name}.bins[{j}]: starts and ends at {b[0]}; a bin needs a width")
@@ -621,11 +824,11 @@ def _unknown_keys(raw: dict) -> list[str]:
 def _profiles() -> list[dict]:
     """Every combination of the key fields a person and household can have, for the overlap check."""
     out = []
-    for band in AGE_BANDS:
-        for status in (*LABOUR_STATUSES, "not_working_age"):
-            for sex in SEXES:
-                for car in (False, True):
-                    for moto in (False, True):
+    for band in KEY_VALUES["age_band"]:
+        for status in KEY_VALUES["labour_status"]:
+            for sex in KEY_VALUES["sex"]:
+                for car in KEY_VALUES["owns_car"]:
+                    for moto in KEY_VALUES["owns_motorcycle"]:
                         out.append({"age_band": band, "labour_status": status, "sex": sex, "owns_car": car,
                                     "owns_motorcycle": moto})
     return out

@@ -2,7 +2,7 @@
 
 Real output of every task's verification command from `.kiro/specs/m5a-population/tasks.md`, tasks 1–10, run in order on 7 Dec 2026 on the build branch at commit `b665bfc`, on Windows 11 with Git Bash and Docker Desktop. Each block starts with the command as run and ends with its exit code. The pytest commands are tasks.md's with `-vv` added, so every test is named. Only pip upgrade notices and blank lines are removed.
 
-Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only in its test, in a container, against a stub `aws` first on `PATH` with the environment sealed. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read. Tasks 12 and 15, each in its own section below, are the exceptions: Task 12 was run on 24 Dec 2026 and reads the real sources, and Task 15 was run on 28 Dec 2026 (UTC) on the agent host, where the full host run includes the test that checks the committed source files against their pinned hashes.
+Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only inside pytest cases, in a container, against a stub `aws` first on `PATH` with the environment sealed; the section of ticket #51 says which cases, and which copies of the script. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read. Tasks 12 and 15 and ticket #51, each in its own section below, are the exceptions: Task 12 was run on 24 Dec 2026 and reads the real sources; Task 15 was run on 28 Dec 2026 (UTC) on the agent host, where the full host run includes the test that checks the committed source files against their pinned hashes; and ticket #51 was run on 29 Dec 2026 (UTC) on the agent host, where each of its two full host runs includes a test that checks the committed source files against their pinned hashes (its section names it).
 
 ## Task 1: Settings, sources and trip-model models; the synthetic region
 
@@ -1391,5 +1391,1537 @@ $ git diff -U0 -- docs/50-implementations/m5a-population.md docs/60-evidence/m5a
 41:diff --git a/docs/60-evidence/m5a-population.md b/docs/60-evidence/m5a-population.md
 45:@@ -5 +5 @@ Real output of every task's verification command from `.kiro/specs/m5a-populatio
 48:@@ -955,0 +956,440 @@ wrote kiro-runs/42/sources/living_quarters_2020_t3.csv 8 rows add66d7541503609aa
+[exit 0]
+```
+
+## Ticket #51: the upload script checks and uploads one resolved folder (29 Dec 2026)
+
+Run on 29 Dec 2026 (UTC) by Kiro's agents in the AIOps loop on the agent host (ticket #51), in the worktree of branch `aiops/m5a-fix` at commit `77dffde`, which is also `origin/main`, with the ticket's changes uncommitted. Every run was made by `kiro-verifier`, except the two closing git commands at the end, which `kiro-doc-writer` ran.
+- **How each block was made.** Each command ran as one shell call from the worktree's root, and that call wrote the output and the exit code to a file under `/tmp/aiops-51-r1/`, on the agent host and outside the repository. Each block below that starts with `$ ` is such a file, after `$ ` and the command. Its last line is the exit code.
+- **When.** The blocks of "Before any edit" were captured from 18:27 to 18:31 UTC. The blocks of the four parts after it, up to "The script as it ends", were captured from 21:44 to 21:53 UTC, after the last edit of the script and of the test file.
+- **Two earlier sets, not shown.** A first set of these runs was captured from 19:43 to 20:00 UTC. A review inside Kiro then led to three changes: a comment in the script, a comment in the test file, and a sixth new case. A second set was captured from 20:57 to 21:06 UTC. A further review then changed six lines of the test file, all in the sixth case: three of its comment, and its last three, where it now asserts that stderr ends with the refusal; the script did not change. Each set was made on the two files as they were before a review's fixes, so both are superseded. They are kept on the agent host, under `/tmp/aiops-51-r1/final/` and `/tmp/aiops-51-r1/final2/`, and are not shown here.
+- **One thing is cut.** pytest ends 24 lines of its failure reports with blanks, in two blocks. 20 are in the run of HEAD's script against the tests as they end: 14 lines that read `E` and then blanks, 3 rules of `_ _ _`, and 3 lines that give a file and a line number. 4 are in the run on the mutant, each a line that reads `E` and then blanks. Here those lines have no blank at their end, so that no line of this file ends in one. The count was taken by the script that put this section together, over all 56 files. Nothing else is removed, pip's notices and blank lines included.
+- **`-vv`.** The commands that name the upload test file carry `-vv`, as the ticket writes them, so every case is named. The full host run is CI's command and prints dots.
+- **Runs in a scratch tree** are written `cd <tree> && bash sim/tools/host_checks.sh ...`. The ticket writes `bash /tmp/aiops-51-r1/before/sim/tools/host_checks.sh ...`. The shell of the agents' jobs refused that form: it runs a script of `sim/tools/` only when the command starts `bash sim/tools/`. `host_checks.sh` takes the tree it mounts from its own path (its line 7), so both forms run the same script on the same tree.
+- **Two files that are not part of the repository.** The control file and the mutant, a copy of the script with one refusal taken off, lie under `/tmp/aiops-51-r1/controls/`. Both were copied into scratch trees only. The `git status` blocks of this section show no untracked file in the worktree.
+- **Nothing ran against AWS.** The upload script, and the mutant in its place, ran only inside pytest cases, in `host_checks.sh`'s container, under the test module's stub `aws` with the environment sealed: the cases of `test_pop_upload.py`, and the cases of the control file, which go through the same `run`.
+- **Real figures.** The two full host runs of this section include `test_klang_valley_settings_and_sources_load_and_agree` (`sim/tests/unit/pop/test_pop_config.py`), which checks the committed source files against their pinned hashes. The introduction of this document (line 5) names this section among the exceptions to "no real figure was read" since ticket #65 corrected it; as this section was first written, the introduction named Tasks 12 and 15 only. The upload script's tests and the controls use only the invented synthetic region.
+
+### Before any edit
+
+The time and the commit. `HEAD` and `origin/main` are the same commit.
+
+```
+$ date -u
+Tue Dec 29 18:27:45 UTC 2026
+[exit 0]
+```
+
+```
+$ git rev-parse HEAD origin/main
+77dffded5f682c60cf4453e20f64bd92be7acada
+77dffded5f682c60cf4453e20f64bd92be7acada
+[exit 0]
+```
+
+The worktree was clean and held nothing ignored, so its files are HEAD's tracked files and no others:
+
+```
+$ git status --short --untracked-files=all --ignored
+[exit 0]
+```
+
+A copy of those files, for the runs on HEAD's script further down. The list of tracked files goes to a file, `tar` packs the files it names, and the archive is unpacked into `/tmp/aiops-51-r1/before/`. `diff -r` then prints nothing: the copy holds the worktree's files, byte for byte.
+
+```
+$ git ls-files -z > /tmp/aiops-51-r1/tracked.list
+[exit 0]
+```
+
+```
+$ tar --null --no-recursion -T /tmp/aiops-51-r1/tracked.list -cf /tmp/aiops-51-r1/head-tree.tar
+[exit 0]
+```
+
+```
+$ tar -xf /tmp/aiops-51-r1/head-tree.tar -C /tmp/aiops-51-r1/before
+[exit 0]
+```
+
+```
+$ diff -r --exclude=.git . /tmp/aiops-51-r1/before
+[exit 0]
+```
+
+560 tracked files, and 560 entries in the copy that are not folders:
+
+```
+$ git ls-files | wc -l
+560
+[exit 0]
+```
+
+```
+$ find /tmp/aiops-51-r1/before ! -type d | wc -l
+560
+[exit 0]
+```
+
+The script and the test file have the same hashes in the worktree, in the copy and in `git show HEAD:...`:
+
+```
+$ sha256sum sim/tools/upload_population.sh /tmp/aiops-51-r1/before/sim/tools/upload_population.sh sim/tests/unit/pop/test_pop_upload.py /tmp/aiops-51-r1/before/sim/tests/unit/pop/test_pop_upload.py
+6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d  sim/tools/upload_population.sh
+6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d  /tmp/aiops-51-r1/before/sim/tools/upload_population.sh
+a54069f3a9c46c97b5d54c61eef4e80b6f72d1a443a8f47ea7772aea60498004  sim/tests/unit/pop/test_pop_upload.py
+a54069f3a9c46c97b5d54c61eef4e80b6f72d1a443a8f47ea7772aea60498004  /tmp/aiops-51-r1/before/sim/tests/unit/pop/test_pop_upload.py
+[exit 0]
+```
+
+```
+$ git show HEAD:sim/tools/upload_population.sh | sha256sum
+6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d  -
+[exit 0]
+```
+
+```
+$ git show HEAD:sim/tests/unit/pop/test_pop_upload.py | sha256sum
+a54069f3a9c46c97b5d54c61eef4e80b6f72d1a443a8f47ea7772aea60498004  -
+[exit 0]
+```
+
+The upload script's tests as they were: 25 cases, all passed.
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_upload.py -vv
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 25 items
+
+sim/tests/unit/pop/test_pop_upload.py::test_a_404_uploads_every_file_with_the_manifest_last PASSED [  4%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_rerun_skips_keys_that_hold_the_same_bytes PASSED [  8%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_key_with_other_bytes_stops_the_upload PASSED [ 12%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_wrong_manifest_hash_stops_before_any_aws_call PASSED [ 16%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-2024-v01] PASSED [ 20%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-2024-v0] PASSED [ 24%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[SYN-2024-v1] PASSED [ 28%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-24-v1] PASSED [ 32%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[v1] PASSED [ 36%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-checks.json does not match] PASSED [ 40%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-inputs/settings.yaml does not match] PASSED [ 44%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-stray.txt is in the bundle folder] PASSED [ 48%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-persons.parquet, which is not in] PASSED [ 52%]
+sim/tests/unit/pop/test_pop_upload.py::test_only_the_top_level_sha256_object_is_read PASSED [ 56%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another region] PASSED [ 60%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another version] PASSED [ 64%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path0] PASSED [ 68%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path1] PASSED [ 72%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-lists no files] PASSED [ 76%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_symlink_in_the_bundle_stops_before_any_aws_call PASSED [ 80%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_network_error_is_not_taken_as_absent PASSED [ 84%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_refused_conditional_put_stops_before_the_manifest PASSED [ 88%]
+sim/tests/unit/pop/test_pop_upload.py::test_an_existing_version_stops_before_any_upload PASSED [ 92%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_403_is_not_taken_as_absent PASSED [ 96%]
+sim/tests/unit/pop/test_pop_upload.py::test_header_says_agents_never_run_it PASSED [100%]
+
+============================== 25 passed in 1.19s ==============================
+[exit 0]
+```
+
+CI's host step as it was: lint, then every test that is not marked `golden`. `1040 passed, 125 deselected`.
+
+```
+$ bash sim/tools/host_checks.sh
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 13%]
+........................................................................ [ 20%]
+........................................................................ [ 27%]
+........................................................................ [ 34%]
+........................................................................ [ 41%]
+........................................................................ [ 48%]
+........................................................................ [ 55%]
+........................................................................ [ 62%]
+........................................................................ [ 69%]
+........................................................................ [ 76%]
+........................................................................ [ 83%]
+........................................................................ [ 90%]
+........................................................................ [ 96%]
+................................                                         [100%]
+1040 passed, 125 deselected in 51.93s
+[exit 0]
+```
+
+After the two runs `git status` prints nothing: the runs changed no tracked file and left no file that git does not ignore.
+
+```
+$ git status --short --untracked-files=all
+[exit 0]
+```
+
+```
+$ date -u
+Tue Dec 29 18:31:33 UTC 2026
+[exit 0]
+```
+
+### The script at HEAD against the tests as they end
+
+Made after the last edit of the script and of the test file. `git status` shows four files at this point: the two documents then held the earlier round's text, and both were written anew after these runs. The two hashes are the ones the script and the test file have at the end of this section.
+
+```
+$ date -u
+Tue Dec 29 21:44:59 UTC 2026
+[exit 0]
+```
+
+```
+$ git rev-parse HEAD origin/main
+77dffded5f682c60cf4453e20f64bd92be7acada
+77dffded5f682c60cf4453e20f64bd92be7acada
+[exit 0]
+```
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+ M sim/tests/unit/pop/test_pop_upload.py
+ M sim/tools/upload_population.sh
+[exit 0]
+```
+
+```
+$ sha256sum sim/tools/upload_population.sh sim/tests/unit/pop/test_pop_upload.py
+5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724  sim/tools/upload_population.sh
+807692d013792ce6d4421111383e822a711d0c4a2eeb7216dbf06aff6d4dd901  sim/tests/unit/pop/test_pop_upload.py
+[exit 0]
+```
+
+The worktree's test file is copied over the copy's:
+
+```
+$ cp sim/tests/unit/pop/test_pop_upload.py /tmp/aiops-51-r1/before/sim/tests/unit/pop/test_pop_upload.py
+[exit 0]
+```
+
+`tar --compare` sets the copy against the archive of HEAD's files. It exits 1 because it finds differences, and it names only the test file. So every other tracked file of the copy still has HEAD's bytes.
+
+```
+$ tar --compare --file=/tmp/aiops-51-r1/head-tree.tar -C /tmp/aiops-51-r1/before
+sim/tests/unit/pop/test_pop_upload.py: Mod time differs
+sim/tests/unit/pop/test_pop_upload.py: Size differs
+[exit 1]
+```
+
+The copy's script has HEAD's hash, and the copy's test file has the worktree's:
+
+```
+$ sha256sum /tmp/aiops-51-r1/before/sim/tools/upload_population.sh
+6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d  /tmp/aiops-51-r1/before/sim/tools/upload_population.sh
+[exit 0]
+```
+
+```
+$ git show HEAD:sim/tools/upload_population.sh | sha256sum
+6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d  -
+[exit 0]
+```
+
+```
+$ sha256sum /tmp/aiops-51-r1/before/sim/tests/unit/pop/test_pop_upload.py sim/tests/unit/pop/test_pop_upload.py
+807692d013792ce6d4421111383e822a711d0c4a2eeb7216dbf06aff6d4dd901  /tmp/aiops-51-r1/before/sim/tests/unit/pop/test_pop_upload.py
+807692d013792ce6d4421111383e822a711d0c4a2eeb7216dbf06aff6d4dd901  sim/tests/unit/pop/test_pop_upload.py
+[exit 0]
+```
+
+The run. 31 cases are collected. The 25 older cases pass. Of the six new cases five fail: the three route cases and the two skip-rule cases. Exit 1, `5 failed, 26 passed`. Each failure's message gives the script's exit code and, for each key that was put, whose bytes went up: `checked`, `decoy`, or `both` where the two bundles hold the same bytes.
+- **The three route cases:** HEAD's script exits 0 and puts the decoy's bytes for four data files and for the manifest. On R1 its stdout begins with the folder that `cd` printed.
+- **The skip rule, the bucket holding the checked bundle:** it exits 1 and refuses `checks.json`, after one key skipped. Nothing is put.
+- **The skip rule, the bucket holding the decoy:** it exits 0, skips all seven data keys and puts the decoy's manifest.
+- **The sixth new case passes on HEAD's script.** It is `test_a_store_that_is_not_there_stops_even_when_started_inside_a_bundle`, the last case of the list. The ticket asks that each new test fail on the script at HEAD. This one does not, so this run cannot show that it can fail. The next part runs it on a script on which it does fail.
+
+```
+$ cd /tmp/aiops-51-r1/before && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_upload.py -vv
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 31 items
+
+sim/tests/unit/pop/test_pop_upload.py::test_a_404_uploads_every_file_with_the_manifest_last PASSED [  3%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_rerun_skips_keys_that_hold_the_same_bytes PASSED [  6%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_key_with_other_bytes_stops_the_upload PASSED [  9%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_wrong_manifest_hash_stops_before_any_aws_call PASSED [ 12%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-2024-v01] PASSED [ 16%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-2024-v0] PASSED [ 19%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[SYN-2024-v1] PASSED [ 22%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-24-v1] PASSED [ 25%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[v1] PASSED [ 29%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-checks.json does not match] PASSED [ 32%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-inputs/settings.yaml does not match] PASSED [ 35%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-stray.txt is in the bundle folder] PASSED [ 38%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-persons.parquet, which is not in] PASSED [ 41%]
+sim/tests/unit/pop/test_pop_upload.py::test_only_the_top_level_sha256_object_is_read PASSED [ 45%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another region] PASSED [ 48%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another version] PASSED [ 51%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path0] PASSED [ 54%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path1] PASSED [ 58%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-lists no files] PASSED [ 61%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_symlink_in_the_bundle_stops_before_any_aws_call PASSED [ 64%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_network_error_is_not_taken_as_absent PASSED [ 67%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_refused_conditional_put_stops_before_the_manifest PASSED [ 70%]
+sim/tests/unit/pop/test_pop_upload.py::test_an_existing_version_stops_before_any_upload PASSED [ 74%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_403_is_not_taken_as_absent PASSED [ 77%]
+sim/tests/unit/pop/test_pop_upload.py::test_header_says_agents_never_run_it PASSED [ 80%]
+sim/tests/unit/pop/test_pop_upload.py::test_r1_an_exported_cdpath_cannot_swap_the_bundle FAILED [ 83%]
+sim/tests/unit/pop/test_pop_upload.py::test_r2_a_symlinked_current_folder_cannot_swap_the_bundle FAILED [ 87%]
+sim/tests/unit/pop/test_pop_upload.py::test_r3_a_dotdot_after_a_symlink_in_the_store_cannot_swap_the_bundle FAILED [ 90%]
+sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-checked] FAILED [ 93%]
+sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-decoy] FAILED [ 96%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_store_that_is_not_there_stops_even_when_started_inside_a_bundle PASSED [100%]
+
+=================================== FAILURES ===================================
+______________ test_r1_an_exported_cdpath_cannot_swap_the_bundle _______________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_r1_an_exported_cdpath_can0')
+built = PosixPath('/tmp/pytest-of-root/pytest-0/built0/store')
+decoy_built = PosixPath('/tmp/pytest-of-root/pytest-0/decoy0/store')
+
+    def test_r1_an_exported_cdpath_cannot_swap_the_bundle(tmp_path, built, decoy_built):
+>       _assert_the_checked_bundle_goes_up(tmp_path, _r1(tmp_path, built, decoy_built))
+
+sim/tests/unit/pop/test_pop_upload.py:428:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_r1_an_exported_cdpath_can0')
+route = (PosixPath('/tmp/pytest-of-root/pytest-0/test_r1_an_exported_cdpath_can0/work/store'), PosixPath('/tmp/pytest-of-root/...test-0/test_r1_an_exported_cdpath_can0/cdpath'}, 'check_route': <function _r1.<locals>.check_route at 0x7ac659c8eca0>})
+
+    def _assert_the_checked_bundle_goes_up(tmp_path, route):
+        checked_root, decoy_root, how = route
+        checked, decoy = checked_root / PREFIX, decoy_root / PREFIX
+        out, calls = run(tmp_path, checked_root, _sha(checked / "manifest.json"), **how)
+        assert out.args[3] == how["store_arg"]  # the script got <store> as the route writes it, any `..` still in it
+        # One assertion, so the story shows whichever part fails: the exit code, whose bytes each key got (every file,
+        # the manifest too, with the checked bytes), the manifest last, and no line on stdout but the script's own
+        # (under an exported CDPATH a plain cd prints the folder it went to).
+        stray = [ln for ln in out.stdout.splitlines() if not ln.startswith("uploaded s3://")]
+        got = (out.returncode, _went_up(tmp_path, checked, decoy), puts(calls)[-1:], stray)
+        want = (0, _checked_up(checked, decoy), [f"{PREFIX}/manifest.json"], [])
+>       assert got == want, _story(tmp_path, out, checked, decoy)
+E       AssertionError: exit 0; whose bytes went up: {'inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt': 'both', 'inputs/population/synthland/syn-2024-v1/checks.json': 'decoy', 'inputs/population/synthland/syn-2024-v1/households.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml': 'both', 'inputs/population/synthland/syn-2024-v1/lineage.json': 'both', 'inputs/population/synthland/syn-2024-v1/persons.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/manifest.json': 'decoy'}
+E         --- stdout
+E         /tmp/pytest-of-root/pytest-0/test_r1_an_exported_cdpath_can0/cdpath/store/inputs/population/synthland/syn-2024-v1
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/checks.json
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/households.parquet
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/settings.yaml
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/sources.yaml
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/lineage.json
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/persons.parquet
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/manifest.json (last)
+E         --- stderr
+E
+E       assert (0, {'inputs/...syn-2024-v1']) == (0, {'inputs/...st.json'], [])
+E
+E         At index 1 diff: {'inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt': 'both', 'inputs/population/synthland/syn-2024-v1/checks.json': 'decoy', 'inputs/population/synthland/syn-2024-v1/households.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml': 'both', 'inputs/population/synthland/syn-2024-v1/lineage.json': 'both', 'inputs/population/synthland/syn-2024-v1/persons.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/manifest.json': 'decoy'} != {'inputs/po...
+E
+E         ...Full output truncated, use '-vv' to show
+
+sim/tests/unit/pop/test_pop_upload.py:424: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+{"event":"build_started","trips":false,"version":"syn-2024-v1","work":"/tmp/simkit-pop-syn-2024-v1-vyxzl50k"}
+__________ test_r2_a_symlinked_current_folder_cannot_swap_the_bundle ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_r2_a_symlinked_current_fo0')
+built = PosixPath('/tmp/pytest-of-root/pytest-0/built0/store')
+decoy_built = PosixPath('/tmp/pytest-of-root/pytest-0/decoy0/store')
+
+    def test_r2_a_symlinked_current_folder_cannot_swap_the_bundle(tmp_path, built, decoy_built):
+>       _assert_the_checked_bundle_goes_up(tmp_path, _r2(tmp_path, built, decoy_built))
+
+sim/tests/unit/pop/test_pop_upload.py:432:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_r2_a_symlinked_current_fo0')
+route = (PosixPath('/tmp/pytest-of-root/pytest-0/test_r2_a_symlinked_current_fo0/phys/deep/store'), PosixPath('/tmp/pytest-of-...pytest-0/test_r2_a_symlinked_current_fo0/link'}, 'check_route': <function _r2.<locals>.check_route at 0x7ac659be77e0>})
+
+    def _assert_the_checked_bundle_goes_up(tmp_path, route):
+        checked_root, decoy_root, how = route
+        checked, decoy = checked_root / PREFIX, decoy_root / PREFIX
+        out, calls = run(tmp_path, checked_root, _sha(checked / "manifest.json"), **how)
+        assert out.args[3] == how["store_arg"]  # the script got <store> as the route writes it, any `..` still in it
+        # One assertion, so the story shows whichever part fails: the exit code, whose bytes each key got (every file,
+        # the manifest too, with the checked bytes), the manifest last, and no line on stdout but the script's own
+        # (under an exported CDPATH a plain cd prints the folder it went to).
+        stray = [ln for ln in out.stdout.splitlines() if not ln.startswith("uploaded s3://")]
+        got = (out.returncode, _went_up(tmp_path, checked, decoy), puts(calls)[-1:], stray)
+        want = (0, _checked_up(checked, decoy), [f"{PREFIX}/manifest.json"], [])
+>       assert got == want, _story(tmp_path, out, checked, decoy)
+E       AssertionError: exit 0; whose bytes went up: {'inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt': 'both', 'inputs/population/synthland/syn-2024-v1/checks.json': 'decoy', 'inputs/population/synthland/syn-2024-v1/households.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml': 'both', 'inputs/population/synthland/syn-2024-v1/lineage.json': 'both', 'inputs/population/synthland/syn-2024-v1/persons.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/manifest.json': 'decoy'}
+E         --- stdout
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/checks.json
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/households.parquet
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/settings.yaml
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/sources.yaml
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/lineage.json
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/persons.parquet
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/manifest.json (last)
+E         --- stderr
+E
+E       assert (0, {'inputs/...st.json'], []) == (0, {'inputs/...st.json'], [])
+E
+E         At index 1 diff: {'inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt': 'both', 'inputs/population/synthland/syn-2024-v1/checks.json': 'decoy', 'inputs/population/synthland/syn-2024-v1/households.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml': 'both', 'inputs/population/synthland/syn-2024-v1/lineage.json': 'both', 'inputs/population/synthland/syn-2024-v1/persons.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/manifest.json': 'decoy'} != {'inputs/po...
+E
+E         ...Full output truncated, use '-vv' to show
+
+sim/tests/unit/pop/test_pop_upload.py:424: AssertionError
+_____ test_r3_a_dotdot_after_a_symlink_in_the_store_cannot_swap_the_bundle _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_r3_a_dotdot_after_a_symli0')
+built = PosixPath('/tmp/pytest-of-root/pytest-0/built0/store')
+decoy_built = PosixPath('/tmp/pytest-of-root/pytest-0/decoy0/store')
+
+    def test_r3_a_dotdot_after_a_symlink_in_the_store_cannot_swap_the_bundle(tmp_path, built, decoy_built):
+>       _assert_the_checked_bundle_goes_up(tmp_path, _r3(tmp_path, built, decoy_built))
+
+sim/tests/unit/pop/test_pop_upload.py:436:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_r3_a_dotdot_after_a_symli0')
+route = (PosixPath('/tmp/pytest-of-root/pytest-0/test_r3_a_dotdot_after_a_symli0/elsewhere/store'), PosixPath('/tmp/pytest-of-...pytest-0/test_r3_a_dotdot_after_a_symli0/work'), 'check_route': <function _r3.<locals>.check_route at 0x7ac659be7b00>})
+
+    def _assert_the_checked_bundle_goes_up(tmp_path, route):
+        checked_root, decoy_root, how = route
+        checked, decoy = checked_root / PREFIX, decoy_root / PREFIX
+        out, calls = run(tmp_path, checked_root, _sha(checked / "manifest.json"), **how)
+        assert out.args[3] == how["store_arg"]  # the script got <store> as the route writes it, any `..` still in it
+        # One assertion, so the story shows whichever part fails: the exit code, whose bytes each key got (every file,
+        # the manifest too, with the checked bytes), the manifest last, and no line on stdout but the script's own
+        # (under an exported CDPATH a plain cd prints the folder it went to).
+        stray = [ln for ln in out.stdout.splitlines() if not ln.startswith("uploaded s3://")]
+        got = (out.returncode, _went_up(tmp_path, checked, decoy), puts(calls)[-1:], stray)
+        want = (0, _checked_up(checked, decoy), [f"{PREFIX}/manifest.json"], [])
+>       assert got == want, _story(tmp_path, out, checked, decoy)
+E       AssertionError: exit 0; whose bytes went up: {'inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt': 'both', 'inputs/population/synthland/syn-2024-v1/checks.json': 'decoy', 'inputs/population/synthland/syn-2024-v1/households.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml': 'both', 'inputs/population/synthland/syn-2024-v1/lineage.json': 'both', 'inputs/population/synthland/syn-2024-v1/persons.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/manifest.json': 'decoy'}
+E         --- stdout
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/checks.json
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/households.parquet
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/settings.yaml
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/sources.yaml
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/lineage.json
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/persons.parquet
+E         uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/manifest.json (last)
+E         --- stderr
+E
+E       assert (0, {'inputs/...st.json'], []) == (0, {'inputs/...st.json'], [])
+E
+E         At index 1 diff: {'inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt': 'both', 'inputs/population/synthland/syn-2024-v1/checks.json': 'decoy', 'inputs/population/synthland/syn-2024-v1/households.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml': 'decoy', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml': 'both', 'inputs/population/synthland/syn-2024-v1/lineage.json': 'both', 'inputs/population/synthland/syn-2024-v1/persons.parquet': 'decoy', 'inputs/population/synthland/syn-2024-v1/manifest.json': 'decoy'} != {'inputs/po...
+E
+E         ...Full output truncated, use '-vv' to show
+
+sim/tests/unit/pop/test_pop_upload.py:424: AssertionError
+_ test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-checked] __
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_the_skip_rule_compares_th0')
+built = PosixPath('/tmp/pytest-of-root/pytest-0/built0/store')
+decoy_built = PosixPath('/tmp/pytest-of-root/pytest-0/decoy0/store')
+holder = 'checked'
+
+    @pytest.mark.parametrize("holder", ["checked", "decoy"], ids=["bucket-holds-checked", "bucket-holds-decoy"])
+    def test_the_skip_rule_compares_the_checked_bundles_bytes(tmp_path, built, decoy_built, holder):
+        # On R3, which needs no special environment. The bucket answers every data key's ETag from one of the two
+        # bundles; the MD5 the script sets against it must be the checked file's, whichever bundle the bucket holds.
+        checked_root, decoy_root, how = _r3(tmp_path, built, decoy_built)
+        checked, decoy = checked_root / PREFIX, decoy_root / PREFIX
+        out, calls = run(tmp_path, checked_root if holder == "checked" else decoy_root, _sha(checked / "manifest.json"),
+                         data_head="same", **how)
+        assert out.args[3] == how["store_arg"]  # <store> as R3 writes it, the `..` still in its text
+        story = _story(tmp_path, out, checked, decoy)
+        skipped, up = out.stdout.count("already there, same bytes"), _went_up(tmp_path, checked, decoy)
+        if holder == "checked":
+            # Every data key is there with the checked bytes: all are skipped, and only the checked manifest goes up.
+            want = (0, len(listed(checked)), {f"{PREFIX}/manifest.json": "checked"}, [f"{PREFIX}/manifest.json"])
+>           assert (out.returncode, skipped, up, puts(calls)) == want, story
+E           AssertionError: exit 1; whose bytes went up: {}
+E             --- stdout
+E             already there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt
+E             --- stderr
+E             refusing: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/checks.json already holds other bytes
+E
+E           assert (1, 1, {}, []) == (0, 7, {'inpu...nifest.json'])
+E
+E             At index 0 diff: 1 != 0
+E
+E             Full diff: (-: missing in left side, +: extra in left side)
+E               (
+E             -     0,
+E             ?     ^...
+E
+E             ...Full output truncated, use '-vv' to show
+
+sim/tests/unit/pop/test_pop_upload.py:453: AssertionError
+__ test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-decoy] ___
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_the_skip_rule_compares_th1')
+built = PosixPath('/tmp/pytest-of-root/pytest-0/built0/store')
+decoy_built = PosixPath('/tmp/pytest-of-root/pytest-0/decoy0/store')
+holder = 'decoy'
+
+    @pytest.mark.parametrize("holder", ["checked", "decoy"], ids=["bucket-holds-checked", "bucket-holds-decoy"])
+    def test_the_skip_rule_compares_the_checked_bundles_bytes(tmp_path, built, decoy_built, holder):
+        # On R3, which needs no special environment. The bucket answers every data key's ETag from one of the two
+        # bundles; the MD5 the script sets against it must be the checked file's, whichever bundle the bucket holds.
+        checked_root, decoy_root, how = _r3(tmp_path, built, decoy_built)
+        checked, decoy = checked_root / PREFIX, decoy_root / PREFIX
+        out, calls = run(tmp_path, checked_root if holder == "checked" else decoy_root, _sha(checked / "manifest.json"),
+                         data_head="same", **how)
+        assert out.args[3] == how["store_arg"]  # <store> as R3 writes it, the `..` still in its text
+        story = _story(tmp_path, out, checked, decoy)
+        skipped, up = out.stdout.count("already there, same bytes"), _went_up(tmp_path, checked, decoy)
+        if holder == "checked":
+            # Every data key is there with the checked bytes: all are skipped, and only the checked manifest goes up.
+            want = (0, len(listed(checked)), {f"{PREFIX}/manifest.json": "checked"}, [f"{PREFIX}/manifest.json"])
+            assert (out.returncode, skipped, up, puts(calls)) == want, story
+        else:
+            # The mirror: the bucket holds the decoy's bytes, so the first key that differs (in the script's order,
+            # LC_ALL=C sort, which sorted() gives for these ASCII names) stops the script, and nothing is put.
+            first = next(rel for rel in listed(checked) if _sha(checked / rel) != _sha(decoy / rel))
+>           assert out.returncode == 1 and f"/{PREFIX}/{first} already holds other bytes" in out.stderr, story
+E           AssertionError: exit 0; whose bytes went up: {'inputs/population/synthland/syn-2024-v1/manifest.json': 'decoy'}
+E             --- stdout
+E             already there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt
+E             already there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/checks.json
+E             already there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/households.parquet
+E             already there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/settings.yaml
+E             already there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/sources.yaml
+E             already there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/lineage.json
+E             already there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/persons.parquet
+E             uploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/manifest.json (last)
+E             --- stderr
+E
+E           assert (0 == 1)
+E            +  where 0 = CompletedProcess(args=['bash', '/w/sim/tools/upload_population.sh', 'dev', '/tmp/pytest-of-root/pytest-0/test_the_skip_rule_compares_th1/data/current/../store', 'synthland', 'syn-2024-v1', 'fe690ecb39e8face2e3c4ebdec940fdbd672e96c7f57bc52cfdc896049ff01b9'], returncode=0, stdout='already there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt\nalready there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/checks.json\nalready there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/households.parquet\nalready there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/settings.yaml\nalready there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/inputs/sources.yaml\nalready there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/lineage.json\nalready there, same bytes: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/persons.parquet\nuploaded s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/manifest.json (last)\n', stderr='').returncode
+
+sim/tests/unit/pop/test_pop_upload.py:458: AssertionError
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_upload.py::test_r1_an_exported_cdpath_cannot_swap_the_bundle
+FAILED sim/tests/unit/pop/test_pop_upload.py::test_r2_a_symlinked_current_folder_cannot_swap_the_bundle
+FAILED sim/tests/unit/pop/test_pop_upload.py::test_r3_a_dotdot_after_a_symlink_in_the_store_cannot_swap_the_bundle
+FAILED sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-checked]
+FAILED sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-decoy]
+========================= 5 failed, 26 passed in 2.03s =========================
+[exit 1]
+```
+
+### The sixth case on a script without the refusal
+
+The sixth case passes on HEAD's script, as the run above shows. It is in the suite to guard the refusal at the end of line 49 of the script as it ends: with that refusal gone, a script whose `cd` failed would go on and read the folder it was started in. So the case is run here on a mutant: the script as it ends, with ` || die "$dir/manifest.json not found"` taken off line 49. `diff` exits 1 because the two files differ, and it shows that one line. The mutant is not part of the repository.
+
+```
+$ diff sim/tools/upload_population.sh /tmp/aiops-51-r1/controls/upload_population.mutant.sh
+49c49
+< CDPATH= cd -P "$dir" 2>/dev/null && [ -f manifest.json ] || die "$dir/manifest.json not found"
+---
+> CDPATH= cd -P "$dir" 2>/dev/null && [ -f manifest.json ]
+[exit 1]
+```
+
+A tree for the mutant, `/tmp/aiops-51-r1/c3-mutant/`. The archive of HEAD's files is unpacked into it. Then the worktree's test file is copied over the tree's, and the mutant is copied into the script's place.
+
+```
+$ tar -xf /tmp/aiops-51-r1/head-tree.tar -C /tmp/aiops-51-r1/c3-mutant
+[exit 0]
+```
+
+```
+$ cp sim/tests/unit/pop/test_pop_upload.py /tmp/aiops-51-r1/c3-mutant/sim/tests/unit/pop/test_pop_upload.py
+[exit 0]
+```
+
+```
+$ cp /tmp/aiops-51-r1/controls/upload_population.mutant.sh /tmp/aiops-51-r1/c3-mutant/sim/tools/upload_population.sh
+[exit 0]
+```
+
+`tar --compare` exits 1 and names only those two files. So every other tracked file of the tree has HEAD's bytes. The hashes: the tree's script is the mutant, and the tree's test file is the worktree's.
+
+```
+$ tar --compare --file=/tmp/aiops-51-r1/head-tree.tar -C /tmp/aiops-51-r1/c3-mutant
+sim/tests/unit/pop/test_pop_upload.py: Mod time differs
+sim/tests/unit/pop/test_pop_upload.py: Size differs
+sim/tools/upload_population.sh: Mod time differs
+sim/tools/upload_population.sh: Size differs
+[exit 1]
+```
+
+```
+$ sha256sum /tmp/aiops-51-r1/controls/upload_population.mutant.sh /tmp/aiops-51-r1/c3-mutant/sim/tools/upload_population.sh sim/tests/unit/pop/test_pop_upload.py /tmp/aiops-51-r1/c3-mutant/sim/tests/unit/pop/test_pop_upload.py
+fd762393f61dc064e8329d4a6a6f9528eccdce910aadcb99e9cf540163a91ad3  /tmp/aiops-51-r1/controls/upload_population.mutant.sh
+fd762393f61dc064e8329d4a6a6f9528eccdce910aadcb99e9cf540163a91ad3  /tmp/aiops-51-r1/c3-mutant/sim/tools/upload_population.sh
+807692d013792ce6d4421111383e822a711d0c4a2eeb7216dbf06aff6d4dd901  sim/tests/unit/pop/test_pop_upload.py
+807692d013792ce6d4421111383e822a711d0c4a2eeb7216dbf06aff6d4dd901  /tmp/aiops-51-r1/c3-mutant/sim/tests/unit/pop/test_pop_upload.py
+[exit 0]
+```
+
+The run. 31 cases are collected. Exit 1, `1 failed, 30 passed`. The one that fails is the sixth case. Its message shows what the mutant did: it exits 0 and puts the eight keys of the bundle it was started in, the manifest last, with nothing on stderr. So stderr does not end with the refusal, and the assertion that fails begins `assert (0, False,` and ends `== (1, True, [], {})`. The other 30 cases pass on the mutant. That they must is read from the test file and the script, not measured: none of them brings the script to line 49 with a folder that is not there. The five bad-version cases name a folder that is not there, but they stop at the version's form (lines 37 and 38), before line 49. `test_header_says_agents_never_run_it` does not run the script, and every other case gives the script a bundle folder that exists.
+
+```
+$ cd /tmp/aiops-51-r1/c3-mutant && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_upload.py -vv
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 31 items
+
+sim/tests/unit/pop/test_pop_upload.py::test_a_404_uploads_every_file_with_the_manifest_last PASSED [  3%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_rerun_skips_keys_that_hold_the_same_bytes PASSED [  6%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_key_with_other_bytes_stops_the_upload PASSED [  9%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_wrong_manifest_hash_stops_before_any_aws_call PASSED [ 12%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-2024-v01] PASSED [ 16%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-2024-v0] PASSED [ 19%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[SYN-2024-v1] PASSED [ 22%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-24-v1] PASSED [ 25%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[v1] PASSED [ 29%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-checks.json does not match] PASSED [ 32%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-inputs/settings.yaml does not match] PASSED [ 35%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-stray.txt is in the bundle folder] PASSED [ 38%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-persons.parquet, which is not in] PASSED [ 41%]
+sim/tests/unit/pop/test_pop_upload.py::test_only_the_top_level_sha256_object_is_read PASSED [ 45%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another region] PASSED [ 48%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another version] PASSED [ 51%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path0] PASSED [ 54%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path1] PASSED [ 58%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-lists no files] PASSED [ 61%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_symlink_in_the_bundle_stops_before_any_aws_call PASSED [ 64%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_network_error_is_not_taken_as_absent PASSED [ 67%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_refused_conditional_put_stops_before_the_manifest PASSED [ 70%]
+sim/tests/unit/pop/test_pop_upload.py::test_an_existing_version_stops_before_any_upload PASSED [ 74%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_403_is_not_taken_as_absent PASSED [ 77%]
+sim/tests/unit/pop/test_pop_upload.py::test_header_says_agents_never_run_it PASSED [ 80%]
+sim/tests/unit/pop/test_pop_upload.py::test_r1_an_exported_cdpath_cannot_swap_the_bundle PASSED [ 83%]
+sim/tests/unit/pop/test_pop_upload.py::test_r2_a_symlinked_current_folder_cannot_swap_the_bundle PASSED [ 87%]
+sim/tests/unit/pop/test_pop_upload.py::test_r3_a_dotdot_after_a_symlink_in_the_store_cannot_swap_the_bundle PASSED [ 90%]
+sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-checked] PASSED [ 93%]
+sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-decoy] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_store_that_is_not_there_stops_even_when_started_inside_a_bundle FAILED [100%]
+
+=================================== FAILURES ===================================
+____ test_a_store_that_is_not_there_stops_even_when_started_inside_a_bundle ____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_store_that_is_not_there0')
+store = (PosixPath('/tmp/pytest-of-root/pytest-0/test_a_store_that_is_not_there0/store'), PosixPath('/tmp/pytest-of-root/pytest-0/test_a_store_that_is_not_there0/store/inputs/population/synthland/syn-2024-v1'))
+
+    def test_a_store_that_is_not_there_stops_even_when_started_inside_a_bundle(tmp_path, store):
+        root, d = store
+        store_arg = "no-such-store"
+        # The trap is armed: the name is not there, and the current folder is a whole bundle with its own manifest.
+        assert not os.path.lexists(d / store_arg) and (d / "manifest.json").is_file()
+        assert _files(d) == sorted([*listed(d), "manifest.json"])
+        man = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+        assert man["sha256"] == {rel: _sha(d / rel) for rel in listed(d)}  # each listed file has its listed hash
+        out, calls = run(tmp_path, root, _sha(d / "manifest.json"), store_arg=store_arg, cwd=d)
+        assert out.args[3] == store_arg  # <store> went in as the relative name
+        refusal = f"refusing: {store_arg}/{PREFIX}/manifest.json not found\n"
+        got = (out.returncode, out.stderr.endswith(refusal), calls, _bodies(tmp_path))
+>       assert got == (1, True, [], {}), f"exit {out.returncode}; keys put: {puts(calls)}\n--- stderr\n{out.stderr}"
+E       AssertionError: exit 0; keys put: ['inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt', 'inputs/population/synthland/syn-2024-v1/checks.json', 'inputs/population/synthland/syn-2024-v1/households.parquet', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml', 'inputs/population/synthland/syn-2024-v1/lineage.json', 'inputs/population/synthland/syn-2024-v1/persons.parquet', 'inputs/population/synthland/syn-2024-v1/manifest.json']
+E         --- stderr
+E
+E       assert (0, False, ['...0441d'], ...}) == (1, True, [], {})
+E
+E         At index 0 diff: 0 != 1
+E
+E         Full diff: (-: missing in left side, +: extra in left side)
+E           (
+E         -     1,
+E         ?     ^...
+E
+E         ...Full output truncated, use '-vv' to show
+
+sim/tests/unit/pop/test_pop_upload.py:482: AssertionError
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_upload.py::test_a_store_that_is_not_there_stops_even_when_started_inside_a_bundle
+========================= 1 failed, 30 passed in 2.10s =========================
+[exit 1]
+```
+
+### Controls: what did not move
+
+The control file is not part of the repository. It lies under `/tmp/aiops-51-r1/controls/` and was copied into two scratch trees only. Every case of it passes on both scripts. The ticket's rule is that each new test fails on HEAD's script, so these are not tests of the ticket. They put runs behind "what the script accepts and refuses otherwise stays". Each case prints a story: the SHA-256 of the script that ran, the exit code, the number of calls the stub saw, the keys put, and stderr. `-rP` shows it for a case that passes. Control C3 has the same setup as the suite's sixth case. The file, whole (194 lines):
+
+```python
+"""Controls for ticket #51 (upload_population.sh must check and upload one resolved folder).
+
+Evidence scaffolding, not part of the repository. The ticket changes how the script reaches the bundle folder, and
+says that what the script accepts and refuses otherwise stays as it was. These cases put runs behind that: the file
+is run once against the script as it was before the fix and once against the fixed script, and every case passes on
+both. Each case prints one story of what the script did (the SHA-256 of the script that ran, the exit code, the calls
+the stub saw, the keys put, and stderr in full), so the two captures can be read side by side. A case asserts only
+what holds on both scripts. Where the two differ only in the words on stderr (C6), the story shows the words and the
+case does not assert them.
+
+How it is run: copied beside test_pop_upload.py (sim/tests/unit/pop/) in a scratch copy of the repository's tree, then
+`bash sim/tools/host_checks.sh sim/tests/unit/pop/test_controls_51.py -vv -rP` from that tree's root.
+
+Every run of the script goes through test_pop_upload.run, with its seal as it is: the stub `aws` first on PATH, every
+AWS_* variable removed, the AWS config and credentials files pointed at an empty file, AWS_EC2_METADATA_DISABLED=true
+and HOME a temporary folder. Nothing here reaches AWS, and no case is skipped.
+"""
+
+import json
+import shutil
+
+import pytest
+import test_pop_upload as up
+
+# The two fixtures of test_pop_upload that the cases use, registered here under their own names.
+built = up.built
+store = up.store
+
+MANIFEST_KEY = f"{up.PREFIX}/manifest.json"
+
+
+def _story(label: str, out, calls) -> None:
+    """Print what the script did. Called before the case's assertions, so it shows whether the case passes or not."""
+    print(f"[{label}]")
+    print(f"script sha256: {up._sha(up.SCRIPT)}")
+    print(f"exit code: {out.returncode}")
+    print(f"calls the stub saw: {len(calls)}")
+    print(f"keys put: {up.puts(calls)}")
+    print("--- stderr begins")
+    print(out.stderr, end="" if out.stderr.endswith("\n") or not out.stderr else "\n(no newline at its end)\n")
+    print("--- stderr ends")
+
+
+def _assert_intact(d) -> None:
+    """The folder is a whole bundle of this region and version: a script that read it would find nothing to refuse."""
+    man = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+    assert (man["region"], man["version"]) == ("synthland", up.VERSION)
+    assert man["sha256"] == {rel: up._sha(d / rel) for rel in up.listed(d)} and len(man["sha256"]) >= 2
+    assert sorted(p.relative_to(d).as_posix() for p in d.rglob("*") if not p.is_dir()) == sorted(
+        [*man["sha256"], "manifest.json"])
+
+
+def _assert_the_whole_bundle_went_up(tmp_path, out, calls, bundle) -> None:
+    """Exit 0; every listed file and the manifest put, each once, each with the bundle's bytes; the manifest last."""
+    names = [*up.listed(bundle), "manifest.json"]
+    keys = up.puts(calls)
+    assert out.returncode == 0
+    assert "inputs/settings.yaml" in names  # a file in a sub-folder is among them
+    assert sorted(keys) == sorted(f"{up.PREFIX}/{rel}" for rel in names)
+    assert keys[-1] == MANIFEST_KEY
+    assert up._bodies(tmp_path) == {f"{up.PREFIX}/{rel}": [up._sha(bundle / rel)] for rel in names}
+
+
+def _assert_refused_before_any_call(tmp_path, out, calls) -> None:
+    """Exit 1, and the stub was never called: nothing asked of AWS, nothing put."""
+    assert out.returncode == 1
+    assert calls == []
+    assert up._bodies(tmp_path) == {}
+
+
+# C1: the store exists, the version's folder does not. The script names the manifest it did not find and stops.
+def test_ctl_c1_a_folder_that_is_not_there(tmp_path, store):
+    root, d = store
+    version = "syn-2024-v2"
+    assert root.is_dir() and not (root / "inputs" / "population" / "synthland" / version).exists()
+    out, calls = up.run(tmp_path, root, up._sha(d / "manifest.json"), version=version)
+    _story("C1, a folder that is not there", out, calls)
+    _assert_refused_before_any_call(tmp_path, out, calls)
+    assert out.stderr == f"refusing: {root}/inputs/population/synthland/{version}/manifest.json not found\n"
+
+
+# C2: the bundle folder is there, its manifest.json is not. The same refusal, naming the folder as it was given.
+def test_ctl_c2_a_folder_with_no_manifest(tmp_path, store):
+    root, d = store
+    sha = up._sha(d / "manifest.json")
+    (d / "manifest.json").unlink()
+    assert d.is_dir() and not (d / "manifest.json").exists()
+    out, calls = up.run(tmp_path, root, sha)
+    _story("C2, a folder with no manifest", out, calls)
+    _assert_refused_before_any_call(tmp_path, out, calls)
+    assert out.stderr == f"refusing: {d}/manifest.json not found\n"
+
+
+# C3: the script's current folder is itself a whole bundle with the manifest hash given, and <store> is a relative
+# name that does not exist under it. A script that went on after a failed cd would find that bundle and upload it.
+def test_ctl_c3_a_failed_cd_cannot_leave_the_script_reading_the_folder_it_was_started_in(tmp_path, store):
+    root, d = store
+    store_arg = "no-such-store"
+    assert not (d / store_arg).exists() and not (d / store_arg).is_symlink()
+    # The trap is armed: the current folder holds a manifest.json, the hash given is that file's, and the bundle
+    # around it is whole.
+    assert (d / "manifest.json").is_file()
+    sha = up._sha(d / "manifest.json")
+    _assert_intact(d)
+    out, calls = up.run(tmp_path, root, sha, store_arg=store_arg, cwd=d)
+    _story("C3, a failed cd cannot leave the script reading the folder it was started in", out, calls)
+    assert out.args[3] == store_arg  # the script got <store> as the relative name
+    _assert_refused_before_any_call(tmp_path, out, calls)
+    assert out.stderr == f"refusing: {store_arg}/{up.PREFIX}/manifest.json not found\n"
+
+
+# C4: the bundle folder is a symlink to the real folder. The script follows it and uploads the bundle.
+def test_ctl_c4_a_bundle_folder_that_is_a_symlink_to_the_real_folder(tmp_path, store):
+    root, d = store
+    real = tmp_path / "moved" / "bundle"
+    real.parent.mkdir()
+    d.rename(real)
+    d.symlink_to(real, target_is_directory=True)
+    assert d.is_symlink() and real.is_dir() and not real.is_symlink()
+    _assert_intact(real)
+    out, calls = up.run(tmp_path, root, up._sha(real / "manifest.json"))
+    _story("C4, a bundle folder that is itself a symlink to the real folder", out, calls)
+    _assert_the_whole_bundle_went_up(tmp_path, out, calls, real)
+
+
+# C5: <store> is a symlink to the real store. The script follows it and uploads the bundle.
+def test_ctl_c5_a_store_that_is_a_symlink_to_the_real_store(tmp_path, store):
+    root, d = store
+    link = tmp_path / "store-link"
+    link.symlink_to(root, target_is_directory=True)
+    assert link.is_symlink() and root.is_dir() and not root.is_symlink()
+    _assert_intact(d)
+    out, calls = up.run(tmp_path, root, up._sha(d / "manifest.json"), store_arg=str(link))
+    _story("C5, a <store> that is itself a symlink to the real store", out, calls)
+    assert out.args[3] == str(link)  # the script got the symlink as <store>
+    _assert_the_whole_bundle_went_up(tmp_path, out, calls, d)
+
+
+# C6: <store> starts with `-`. The current folder holds a whole store under that very name, so a script that got
+# past the dash would upload it. Both scripts refuse, in different words, so the words are printed and not asserted.
+# `-s` is the case that must be there. The others are extra: -P is a real option of cd, and -- and - are special words.
+@pytest.mark.parametrize("name", ["-s", "-P", "--", "-"], ids=["dash-s", "dash-P", "dashdash", "dash"])
+def test_ctl_c6_a_store_that_starts_with_a_dash(tmp_path, built, name):
+    work = tmp_path / "work"
+    work.mkdir()
+    shutil.copytree(built, work / name)
+    # The trap is armed: from the current folder, <name>/<PREFIX>/manifest.json is a file, the hash given is that
+    # file's, and the bundle around it is whole.
+    manifest = work / f"{name}/{up.PREFIX}/manifest.json"
+    assert manifest.is_file()
+    sha = up._sha(manifest)
+    _assert_intact(manifest.parent)
+    out, calls = up.run(tmp_path, work / name, sha, store_arg=name, cwd=work)
+    _story(f"C6, a <store> that starts with a dash: {name}", out, calls)
+    assert out.args[3] == name  # the script got the dash name as <store>
+    _assert_refused_before_any_call(tmp_path, out, calls)
+
+
+def _add_a_listed_file_that_starts_with_a_dash(d) -> str:
+    """Add -x.txt to the bundle and to the manifest's sha256 object; return the manifest's new SHA-256."""
+    extra = d / "-x.txt"
+    extra.write_text("a listed file whose name starts with a dash\n", encoding="utf-8")
+    sha = up._repin(d, lambda m: m["sha256"].update({"-x.txt": up._sha(extra)}))
+    assert "-x.txt" in up.listed(d)
+    _assert_intact(d)
+    return sha
+
+
+# C7: a listed file whose name starts with `-`. Under the stub, the script uploads it with the rest of the bundle.
+def test_ctl_c7_a_listed_name_that_starts_with_a_dash(tmp_path, store):
+    root, d = store
+    sha = _add_a_listed_file_that_starts_with_a_dash(d)
+    out, calls = up.run(tmp_path, root, sha)
+    _story("C7, a listed name that starts with a dash", out, calls)
+    assert f"{up.PREFIX}/-x.txt" in up.puts(calls)
+    assert up._bodies(tmp_path).get(f"{up.PREFIX}/-x.txt") == [up._sha(d / "-x.txt")]
+    _assert_the_whole_bundle_went_up(tmp_path, out, calls, d)
+
+
+# C7b (extra): the same bundle on a rerun, where the bucket already holds every data key with the same bytes. This
+# documents a fault that both scripts share and that ticket #51 does not fix: the skip rule's `md5 "$rel"` hands
+# -x.txt to md5sum as an option, so the script takes the key to hold other bytes and stops. It errs on the safe side.
+def test_ctl_c7b_a_rerun_with_a_listed_name_that_starts_with_a_dash(tmp_path, store):
+    root, d = store
+    sha = _add_a_listed_file_that_starts_with_a_dash(d)
+    out, calls = up.run(tmp_path, root, sha, data_head="same")
+    _story("C7b, a rerun (the bucket holds every data key) with a listed name that starts with a dash", out, calls)
+    assert out.returncode == 1
+    assert up.puts(calls) == [] and up._bodies(tmp_path) == {}
+    # It stopped at the first data key, -x.txt (the stack, the manifest's head-object, that key's head-object), with
+    # md5sum's complaint about the option before its own refusal.
+    assert len(calls) == 3 and calls[-1].startswith("s3api head-object") and f"{up.PREFIX}/-x.txt" in calls[-1]
+    assert "md5sum: invalid option -- 'x'" in out.stderr
+    assert f"/{up.PREFIX}/-x.txt already holds other bytes" in out.stderr
+```
+
+Two more trees, `c3-head/` and `c3-final/`, each unpacked from the archive of HEAD's files:
+
+```
+$ tar -xf /tmp/aiops-51-r1/head-tree.tar -C /tmp/aiops-51-r1/c3-head
+[exit 0]
+```
+
+```
+$ tar -xf /tmp/aiops-51-r1/head-tree.tar -C /tmp/aiops-51-r1/c3-final
+[exit 0]
+```
+
+The worktree's test file and the control file are copied into both, and the worktree's script into `c3-final/` only:
+
+```
+$ cp sim/tests/unit/pop/test_pop_upload.py /tmp/aiops-51-r1/controls/test_controls_51.py /tmp/aiops-51-r1/c3-head/sim/tests/unit/pop/
+[exit 0]
+```
+
+```
+$ cp sim/tests/unit/pop/test_pop_upload.py /tmp/aiops-51-r1/controls/test_controls_51.py /tmp/aiops-51-r1/c3-final/sim/tests/unit/pop/
+[exit 0]
+```
+
+```
+$ cp sim/tools/upload_population.sh /tmp/aiops-51-r1/c3-final/sim/tools/upload_population.sh
+[exit 0]
+```
+
+`tar --compare` names only the tracked files that were copied over: the test file in both trees, and the script in `c3-final/`. The control file is not in the archive, so `tar` says nothing about it; its hash is in the block after these two.
+
+```
+$ tar --compare --file=/tmp/aiops-51-r1/head-tree.tar -C /tmp/aiops-51-r1/c3-head
+sim/tests/unit/pop/test_pop_upload.py: Mod time differs
+sim/tests/unit/pop/test_pop_upload.py: Size differs
+[exit 1]
+```
+
+```
+$ tar --compare --file=/tmp/aiops-51-r1/head-tree.tar -C /tmp/aiops-51-r1/c3-final
+sim/tests/unit/pop/test_pop_upload.py: Mod time differs
+sim/tests/unit/pop/test_pop_upload.py: Size differs
+sim/tools/upload_population.sh: Mod time differs
+sim/tools/upload_population.sh: Size differs
+[exit 1]
+```
+
+The hashes. `c3-head/` holds HEAD's script and `c3-final/` the script as it ends. The test file is the worktree's in both trees, and the control file is the same in its three places.
+
+```
+$ sha256sum /tmp/aiops-51-r1/c3-head/sim/tools/upload_population.sh /tmp/aiops-51-r1/c3-final/sim/tools/upload_population.sh /tmp/aiops-51-r1/c3-head/sim/tests/unit/pop/test_pop_upload.py /tmp/aiops-51-r1/c3-final/sim/tests/unit/pop/test_pop_upload.py /tmp/aiops-51-r1/controls/test_controls_51.py /tmp/aiops-51-r1/c3-head/sim/tests/unit/pop/test_controls_51.py /tmp/aiops-51-r1/c3-final/sim/tests/unit/pop/test_controls_51.py
+6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d  /tmp/aiops-51-r1/c3-head/sim/tools/upload_population.sh
+5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724  /tmp/aiops-51-r1/c3-final/sim/tools/upload_population.sh
+807692d013792ce6d4421111383e822a711d0c4a2eeb7216dbf06aff6d4dd901  /tmp/aiops-51-r1/c3-head/sim/tests/unit/pop/test_pop_upload.py
+807692d013792ce6d4421111383e822a711d0c4a2eeb7216dbf06aff6d4dd901  /tmp/aiops-51-r1/c3-final/sim/tests/unit/pop/test_pop_upload.py
+d1f8bc3c74163d86878f199e39bb07791888ff7fcfd9b7ff65e7ca800c664763  /tmp/aiops-51-r1/controls/test_controls_51.py
+d1f8bc3c74163d86878f199e39bb07791888ff7fcfd9b7ff65e7ca800c664763  /tmp/aiops-51-r1/c3-head/sim/tests/unit/pop/test_controls_51.py
+d1f8bc3c74163d86878f199e39bb07791888ff7fcfd9b7ff65e7ca800c664763  /tmp/aiops-51-r1/c3-final/sim/tests/unit/pop/test_controls_51.py
+[exit 0]
+```
+
+The controls on HEAD's script: 11 cases, all passed.
+
+```
+$ cd /tmp/aiops-51-r1/c3-head && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_controls_51.py -vv -rP
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 11 items
+
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c1_a_folder_that_is_not_there PASSED [  9%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c2_a_folder_with_no_manifest PASSED [ 18%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c3_a_failed_cd_cannot_leave_the_script_reading_the_folder_it_was_started_in PASSED [ 27%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c4_a_bundle_folder_that_is_a_symlink_to_the_real_folder PASSED [ 36%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c5_a_store_that_is_a_symlink_to_the_real_store PASSED [ 45%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c6_a_store_that_starts_with_a_dash[dash-s] PASSED [ 54%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c6_a_store_that_starts_with_a_dash[dash-P] PASSED [ 63%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c6_a_store_that_starts_with_a_dash[dashdash] PASSED [ 72%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c6_a_store_that_starts_with_a_dash[dash] PASSED [ 81%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c7_a_listed_name_that_starts_with_a_dash PASSED [ 90%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c7b_a_rerun_with_a_listed_name_that_starts_with_a_dash PASSED [100%]
+
+==================================== PASSES ====================================
+____________________ test_ctl_c1_a_folder_that_is_not_there ____________________
+---------------------------- Captured stdout setup -----------------------------
+{"event":"build_started","trips":false,"version":"syn-2024-v1","work":"/tmp/simkit-pop-syn-2024-v1-ao2ltes0"}
+----------------------------- Captured stdout call -----------------------------
+[C1, a folder that is not there]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: /tmp/pytest-of-root/pytest-0/test_ctl_c1_a_folder_that_is_n0/store/inputs/population/synthland/syn-2024-v2/manifest.json not found
+--- stderr ends
+____________________ test_ctl_c2_a_folder_with_no_manifest _____________________
+----------------------------- Captured stdout call -----------------------------
+[C2, a folder with no manifest]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: /tmp/pytest-of-root/pytest-0/test_ctl_c2_a_folder_with_no_m0/store/inputs/population/synthland/syn-2024-v1/manifest.json not found
+--- stderr ends
+_ test_ctl_c3_a_failed_cd_cannot_leave_the_script_reading_the_folder_it_was_started_in _
+----------------------------- Captured stdout call -----------------------------
+[C3, a failed cd cannot leave the script reading the folder it was started in]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: no-such-store/inputs/population/synthland/syn-2024-v1/manifest.json not found
+--- stderr ends
+_______ test_ctl_c4_a_bundle_folder_that_is_a_symlink_to_the_real_folder _______
+----------------------------- Captured stdout call -----------------------------
+[C4, a bundle folder that is itself a symlink to the real folder]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 0
+calls the stub saw: 17
+keys put: ['inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt', 'inputs/population/synthland/syn-2024-v1/checks.json', 'inputs/population/synthland/syn-2024-v1/households.parquet', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml', 'inputs/population/synthland/syn-2024-v1/lineage.json', 'inputs/population/synthland/syn-2024-v1/persons.parquet', 'inputs/population/synthland/syn-2024-v1/manifest.json']
+--- stderr begins
+--- stderr ends
+___________ test_ctl_c5_a_store_that_is_a_symlink_to_the_real_store ____________
+----------------------------- Captured stdout call -----------------------------
+[C5, a <store> that is itself a symlink to the real store]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 0
+calls the stub saw: 17
+keys put: ['inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt', 'inputs/population/synthland/syn-2024-v1/checks.json', 'inputs/population/synthland/syn-2024-v1/households.parquet', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml', 'inputs/population/synthland/syn-2024-v1/lineage.json', 'inputs/population/synthland/syn-2024-v1/persons.parquet', 'inputs/population/synthland/syn-2024-v1/manifest.json']
+--- stderr begins
+--- stderr ends
+_____________ test_ctl_c6_a_store_that_starts_with_a_dash[dash-s] ______________
+----------------------------- Captured stdout call -----------------------------
+[C6, a <store> that starts with a dash: -s]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+sha256sum: invalid option -- 's'
+Try 'sha256sum --help' for more information.
+--- stderr ends
+_____________ test_ctl_c6_a_store_that_starts_with_a_dash[dash-P] ______________
+----------------------------- Captured stdout call -----------------------------
+[C6, a <store> that starts with a dash: -P]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+sha256sum: invalid option -- 'P'
+Try 'sha256sum --help' for more information.
+--- stderr ends
+____________ test_ctl_c6_a_store_that_starts_with_a_dash[dashdash] _____________
+----------------------------- Captured stdout call -----------------------------
+[C6, a <store> that starts with a dash: --]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+sha256sum: unrecognized option '--/inputs/population/synthland/syn-2024-v1/manifest.json'
+Try 'sha256sum --help' for more information.
+--- stderr ends
+______________ test_ctl_c6_a_store_that_starts_with_a_dash[dash] _______________
+----------------------------- Captured stdout call -----------------------------
+[C6, a <store> that starts with a dash: -]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+sha256sum: invalid option -- '/'
+Try 'sha256sum --help' for more information.
+--- stderr ends
+______________ test_ctl_c7_a_listed_name_that_starts_with_a_dash _______________
+----------------------------- Captured stdout call -----------------------------
+[C7, a listed name that starts with a dash]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 0
+calls the stub saw: 19
+keys put: ['inputs/population/synthland/syn-2024-v1/-x.txt', 'inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt', 'inputs/population/synthland/syn-2024-v1/checks.json', 'inputs/population/synthland/syn-2024-v1/households.parquet', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml', 'inputs/population/synthland/syn-2024-v1/lineage.json', 'inputs/population/synthland/syn-2024-v1/persons.parquet', 'inputs/population/synthland/syn-2024-v1/manifest.json']
+--- stderr begins
+--- stderr ends
+_______ test_ctl_c7b_a_rerun_with_a_listed_name_that_starts_with_a_dash ________
+----------------------------- Captured stdout call -----------------------------
+[C7b, a rerun (the bucket holds every data key) with a listed name that starts with a dash]
+script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+exit code: 1
+calls the stub saw: 3
+keys put: []
+--- stderr begins
+md5sum: invalid option -- 'x'
+Try 'md5sum --help' for more information.
+refusing: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/-x.txt already holds other bytes
+--- stderr ends
+============================== 11 passed in 0.90s ==============================
+[exit 0]
+```
+
+The controls on the script as it ends: 11 cases, all passed.
+
+```
+$ cd /tmp/aiops-51-r1/c3-final && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_controls_51.py -vv -rP
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 11 items
+
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c1_a_folder_that_is_not_there PASSED [  9%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c2_a_folder_with_no_manifest PASSED [ 18%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c3_a_failed_cd_cannot_leave_the_script_reading_the_folder_it_was_started_in PASSED [ 27%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c4_a_bundle_folder_that_is_a_symlink_to_the_real_folder PASSED [ 36%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c5_a_store_that_is_a_symlink_to_the_real_store PASSED [ 45%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c6_a_store_that_starts_with_a_dash[dash-s] PASSED [ 54%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c6_a_store_that_starts_with_a_dash[dash-P] PASSED [ 63%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c6_a_store_that_starts_with_a_dash[dashdash] PASSED [ 72%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c6_a_store_that_starts_with_a_dash[dash] PASSED [ 81%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c7_a_listed_name_that_starts_with_a_dash PASSED [ 90%]
+sim/tests/unit/pop/test_controls_51.py::test_ctl_c7b_a_rerun_with_a_listed_name_that_starts_with_a_dash PASSED [100%]
+
+==================================== PASSES ====================================
+____________________ test_ctl_c1_a_folder_that_is_not_there ____________________
+---------------------------- Captured stdout setup -----------------------------
+{"event":"build_started","trips":false,"version":"syn-2024-v1","work":"/tmp/simkit-pop-syn-2024-v1-a7f6um1d"}
+----------------------------- Captured stdout call -----------------------------
+[C1, a folder that is not there]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: /tmp/pytest-of-root/pytest-0/test_ctl_c1_a_folder_that_is_n0/store/inputs/population/synthland/syn-2024-v2/manifest.json not found
+--- stderr ends
+____________________ test_ctl_c2_a_folder_with_no_manifest _____________________
+----------------------------- Captured stdout call -----------------------------
+[C2, a folder with no manifest]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: /tmp/pytest-of-root/pytest-0/test_ctl_c2_a_folder_with_no_m0/store/inputs/population/synthland/syn-2024-v1/manifest.json not found
+--- stderr ends
+_ test_ctl_c3_a_failed_cd_cannot_leave_the_script_reading_the_folder_it_was_started_in _
+----------------------------- Captured stdout call -----------------------------
+[C3, a failed cd cannot leave the script reading the folder it was started in]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: no-such-store/inputs/population/synthland/syn-2024-v1/manifest.json not found
+--- stderr ends
+_______ test_ctl_c4_a_bundle_folder_that_is_a_symlink_to_the_real_folder _______
+----------------------------- Captured stdout call -----------------------------
+[C4, a bundle folder that is itself a symlink to the real folder]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 0
+calls the stub saw: 17
+keys put: ['inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt', 'inputs/population/synthland/syn-2024-v1/checks.json', 'inputs/population/synthland/syn-2024-v1/households.parquet', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml', 'inputs/population/synthland/syn-2024-v1/lineage.json', 'inputs/population/synthland/syn-2024-v1/persons.parquet', 'inputs/population/synthland/syn-2024-v1/manifest.json']
+--- stderr begins
+--- stderr ends
+___________ test_ctl_c5_a_store_that_is_a_symlink_to_the_real_store ____________
+----------------------------- Captured stdout call -----------------------------
+[C5, a <store> that is itself a symlink to the real store]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 0
+calls the stub saw: 17
+keys put: ['inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt', 'inputs/population/synthland/syn-2024-v1/checks.json', 'inputs/population/synthland/syn-2024-v1/households.parquet', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml', 'inputs/population/synthland/syn-2024-v1/lineage.json', 'inputs/population/synthland/syn-2024-v1/persons.parquet', 'inputs/population/synthland/syn-2024-v1/manifest.json']
+--- stderr begins
+--- stderr ends
+_____________ test_ctl_c6_a_store_that_starts_with_a_dash[dash-s] ______________
+----------------------------- Captured stdout call -----------------------------
+[C6, a <store> that starts with a dash: -s]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: -s/inputs/population/synthland/syn-2024-v1/manifest.json not found
+--- stderr ends
+_____________ test_ctl_c6_a_store_that_starts_with_a_dash[dash-P] ______________
+----------------------------- Captured stdout call -----------------------------
+[C6, a <store> that starts with a dash: -P]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: -P/inputs/population/synthland/syn-2024-v1/manifest.json not found
+--- stderr ends
+____________ test_ctl_c6_a_store_that_starts_with_a_dash[dashdash] _____________
+----------------------------- Captured stdout call -----------------------------
+[C6, a <store> that starts with a dash: --]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: --/inputs/population/synthland/syn-2024-v1/manifest.json not found
+--- stderr ends
+______________ test_ctl_c6_a_store_that_starts_with_a_dash[dash] _______________
+----------------------------- Captured stdout call -----------------------------
+[C6, a <store> that starts with a dash: -]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 1
+calls the stub saw: 0
+keys put: []
+--- stderr begins
+refusing: -/inputs/population/synthland/syn-2024-v1/manifest.json not found
+--- stderr ends
+______________ test_ctl_c7_a_listed_name_that_starts_with_a_dash _______________
+----------------------------- Captured stdout call -----------------------------
+[C7, a listed name that starts with a dash]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 0
+calls the stub saw: 19
+keys put: ['inputs/population/synthland/syn-2024-v1/-x.txt', 'inputs/population/synthland/syn-2024-v1/ATTRIBUTION.txt', 'inputs/population/synthland/syn-2024-v1/checks.json', 'inputs/population/synthland/syn-2024-v1/households.parquet', 'inputs/population/synthland/syn-2024-v1/inputs/settings.yaml', 'inputs/population/synthland/syn-2024-v1/inputs/sources.yaml', 'inputs/population/synthland/syn-2024-v1/lineage.json', 'inputs/population/synthland/syn-2024-v1/persons.parquet', 'inputs/population/synthland/syn-2024-v1/manifest.json']
+--- stderr begins
+--- stderr ends
+_______ test_ctl_c7b_a_rerun_with_a_listed_name_that_starts_with_a_dash ________
+----------------------------- Captured stdout call -----------------------------
+[C7b, a rerun (the bucket holds every data key) with a listed name that starts with a dash]
+script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+exit code: 1
+calls the stub saw: 3
+keys put: []
+--- stderr begins
+md5sum: invalid option -- 'x'
+Try 'md5sum --help' for more information.
+refusing: s3://sumo-sim-123456789012-ap-southeast-5/inputs/population/synthland/syn-2024-v1/-x.txt already holds other bytes
+--- stderr ends
+============================== 11 passed in 0.88s ==============================
+[exit 0]
+```
+
+The two outputs, set against each other. `diff` exits 1 because they differ. The only differences are the script's hash in each of the 11 stories, the words on stderr of the four C6 cases, the name of one temporary build folder, and the timing line. Every exit code, every count of calls and every list of keys is the same.
+
+```
+$ diff /tmp/aiops-51-r1/final3/f27-controls-head.out /tmp/aiops-51-r1/final3/f28-controls-final.out
+27c27
+< {"event":"build_started","trips":false,"version":"syn-2024-v1","work":"/tmp/simkit-pop-syn-2024-v1-ao2ltes0"}
+---
+> {"event":"build_started","trips":false,"version":"syn-2024-v1","work":"/tmp/simkit-pop-syn-2024-v1-a7f6um1d"}
+30c30
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+40c40
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+50c50
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+60c60
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+69c69
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+78c78
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+83,84c83
+< sha256sum: invalid option -- 's'
+< Try 'sha256sum --help' for more information.
+---
+> refusing: -s/inputs/population/synthland/syn-2024-v1/manifest.json not found
+89c88
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+94,95c93
+< sha256sum: invalid option -- 'P'
+< Try 'sha256sum --help' for more information.
+---
+> refusing: -P/inputs/population/synthland/syn-2024-v1/manifest.json not found
+100c98
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+105,106c103
+< sha256sum: unrecognized option '--/inputs/population/synthland/syn-2024-v1/manifest.json'
+< Try 'sha256sum --help' for more information.
+---
+> refusing: --/inputs/population/synthland/syn-2024-v1/manifest.json not found
+111c108
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+116,117c113
+< sha256sum: invalid option -- '/'
+< Try 'sha256sum --help' for more information.
+---
+> refusing: -/inputs/population/synthland/syn-2024-v1/manifest.json not found
+122c118
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+131c127
+< script sha256: 6ff02892cab635deb2a198a0d1480a107ba2c1e6cdf8ce06fc59a299efed7b5d
+---
+> script sha256: 5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724
+140c136
+< ============================== 11 passed in 0.90s ==============================
+---
+> ============================== 11 passed in 0.88s ==============================
+[exit 1]
+```
+
+### The script as it ends
+
+`bash -n` is the first half of task 9's Verify line:
+
+```
+$ bash -n sim/tools/upload_population.sh
+[exit 0]
+```
+
+The second half, with `-vv`. 31 cases pass: the 25 older ones and the six new ones. None is skipped.
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_upload.py -vv
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 31 items
+
+sim/tests/unit/pop/test_pop_upload.py::test_a_404_uploads_every_file_with_the_manifest_last PASSED [  3%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_rerun_skips_keys_that_hold_the_same_bytes PASSED [  6%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_key_with_other_bytes_stops_the_upload PASSED [  9%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_wrong_manifest_hash_stops_before_any_aws_call PASSED [ 12%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-2024-v01] PASSED [ 16%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-2024-v0] PASSED [ 19%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[SYN-2024-v1] PASSED [ 22%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[syn-24-v1] PASSED [ 25%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bad_version_name_stops_before_any_aws_call[v1] PASSED [ 29%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-checks.json does not match] PASSED [ 32%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-inputs/settings.yaml does not match] PASSED [ 35%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-stray.txt is in the bundle folder] PASSED [ 38%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_bundle_that_is_not_intact_stops_before_any_aws_call[<lambda>-persons.parquet, which is not in] PASSED [ 41%]
+sim/tests/unit/pop/test_pop_upload.py::test_only_the_top_level_sha256_object_is_read PASSED [ 45%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another region] PASSED [ 48%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-the manifest names another version] PASSED [ 51%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path0] PASSED [ 54%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-is not a plain relative path1] PASSED [ 58%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_repinned_manifest_that_is_wrong_stops_before_any_aws_call[<lambda>-lists no files] PASSED [ 61%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_symlink_in_the_bundle_stops_before_any_aws_call PASSED [ 64%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_network_error_is_not_taken_as_absent PASSED [ 67%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_refused_conditional_put_stops_before_the_manifest PASSED [ 70%]
+sim/tests/unit/pop/test_pop_upload.py::test_an_existing_version_stops_before_any_upload PASSED [ 74%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_403_is_not_taken_as_absent PASSED [ 77%]
+sim/tests/unit/pop/test_pop_upload.py::test_header_says_agents_never_run_it PASSED [ 80%]
+sim/tests/unit/pop/test_pop_upload.py::test_r1_an_exported_cdpath_cannot_swap_the_bundle PASSED [ 83%]
+sim/tests/unit/pop/test_pop_upload.py::test_r2_a_symlinked_current_folder_cannot_swap_the_bundle PASSED [ 87%]
+sim/tests/unit/pop/test_pop_upload.py::test_r3_a_dotdot_after_a_symlink_in_the_store_cannot_swap_the_bundle PASSED [ 90%]
+sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-checked] PASSED [ 93%]
+sim/tests/unit/pop/test_pop_upload.py::test_the_skip_rule_compares_the_checked_bundles_bytes[bucket-holds-decoy] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_upload.py::test_a_store_that_is_not_there_stops_even_when_started_inside_a_bundle PASSED [100%]
+
+============================== 31 passed in 1.95s ==============================
+[exit 0]
+```
+
+CI's host step: `1046 passed, 125 deselected`. That is six more passed than before any edit, and the same number deselected.
+
+```
+$ bash sim/tools/host_checks.sh
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 13%]
+........................................................................ [ 20%]
+........................................................................ [ 27%]
+........................................................................ [ 34%]
+........................................................................ [ 41%]
+........................................................................ [ 48%]
+........................................................................ [ 55%]
+........................................................................ [ 61%]
+........................................................................ [ 68%]
+........................................................................ [ 75%]
+........................................................................ [ 82%]
+........................................................................ [ 89%]
+........................................................................ [ 96%]
+......................................                                   [100%]
+1046 passed, 125 deselected in 51.17s
+[exit 0]
+```
+
+`git diff --check` prints nothing. The hashes and the status after the runs are those before them, in the blocks at the start of "The script at HEAD against the tests as they end".
+
+```
+$ git diff --check
+[exit 0]
+```
+
+```
+$ sha256sum sim/tools/upload_population.sh sim/tests/unit/pop/test_pop_upload.py
+5d91a77604a09df3f2b53fb8aadd16d941b743fd46b85db125f2b3561a622724  sim/tools/upload_population.sh
+807692d013792ce6d4421111383e822a711d0c4a2eeb7216dbf06aff6d4dd901  sim/tests/unit/pop/test_pop_upload.py
+[exit 0]
+```
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+ M sim/tests/unit/pop/test_pop_upload.py
+ M sim/tools/upload_population.sh
+[exit 0]
+```
+
+The rest is for reading the change. First, the lines of the script that hold the word `cd`. Lines 5, 44, 47 and 48 are comments. Line 49 is the one command, and it is not inside `$(...)`.
+
+```
+$ grep -nw cd sim/tools/upload_population.sh
+5:# The bundle folder, <store>/inputs/population/<region>/<version>, is resolved once, by one `cd -P` with CDPATH
+44:# folder, by names relative to it. CDPATH= (for this one command) so that cd cannot go to a folder of the same
+47:# refused before this line existed (sha256sum took it for an option), and with -- it would start to pass; cd refuses
+48:# it here. There is no other cd, and nothing below reads "$dir/...": $dir is for messages only.
+49:CDPATH= cd -P "$dir" 2>/dev/null && [ -f manifest.json ] || die "$dir/manifest.json not found"
+[exit 0]
+```
+
+The lines that hold `$dir`: a comment (line 48), the `cd` and its message (line 49), and the message of line 62.
+
+```
+$ grep -n -F '$dir' sim/tools/upload_population.sh
+48:# it here. There is no other cd, and nothing below reads "$dir/...": $dir is for messages only.
+49:CDPATH= cd -P "$dir" 2>/dev/null && [ -f manifest.json ] || die "$dir/manifest.json not found"
+62:  [ -f "./$rel" ] || die "the manifest lists $rel, which is not in $dir"
+[exit 0]
+```
+
+The line counts of the script, the test file, the control file and the mutant:
+
+```
+$ wc -l sim/tools/upload_population.sh sim/tests/unit/pop/test_pop_upload.py /tmp/aiops-51-r1/controls/test_controls_51.py /tmp/aiops-51-r1/controls/upload_population.mutant.sh
+  116 sim/tools/upload_population.sh
+  482 sim/tests/unit/pop/test_pop_upload.py
+  194 /tmp/aiops-51-r1/controls/test_controls_51.py
+  116 /tmp/aiops-51-r1/controls/upload_population.mutant.sh
+  908 total
+[exit 0]
+```
+
+The script's whole change. The last hunk removes HEAD's line 61, the `cd "$dir"`, and no hunk comes after it.
+
+```
+$ git diff -U0 -- sim/tools/upload_population.sh
+diff --git a/sim/tools/upload_population.sh b/sim/tools/upload_population.sh
+index 32c79e0..67a1815 100755
+--- a/sim/tools/upload_population.sh
++++ b/sim/tools/upload_population.sh
+@@ -4,0 +5,2 @@
++# The bundle folder, <store>/inputs/population/<region>/<version>, is resolved once, by one `cd -P` with CDPATH
++# emptied, before any file in it is read; every check and every upload below reads that one folder.
+@@ -41 +43,7 @@ dir="$store/$prefix"
+-[ -f "$dir/manifest.json" ] || die "$dir/manifest.json not found"
++# The bundle folder, resolved once, before any file in it is read: every check and every upload below reads this one
++# folder, by names relative to it. CDPATH= (for this one command) so that cd cannot go to a folder of the same
++# relative name under an exported CDPATH, nor print it; -P so that the kernel resolves the path, `..` and symlinks
++# included, and not bash from the text of the path or of $PWD. No --, on purpose: a <store> that starts with - was
++# refused before this line existed (sha256sum took it for an option), and with -- it would start to pass; cd refuses
++# it here. There is no other cd, and nothing below reads "$dir/...": $dir is for messages only.
++CDPATH= cd -P "$dir" 2>/dev/null && [ -f manifest.json ] || die "$dir/manifest.json not found"
+@@ -44 +52 @@ dir="$store/$prefix"
+-got_manifest="$(sha256 "$dir/manifest.json")"
++got_manifest="$(sha256 manifest.json)"
+@@ -46,2 +54,2 @@ got_manifest="$(sha256 "$dir/manifest.json")"
+-[ "$(field region "$dir/manifest.json")" = "$region" ] || die "the manifest names another region"
+-[ "$(field version "$dir/manifest.json")" = "$version" ] || die "the manifest names another version"
++[ "$(field region manifest.json)" = "$region" ] || die "the manifest names another region"
++[ "$(field version manifest.json)" = "$version" ] || die "the manifest names another version"
+@@ -53,2 +61,3 @@ while read -r rel hash; do
+-  [ -f "$dir/$rel" ] || die "the manifest lists $rel, which is not in $dir"
+-  [ "$(sha256 "$dir/$rel")" = "$hash" ] || die "$rel does not match its manifest hash"
++  # ./ before the name, so that a listed name starting with - is never an option to sha256sum or shasum here.
++  [ -f "./$rel" ] || die "the manifest lists $rel, which is not in $dir"
++  [ "$(sha256 "./$rel")" = "$hash" ] || die "$rel does not match its manifest hash"
+@@ -56 +65 @@ while read -r rel hash; do
+-done < <(sed -n '/^  "sha256": {$/,/^  }/p' "$dir/manifest.json" \
++done < <(sed -n '/^  "sha256": {$/,/^  }/p' manifest.json \
+@@ -61 +69,0 @@ done < <(sed -n '/^  "sha256": {$/,/^  }/p' "$dir/manifest.json" \
+-cd "$dir"
+[exit 0]
+```
+
+The hunk headers of the test file's change. At HEAD the first test begins at line 112 and the last one ends at line 246, the file's last line (`git show HEAD:sim/tests/unit/pop/test_pop_upload.py`). The first nine hunks lie in HEAD's lines 3 to 99: the docstring, the stub, one new fixture and `run`. The tenth adds 208 lines after line 246. No hunk lies inside an existing test.
+
+```
+$ git diff -U0 -- sim/tests/unit/pop/test_pop_upload.py | grep -n -e "^@@"
+5:@@ -3 +3,2 @@
+9:@@ -6,0 +8,2 @@ credentials files pointed at an empty file, AWS_EC2_METADATA_DISABLED=true, HOME
+12:@@ -56,0 +60,7 @@ case "$1 $2" in
+20:@@ -74,0 +85,8 @@ def built(tmp_path_factory):
+29:@@ -82 +100,5 @@ def store(tmp_path, built):
+36:@@ -89,0 +112,2 @@ def run(tmp_path, store_root, manifest_sha, version=VERSION, manifest_head="404"
+39:@@ -92 +116 @@ def run(tmp_path, store_root, manifest_sha, version=VERSION, manifest_head="404"
+42:@@ -95 +119,2 @@ def run(tmp_path, store_root, manifest_sha, version=VERSION, manifest_head="404"
+46:@@ -98,2 +123,5 @@ def run(tmp_path, store_root, manifest_sha, version=VERSION, manifest_head="404"
+54:@@ -246,0 +275,208 @@ def test_header_says_agents_never_run_it():
+[exit 0]
+```
+
+```
+$ date -u
+Tue Dec 29 21:53:58 UTC 2026
+[exit 0]
+```
+
+### The closing git commands
+
+Run by `kiro-doc-writer` when both documents were written, each as one shell call from the worktree's root that wrote its output and exit code to a file, as above. The status shows the two documents, the test file and the script, and no other line. `git diff --check` prints nothing. Both were run again after their blocks were pasted here, and gave the same output. The ticket's verification commands are run once more after this, by `kiro-verifier`; that last run is in the ticket's report, not in this file.
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+ M sim/tests/unit/pop/test_pop_upload.py
+ M sim/tools/upload_population.sh
+[exit 0]
+```
+
+```
+$ git diff --check
 [exit 0]
 ```
