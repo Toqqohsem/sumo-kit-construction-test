@@ -625,3 +625,189 @@ def test_a_delivery_kpi_of_zero_is_a_value_in_the_statistics_the_worst_case_and_
     # the wider spread (7), so the pair is listed.
     pairs = [c for c in out.cannot_tell_apart if c.kpi == "delivery_waiting_s"]
     assert [(c.condition, set(c.plans), len(c.plans)) for c in pairs] == [("dry", {h4.plan_id, h6.plan_id}, 2)]
+
+
+# ---------------------------------------------------------------- on the bound, as printed (ticket #86)
+#
+# Design §5.2 lists two plans as "cannot tell apart" on a KPI "when the gap between medians is not larger than the
+# wider spread". A pair is on the bound when the gap between its two medians equals the wider spread, as the
+# statistics are printed (two decimals). The verdict goes by the statistics as printed, so it is the same at every
+# size of value, for either order of the two plans and on either side of zero: listed on the bound and below it,
+# not listed above it. In binary floating point 0.3 - 0.1 is 0.19999999999999998 and 0.4 - 0.2 is 0.2, so a
+# comparison made in floats lists a pair on the bound at one size of value and not at another.
+#
+# Every value in these cases is an invented test value, not a traffic figure.
+# Each KPI row is one that workflows/sql/kpi.sql can return for its run. A baseline row is kpi_row's own: background
+# delay 100.0 and no delivery value. A delivery run's row carries all three delivery KPIs and delivery_trips 3
+# (kpi_row's default), with waiting <= median duration <= p90 duration < 900 s:
+# - a case on the waiting: median duration 400, p90 duration 500, and the case's waiting;
+# - a case on the median duration: the case's median duration, p90 duration 500, and waiting 50;
+# - a case on the extra delay: median duration 400, p90 duration 500, waiting 50, and the case's background delay.
+# The extra delay is not a column. It is a delivery run's background delay minus that of its baseline, the run with
+# the same seed and no delivery (100.0 in every seed here), and its median, minimum and maximum are rounded to two
+# decimals as every statistic is. So a case on the extra delay gives the background delay: "100.1" for an extra
+# delay of 0.1, "99.7" for -0.3. A background delay is a sum of delays and is never below zero; none here is.
+# Each row value is written out as text, as the query returns it: none is computed in the test. No value lies on a
+# half of the second decimal. Every expected number is written out, with its arithmetic beside it: the median of
+# the three seeds, the spread as max - min, and the gap between the two medians.
+# Each case looks at its own KPI only. On every other KPI the two plans have equal statistics (gap 0, spread 0), so
+# the pair is listed there too, and the cases assert nothing about it.
+# The cases that expect "not listed" keep the lower median on the plan that the summary names first (headway 4):
+# they must not pin the direction of the gap, that is, which plan's median is taken from which. That is another
+# ticket's to settle, not this one's.
+
+# The column of a delivery run's row that carries the case's value.
+_BOUND_COLUMN = {
+    "delivery_waiting_s": "delivery_waiting_s",
+    "delivery_median_duration_s": "delivery_median_duration_s",
+    "extra_delay_s": "background_delay_s",
+}
+
+
+def _bound_rows(records, name, texts):
+    """KPI rows for a case on the KPI `name`. `texts[headway_min]` lists, for seeds 1, 2 and 3, the text of a
+    delivery run's value in the column that carries the case: its waiting, its median duration or, for the extra
+    delay, its background delay."""
+    rows = []
+    for rec, _ in records.values():
+        run = rec.variant
+        if run.baseline:
+            rows.append(kpi_row(rec))
+            continue
+        values = {"delivery_median_duration_s": "400", "delivery_p90_duration_s": "500", "delivery_waiting_s": "50"}
+        values[_BOUND_COLUMN[name]] = texts[run.deliveries[0].headway_min][run.seed - 1]
+        rows.append(kpi_row(rec, **values))
+    return rows
+
+
+@pytest.mark.parametrize("name, h4_texts, h6_texts, h4_stat, h6_stat, listed, first_higher", [
+    # On the bound, values near 0.
+    # Waiting. Headway 4: 0.1, 0.2, 0.3: median 0.2, spread 0.3 - 0.1 = 0.2. Headway 6: 0.4 in every seed: median
+    # 0.4, spread 0.4 - 0.4 = 0. Gap 0.4 - 0.2 = 0.2, equal to the wider spread (0.2). The plan with the higher
+    # median (0.4) is headway 6, the second of the pair.
+    pytest.param("delivery_waiting_s", ["0.1", "0.2", "0.3"], ["0.4", "0.4", "0.4"],
+                 (0.2, 0.1, 0.3), (0.4, 0.4, 0.4), True, False,
+                 id="waiting 0.1, 0.2, 0.3 against 0.4: listed"),
+    # Extra delay. Headway 4: background delays 100.1, 100.2, 100.3 less the baseline's 100.0 give 0.1, 0.2, 0.3:
+    # median 0.2, spread 0.3 - 0.1 = 0.2. Headway 6: 100.4 less 100.0 gives 0.4 in every seed: median 0.4, spread
+    # 0.4 - 0.4 = 0. Gap 0.4 - 0.2 = 0.2, equal to the wider spread (0.2). The higher median (0.4) is the second
+    # plan's.
+    pytest.param("extra_delay_s", ["100.1", "100.2", "100.3"], ["100.4", "100.4", "100.4"],
+                 (0.2, 0.1, 0.3), (0.4, 0.4, 0.4), True, False,
+                 id="extra delay 0.1, 0.2, 0.3 against 0.4: listed"),
+    # The same two, with the plans swapped: the pair is listed whichever plan has the wider spread and the lower
+    # median.
+    # Waiting. Headway 4: 0.4 in every seed: median 0.4, spread 0.4 - 0.4 = 0. Headway 6: 0.1, 0.2, 0.3: median 0.2,
+    # spread 0.3 - 0.1 = 0.2. Gap 0.4 - 0.2 = 0.2, equal to the wider spread (0.2). The plan with the higher median
+    # (0.4) is headway 4, the first of the pair.
+    pytest.param("delivery_waiting_s", ["0.4", "0.4", "0.4"], ["0.1", "0.2", "0.3"],
+                 (0.4, 0.4, 0.4), (0.2, 0.1, 0.3), True, True,
+                 id="waiting 0.4 against 0.1, 0.2, 0.3 (plans swapped): listed"),
+    # Extra delay. Headway 4: 100.4 less 100.0 gives 0.4 in every seed: median 0.4, spread 0.4 - 0.4 = 0. Headway 6:
+    # 100.1, 100.2, 100.3 less 100.0 give 0.1, 0.2, 0.3: median 0.2, spread 0.3 - 0.1 = 0.2. Gap 0.4 - 0.2 = 0.2,
+    # equal to the wider spread (0.2). The higher median (0.4) is the first plan's.
+    pytest.param("extra_delay_s", ["100.4", "100.4", "100.4"], ["100.1", "100.2", "100.3"],
+                 (0.4, 0.4, 0.4), (0.2, 0.1, 0.3), True, True,
+                 id="extra delay 0.4 against 0.1, 0.2, 0.3 (plans swapped): listed"),
+    # On the bound, the same gap and spreads at values near 300.
+    # Median duration. Headway 4: 300.1, 300.2, 300.3: median 300.2, spread 300.3 - 300.1 = 0.2. Headway 6: 300.4 in
+    # every seed: median 300.4, spread 300.4 - 300.4 = 0. Gap 300.4 - 300.2 = 0.2, equal to the wider spread (0.2).
+    # The higher median (300.4) is the second plan's.
+    pytest.param("delivery_median_duration_s", ["300.1", "300.2", "300.3"], ["300.4", "300.4", "300.4"],
+                 (300.2, 300.1, 300.3), (300.4, 300.4, 300.4), True, False,
+                 id="median duration 300.1, 300.2, 300.3 against 300.4: listed"),
+    # Extra delay. Headway 4: background delays 400.1, 400.2, 400.3 less 100.0 give 300.1, 300.2, 300.3: median
+    # 300.2, spread 300.3 - 300.1 = 0.2. Headway 6: 400.4 less 100.0 gives 300.4 in every seed: median 300.4, spread
+    # 300.4 - 300.4 = 0. Gap 300.4 - 300.2 = 0.2, equal to the wider spread (0.2). The higher median (300.4) is the
+    # second plan's.
+    pytest.param("extra_delay_s", ["400.1", "400.2", "400.3"], ["400.4", "400.4", "400.4"],
+                 (300.2, 300.1, 300.3), (300.4, 300.4, 300.4), True, False,
+                 id="extra delay 300.1, 300.2, 300.3 against 300.4: listed"),
+    # The same two, with the plans swapped.
+    # Median duration. Headway 4: 300.4 in every seed: median 300.4, spread 300.4 - 300.4 = 0. Headway 6: 300.1,
+    # 300.2, 300.3: median 300.2, spread 300.3 - 300.1 = 0.2. Gap 300.4 - 300.2 = 0.2, equal to the wider spread
+    # (0.2). The higher median (300.4) is the first plan's.
+    pytest.param("delivery_median_duration_s", ["300.4", "300.4", "300.4"], ["300.1", "300.2", "300.3"],
+                 (300.4, 300.4, 300.4), (300.2, 300.1, 300.3), True, True,
+                 id="median duration 300.4 against 300.1, 300.2, 300.3 (plans swapped): listed"),
+    # Extra delay. Headway 4: 400.4 less 100.0 gives 300.4 in every seed: median 300.4, spread 300.4 - 300.4 = 0.
+    # Headway 6: 400.1, 400.2, 400.3 less 100.0 give 300.1, 300.2, 300.3: median 300.2, spread 300.3 - 300.1 = 0.2.
+    # Gap 300.4 - 300.2 = 0.2, equal to the wider spread (0.2). The higher median (300.4) is the first plan's.
+    pytest.param("extra_delay_s", ["400.4", "400.4", "400.4"], ["400.1", "400.2", "400.3"],
+                 (300.4, 300.4, 300.4), (300.2, 300.1, 300.3), True, True,
+                 id="extra delay 300.4 against 300.1, 300.2, 300.3 (plans swapped): listed"),
+    # One hundredth above the bound, at both sizes of value: not listed. The lower median is the first plan's.
+    # Waiting. Headway 4: 0.1, 0.2, 0.3: median 0.2, spread 0.3 - 0.1 = 0.2. Headway 6: 0.41 in every seed: median
+    # 0.41, spread 0.41 - 0.41 = 0. Gap 0.41 - 0.2 = 0.21, above the wider spread (0.2).
+    pytest.param("delivery_waiting_s", ["0.1", "0.2", "0.3"], ["0.41", "0.41", "0.41"],
+                 (0.2, 0.1, 0.3), (0.41, 0.41, 0.41), False, None,
+                 id="waiting 0.1, 0.2, 0.3 against 0.41: not listed"),
+    # Extra delay. Headway 4: 100.1, 100.2, 100.3 less 100.0 give 0.1, 0.2, 0.3: median 0.2, spread 0.3 - 0.1 = 0.2.
+    # Headway 6: 100.41 less 100.0 gives 0.41 in every seed: median 0.41, spread 0.41 - 0.41 = 0. Gap
+    # 0.41 - 0.2 = 0.21, above the wider spread (0.2).
+    pytest.param("extra_delay_s", ["100.1", "100.2", "100.3"], ["100.41", "100.41", "100.41"],
+                 (0.2, 0.1, 0.3), (0.41, 0.41, 0.41), False, None,
+                 id="extra delay 0.1, 0.2, 0.3 against 0.41: not listed"),
+    # Median duration. Headway 4: 300.1, 300.2, 300.3: median 300.2, spread 300.3 - 300.1 = 0.2. Headway 6: 300.41
+    # in every seed: median 300.41, spread 300.41 - 300.41 = 0. Gap 300.41 - 300.2 = 0.21, above the wider spread
+    # (0.2).
+    pytest.param("delivery_median_duration_s", ["300.1", "300.2", "300.3"], ["300.41", "300.41", "300.41"],
+                 (300.2, 300.1, 300.3), (300.41, 300.41, 300.41), False, None,
+                 id="median duration 300.1, 300.2, 300.3 against 300.41: not listed"),
+    # Extra delay. Headway 4: 400.1, 400.2, 400.3 less 100.0 give 300.1, 300.2, 300.3: median 300.2, spread
+    # 300.3 - 300.1 = 0.2. Headway 6: 400.41 less 100.0 gives 300.41 in every seed: median 300.41, spread
+    # 300.41 - 300.41 = 0. Gap 300.41 - 300.2 = 0.21, above the wider spread (0.2).
+    pytest.param("extra_delay_s", ["400.1", "400.2", "400.3"], ["400.41", "400.41", "400.41"],
+                 (300.2, 300.1, 300.3), (300.41, 300.41, 300.41), False, None,
+                 id="extra delay 300.1, 300.2, 300.3 against 300.41: not listed"),
+    # One hundredth below the bound: listed.
+    # Waiting. Headway 4: 0.1, 0.2, 0.3: median 0.2, spread 0.3 - 0.1 = 0.2. Headway 6: 0.39 in every seed: median
+    # 0.39, spread 0.39 - 0.39 = 0. Gap 0.39 - 0.2 = 0.19, below the wider spread (0.2). The higher median (0.39) is
+    # the second plan's.
+    pytest.param("delivery_waiting_s", ["0.1", "0.2", "0.3"], ["0.39", "0.39", "0.39"],
+                 (0.2, 0.1, 0.3), (0.39, 0.39, 0.39), True, False,
+                 id="waiting 0.1, 0.2, 0.3 against 0.39: listed"),
+    # Extra delay. Headway 4: 100.1, 100.2, 100.3 less 100.0 give 0.1, 0.2, 0.3: median 0.2, spread 0.3 - 0.1 = 0.2.
+    # Headway 6: 100.39 less 100.0 gives 0.39 in every seed: median 0.39, spread 0.39 - 0.39 = 0. Gap
+    # 0.39 - 0.2 = 0.19, below the wider spread (0.2). The higher median (0.39) is the second plan's.
+    pytest.param("extra_delay_s", ["100.1", "100.2", "100.3"], ["100.39", "100.39", "100.39"],
+                 (0.2, 0.1, 0.3), (0.39, 0.39, 0.39), True, False,
+                 id="extra delay 0.1, 0.2, 0.3 against 0.39: listed"),
+    # Below zero: a delivery run whose background delay is under its baseline's has an extra delay below zero.
+    # On the bound. Headway 4: background delays 99.7, 99.8, 99.9 less 100.0 give -0.3, -0.2, -0.1: median -0.2,
+    # spread -0.1 - (-0.3) = 0.2. Headway 6: 99.6 less 100.0 gives -0.4 in every seed: median -0.4, spread
+    # -0.4 - (-0.4) = 0. Gap -0.2 - (-0.4) = 0.2, equal to the wider spread (0.2). The higher median (-0.2) is the
+    # first plan's.
+    pytest.param("extra_delay_s", ["99.7", "99.8", "99.9"], ["99.6", "99.6", "99.6"],
+                 (-0.2, -0.3, -0.1), (-0.4, -0.4, -0.4), True, True,
+                 id="extra delay -0.3, -0.2, -0.1 against -0.4: listed"),
+    # One hundredth above the bound. Here the plans are swapped, so that the lower median (-0.41) is the first
+    # plan's, as in every case that expects "not listed". Headway 4: 99.59 less 100.0 gives -0.41 in every seed:
+    # median -0.41, spread -0.41 - (-0.41) = 0. Headway 6: 99.7, 99.8, 99.9 less 100.0 give -0.3, -0.2, -0.1: median
+    # -0.2, spread -0.1 - (-0.3) = 0.2. Gap -0.2 - (-0.41) = 0.21, above the wider spread (0.2).
+    pytest.param("extra_delay_s", ["99.59", "99.59", "99.59"], ["99.7", "99.8", "99.9"],
+                 (-0.41, -0.41, -0.41), (-0.2, -0.3, -0.1), False, None,
+                 id="extra delay -0.41 against -0.3, -0.2, -0.1 (plans swapped): not listed"),
+])
+def test_the_gap_and_the_wider_spread_are_compared_as_the_statistics_are_printed(
+        name, h4_texts, h6_texts, h4_stat, h6_stat, listed, first_higher):
+    """Design §5.2: "cannot tell apart" "when the gap between medians is not larger than the wider spread", with
+    the gap and the spreads taken from the statistics as they are printed."""
+    s, planned, records, _ = setup()
+    out = summarize(s, planned, records, _bound_rows(records, name, {4: h4_texts, 6: h6_texts}))
+    h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+    # The statistics the verdict rests on, as printed: (median, min, max) of both plans on the case's KPI.
+    assert _median_min_max(h4.by_condition["dry"], name) == h4_stat
+    assert _median_min_max(h6.by_condition["dry"], name) == h6_stat
+    # The verdict, on the case's KPI only.
+    pairs = [c for c in out.cannot_tell_apart if c.kpi == name]
+    if not listed:
+        assert pairs == []
+        return
+    # listed once, under dry, as the two delivery plans
+    assert [(c.condition, set(c.plans), len(c.plans)) for c in pairs] == [("dry", {h4.plan_id, h6.plan_id}, 2)]
+    # Whether the first plan of the listed pair has the higher median, read from the pair itself in the order it
+    # names its plans. An input and its swap differ in this, so the pair is shown to be listed in either order.
+    first, second = (next(p for p in out.plans if p.plan_id == plan_id).by_condition["dry"].kpi[name].median
+                     for plan_id in pairs[0].plans)
+    assert (first > second) is first_higher
