@@ -161,8 +161,8 @@ def _load_yaml(path: Path, what: str):
             node = loader.get_single_node()
             if node is None:
                 return None
-            # Before construction: a mapping that merges itself (`&a {<<: *a}`) would recurse without end in
-            # `flatten_mapping`.
+            # Before construction: `flatten_mapping` takes the merge pair out of a mapping that merges itself
+            # (`&a {<<: *a}`), so after it this check would find nothing and that mapping would load as `{}`.
             loop = _self_reference(node)
             if loop is not None:
                 raise InvalidInput(f"{what} {path} holds an alias that refers to itself: the value that starts at "
@@ -516,6 +516,13 @@ def map_end_to_day(t: int, day_start: int) -> int:
     return t + 86_400 if t <= day_start else t
 
 
+def _is_synthetic_approver(by) -> bool:
+    # A `!!binary` value loads as bytes, and the typed model takes bytes that are UTF-8 as that text.
+    if isinstance(by, bytes):
+        return by == SYNTHETIC_APPROVER.encode()
+    return by == SYNTHETIC_APPROVER
+
+
 def gate(raw, environ=None) -> list[str]:
     """Every reason the trip model cannot be used; an empty list means it passed (design §7)."""
     environ = os.environ if environ is None else environ
@@ -527,7 +534,7 @@ def gate(raw, environ=None) -> list[str]:
     approval = raw.get("approval") or {}
     if not isinstance(approval, dict) or not approval.get("by") or not approval.get("date"):
         reasons.append("approval missing: approval.by and approval.date must be set")
-    elif approval.get("by") == SYNTHETIC_APPROVER and environ.get(SYNTHETIC_ENV) != "1":
+    elif _is_synthetic_approver(approval.get("by")) and environ.get(SYNTHETIC_ENV) != "1":
         reasons.append(f"approved by '{SYNTHETIC_APPROVER}': a test fixture, refused outside tests")
     day_start = None
     if not _todo_paths(raw.get("day_start")):

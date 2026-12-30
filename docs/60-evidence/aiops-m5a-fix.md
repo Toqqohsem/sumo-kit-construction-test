@@ -1121,3 +1121,299 @@ index 12c5877..5527538 100644
 +- **Real figures.** The two full host runs of this section include `test_klang_valley_settings_and_sources_load_and_agree` (`sim/tests/unit/pop/test_pop_config.py`), which checks the committed source files against their pinned hashes. The introduction of this document (line 5) names this section among the exceptions to "no real figure was read" since ticket #65 corrected it; as this section was f [line cut]
 ```
 <!-- /evidence E33 -->
+
+Ticket #67, S1: the code and the tests at the head, before any edit.
+
+<!-- evidence E34 -->
+**E34: exit 0** · 2026-12-30 04:16:30 UTC · 39 s · commit `57f1eaef0c89` · code `4a6a4be768bb` · 338 lines, the last 20 shown · SHA-256 `98453b92f5752963ca40e856a9c353a6bce27fba4ba225be526039b7570c71c5`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop -vv
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[in-a-list] PASSED [ 94%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[yes-and-true] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[a-and-quoted-a] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_keys_that_stay_apart_as_loaded_are_not_a_repeated_key PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[klang-valley] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[sources] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[trip-model-template] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-settings] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-trip-model] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2 PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[settings] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[sources] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[trip-model] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2 PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[open-bracket] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[unhashable-key] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_trip_model_that_is_not_yaml_exits_2 PASSED [100%]
+
+============================= 325 passed in 30.88s =============================
+```
+<!-- /evidence E34 -->
+
+<!-- evidence E35 -->
+**E35: exit 0** · 2026-12-30 04:17:17 UTC · 65 s · commit `57f1eaef0c89` · code `4a6a4be768bb` · 21 lines, the last 20 shown · SHA-256 `5af72815d1145dee45d26b9e4aac612a451f7634121004d3e32af94821017fbb`
+
+```
+$ bash sim/tools/host_checks.sh
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 19%]
+........................................................................ [ 25%]
+........................................................................ [ 32%]
+........................................................................ [ 38%]
+........................................................................ [ 45%]
+........................................................................ [ 51%]
+........................................................................ [ 58%]
+........................................................................ [ 64%]
+........................................................................ [ 71%]
+........................................................................ [ 77%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+........................................................................ [ 97%]
+..............................                                           [100%]
+1110 passed, 125 deselected in 56.31s
+```
+<!-- /evidence E35 -->
+
+Ticket #67, S2: the code at the head against the tests as they end. A command that starts with cd /tmp/aiops-67-r1/before ran on that copy of the tree (the head's tracked files plus the new test file), whatever its code fingerprint says.
+
+<!-- evidence E36 -->
+**E36: exit 0** · 2026-12-30 04:35:34 UTC · 0 s · commit `57f1eaef0c89` · code `dbffa7438134` · 4 lines · SHA-256 `44ff481ac590c1a969eaf8ec3f82acddc2b81c55cabd94fbfc5ba9d40a842d50`
+
+```
+$ sha256sum /tmp/aiops-67-r1/before/sim/simkit/pop/config.py && git show HEAD:sim/simkit/pop/config.py | sha256sum && sha256sum sim/tests/unit/pop/test_pop_gate_approver.py /tmp/aiops-67-r1/before/sim/tests/unit/pop/test_pop_gate_approver.py
+b0d45c8824f518c0d9edc5e2616b0ec7092652dec9ba77415376077b3b7ef4c5  /tmp/aiops-67-r1/before/sim/simkit/pop/config.py
+b0d45c8824f518c0d9edc5e2616b0ec7092652dec9ba77415376077b3b7ef4c5  -
+f4cf5cd0da51fa3b8294095c90f5cf7c404f3e49177a3eebc8d43d808a171096  sim/tests/unit/pop/test_pop_gate_approver.py
+f4cf5cd0da51fa3b8294095c90f5cf7c404f3e49177a3eebc8d43d808a171096  /tmp/aiops-67-r1/before/sim/tests/unit/pop/test_pop_gate_approver.py
+```
+<!-- /evidence E36 -->
+
+<!-- evidence E37 -->
+**E37: exit 1** · 2026-12-30 04:35:39 UTC · 9 s · commit `57f1eaef0c89` · code `dbffa7438134` · 19 lines · SHA-256 `72b3a38d51a45f1dafb8e1cd0574a42e19440a2de7f0d1eff5faea089c51ab97`
+
+```
+$ cd /tmp/aiops-67-r1/before && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_approver.py -vvv --tb=no
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 3 items
+
+sim/tests/unit/pop/test_pop_gate_approver.py::test_a_binary_approver_is_refused_at_the_gate FAILED [ 33%]
+sim/tests/unit/pop/test_pop_gate_approver.py::test_a_build_with_a_binary_approver_writes_no_trips_without_the_variable FAILED [ 66%]
+sim/tests/unit/pop/test_pop_gate_approver.py::test_a_binary_approver_is_accepted_with_the_variable_set_to_1 PASSED [100%]
+
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_approver.py::test_a_binary_approver_is_refused_at_the_gate - Failed: the gate gave [] with the variable not set
+FAILED sim/tests/unit/pop/test_pop_gate_approver.py::test_a_build_with_a_binary_approver_writes_no_trips_without_the_variable - Failed: exit 0; trips.parquet written; trips reasons []; the manifest's trips.written is True
+========================= 2 failed, 1 passed in 1.23s ==========================
+```
+<!-- /evidence E37 -->
+
+Ticket #67, S3: the acceptance case against two copies of the tree as it ends. c0 is the unchanged control; c1 changes one hunk of config.py so that the bytes form is refused whatever the variable says. A command that starts with cd /tmp/aiops-67-r1/c ran on that copy, whatever its code fingerprint says.
+
+<!-- evidence E38 -->
+**E38: exit 0** · 2026-12-30 04:37:07 UTC · 0 s · commit `57f1eaef0c89` · code `dbffa7438134` · 4 lines · SHA-256 `444a9ce48c0184e6880c6125a9986b549ac93bb9799c4074513497fabd834d06`
+
+```
+$ sha256sum sim/simkit/pop/config.py /tmp/aiops-67-r1/c0/sim/simkit/pop/config.py sim/tests/unit/pop/test_pop_gate_approver.py /tmp/aiops-67-r1/c0/sim/tests/unit/pop/test_pop_gate_approver.py
+9484abeb7a1cd1e9040e17f7f097b60016fbe4677d40bd3591e7cf34f595412f  sim/simkit/pop/config.py
+9484abeb7a1cd1e9040e17f7f097b60016fbe4677d40bd3591e7cf34f595412f  /tmp/aiops-67-r1/c0/sim/simkit/pop/config.py
+f4cf5cd0da51fa3b8294095c90f5cf7c404f3e49177a3eebc8d43d808a171096  sim/tests/unit/pop/test_pop_gate_approver.py
+f4cf5cd0da51fa3b8294095c90f5cf7c404f3e49177a3eebc8d43d808a171096  /tmp/aiops-67-r1/c0/sim/tests/unit/pop/test_pop_gate_approver.py
+```
+<!-- /evidence E38 -->
+
+<!-- evidence E39 -->
+**E39: exit 0** · 2026-12-30 04:37:13 UTC · 9 s · commit `57f1eaef0c89` · code `dbffa7438134` · 16 lines · SHA-256 `07cb098609d7b6b202c2264c924bca8119c0c9a32f112b389aabfd2fa8081dcd`
+
+```
+$ cd /tmp/aiops-67-r1/c0 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_approver.py -vv
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 3 items
+
+sim/tests/unit/pop/test_pop_gate_approver.py::test_a_binary_approver_is_refused_at_the_gate PASSED [ 33%]
+sim/tests/unit/pop/test_pop_gate_approver.py::test_a_build_with_a_binary_approver_writes_no_trips_without_the_variable PASSED [ 66%]
+sim/tests/unit/pop/test_pop_gate_approver.py::test_a_binary_approver_is_accepted_with_the_variable_set_to_1 PASSED [100%]
+
+============================== 3 passed in 0.72s ===============================
+```
+<!-- /evidence E39 -->
+
+<!-- evidence E40 -->
+**E40: exit 1** · 2026-12-30 04:37:28 UTC · 0 s · commit `57f1eaef0c89` · code `dbffa7438134` · 5 lines · SHA-256 `c0586d6cbf1767b265ce3fadc1ec3f647cd22b2d5c0e9ff8619018c83f9df252`
+
+```
+$ diff sim/simkit/pop/config.py /tmp/aiops-67-r1/c1/sim/simkit/pop/config.py
+537c537,538
+<     elif _is_synthetic_approver(approval.get("by")) and environ.get(SYNTHETIC_ENV) != "1":
+---
+>     elif _is_synthetic_approver(approval.get("by")) and (isinstance(approval.get("by"), bytes)
+>                                                          or environ.get(SYNTHETIC_ENV) != "1"):
+```
+<!-- /evidence E40 -->
+
+<!-- evidence E41 -->
+**E41: exit 1** · 2026-12-30 04:37:35 UTC · 9 s · commit `57f1eaef0c89` · code `dbffa7438134` · 31 lines · SHA-256 `237f1e06d6ddc043c801cbfcf4e792b80d78b495ed02a8a6c082ef839e3160c1`
+
+```
+$ cd /tmp/aiops-67-r1/c1 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_gate_approver.py -vv
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /w/sim
+configfile: pyproject.toml
+collecting ... collected 3 items
+
+sim/tests/unit/pop/test_pop_gate_approver.py::test_a_binary_approver_is_refused_at_the_gate PASSED [ 33%]
+sim/tests/unit/pop/test_pop_gate_approver.py::test_a_build_with_a_binary_approver_writes_no_trips_without_the_variable PASSED [ 66%]
+sim/tests/unit/pop/test_pop_gate_approver.py::test_a_binary_approver_is_accepted_with_the_variable_set_to_1 FAILED [100%]
+
+=================================== FAILURES ===================================
+________ test_a_binary_approver_is_accepted_with_the_variable_set_to_1 _________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_a_binary_approver_is_acce0')
+
+    def test_a_binary_approver_is_accepted_with_the_variable_set_to_1(tmp_path):
+        path, raw = _binary_model(tmp_path)
+        reasons = config.gate(raw, ALLOWED)
+        if reasons != []:
+>           pytest.fail(f"the gate gave {str(reasons)[:300]} with the variable set to 1")
+E           Failed: the gate gave ["approved by 'synthetic fixture': a test fixture, refused outside tests"] with the variable set to 1
+
+sim/tests/unit/pop/test_pop_gate_approver.py:89: Failed
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_gate_approver.py::test_a_binary_approver_is_accepted_with_the_variable_set_to_1
+========================= 1 failed, 2 passed in 0.72s ==========================
+```
+<!-- /evidence E41 -->
+
+Ticket #67, S4: the code as it ends: the seven verification commands of the brief, after the last edit.
+
+<!-- evidence E42 -->
+**E42: exit 0** · 2026-12-30 04:58:22 UTC · 0 s · commit `57f1eaef0c89` · code `dbffa7438134` · 2 lines · SHA-256 `c783d8ae37982102e6faf56ada8ad5c1a0737a0be300d96bd1b78067ff7e321e`
+
+```
+$ git rev-parse HEAD origin/main
+57f1eaef0c89ba58003a6f34026ebbfd3d73dc83
+deba315dad070cdc5824e9d1de0b4bda145789fc
+```
+<!-- /evidence E42 -->
+
+<!-- evidence E43 -->
+**E43: exit 0** · 2026-12-30 04:58:27 UTC · 0 s · commit `57f1eaef0c89` · code `dbffa7438134` · 4 lines · SHA-256 `e34555f3098070c93eb080a8a7e989bfa69dc84a5564151f67fa6642d265e6b2`
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/aiops-m5a-fix.md
+ M sim/simkit/pop/config.py
+?? sim/tests/unit/pop/test_pop_gate_approver.py
+```
+<!-- /evidence E43 -->
+
+<!-- evidence E44 -->
+**E44: exit 0** · 2026-12-30 04:58:28 UTC · 0 s · commit `57f1eaef0c89` · code `dbffa7438134` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ git diff --check
+```
+<!-- /evidence E44 -->
+
+<!-- evidence E45 -->
+**E45: exit 0** · 2026-12-30 04:58:34 UTC · 40 s · commit `57f1eaef0c89` · code `dbffa7438134` · 341 lines, the last 20 shown · SHA-256 `b046b95cb78f13feed683c85be1031ab6d12e4e9cc4c84d8b930c5b084f9e1a8`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop -vv
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_repeated_key_is_refused_at_any_depth[in-a-list] PASSED [ 94%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[1-and-1.0] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[yes-and-true] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_spellings_that_load_as_one_key_are_refused[a-and-quoted-a] PASSED [ 95%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_two_keys_that_stay_apart_as_loaded_are_not_a_repeated_key PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[klang-valley] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[sources] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[trip-model-template] PASSED [ 96%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-settings] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_the_committed_files_still_load[fixture-trip-model] PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_repeated_key_in_the_trip_model_exits_2 PASSED [ 97%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[settings] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[sources] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_an_alias_that_refers_to_itself_is_refused[trip-model] PASSED [ 98%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_an_alias_that_refers_to_itself_exits_2 PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[open-bracket] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_trip_model_that_is_not_yaml_is_invalid_input[unhashable-key] PASSED [ 99%]
+sim/tests/unit/pop/test_pop_yaml_loader.py::test_a_build_with_a_trip_model_that_is_not_yaml_exits_2 PASSED [100%]
+
+============================= 328 passed in 31.78s =============================
+```
+<!-- /evidence E45 -->
+
+<!-- evidence E46 -->
+**E46: exit 0** · 2026-12-30 04:59:28 UTC · 67 s · commit `57f1eaef0c89` · code `dbffa7438134` · 21 lines, the last 20 shown · SHA-256 `48703ba61f7e1660051c2b1ee85e0f06b6aff6fe08192683266d50b703e71d78`
+
+```
+$ bash sim/tools/host_checks.sh
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 19%]
+........................................................................ [ 25%]
+........................................................................ [ 32%]
+........................................................................ [ 38%]
+........................................................................ [ 45%]
+........................................................................ [ 51%]
+........................................................................ [ 58%]
+........................................................................ [ 64%]
+........................................................................ [ 71%]
+........................................................................ [ 77%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+........................................................................ [ 97%]
+.................................                                        [100%]
+1113 passed, 125 deselected in 58.27s
+```
+<!-- /evidence E46 -->
+
+<!-- evidence E47 -->
+**E47: exit 0** · 2026-12-30 05:00:41 UTC · 0 s · commit `57f1eaef0c89` · code `dbffa7438134` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ ! grep -rnE "code_sha256.{0,12}[0-9a-f]{64}" --exclude-dir=.git --exclude-dir=node_modules .
+```
+<!-- /evidence E47 -->
+
+<!-- evidence E48 -->
+**E48: exit 0** · 2026-12-30 05:00:45 UTC · 0 s · commit `57f1eaef0c89` · code `dbffa7438134` · 3 lines · SHA-256 `06488cc6f1e5e04d8406bd414232c0fd69c509c8cb83e5c44647fc427bbc1760`
+
+```
+$ git diff --numstat
+60	0	docs/50-implementations/m5a-population.md
+285	0	docs/60-evidence/aiops-m5a-fix.md
+10	3	sim/simkit/pop/config.py
+```
+<!-- /evidence E48 -->
