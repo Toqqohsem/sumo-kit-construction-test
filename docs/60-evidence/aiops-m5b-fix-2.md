@@ -598,3 +598,633 @@ H1 (b) the same shape at a realistic size: delivery_median_duration_s
   median before rounding: 410.015; as written, in decimal: 410.015
 ```
 <!-- /evidence E21 -->
+
+Ticket #87, S1: the summary package's tests at the batch's head (`38fc5834c28b`), before any change of this ticket.
+
+<!-- evidence E22 -->
+**E22: exit 0** · 2026-12-30 15:39:50 UTC · 10 s · commit `38fc5834c28b` · code `2bb3157d6dec` · 10 lines · SHA-256 `d54feaa10f223b2b7a650bb283dd562aedc4991c2bcc9d9d2a83f0dc830d29b3`
+
+```
+$ bash lambdas/checks.sh lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+........................................................................ [ 94%]
+....                                                                     [100%]
+76 passed in 0.23s
+```
+<!-- /evidence E22 -->
+
+Ticket #87, S2: the new cases can fail, in copies of the tree as it ends under `/tmp/aiops-87-r1/`. An entry whose command starts `cd /tmp/aiops-87-r1/` ran on that copy of the tree, whatever its code fingerprint says: the fingerprint is the worktree's. `c0` is unchanged, the control; `m1` to `m7` each have the one changed place of `kpi.py` that the `diff` before the run shows.
+
+<!-- evidence E23 -->
+**E23: exit 0** · 2026-12-30 15:46:57 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 4 lines · SHA-256 `bbb41ee1b3d56a82de248e075bcb919f74aa930298a57957b867153850333c3e`
+
+```
+$ sha256sum lambdas/summary/sumo_summary/kpi.py /tmp/aiops-87-r1/c0/lambdas/summary/sumo_summary/kpi.py lambdas/summary/tests/test_kpi.py /tmp/aiops-87-r1/c0/lambdas/summary/tests/test_kpi.py
+dbc5d82d6f84f47ec64c3ae9f9b572b63dd965c99e435eeca7a8026bbb0e67ec  lambdas/summary/sumo_summary/kpi.py
+dbc5d82d6f84f47ec64c3ae9f9b572b63dd965c99e435eeca7a8026bbb0e67ec  /tmp/aiops-87-r1/c0/lambdas/summary/sumo_summary/kpi.py
+af39715848f770d14c7b53d22666d199f6755146d1ee4546fa9cfdfef272bf00  lambdas/summary/tests/test_kpi.py
+af39715848f770d14c7b53d22666d199f6755146d1ee4546fa9cfdfef272bf00  /tmp/aiops-87-r1/c0/lambdas/summary/tests/test_kpi.py
+```
+<!-- /evidence E23 -->
+
+<!-- evidence E24 -->
+**E24: exit 0** · 2026-12-30 15:46:57 UTC · 10 s · commit `38fc5834c28b` · code `b916d623a24e` · 10 lines · SHA-256 `a602c3b48940fdb37abbde5db2323e7c420d892b7eacf72134ae6b30445210f8`
+
+```
+$ cd /tmp/aiops-87-r1/c0 && bash lambdas/checks.sh lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+........................................................................ [ 85%]
+............                                                             [100%]
+84 passed in 0.34s
+```
+<!-- /evidence E24 -->
+
+<!-- evidence E25 -->
+**E25: exit 1** · 2026-12-30 15:47:17 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 4 lines · SHA-256 `f0d112d9da95761dbb36cb5f2f2199b2b4b0b918f62e163f28106da9d5e4ccff`
+
+```
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-87-r1/m1/lambdas/summary/sumo_summary/kpi.py
+258c258
+<             values = [r.kpi[name] for r in valid if r.kpi[name] is not None]
+---
+>             values = [r.kpi[name] for r in valid if r.kpi[name] is not None and not r.no_baseline]
+```
+<!-- /evidence E25 -->
+
+<!-- evidence E26 -->
+**E26: exit 1** · 2026-12-30 15:47:17 UTC · 10 s · commit `38fc5834c28b` · code `b916d623a24e` · 54 lines · SHA-256 `c210d716d79c04fac8f636175dc3c97356f27cdb3082a60663d5e63af8673b5f`
+
+```
+$ cd /tmp/aiops-87-r1/m1 && bash lambdas/checks.sh lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+..................................................................F..... [ 85%]
+............                                                             [100%]
+=================================== FAILURES ===================================
+_ test_a_delivery_run_with_no_valid_baseline_counts_in_each_delivery_statistic_and_not_in_the_extra_delay _
+
+    def test_a_delivery_run_with_no_valid_baseline_counts_in_each_delivery_statistic_and_not_in_the_extra_delay():
+        """R6.5: "A delivery run whose baseline is invalid or missing shall be left out of the extra delay only, and
+        counted; its other KPIs still count." Here the run without a baseline moves every delivery statistic."""
+        s, planned, records, _ = setup()
+        base2 = next(r for r in planned if r.baseline and r.seed == 2)
+        records[base2.variant_id] = (record(base2, valid=False), EARLY)  # seed 2's baseline is invalid
+        # For seeds 1, 2 and 3: a delivery run's (median duration, p90 duration, waiting, background delay), as text.
+        # Seed 2 of headway 4 holds the lowest median duration, the highest p90 duration and the middle waiting, and its
+        # background delay is far from the other two.
+        values = {
+            4: [("412", "536", "47", "113.4"), ("371", "588", "58", "187.9"), ("447", "509", "83", "121.8")],
+            6: [("455", "601", "97", "131.2"), ("478", "533", "120", "164.5"), ("419", "560", "61", "140.6")],
+        }
+        rows = []
+        for rec, _ in records.values():
+            run = rec.variant
+            if run.baseline:
+                rows.append(kpi_row(rec))
+                continue
+            duration, p90, waiting, delay = values[run.deliveries[0].headway_min][run.seed - 1]
+            rows.append(kpi_row(rec, delivery_median_duration_s=duration, delivery_p90_duration_s=p90,
+                                delivery_waiting_s=waiting, background_delay_s=delay))
+        # the baseline's record and its row both say that it is invalid
+        assert next(r for r in rows if r["variant_id"] == base2.variant_id)["valid"] == "false"
+        out = summarize(s, planned, records, rows)
+        h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+        h6 = plan_of(out, False, headway_min=6.0).by_condition["dry"]
+        # All three delivery runs of a plan are valid; in each plan seed 2's run has no valid baseline.
+        assert h4.counts.valid == 3 and h4.seeds == 3
+        assert h4.counts.no_baseline == 1 and h6.counts.no_baseline == 1
+        # Headway 4's delivery statistics run over all three seeds: (median, min, max).
+        # median duration 412, 371, 447: in order 371, 412, 447. Without seed 2: median (412 + 447) / 2 = 429.5, min 412.
+>       assert _median_min_max(h4, "delivery_median_duration_s") == (412, 371, 447)
+E       assert (429.5, 412.0, 447.0) == (412, 371, 447)
+E
+E         At index 0 diff: 429.5 != 412
+E         Use -v to get more diff
+
+lambdas/summary/tests/test_kpi.py:887: AssertionError
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_run_with_no_valid_baseline_counts_in_each_delivery_statistic_and_not_in_the_extra_delay
+1 failed, 83 passed in 0.36s
+```
+<!-- /evidence E26 -->
+
+<!-- evidence E27 -->
+**E27: exit 1** · 2026-12-30 15:47:27 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 4 lines · SHA-256 `b62e995b6b083cec5c0e02bc83ca2254d4150c071db704d0d86884f4a7d1ba0d`
+
+```
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-87-r1/m2/lambdas/summary/sumo_summary/kpi.py
+299c299
+<                     if abs(median_a - median_b) <= max(spread_a, spread_b):
+---
+>                     if median_b - median_a <= max(spread_a, spread_b):
+```
+<!-- /evidence E27 -->
+
+<!-- evidence E28 -->
+**E28: exit 1** · 2026-12-30 15:47:28 UTC · 10 s · commit `38fc5834c28b` · code `b916d623a24e` · 51 lines · SHA-256 `7c3e09722837b731fbe36d2b1f8b60cfbfde361802848eba95612732ff685982`
+
+```
+$ cd /tmp/aiops-87-r1/m2 && bash lambdas/checks.sh lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+...................................................................F.... [ 85%]
+............                                                             [100%]
+=================================== FAILURES ===================================
+_ test_a_gap_well_above_the_wider_spread_tells_two_plans_apart_whichever_has_the_higher_median[the first plan has the higher median] _
+
+h4_texts = ['64', '68', '61'], h6_texts = ['25', '21', '22']
+h4_stat = (64, 61, 68), h6_stat = (22, 21, 25)
+
+    @pytest.mark.parametrize("h4_texts, h6_texts, h4_stat, h6_stat", [
+        # Headway 4: waiting 64, 68, 61: in order 61, 64, 68, so median 64 and spread 68 - 61 = 7. Headway 6: 25, 21, 22:
+        # in order 21, 22, 25, so median 22 and spread 25 - 21 = 4. Gap 64 - 22 = 42, six times the wider spread (7).
+        pytest.param(["64", "68", "61"], ["25", "21", "22"], (64, 61, 68), (22, 21, 25),
+                     id="the first plan has the higher median"),
+        # The same two columns, with the plans swapped. Headway 4: median 22, spread 25 - 21 = 4. Headway 6: median 64,
+        # spread 68 - 61 = 7. Gap 64 - 22 = 42, above the wider spread (7).
+        pytest.param(["25", "21", "22"], ["64", "68", "61"], (22, 21, 25), (64, 61, 68),
+                     id="the second plan has the higher median"),
+    ])
+    def test_a_gap_well_above_the_wider_spread_tells_two_plans_apart_whichever_has_the_higher_median(
+            h4_texts, h6_texts, h4_stat, h6_stat):
+        """Design §5.2: "cannot tell apart" "when the gap between medians is not larger than the wider spread". The
+        gap is the distance between the two medians, whichever plan the summary names first."""
+        s, planned, records, _ = setup()
+        out = summarize(s, planned, records, _bound_rows(records, "delivery_waiting_s", {4: h4_texts, 6: h6_texts}))
+        # The order of the two delivery plans in the summary: headway 4's plan, then headway 6's.
+        order = [p.parameters["deliveries"][0]["headway_min"] for p in out.plans if not p.baseline]
+        assert order == [4.0, 6.0], (
+            "this case needs headway 4's plan before headway 6's in the summary: a pair is compared in the summary's "
+            "order, and the case says which of the two plans, the first or the second, has the higher median")
+        h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+        # The statistics the verdict rests on: (median, min, max) of the waiting, as the case says.
+        assert _median_min_max(h4.by_condition["dry"], "delivery_waiting_s") == h4_stat
+        assert _median_min_max(h6.by_condition["dry"], "delivery_waiting_s") == h6_stat
+        # The verdict, on the waiting only: not listed. (On the other KPIs the two plans have equal statistics.)
+>       assert [c for c in out.cannot_tell_apart if c.kpi == "delivery_waiting_s"] == []
+E       AssertionError: assert [CannotTellAp...777d968b9f'])] == []
+E
+E         Left contains one more item: CannotTellApart(kpi='delivery_waiting_s', condition='dry', plans=['089c958a5e81', 'ae777d968b9f'])
+E         Use -v to get more diff
+
+lambdas/summary/tests/test_kpi.py:923: AssertionError
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_a_gap_well_above_the_wider_spread_tells_two_plans_apart_whichever_has_the_higher_median[the first plan has the higher median]
+1 failed, 83 passed in 0.36s
+```
+<!-- /evidence E28 -->
+
+<!-- evidence E29 -->
+**E29: exit 1** · 2026-12-30 15:47:48 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 4 lines · SHA-256 `ca59a509338158f27b2fec47b6d716e61bd34fac41a2f84d7d91f19292c47619`
+
+```
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-87-r1/m3/lambdas/summary/sumo_summary/kpi.py
+299c299
+<                     if abs(median_a - median_b) <= max(spread_a, spread_b):
+---
+>                     if median_a - median_b <= max(spread_a, spread_b):
+```
+<!-- /evidence E29 -->
+
+<!-- evidence E30 -->
+**E30: exit 1** · 2026-12-30 15:47:48 UTC · 11 s · commit `38fc5834c28b` · code `b916d623a24e` · 923 lines, the last 60 shown · SHA-256 `7bd270389e44427e4ea0d493a4465a3aae87b726cdf393c1700639d62bb0c0e0`
+
+```
+$ cd /tmp/aiops-87-r1/m3 && bash lambdas/checks.sh lambdas/summary
+        pairs = [c for c in out.cannot_tell_apart if c.kpi == name]
+        if not listed:
+>           assert pairs == []
+E           AssertionError: assert [CannotTellAp...777d968b9f'])] == []
+E
+E             Left contains one more item: CannotTellApart(kpi='extra_delay_s', condition='dry', plans=['089c958a5e81', 'ae777d968b9f'])
+E             Use -v to get more diff
+
+lambdas/summary/tests/test_kpi.py:805: AssertionError
+_ test_a_gap_well_above_the_wider_spread_tells_two_plans_apart_whichever_has_the_higher_median[the second plan has the higher median] _
+
+h4_texts = ['25', '21', '22'], h6_texts = ['64', '68', '61']
+h4_stat = (22, 21, 25), h6_stat = (64, 61, 68)
+
+    @pytest.mark.parametrize("h4_texts, h6_texts, h4_stat, h6_stat", [
+        # Headway 4: waiting 64, 68, 61: in order 61, 64, 68, so median 64 and spread 68 - 61 = 7. Headway 6: 25, 21, 22:
+        # in order 21, 22, 25, so median 22 and spread 25 - 21 = 4. Gap 64 - 22 = 42, six times the wider spread (7).
+        pytest.param(["64", "68", "61"], ["25", "21", "22"], (64, 61, 68), (22, 21, 25),
+                     id="the first plan has the higher median"),
+        # The same two columns, with the plans swapped. Headway 4: median 22, spread 25 - 21 = 4. Headway 6: median 64,
+        # spread 68 - 61 = 7. Gap 64 - 22 = 42, above the wider spread (7).
+        pytest.param(["25", "21", "22"], ["64", "68", "61"], (22, 21, 25), (64, 61, 68),
+                     id="the second plan has the higher median"),
+    ])
+    def test_a_gap_well_above_the_wider_spread_tells_two_plans_apart_whichever_has_the_higher_median(
+            h4_texts, h6_texts, h4_stat, h6_stat):
+        """Design §5.2: "cannot tell apart" "when the gap between medians is not larger than the wider spread". The
+        gap is the distance between the two medians, whichever plan the summary names first."""
+        s, planned, records, _ = setup()
+        out = summarize(s, planned, records, _bound_rows(records, "delivery_waiting_s", {4: h4_texts, 6: h6_texts}))
+        # The order of the two delivery plans in the summary: headway 4's plan, then headway 6's.
+        order = [p.parameters["deliveries"][0]["headway_min"] for p in out.plans if not p.baseline]
+        assert order == [4.0, 6.0], (
+            "this case needs headway 4's plan before headway 6's in the summary: a pair is compared in the summary's "
+            "order, and the case says which of the two plans, the first or the second, has the higher median")
+        h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+        # The statistics the verdict rests on: (median, min, max) of the waiting, as the case says.
+        assert _median_min_max(h4.by_condition["dry"], "delivery_waiting_s") == h4_stat
+        assert _median_min_max(h6.by_condition["dry"], "delivery_waiting_s") == h6_stat
+        # The verdict, on the waiting only: not listed. (On the other KPIs the two plans have equal statistics.)
+>       assert [c for c in out.cannot_tell_apart if c.kpi == "delivery_waiting_s"] == []
+E       AssertionError: assert [CannotTellAp...777d968b9f'])] == []
+E
+E         Left contains one more item: CannotTellApart(kpi='delivery_waiting_s', condition='dry', plans=['089c958a5e81', 'ae777d968b9f'])
+E         Use -v to get more diff
+
+lambdas/summary/tests/test_kpi.py:923: AssertionError
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_plans_whose_gap_exceeds_the_wider_spread_can_be_told_apart
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[below]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[equal]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[above]
+FAILED lambdas/summary/tests/test_kpi.py::test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread[mirrored]
+FAILED lambdas/summary/tests/test_kpi.py::test_the_gap_and_the_wider_spread_are_compared_as_the_statistics_are_printed[waiting 0.1, 0.2, 0.3 against 0.41: not listed]
+FAILED lambdas/summary/tests/test_kpi.py::test_the_gap_and_the_wider_spread_are_compared_as_the_statistics_are_printed[extra delay 0.1, 0.2, 0.3 against 0.41: not listed]
+FAILED lambdas/summary/tests/test_kpi.py::test_the_gap_and_the_wider_spread_are_compared_as_the_statistics_are_printed[median duration 300.1, 300.2, 300.3 against 300.41: not listed]
+FAILED lambdas/summary/tests/test_kpi.py::test_the_gap_and_the_wider_spread_are_compared_as_the_statistics_are_printed[extra delay 300.1, 300.2, 300.3 against 300.41: not listed]
+FAILED lambdas/summary/tests/test_kpi.py::test_the_gap_and_the_wider_spread_are_compared_as_the_statistics_are_printed[extra delay -0.41 against -0.3, -0.2, -0.1 (plans swapped): not listed]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_gap_well_above_the_wider_spread_tells_two_plans_apart_whichever_has_the_higher_median[the second plan has the higher median]
+11 failed, 73 passed in 0.54s
+```
+<!-- /evidence E30 -->
+
+<!-- evidence E31 -->
+**E31: exit 1** · 2026-12-30 15:47:59 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 4 lines · SHA-256 `3ac4d55512783ec727ba4e890424183acc45e294ccfe467d4d37e49c3544ece8`
+
+```
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-87-r1/m4/lambdas/summary/sumo_summary/kpi.py
+233c233
+<     return KpiStat(median=_round(statistics.median(values)), min=_round(min(values)), max=_round(max(values)),
+---
+>     return KpiStat(median=statistics.median([_round(v) for v in values]), min=_round(min(values)), max=_round(max(values)),
+```
+<!-- /evidence E31 -->
+
+<!-- evidence E32 -->
+**E32: exit 1** · 2026-12-30 15:47:59 UTC · 10 s · commit `38fc5834c28b` · code `b916d623a24e` · 37 lines · SHA-256 `d49ee3d120f0e3799ca184702a7dd7dfd635bcd40a0d6fb3a95aff5aca0a46e3`
+
+```
+$ cd /tmp/aiops-87-r1/m4 && bash lambdas/checks.sh lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+.....................................................................F.. [ 85%]
+............                                                             [100%]
+=================================== FAILURES ===================================
+_ test_the_median_of_two_runs_is_the_mean_rounded_once_and_not_the_mean_of_the_rounded_values _
+
+    def test_the_median_of_two_runs_is_the_mean_rounded_once_and_not_the_mean_of_the_rounded_values():
+        """Design §5.2: the statistics are rounded to two decimals. With an even number of runs the median is the mean
+        of the two middle values, and it is that mean that is rounded."""
+        # An even number of valued runs by a study of two seeds, not by an invalid seed.
+        s, planned, records, _ = setup(spec(seeds=2))
+        # Seeds 1 and 2 of headway 4: (median duration, p90 duration, waiting). No third decimal is a 5.
+        h4_values = [(418.351, 507.618, 52.376), (418.264, 507.673, 52.413)]
+        h6_values = [(455, 601, 97), (478, 533, 120)]
+        out = summarize(s, planned, records, _delivery_rows(records, {(4, "dry"): h4_values, (6, "dry"): h6_values}))
+        h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+        assert h4.seeds == 2
+        # In each column the two values, rounded first, are an odd number of hundredths apart, so their mean ends in a
+        # 5 in the third decimal and is not the expected median.
+        # median duration: (418.264 + 418.351) / 2 = 418.3075, rounded 418.31; the minimum and the maximum go down.
+        # Rounded first: (418.26 + 418.35) / 2 = 418.305.
+>       assert _median_min_max(h4, "delivery_median_duration_s") == (418.31, 418.26, 418.35)
+E       assert (418.305, 418.26, 418.35) == (418.31, 418.26, 418.35)
+E
+E         At index 0 diff: 418.305 != 418.31
+E         Use -v to get more diff
+
+lambdas/summary/tests/test_kpi.py:941: AssertionError
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_the_median_of_two_runs_is_the_mean_rounded_once_and_not_the_mean_of_the_rounded_values
+1 failed, 83 passed in 0.36s
+```
+<!-- /evidence E32 -->
+
+<!-- evidence E33 -->
+**E33: exit 1** · 2026-12-30 15:48:09 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 4 lines · SHA-256 `6ab397101d0ada4082f02a2d2bb6971e0e72334aecbb1f7e1516581cc411f03b`
+
+```
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-87-r1/m5/lambdas/summary/sumo_summary/kpi.py
+259c259
+<             kpi[name] = _stat(values) if values else KpiStat.null("not computed until M5b")
+---
+>             kpi[name] = _stat(values) if len(values) > 1 else KpiStat.null("not computed until M5b")
+```
+<!-- /evidence E33 -->
+
+<!-- evidence E34 -->
+**E34: exit 1** · 2026-12-30 15:48:10 UTC · 10 s · commit `38fc5834c28b` · code `b916d623a24e` · 37 lines · SHA-256 `93806b4bc71531eecdcc7a2374b582b5a2aabcf69fb199bfa66d284f3074778a`
+
+```
+$ cd /tmp/aiops-87-r1/m5 && bash lambdas/checks.sh lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+......................................................................F. [ 85%]
+............                                                             [100%]
+=================================== FAILURES ===================================
+_ test_one_valid_run_with_a_value_gives_that_value_as_the_median_the_minimum_and_the_maximum _
+
+    def test_one_valid_run_with_a_value_gives_that_value_as_the_median_the_minimum_and_the_maximum():
+        """Pins what the code does today: a plan and condition with exactly one valid run reports that run's value as
+        the median, the minimum and the maximum of each delivery KPI. What the summary says beside a statistic that
+        rests on fewer runs than the plan has seeds is ticket #85's, and is not decided here."""
+        s, planned, records, _ = setup()
+        for seed in (1, 3):  # seeds 1 and 3 of headway 4 are invalid
+            bad = next(r for r in planned if not r.baseline and r.deliveries[0].headway_min == 4 and r.seed == seed)
+            records[bad.variant_id] = (record(bad, valid=False), EARLY)
+        # The invalid runs carry values, far from the valid run's.
+        h4_values = [(880, 895, 790), (406.37, 561.82, 58.14), (871, 889, 802)]
+        rows = _delivery_rows(records, {(4, "dry"): h4_values, (6, "dry"): H6_DRY})
+        assert sorted(r["valid"] for r in rows) == ["false"] * 2 + ["true"] * 7  # 9 runs, 2 of them invalid
+        out = summarize(s, planned, records, rows)
+        h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+        # seed 2 is the one valid run: each statistic is its value, three times
+>       assert _median_min_max(h4, "delivery_median_duration_s") == (406.37, 406.37, 406.37)
+E       assert (None, None, None) == (406.37, 406.37, 406.37)
+E
+E         At index 0 diff: None != 406.37
+E         Use -v to get more diff
+
+lambdas/summary/tests/test_kpi.py:965: AssertionError
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_one_valid_run_with_a_value_gives_that_value_as_the_median_the_minimum_and_the_maximum
+1 failed, 83 passed in 0.37s
+```
+<!-- /evidence E34 -->
+
+<!-- evidence E35 -->
+**E35: exit 1** · 2026-12-30 15:48:29 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 4 lines · SHA-256 `0eaab8a1b5f851320f8aaf5ec10704a7ecaefddfac79887b026ad1f90d21354f`
+
+```
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-87-r1/m6/lambdas/summary/sumo_summary/kpi.py
+252c252
+<             kpi[name] = KpiStat.null("no valid run")
+---
+>             kpi[name] = KpiStat.null("not computed until M5b" if name in DELIVERY_KPIS else "no valid run")
+```
+<!-- /evidence E35 -->
+
+<!-- evidence E36 -->
+**E36: exit 1** · 2026-12-30 15:48:29 UTC · 10 s · commit `38fc5834c28b` · code `b916d623a24e` · 39 lines · SHA-256 `5c6e7de286dc16b3e7f58d57373171fdcef37f185cc2202dc4ff8a3bb1398683`
+
+```
+$ cd /tmp/aiops-87-r1/m6 && bash lambdas/checks.sh lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+.......................................................................F [ 85%]
+............                                                             [100%]
+=================================== FAILURES ===================================
+_ test_a_delivery_plan_with_no_valid_run_gives_no_valid_run_as_the_reason_on_each_delivery_kpi _
+
+    def test_a_delivery_plan_with_no_valid_run_gives_no_valid_run_as_the_reason_on_each_delivery_kpi():
+        """Design §7.3: "A null statistic carries `null_reason`: `no valid run`, ..." and "With no valid run, `seeds`
+        is 0". A delivery KPI has two reasons to be null; with no valid run it is this one."""
+        s, planned, records, _ = setup()
+        for bad in [r for r in planned if not r.baseline and r.deliveries[0].headway_min == 4]:
+            records[bad.variant_id] = (record(bad, valid=False), EARLY)  # every run of headway 4 is invalid
+        # The invalid runs carry values.
+        h4_values = [(880, 895, 790), (871, 889, 802), (866, 893, 815)]
+        rows = _delivery_rows(records, {(4, "dry"): h4_values, (6, "dry"): H6_DRY})
+        assert sorted(r["valid"] for r in rows) == ["false"] * 3 + ["true"] * 6  # 9 runs, 3 of them invalid
+        out = summarize(s, planned, records, rows)
+        h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+        assert h4.seeds == 0
+        assert h4.counts.model_dump() == {"planned": 3, "valid": 0, "invalid": 3, "failed": 0, "late": 0,
+                                          "no_baseline": 0}
+        for name in ("delivery_median_duration_s", "delivery_p90_duration_s", "delivery_waiting_s"):
+            assert _median_min_max(h4, name) == (None, None, None)
+>           assert h4.kpi[name].null_reason == "no valid run"
+E           AssertionError: assert 'not computed until M5b' == 'no valid run'
+E
+E             - no valid run
+E             + not computed until M5b
+
+lambdas/summary/tests/test_kpi.py:990: AssertionError
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_a_delivery_plan_with_no_valid_run_gives_no_valid_run_as_the_reason_on_each_delivery_kpi
+1 failed, 83 passed in 0.37s
+```
+<!-- /evidence E36 -->
+
+<!-- evidence E37 -->
+**E37: exit 1** · 2026-12-30 15:48:40 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 8 lines · SHA-256 `cb59d8a1f5e95689998acc072b3c060edabbbb319c6b486dc0eaac85042c0354`
+
+```
+$ diff lambdas/summary/sumo_summary/kpi.py /tmp/aiops-87-r1/m7/lambdas/summary/sumo_summary/kpi.py
+296c296
+<                 stats.append((p.plan_id, _printed(s.median), _printed(s.max) - _printed(s.min)))
+---
+>                 stats.append((p.plan_id, s.median, _printed(s.max) - _printed(s.min)))
+299c299
+<                     if abs(median_a - median_b) <= max(spread_a, spread_b):
+---
+>                     if _printed(abs(median_a - median_b)) <= max(spread_a, spread_b):
+```
+<!-- /evidence E37 -->
+
+<!-- evidence E38 -->
+**E38: exit 1** · 2026-12-30 15:48:40 UTC · 10 s · commit `38fc5834c28b` · code `b916d623a24e` · 84 lines, the last 60 shown · SHA-256 `93208a9cfaf586501a8596c82f122fc17fdc2ecef6c308fa285abb91ba55ecb6`
+
+```
+$ cd /tmp/aiops-87-r1/m7 && bash lambdas/checks.sh lambdas/summary
+    ])
+    def test_a_pair_on_the_bound_is_listed_where_the_gap_taken_in_floats_comes_out_above_the_wider_spread(
+            h4_texts, h6_texts, h4_stat, h6_stat):
+        """Design §5.2, with the gap between the medians taken in decimal from the statistics as printed. In floats
+        0.8 - 0.6 comes out as 0.20000000000000007, above a spread of 0.2: a gap taken in floats would not list this
+        pair."""
+        s, planned, records, _ = setup()
+        out = summarize(s, planned, records, _bound_rows(records, "delivery_waiting_s", {4: h4_texts, 6: h6_texts}))
+        h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+        # The statistics the verdict rests on, as printed: (median, min, max) of the waiting, as the case says.
+        assert _median_min_max(h4.by_condition["dry"], "delivery_waiting_s") == h4_stat
+        assert _median_min_max(h6.by_condition["dry"], "delivery_waiting_s") == h6_stat
+        # On the bound: listed once, under dry, as the two delivery plans.
+        pairs = [c for c in out.cannot_tell_apart if c.kpi == "delivery_waiting_s"]
+>       assert [(c.condition, set(c.plans), len(c.plans)) for c in pairs] == [("dry", {h4.plan_id, h6.plan_id}, 2)]
+E       AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+E
+E         Right contains one more item: ('dry', {'089c958a5e81', 'ae777d968b9f'}, 2)
+E         Use -v to get more diff
+
+lambdas/summary/tests/test_kpi.py:1019: AssertionError
+_ test_a_pair_on_the_bound_is_listed_where_the_gap_taken_in_floats_comes_out_above_the_wider_spread[waiting 0.8 against 0.5, 0.6, 0.7 (plans swapped)] _
+
+h4_texts = ['0.8', '0.8', '0.8'], h6_texts = ['0.5', '0.6', '0.7']
+h4_stat = (0.8, 0.8, 0.8), h6_stat = (0.6, 0.5, 0.7)
+
+    @pytest.mark.parametrize("h4_texts, h6_texts, h4_stat, h6_stat", [
+        # Headway 4: waiting 0.5, 0.6, 0.7: median 0.6, spread 0.7 - 0.5 = 0.2. Headway 6: 0.8 in every seed: median 0.8,
+        # spread 0.8 - 0.8 = 0. Gap 0.8 - 0.6 = 0.2, equal to the wider spread (0.2).
+        pytest.param(["0.5", "0.6", "0.7"], ["0.8", "0.8", "0.8"], (0.6, 0.5, 0.7), (0.8, 0.8, 0.8),
+                     id="waiting 0.5, 0.6, 0.7 against 0.8"),
+        # The same, with the plans swapped. Headway 4: median 0.8, spread 0.8 - 0.8 = 0. Headway 6: median 0.6, spread
+        # 0.7 - 0.5 = 0.2. Gap 0.8 - 0.6 = 0.2, equal to the wider spread (0.2).
+        pytest.param(["0.8", "0.8", "0.8"], ["0.5", "0.6", "0.7"], (0.8, 0.8, 0.8), (0.6, 0.5, 0.7),
+                     id="waiting 0.8 against 0.5, 0.6, 0.7 (plans swapped)"),
+    ])
+    def test_a_pair_on_the_bound_is_listed_where_the_gap_taken_in_floats_comes_out_above_the_wider_spread(
+            h4_texts, h6_texts, h4_stat, h6_stat):
+        """Design §5.2, with the gap between the medians taken in decimal from the statistics as printed. In floats
+        0.8 - 0.6 comes out as 0.20000000000000007, above a spread of 0.2: a gap taken in floats would not list this
+        pair."""
+        s, planned, records, _ = setup()
+        out = summarize(s, planned, records, _bound_rows(records, "delivery_waiting_s", {4: h4_texts, 6: h6_texts}))
+        h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+        # The statistics the verdict rests on, as printed: (median, min, max) of the waiting, as the case says.
+        assert _median_min_max(h4.by_condition["dry"], "delivery_waiting_s") == h4_stat
+        assert _median_min_max(h6.by_condition["dry"], "delivery_waiting_s") == h6_stat
+        # On the bound: listed once, under dry, as the two delivery plans.
+        pairs = [c for c in out.cannot_tell_apart if c.kpi == "delivery_waiting_s"]
+>       assert [(c.condition, set(c.plans), len(c.plans)) for c in pairs] == [("dry", {h4.plan_id, h6.plan_id}, 2)]
+E       AssertionError: assert [] == [('dry', {'08...d968b9f'}, 2)]
+E
+E         Right contains one more item: ('dry', {'089c958a5e81', 'ae777d968b9f'}, 2)
+E         Use -v to get more diff
+
+lambdas/summary/tests/test_kpi.py:1019: AssertionError
+=========================== short test summary info ============================
+FAILED lambdas/summary/tests/test_kpi.py::test_a_pair_on_the_bound_is_listed_where_the_gap_taken_in_floats_comes_out_above_the_wider_spread[waiting 0.5, 0.6, 0.7 against 0.8]
+FAILED lambdas/summary/tests/test_kpi.py::test_a_pair_on_the_bound_is_listed_where_the_gap_taken_in_floats_comes_out_above_the_wider_spread[waiting 0.8 against 0.5, 0.6, 0.7 (plans swapped)]
+2 failed, 82 passed in 0.38s
+```
+<!-- /evidence E38 -->
+
+Ticket #87, S3: the brief's seven verification commands, in its order, on the code as it ends.
+
+<!-- evidence E39 -->
+**E39: exit 0** · 2026-12-30 15:57:22 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 2 lines · SHA-256 `cb773c383a3341e4b0de165fa7e7c79b37c85caaf4cedb85b26913a9ef161377`
+
+```
+$ git rev-parse HEAD origin/main
+38fc5834c28b62c292c38d40f5ce6a18f7ca2c79
+2480dd815ff47ad5fb8d855386b3c9e79a08091e
+```
+<!-- /evidence E39 -->
+
+<!-- evidence E40 -->
+**E40: exit 0** · 2026-12-30 15:57:27 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 3 lines · SHA-256 `760767411a944318c5e87d1a0f50226100ecc428d2dd08f496012956b1bf79c9`
+
+```
+$ git status --short --untracked-files=all
+ M docs/50-implementations/m5b-personas-deliveries.md
+ M docs/60-evidence/aiops-m5b-fix-2.md
+ M lambdas/summary/tests/test_kpi.py
+```
+<!-- /evidence E40 -->
+
+<!-- evidence E41 -->
+**E41: exit 0** · 2026-12-30 15:57:32 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ git diff --check
+```
+<!-- /evidence E41 -->
+
+<!-- evidence E42 -->
+**E42: exit 0** · 2026-12-30 15:57:37 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ git diff --stat HEAD -- lambdas/summary/sumo_summary lambdas/summary/tests/conftest.py
+```
+<!-- /evidence E42 -->
+
+<!-- evidence E43 -->
+**E43: exit 0** · 2026-12-30 15:57:42 UTC · 10 s · commit `38fc5834c28b` · code `b916d623a24e` · 10 lines · SHA-256 `196dbcd0169fd35917cbcd658eb8fce24e4cdc4d8a2be46f45751099542f2f28`
+
+```
+$ bash lambdas/checks.sh lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+........................................................................ [ 85%]
+............                                                             [100%]
+84 passed in 0.24s
+```
+<!-- /evidence E43 -->
+
+<!-- evidence E44 -->
+**E44: exit 0** · 2026-12-30 15:57:57 UTC · 16 s · commit `38fc5834c28b` · code `b916d623a24e` · 22 lines, the last 20 shown · SHA-256 `5f40dc32823acadc30733d5f6a480707bf2ad64a8b927885ff8a64b37437f0a8`
+
+```
+$ bash lambdas/checks.sh lambdas/expand lambdas/summary cli
+[notice] To update, run: pip install --upgrade pip
+== lambdas/expand
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+..............................                                           [100%]
+30 passed in 0.17s
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+........................................................................ [ 85%]
+............                                                             [100%]
+84 passed in 0.25s
+== cli
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+.............................................                            [100%]
+45 passed in 0.77s
+```
+<!-- /evidence E44 -->
+
+<!-- evidence E45 -->
+**E45: exit 0** · 2026-12-30 15:58:18 UTC · 0 s · commit `38fc5834c28b` · code `b916d623a24e` · 3 lines · SHA-256 `2de31a2c103583f6e1d58ebb95e66ac30d0530363feb01f637c22ac0543bf302`
+
+```
+$ git diff --numstat
+53	1	docs/50-implementations/m5b-personas-deliveries.md
+619	0	docs/60-evidence/aiops-m5b-fix-2.md
+206	0	lambdas/summary/tests/test_kpi.py
+```
+<!-- /evidence E45 -->

@@ -139,7 +139,7 @@ Three independent reviewers read the whole build against the spec and against M2
 
 ## Recorded for later tasks
 
-- **M4's post-merge check still passes.** `golden_store.sh` now lays out the w2 worlds too; `sim/tools/check_golden_m4.sh` was run on the final code (evidence, last section).
+- **M4's post-merge check still passes.** `golden_store.sh` now lays out the w2 worlds too; `sim/tools/check_golden_m4.sh` was run on the final code (evidence, "Extra: M4's post-merge check (check_golden_m4.sh), with the w2 worlds in the store").
 - **`upload-golden-inputs.sh` uploads the w2 worlds** (post-merge step 1). Keys already there with the same bytes are skipped, so running it again after M5b uploads only `worlds/golden-w2-dry/` and `worlds/golden-w2-storm/`.
 - **For M4b (OQ-20):** a world must write `--vehroute-output.speedfactor`, and its vehroute records must be sorted by departure before a session loads them. The w2 build (`sort_by_departure`) is one way to do it.
 
@@ -424,3 +424,55 @@ Five copies of the tree, outside the repository, each run with its own `lambdas/
 - **SUMO options: none.** By the diff, only `_cannot_tell_apart`, its new helper and one import changed, so the summary can differ from before only in `cannot_tell_apart`. On the second probe's grid the changed code and the head differ in 404 of 367,236 pairs, every one on the bound and every one now listed. Beyond the grid they differ in the two places named above: the B tried from 1e15 to 1e26, and a statistic that is not finite.
 - **Verification on the code as it ends (S4):** E15 (`HEAD` and `origin/main` are both `deba315dad070cdc5824e9d1de0b4bda145789fc`), E16 (`git status`: this report, `kpi.py` and `test_kpi.py` changed and the evidence file untracked, no other line), E17 (`git diff --check`, no output), E18 (`bash lambdas/checks.sh lambdas/summary`: `76 passed`), E19 (the same for `lambdas/expand lambdas/summary cli`: `30 passed`, `76 passed`, `45 passed`), E20 (`git diff --numstat`: `kpi.py` 20 added and 10 taken out, `test_kpi.py` 186 added and none taken out, this report 2 taken out), E21 (block 38-12's script again, unchanged: both of its H1 inputs are listed; E14 was its trial).
 - **Two pointers by position, corrected.** This section comes after the one for ticket #38, so two sentences that placed their target "at the end of this report" no longer name a position. Line 35: `under "Ticket #38: the summary tested with real delivery KPI values" at the end of this report` is now `under "Ticket #38: the summary tested with real delivery KPI values"`. Line 309: `is under "After the loop's review" at the end of this report` is now `is under "After the loop's review" in this section`. No other line above this section changed.
+
+## Ticket #87: summary behaviours that no test pinned (30 Dec 2026)
+
+Done in the AIOps loop on the agent host, by Kiro. Tests only: `lambdas/summary/tests/test_kpi.py` gains eight test ids, in six test functions, after its line 813 (lines 816 to 1019: one comment block from line 816, the first test on line 855). No line that the file had is changed (E45), and nothing under `lambdas/summary/sumo_summary/` (E42). The evidence is in `docs/60-evidence/aiops-m5b-fix-2.md`, entries E22 to E45. Every value in the new cases is an invented test value, not a traffic figure.
+
+### The behaviours, their cases and the changed copies that fail them
+
+A changed copy is a copy of the whole tree, outside the repository, run with its own `lambdas/checks.sh`. Its `kpi.py` differs from the worktree's in the one place that its `diff` entry shows. Line numbers of `kpi.py` are today's, and "design" is `.kiro/specs/m4-study-runner/design.md`.
+
+| Behaviour | Rule | New test id | Changed copy | Entries |
+| --- | --- | --- | --- | --- |
+| A delivery run with no valid baseline counts in each delivery statistic, and is left out of the extra delay only | R6.5 (`requirements.md` of M4, line 98); design §5.2, line 206; §12, line 543 | `test_a_delivery_run_with_no_valid_baseline_counts_in_each_delivery_statistic_and_not_in_the_extra_delay` | m1, line 258: `and not r.no_baseline` added to the filter | E25, E26: `1 failed, 83 passed` |
+| The gap is a distance: a pair well above the wider spread is told apart when the first plan has the higher median | design §5.2, line 219 | `test_a_gap_well_above_the_wider_spread_tells_two_plans_apart_whichever_has_the_higher_median[the first plan has the higher median]` | m2, line 299: `median_b - median_a` where `abs(median_a - median_b)` is | E27, E28: `1 failed, 83 passed` |
+| The same, when the second plan has the higher median | design §5.2, line 219 | the same test, `[the second plan has the higher median]` | m3, line 299: `median_a - median_b` | E29, E30: `11 failed, 73 passed` |
+| The median of two runs is the mean of the two values, rounded once | design §5.2, lines 219 and 224 | `test_the_median_of_two_runs_is_the_mean_rounded_once_and_not_the_mean_of_the_rounded_values` | m4, line 233: `median=statistics.median([_round(v) for v in values])` | E31, E32: `1 failed, 83 passed` |
+| One valid run gives its value as the median, the minimum and the maximum | design §5.2, line 219; the case pins what the code does today | `test_one_valid_run_with_a_value_gives_that_value_as_the_median_the_minimum_and_the_maximum` | m5, line 259: `if len(values) > 1 else` where `if values else` is | E33, E34: `1 failed, 83 passed` |
+| A delivery plan with no valid run gives `no valid run` as the reason on each delivery KPI | design §7.3, line 408; §5.2, line 221 | `test_a_delivery_plan_with_no_valid_run_gives_no_valid_run_as_the_reason_on_each_delivery_kpi` | m6, line 252: a delivery KPI gets `not computed until M5b` | E35, E36: `1 failed, 83 passed` |
+| The gap is taken in decimal, as the spreads are: 0.5, 0.6, 0.7 against 0.8, in either order, is on the bound and listed | design §5.2, line 219, on the statistics as printed (the section for ticket #86) | `test_a_pair_on_the_bound_is_listed_where_the_gap_taken_in_floats_comes_out_above_the_wider_spread`, ids `[waiting 0.5, 0.6, 0.7 against 0.8]` and `[waiting 0.8 against 0.5, 0.6, 0.7 (plans swapped)]` | m7, lines 296 and 299: the gap taken in floats, `_printed(abs(median_a - median_b))` on medians kept as floats | E37, E38: `2 failed, 82 passed` |
+
+- **The control.** c0 is unchanged: its `kpi.py` and `test_kpi.py` have the worktree's hashes (E23), and the result is `84 passed` (E24). The summary's package had 76 tests (E22) and has 84 (E24 in the control copy, E43 in the worktree).
+- **Each new id fails under one copy,** the one of its row, and its `FAILED` line is in that copy's entry. Under m1, m2, m4, m5, m6 and m7 the `FAILED` lines name new ids only, so no older test fails under those six changes.
+- **Under m3 ten older ids fail too** (E30): `test_plans_whose_gap_exceeds_the_wider_spread_can_be_told_apart`, the four ids of `test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread`, and the five ids of ticket #86's test that expect "not listed". By reading the cases, each of the ten has the lower median on the first plan of a pair that it expects to be told apart; the new id for m2 has the higher median there.
+- **What the cases assert.** Expected numbers are literals with their arithmetic beside them. The first case: (median, min, max) of the three delivery KPIs of headway 4's plan over its three valid runs, `counts.valid` 3 and `counts.no_baseline` 1, and the extra delay over the two runs with a baseline, (17.6, 13.4, 21.8). The run without a baseline holds the lowest median duration, the highest p90 duration and the middle waiting, so leaving it out moves each median, one minimum and one maximum (E26 shows the median duration come out as 429.5 where the case expects 412). The two cases on the direction of the gap assert the order of the two delivery plans in the summary before the verdict (line 915), with a message that says why.
+
+### Left out, for ticket #85
+
+Ahmad's decision on ticket #85 (29 Dec 2026) has no spec and no code yet, so no new case asserts `lower_bound` or `worst_case`, and none has a valid run without a delivery value. Where a statistic rests on fewer runs than the plan has seeds, the other runs are invalid in their records and rows, or the study has two seeds, and every delivery run's row carries all three delivery KPIs and `delivery_trips` 3.
+
+### The row that does not agree with its record stays as it is
+
+This is the second way of the ticket's item 6. By reading the files, not a run:
+- **The row.** A delivery run without a delivery value gets `vehicles_waiting` 3 (`test_kpi.py`, line 423; line 373 has the same pairing in an older test and keeps it). `kpi_row` gives it `vehicles_inserted` 113 and the record's `valid`, true (`conftest.py`, lines 74 and 84).
+- **The record.** It is the golden run's. `record()` (`conftest.py`, lines 38 to 67) changes neither its `counts` (`inserted` 113, `waiting` 0) nor the gate's checks (`backlog_share`: value 0.0, passed, threshold 0.02).
+- **Why line 423 is not changed.** The gate reads both numbers from the run's statistics (`sim/simkit/gate.py`, line 19), a record's `counts` come from the same statistics (`sim/simkit/record.py`, lines 86 to 88), and the row's two columns are the `stats` table's (`workflows/sql/kpi.sql`, lines 16, 17, 58 and 59). So the row and its record disagree in the waiting vehicles, 3 against 0, whatever `vehicles_inserted` is. On the row's numbers the backlog share is 3 / (113 + 3) = 0.0259, above 0.02. A `vehicles_inserted` of 148 or more would bring it below (3 / 151 = 0.0199; 147 is on the threshold, 3 / 150 = 0.02) and would then differ from `counts.inserted` 113. A record with 3 waiting needs a change to `conftest.py` or to an older test, which the ticket rules out.
+- **Where it is written down.** The comment block of the new cases names the fields (`test_kpi.py`, lines 842 to 852). Line 354 of this report describes the row as it still is.
+
+### For Ahmad to confirm
+
+- **The brief added the two cases on the gap taken in decimal** (the table's last row); the ticket has none.
+- **One valid run.** The case pins what the code does today. What the summary says beside a statistic that rests on fewer runs than the plan has seeds is ticket #85's.
+- **Kiro's choices in the tests,** which the ticket does not settle:
+  - the invalid baseline is seed 2's; the statistics are asserted on headway 4's plan, and on headway 6's only `counts.no_baseline`;
+  - the two cases on the direction of the gap are on `delivery_waiting_s`, built with ticket #86's `_bound_rows`: medians 64 and 22, spreads 7 and 4, gap 42. The order of the two delivery plans is asserted as the list of their headways, `[4.0, 6.0]`, not as plan ids, so a change to how plan ids are made that keeps the order does not fail the case;
+  - the case on rounding gets its even number of runs from a study of two seeds (`spec(seeds=2)`), not from an invalid seed, and asserts all three delivery KPIs;
+  - the cases on one valid run and on no valid run also assert `seeds` and `counts`, and the second asserts that headway 6's plan keeps its waiting statistics.
+
+### SUMO options, verification, line numbers and one corrected pointer
+
+- **SUMO options: none.** No code of the summary changed (E42).
+- **Verification on the code as it ends (S3):** E39 (`HEAD` is `38fc5834c28b62c292c38d40f5ce6a18f7ca2c79` and `origin/main` is `2480dd815ff47ad5fb8d855386b3c9e79a08091e`), E40 (`git status`: this report, the evidence file and `test_kpi.py` changed, no other line), E41 (`git diff --check`, no output), E42 (`git diff --stat` of `lambdas/summary/sumo_summary` and `conftest.py`, no output), E43 (`bash lambdas/checks.sh lambdas/summary`: `84 passed`), E44 (the same for `lambdas/expand lambdas/summary cli`: `30 passed`, `84 passed`, `45 passed`), E45 (`git diff --numstat`: `test_kpi.py` 206 added and none taken out, this report 1 taken out, the evidence file none taken out).
+- **Line numbers of `kpi.py` in the section for ticket #38.** That section cites `kpi.py` by its line numbers before ticket #86. By reading that ticket's diff (`git diff deba315 73b5d60 -- lambdas/summary/sumo_summary/kpi.py`: 20 lines added, 10 taken out), a line it cites between 10 and 273 is one higher today (`ROUND = 2` was line 27 and is line 28: `from decimal import Decimal` is the new line 10), and `_cannot_tell_apart`, lines 274 to 291 then, is lines 280 to 301 today. No line of that section is changed.
+- **One pointer by position, corrected.** Line 142 pointed into M5b's old evidence file (`docs/60-evidence/m5b-personas-deliveries.md`) by position, and three sections now follow the one it meant. `(evidence, last section)` is now `(evidence, "Extra: M4's post-merge check (check_golden_m4.sh), with the w2 worlds in the store")`. No other line above this section changed.
