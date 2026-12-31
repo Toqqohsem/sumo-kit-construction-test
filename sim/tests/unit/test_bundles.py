@@ -278,9 +278,12 @@ def test_probability_flows_make_the_count_unknown(tmp_path):
 # counts whole milliseconds. A begin, an end or a period ending in ...0004 or ...0006 went to the nearest
 # millisecond: the "off-grid" pairs. A value that is a whole number of sixteenths of a second and lies exactly
 # halfway between two milliseconds went up: the "halfway" pairs. A value written as a decimal half that binary
-# floating point does not hold exactly went up or down with the float product of the value and 1000: the "product"
-# cases; the docstring of bundles._ms has the rule in full. The refusals further down are simkit's own choices, and
-# the last test pins what main returned; SUMO was not measured on those inputs.
+# floating point does not hold exactly, or an hourly period that as written is a half and whose rate it does not hold
+# exactly, went up or down with the float product of the value, or of the float quotient 3600 / vehsPerHour, and
+# 1000: the "product" cases; the docstring of bundles._ms has the rule in full. An hourly period whose float quotient
+# times 1000 is exactly on a half, while the exact quotient of the float rate lies below that half, went up: the
+# "hourly-quotient" case (ticket #89). The refusals further down are simkit's own choices, and the last test pins
+# what main returned; SUMO was not measured on those inputs.
 P1 = [0.0, 16.4, 32.8, 49.2, 65.6, 82.0, 98.4, 114.8, 131.2, 147.6, 164.0, 180.4, 196.8, 213.2, 229.6]
 MEASURED = {
     "number-whole-period": ('begin="10" end="110" number="5"', [10.0, 30.0, 50.0, 70.0, 90.0]),
@@ -394,6 +397,12 @@ MEASURED = {
     "product-on-half-float-above-period-end": ('begin="10" end="100.0005" period="30"', [10.0, 40.0, 70.0, 100.0]),
     "product-on-half-float-above-period-period": ('begin="10" end="60" period="12.5005"',
                                                   [10.0, 22.501, 35.002, 47.503]),
+    # ticket #89: the rate, 51.2, is not exact in binary floating point (the float lies above it). The float quotient
+    # 3600 / 51.2 is exactly 70.3125 s and its float product with 1000 exactly 70312.5, on the half; the exact quotient
+    # of the float rate lies below that half (all by arithmetic). SUMO made the vehicles 70.313 s apart; a reading
+    # that takes the hourly period from the exact quotient gives 70.312 s (shown on a changed copy, ticket #89)
+    "hourly-quotient-on-half-rate-inexact": ('begin="0" end="300" vehsPerHour="51.2"',
+                                             [0.0, 70.313, 140.626, 210.939, 281.252]),
 }
 # The flow whose hourly period is on a half (3600 / 256 s is 14062.5 ms), over one hour: SUMO made 256 vehicles
 # 14.063 s apart, and 128 of them from a begin of 1800. With the half sent down (14.062 s) the list holds 257 times,
@@ -555,6 +564,15 @@ NO_PERIOD = [
     'begin="10" end="110" period="1e306"',  # beyond any float in milliseconds; main: one time, 10.0
     'begin="0" end="1" period="0.0004"',  # zero whole milliseconds; main: 2500 times
     'begin="-inf" end="110" vehsPerHour="120"',  # main: a loop without end
+    # ticket #89: a begin or an end that is infinite or not a number, in the number form and the vehsPerHour form, where
+    # the entries above do not hold it (invented test values; SUMO was not measured on them)
+    'begin="10" end="inf" number="5"',
+    'begin="10" end="-inf" number="5"',
+    'begin="inf" end="110" number="5"',
+    'begin="-inf" end="110" number="5"',
+    'begin="10" end="nan" vehsPerHour="120"',
+    'begin="10" end="-inf" vehsPerHour="120"',
+    'begin="nan" end="110" vehsPerHour="120"',
 ]
 
 

@@ -7,6 +7,7 @@ the KPI rows and the query's submission time, and passes them in. Same inputs, s
 import statistics
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from simkit import study
 from simkit.models import RunInput, RunRecord
@@ -271,22 +272,31 @@ def _worst_case(by_condition: dict[str, ConditionResult]) -> dict[str, WorstCase
     return out
 
 
+def _printed(x: float) -> Decimal:
+    """A statistic as summary.json prints it: json.dumps writes a finite float by its repr."""
+    return Decimal(repr(x))
+
+
 def _cannot_tell_apart(plans: list[Plan]) -> list[CannotTellApart]:
     """Two plans cannot be told apart on a KPI when the gap between medians is not larger than the wider
-    spread (min to max) of the two (OQ-6)."""
+    spread (min to max) of the two (OQ-6).
+
+    The gap and the spreads are taken in decimal from the statistics as summary.json prints them, so a gap that
+    equals the wider spread as printed lists the pair. In floats it does at one size of value and not at
+    another: 0.3 - 0.1 comes out below 0.4 - 0.2."""
     out = []
     conditions = sorted({c for p in plans for c in p.by_condition})
     for name in KPIS:
         for condition in conditions:
-            stats = [
-                (p.plan_id, p.by_condition[condition].kpi[name])
-                for p in plans
-                if condition in p.by_condition and p.by_condition[condition].kpi[name].median is not None
-            ]
-            for i, (a, sa) in enumerate(stats):
-                for b, sb in stats[i + 1:]:
-                    spread = max(sa.max - sa.min, sb.max - sb.min)
-                    if abs(sa.median - sb.median) <= spread:
+            stats = []  # one entry per plan with a value: its id, its median and its spread, as printed
+            for p in plans:
+                if condition not in p.by_condition or p.by_condition[condition].kpi[name].median is None:
+                    continue
+                s = p.by_condition[condition].kpi[name]
+                stats.append((p.plan_id, _printed(s.median), _printed(s.max) - _printed(s.min)))
+            for i, (a, median_a, spread_a) in enumerate(stats):
+                for b, median_b, spread_b in stats[i + 1:]:
+                    if abs(median_a - median_b) <= max(spread_a, spread_b):
                         out.append(CannotTellApart(kpi=name, condition=condition, plans=[a, b]))
     return out
 

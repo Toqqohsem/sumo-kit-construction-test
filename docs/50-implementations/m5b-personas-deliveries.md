@@ -32,7 +32,7 @@ Built by Claude Code from `.kiro/specs/m5b-personas-deliveries/tasks.md`, tasks 
 3. **`schedule.py` started in task 3**, holding only `STEP_S`. The persona gate needs the step to refuse a `tau` below it (OQ-17); task 4 added the schedule itself.
 4. **`test_study.py` changed in task 3.** The example study's condition is now `flash-flood-closure-v0` (M5b-P6), and two assertions named the old id.
 5. **Departure times snap within 1 µs before rounding up** (`schedule.SNAP = 1e-6`). Design §6.1 rounds every departure up to the next step. In floating point, a headway such as 1199.5/120 minutes lands a hair above a step boundary, and rounding up then adds a whole step: 80,400 s instead of 80,399.5 at a 0.5 s step. The schedule computes in `Decimal` from the decimal strings, subtracts 1 µs, then rounds up. A test pins the case, and M4's due counts are unchanged.
-6. **`lambdas/summary/tests/test_kpi.py` is unchanged.** Task 4 lists it; M4's existing tests already pin the due counts on M4's fixtures, and they pass unchanged with the shared schedule, which is the check the task asks for. Ticket #38 added cases to the file on 28 Dec 2026 that give the three delivery KPIs values; every such value is an invented test value, and the cases are described under "Ticket #38: the summary tested with real delivery KPI values" at the end of this report.
+6. **`lambdas/summary/tests/test_kpi.py` is unchanged.** Task 4 lists it; M4's existing tests already pin the due counts on M4's fixtures, and they pass unchanged with the shared schedule, which is the check the task asks for. Ticket #38 added cases to the file on 28 Dec 2026 that give the three delivery KPIs values; every such value is an invented test value, and the cases are described under "Ticket #38: the summary tested with real delivery KPI values".
 7. **`sumoxml.py` is a new module.** It holds the XML helpers the four writers share: number formatting, the root element with its XSD, and reading plain or gzipped files. Design §2 does not list it.
 8. **Task 7's test networks are written in the test** (`_net` in `test_conditions_closures.py`), not committed under `sim/tests/fixtures/scenario/nets/`. The host container has no `netconvert`, so they are hand-written `.net.xml` text, small enough to read beside each case: the side road into lane 0, the left turn reached only from lane 0, the vehicle departing on lane 0, and a bus lane beside the kerb lane. Task 6's permission tests first used a hand-written network too; the review fixes add the cases on M3's fixture network (`sim/tests/fixtures/net/clean.net.xml`): a two-edge approach with `via`, origins on the approach, its service road open to `delivery` only (OQ-7), and an origin past its edge's end.
 9. **Task 8's host tests for the hook bodies, `bundles.fetch` and the run record with libraries came late.** Task 8 listed `test_hooks.py`, `test_bundles.py` and `test_record.py` as updated, but its commit covered the hooks only through `test_assemble.py`, `test_transfer.py` and the image's golden test. Writing this report found the gap, and commit `66cbae2` adds the cases:
@@ -139,7 +139,7 @@ Three independent reviewers read the whole build against the spec and against M2
 
 ## Recorded for later tasks
 
-- **M4's post-merge check still passes.** `golden_store.sh` now lays out the w2 worlds too; `sim/tools/check_golden_m4.sh` was run on the final code (evidence, last section).
+- **M4's post-merge check still passes.** `golden_store.sh` now lays out the w2 worlds too; `sim/tools/check_golden_m4.sh` was run on the final code (evidence, "Extra: M4's post-merge check (check_golden_m4.sh), with the w2 worlds in the store").
 - **`upload-golden-inputs.sh` uploads the w2 worlds** (post-merge step 1). Keys already there with the same bytes are skipped, so running it again after M5b uploads only `worlds/golden-w2-dry/` and `worlds/golden-w2-storm/`.
 - **For M4b (OQ-20):** a world must write `--vehroute-output.speedfactor`, and its vehroute records must be sorted by departure before a session loads them. The w2 build (`sort_by_departure`) is one way to do it.
 
@@ -306,7 +306,7 @@ This list holds what is known so far; it does not claim to be complete.
 - **"Cannot tell apart" on a delivery KPI under two conditions.** The bound cases and the zero case have one condition. The two-condition case (worst case) asserts nothing about `cannot_tell_apart`.
 - **Late runs that carry delivery values,** more than two delivery plans, and studies with lane closures.
 - **A delivery run with some of its lorries in `tripinfo` and some still waiting.** The query still gives it values; no new case has such a row.
-- **What the loop's review added** is under "After the loop's review" at the end of this report.
+- **What the loop's review added** is under "After the loop's review" in this section.
 
 ### Review inside Kiro: what it found
 
@@ -361,3 +361,118 @@ Blocks 38-17 to 38-28 are in the docs/60 section "Ticket #38, after the loop's r
 - The runs of blocks 38-1 to 38-16 were on commit `0ad1b89` (block 38-16). The branch head is now `c19e29a` (block 38-20).
 - Ten files differ between the two commits: `.kiro/agents/kiro-orchestrator.json` and nine under `ops/aiops/` (block 38-21).
 - The ticket's two verification commands were run again on `c19e29a`: 60 passed (block 38-22), and 30, 60 and 45 passed (block 38-23).
+
+## Ticket #86: "cannot tell apart" on the bound, whatever the size of the values (30 Dec 2026)
+
+Done in the AIOps loop on the agent host, by Kiro. A pair of plans is on the bound when the gap between its two medians equals the wider spread, as the statistics are printed. The evidence is in `docs/60-evidence/aiops-m5b-fix-2.md`, entries E1 to E21. Every value in the new cases is an invented test value, not a traffic figure.
+
+### What changed and why
+
+`_cannot_tell_apart` (`lambdas/summary/sumo_summary/kpi.py`) now takes the gap between the medians and the two spreads in decimal, from each statistic's `repr`: the handler writes `summary.json` with `json.dumps` (`lambdas/summary/sumo_summary/handler.py`, line 144), and `json.dumps` printed each of the 1,205 distinct statistics of the second probe's grid as its `repr`. In floats, as the head compared them, a pair on the bound was listed at one size of value and not at another: 0.3 − 0.1 comes out as `0.19999999999999998`, below the `0.2` of 0.4 − 0.2, while 300.3 − 300.1 and 300.4 − 300.2 both come out as `0.19999999999998863` (the first probe below; M5b's docs/60, block 38-12, has the same figures). M4's rule, "not larger" (OQ-6), is unchanged, and the change closes the finding under "Reported, not fixed" in the section for ticket #38 (line 292).
+
+```
+was, line 288:  spread = max(sa.max - sa.min, sb.max - sb.min)
+was, line 289:  if abs(sa.median - sb.median) <= spread:
+is, line 277:   return Decimal(repr(x))    # the new helper _printed(x), lines 275 to 277; its import is line 10
+is, line 296:   stats.append((p.plan_id, _printed(s.median), _printed(s.max) - _printed(s.min)))
+is, line 299:   if abs(median_a - median_b) <= max(spread_a, spread_b):
+```
+
+### The new cases
+
+Sixteen test ids of one test, `test_the_gap_and_the_wider_spread_are_compared_as_the_statistics_are_printed` (`lambdas/summary/tests/test_kpi.py`: its cases from line 683, the function on lines 792 to 813, its comment from line 630 and its helper `_bound_rows` on line 667). The summary's package had 60 tests (E1) and has 76 (E5 in the control copy, E18 in the worktree), and no line that `test_kpi.py` had is changed (E20). A row of the table is one input on each KPI it names, and an id reads `<KPI> <input>: <verdict>`. "Waiting" is `delivery_waiting_s`, "median duration" is `delivery_median_duration_s` and "extra delay" is `extra_delay_s`. Headway 4's three seeds stand before "against" and headway 6's after.
+
+| Input, as the ids have it | KPIs | As printed | The head's `kpi.py` (E3) | The code as it ends (E5, E18) | Fails under |
+| --- | --- | --- | --- | --- | --- |
+| `0.1, 0.2, 0.3 against 0.4` | waiting, extra delay | gap 0.2, wider spread 0.2: listed | not listed (first probe): both ids fail | listed: both ids pass | the head (E3), c1 (E7), c3 (E11), c4 (E13) |
+| `0.4 against 0.1, 0.2, 0.3 (plans swapped)` | waiting, extra delay | gap 0.2, wider spread 0.2: listed | not listed (first probe): both ids fail | listed: both ids pass | the head (E3), c1 (E7), c3 (E11), c4 (E13) |
+| `300.1, 300.2, 300.3 against 300.4` | median duration, extra delay | gap 0.2, wider spread 0.2: listed | listed: both ids pass | listed: both ids pass | c1 (E7), c3 (E11), c4 (E13) |
+| `300.4 against 300.1, 300.2, 300.3 (plans swapped)` | median duration, extra delay | gap 0.2, wider spread 0.2: listed | listed: both ids pass | listed: both ids pass | c1 (E7), c3 (E11), c4 (E13) |
+| `0.1, 0.2, 0.3 against 0.41` | waiting, extra delay | gap 0.21, wider spread 0.2: not listed | not listed: both ids pass | not listed: both ids pass | c2 (E9) |
+| `300.1, 300.2, 300.3 against 300.41` | median duration, extra delay | gap 0.21, wider spread 0.2: not listed | not listed: both ids pass | not listed: both ids pass | c2 (E9) |
+| `0.1, 0.2, 0.3 against 0.39` | waiting, extra delay | gap 0.19, wider spread 0.2: listed | listed: both ids pass | listed: both ids pass | c3 (E11), c4 (E13) |
+| `-0.3, -0.2, -0.1 against -0.4` | extra delay | gap 0.2, wider spread 0.2: listed | not listed (first probe): the id fails | listed: the id passes | the head (E3), c1 (E7), c3 (E11), c4 (E13) |
+| `-0.41 against -0.3, -0.2, -0.1 (plans swapped)` | extra delay | gap 0.21, wider spread 0.2: not listed | not listed: the id passes | not listed: the id passes | c2 (E9) |
+
+- **Five ids fail on the head's `kpi.py` and eleven pass** (E3: `5 failed, 71 passed`, in a copy of the head's tree with the tests as they end; E2 shows the hashes). E3 names the five ids; that the head did not list their pairs is the first probe's reading. The eleven pass because the head gave those inputs the verdict as printed, and each of them fails under a changed copy below.
+- **What a case asserts:** both plans' median, minimum and maximum as literals (lines 800 and 801), the verdict under its own KPI (line 805 or 808), and for a listed pair whether the plan it names first has the higher median, as a literal (line 813). The literal is True for five ids, the four listed ones with the plans swapped and `-0.3, -0.2, -0.1 against -0.4`, and False for the other six. Those five are the ids in which headway 4 has the higher median, so every listed pair names headway 4's plan first. An extra delay is given as a delivery run's background delay less its baseline's 100.0.
+
+### The changed copies of `kpi.py` (S3)
+
+Five copies of the tree, outside the repository, each run with its own `lambdas/checks.sh`. Each of c1 to c4 differs from the worktree's `kpi.py` in the one line that its `diff` entry shows. The older tests have the short names of the section for ticket #38.
+- **c0, unchanged, the control:** its `kpi.py` and `test_kpi.py` have the worktree's hashes (E4), and the result is `76 passed` (E5).
+- **c1, line 299, `<` where `<=` is** (E6): `10 failed, 66 passed` (E7), the nine new ids on the bound and the older `bound[equal]`.
+- **c2, line 299, `+ Decimal("0.01")` added to the wider spread** (E8): `5 failed, 71 passed` (E9), the five new ids that expect "not listed".
+- **c3, line 299, `min(` where `max(` is** (E10): `15 failed, 61 passed` (E11), the eleven new ids that expect "listed" and four older tests: `bound[below]`, `bound[equal]`, `bound[mirrored]` and the zero test.
+- **c4, line 300, `plans=[b, a]` where `plans=[a, b]` is** (E12): `11 failed, 65 passed` (E13), the eleven new ids that expect "listed" and no older test.
+
+### Measured: two scratch probes, not entries
+
+- **The head, before the change** (scratch probe, not an entry; Python 3.12.16; through `kpi.summarize` on a copy of the head's tree, with the row values of the new cases). Where an input was given on two KPIs, both gave the same statistics, spread, gap and verdict. 0.1, 0.2, 0.3 against 0.4 in either order, and −0.3, −0.2, −0.1 against −0.4: line 288's spread `0.19999999999999998`, line 289's gap `0.2`, not listed. 300.1, 300.2, 300.3 against 300.4 in either order: spread and gap both `0.19999999999998863`, listed. The gap against 0.41 was `0.20999999999999996` and against 300.41 `0.21000000000003638`, both not listed; against 0.39 it was `0.19`, listed. −0.41 against −0.3, −0.2, −0.1 was not listed with the plans either way round. Every listed pair named headway 4's plan first.
+- **Where the new comparison holds** (scratch probe, not an entry; Python 3.12.16; the changed `_cannot_tell_apart` and the head's, each called on the same two plans). The grid: every gap and every wider spread from 0.00 to 1.00 in hundredths; one plan from b to b + spread, with b at 0, 300 and 899 and its median at its minimum, in the middle (rounded down to a hundredth) or at its maximum; the other plan one value in every seed, that median plus the gap; all of it again with every value negated, and with the plan that has the spread first and second in the pair. Each statistic is `_round(hundredths / 100)`. Of 367,236 pairs the changed code differs from exact arithmetic on the statistics' `repr` in 0. The head differs in 404, every one on the bound and every one a pair that exact arithmetic lists and the head does not: 212 with the median in the middle, 192 with it at the maximum, none with it at the minimum. Beyond the grid, a plan with median and maximum B and minimum 0.01 beside a plan at 0.0 in every seed is above the bound (gap B, wider spread B − 0.01): the changed code did not list it for any B tried up to 1e26 and listed it at 1e27, 1e29 and 1e300, and the head did not list it up to 1e14 and listed it from 1e15 on.
+
+### For Ahmad to confirm
+
+- **The form of the comparison, and where it holds.** OQ-6 (`.kiro/specs/m4-study-runner/requirements.md`, line 184) says "not larger" and not in which arithmetic. Kiro chose decimal arithmetic on each statistic's `repr`, that is on the statistics rounded to two decimals, which the head compared too, in `decimal`'s default context, with no tolerance and no number of its own. It gave the exact answer on the whole grid and, beyond it, up to a statistic of 1e26 (the second probe). By reasoning, not a run: that context keeps 28 significant digits, so a difference is exact while it needs no more.
+- **A statistic that is not finite.** In the second probe a pair with a NaN statistic, and a pair with a plan whose minimum and maximum are both infinite, raise `decimal.InvalidOperation` in the changed code, where the head returned a verdict. By reading, not a run, no KPI row carries one: M2 stores a NaN as null (`sim/simkit/outputs/normalize.py`, lines 38 and 39); a run hashes each table it writes with `allow_nan=False`, which refuses an infinite value, before it writes its record (`sim/simkit/outputs/rowhash.py`, line 25; `sim/simkit/cli.py`, line 182); and the query makes no such value of its own, since it sums, counts and takes percentiles and maxima, with no division (`workflows/sql/kpi.sql`).
+- **The brief added the two cases below zero** (the table's last two rows); the ticket has none. An extra delay has no floor (`kpi.py`, line 216): a delivery run whose background delay is under its baseline's has one below zero.
+- **Kiro's choices in the tests.** Waiting carries the inputs near 0 and median duration those near 300, as measurement 1 of the section for ticket #38 had them (block 38-12; E14 names the two KPIs). In each case that expects "not listed", headway 4's plan, which a listed pair names first, has the lower median, so `-0.41` stands on headway 4. By reasoning, not a run: with the other layout such a case would also fail under a gap that keeps its sign (`median_b - median_a`), and that change is ticket #87's to pin (line 347).
+- **Noted, not reopened.** The full spec reads the other way on the bound ("When that spread is wider than the gap between two variants", `docs/20-specs/full-spec.md`, line 159). M4's merged answer is "not larger", and this ticket follows it.
+
+### SUMO options, verification and two corrected pointers
+
+- **SUMO options: none.** By the diff, only `_cannot_tell_apart`, its new helper and one import changed, so the summary can differ from before only in `cannot_tell_apart`. On the second probe's grid the changed code and the head differ in 404 of 367,236 pairs, every one on the bound and every one now listed. Beyond the grid they differ in the two places named above: the B tried from 1e15 to 1e26, and a statistic that is not finite.
+- **Verification on the code as it ends (S4):** E15 (`HEAD` and `origin/main` are both `deba315dad070cdc5824e9d1de0b4bda145789fc`), E16 (`git status`: this report, `kpi.py` and `test_kpi.py` changed and the evidence file untracked, no other line), E17 (`git diff --check`, no output), E18 (`bash lambdas/checks.sh lambdas/summary`: `76 passed`), E19 (the same for `lambdas/expand lambdas/summary cli`: `30 passed`, `76 passed`, `45 passed`), E20 (`git diff --numstat`: `kpi.py` 20 added and 10 taken out, `test_kpi.py` 186 added and none taken out, this report 2 taken out), E21 (block 38-12's script again, unchanged: both of its H1 inputs are listed; E14 was its trial).
+- **Two pointers by position, corrected.** This section comes after the one for ticket #38, so two sentences that placed their target "at the end of this report" no longer name a position. Line 35: `under "Ticket #38: the summary tested with real delivery KPI values" at the end of this report` is now `under "Ticket #38: the summary tested with real delivery KPI values"`. Line 309: `is under "After the loop's review" at the end of this report` is now `is under "After the loop's review" in this section`. No other line above this section changed.
+
+## Ticket #87: summary behaviours that no test pinned (30 Dec 2026)
+
+Done in the AIOps loop on the agent host, by Kiro. Tests only: `lambdas/summary/tests/test_kpi.py` gains eight test ids, in six test functions, after its line 813 (lines 816 to 1019: one comment block from line 816, the first test on line 855). No line that the file had is changed (E45), and nothing under `lambdas/summary/sumo_summary/` (E42). The evidence is in `docs/60-evidence/aiops-m5b-fix-2.md`, entries E22 to E45. Every value in the new cases is an invented test value, not a traffic figure.
+
+### The behaviours, their cases and the changed copies that fail them
+
+A changed copy is a copy of the whole tree, outside the repository, run with its own `lambdas/checks.sh`. Its `kpi.py` differs from the worktree's in the one place that its `diff` entry shows. Line numbers of `kpi.py` are today's, and "design" is `.kiro/specs/m4-study-runner/design.md`.
+
+| Behaviour | Rule | New test id | Changed copy | Entries |
+| --- | --- | --- | --- | --- |
+| A delivery run with no valid baseline counts in each delivery statistic, and is left out of the extra delay only | R6.5 (`requirements.md` of M4, line 98); design §5.2, line 206; §12, line 543 | `test_a_delivery_run_with_no_valid_baseline_counts_in_each_delivery_statistic_and_not_in_the_extra_delay` | m1, line 258: `and not r.no_baseline` added to the filter | E25, E26: `1 failed, 83 passed` |
+| The gap is a distance: a pair well above the wider spread is told apart when the first plan has the higher median | design §5.2, line 219 | `test_a_gap_well_above_the_wider_spread_tells_two_plans_apart_whichever_has_the_higher_median[the first plan has the higher median]` | m2, line 299: `median_b - median_a` where `abs(median_a - median_b)` is | E27, E28: `1 failed, 83 passed` |
+| The same, when the second plan has the higher median | design §5.2, line 219 | the same test, `[the second plan has the higher median]` | m3, line 299: `median_a - median_b` | E29, E30: `11 failed, 73 passed` |
+| The median of two runs is the mean of the two values, rounded once | design §5.2, lines 219 and 224 | `test_the_median_of_two_runs_is_the_mean_rounded_once_and_not_the_mean_of_the_rounded_values` | m4, line 233: `median=statistics.median([_round(v) for v in values])` | E31, E32: `1 failed, 83 passed` |
+| One valid run gives its value as the median, the minimum and the maximum | design §5.2, line 219; the case pins what the code does today | `test_one_valid_run_with_a_value_gives_that_value_as_the_median_the_minimum_and_the_maximum` | m5, line 259: `if len(values) > 1 else` where `if values else` is | E33, E34: `1 failed, 83 passed` |
+| A delivery plan with no valid run gives `no valid run` as the reason on each delivery KPI | design §7.3, line 408; §5.2, line 221 | `test_a_delivery_plan_with_no_valid_run_gives_no_valid_run_as_the_reason_on_each_delivery_kpi` | m6, line 252: a delivery KPI gets `not computed until M5b` | E35, E36: `1 failed, 83 passed` |
+| The gap is taken in decimal, as the spreads are: 0.5, 0.6, 0.7 against 0.8, in either order, is on the bound and listed | design §5.2, line 219, on the statistics as printed (the section for ticket #86) | `test_a_pair_on_the_bound_is_listed_where_the_gap_taken_in_floats_comes_out_above_the_wider_spread`, ids `[waiting 0.5, 0.6, 0.7 against 0.8]` and `[waiting 0.8 against 0.5, 0.6, 0.7 (plans swapped)]` | m7, lines 296 and 299: the gap taken in floats, `_printed(abs(median_a - median_b))` on medians kept as floats | E37, E38: `2 failed, 82 passed` |
+
+- **The control.** c0 is unchanged: its `kpi.py` and `test_kpi.py` have the worktree's hashes (E23), and the result is `84 passed` (E24). The summary's package had 76 tests (E22) and has 84 (E24 in the control copy, E43 in the worktree).
+- **Each new id fails under one copy,** the one of its row, and its `FAILED` line is in that copy's entry. Under m1, m2, m4, m5, m6 and m7 the `FAILED` lines name new ids only, so no older test fails under those six changes.
+- **Under m3 ten older ids fail too** (E30): `test_plans_whose_gap_exceeds_the_wider_spread_can_be_told_apart`, the four ids of `test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_spread`, and the five ids of ticket #86's test that expect "not listed". By reading the cases, each of the ten has the lower median on the first plan of a pair that it expects to be told apart; the new id for m2 has the higher median there.
+- **What the cases assert.** Expected numbers are literals with their arithmetic beside them. The first case: (median, min, max) of the three delivery KPIs of headway 4's plan over its three valid runs, `counts.valid` 3 and `counts.no_baseline` 1, and the extra delay over the two runs with a baseline, (17.6, 13.4, 21.8). The run without a baseline holds the lowest median duration, the highest p90 duration and the middle waiting, so leaving it out moves each median, one minimum and one maximum (E26 shows the median duration come out as 429.5 where the case expects 412). The two cases on the direction of the gap assert the order of the two delivery plans in the summary before the verdict (line 915), with a message that says why.
+
+### Left out, for ticket #85
+
+Ahmad's decision on ticket #85 (29 Dec 2026) has no spec and no code yet, so no new case asserts `lower_bound` or `worst_case`, and none has a valid run without a delivery value. Where a statistic rests on fewer runs than the plan has seeds, the other runs are invalid in their records and rows, or the study has two seeds, and every delivery run's row carries all three delivery KPIs and `delivery_trips` 3.
+
+### The row that does not agree with its record stays as it is
+
+This is the second way of the ticket's item 6. By reading the files, not a run:
+- **The row.** A delivery run without a delivery value gets `vehicles_waiting` 3 (`test_kpi.py`, line 423; line 373 has the same pairing in an older test and keeps it). `kpi_row` gives it `vehicles_inserted` 113 and the record's `valid`, true (`conftest.py`, lines 74 and 84).
+- **The record.** It is the golden run's. `record()` (`conftest.py`, lines 38 to 67) changes neither its `counts` (`inserted` 113, `waiting` 0) nor the gate's checks (`backlog_share`: value 0.0, passed, threshold 0.02).
+- **Why line 423 is not changed.** The gate reads both numbers from the run's statistics (`sim/simkit/gate.py`, line 19), a record's `counts` come from the same statistics (`sim/simkit/record.py`, lines 86 to 88), and the row's two columns are the `stats` table's (`workflows/sql/kpi.sql`, lines 16, 17, 58 and 59). So the row and its record disagree in the waiting vehicles, 3 against 0, whatever `vehicles_inserted` is. On the row's numbers the backlog share is 3 / (113 + 3) = 0.0259, above 0.02. A `vehicles_inserted` of 148 or more would bring it below (3 / 151 = 0.0199; 147 is on the threshold, 3 / 150 = 0.02) and would then differ from `counts.inserted` 113. A record with 3 waiting needs a change to `conftest.py` or to an older test, which the ticket rules out.
+- **Where it is written down.** The comment block of the new cases names the fields (`test_kpi.py`, lines 842 to 852). Line 354 of this report describes the row as it still is.
+
+### For Ahmad to confirm
+
+- **The brief added the two cases on the gap taken in decimal** (the table's last row); the ticket has none.
+- **One valid run.** The case pins what the code does today. What the summary says beside a statistic that rests on fewer runs than the plan has seeds is ticket #85's.
+- **Kiro's choices in the tests,** which the ticket does not settle:
+  - the invalid baseline is seed 2's; the statistics are asserted on headway 4's plan, and on headway 6's only `counts.no_baseline`;
+  - the two cases on the direction of the gap are on `delivery_waiting_s`, built with ticket #86's `_bound_rows`: medians 64 and 22, spreads 7 and 4, gap 42. The order of the two delivery plans is asserted as the list of their headways, `[4.0, 6.0]`, not as plan ids, so a change to how plan ids are made that keeps the order does not fail the case;
+  - the case on rounding gets its even number of runs from a study of two seeds (`spec(seeds=2)`), not from an invalid seed, and asserts all three delivery KPIs;
+  - the cases on one valid run and on no valid run also assert `seeds` and `counts`, and the second asserts that headway 6's plan keeps its waiting statistics.
+
+### SUMO options, verification, line numbers and one corrected pointer
+
+- **SUMO options: none.** No code of the summary changed (E42).
+- **Verification on the code as it ends (S3):** E39 (`HEAD` is `38fc5834c28b62c292c38d40f5ce6a18f7ca2c79` and `origin/main` is `2480dd815ff47ad5fb8d855386b3c9e79a08091e`), E40 (`git status`: this report, the evidence file and `test_kpi.py` changed, no other line), E41 (`git diff --check`, no output), E42 (`git diff --stat` of `lambdas/summary/sumo_summary` and `conftest.py`, no output), E43 (`bash lambdas/checks.sh lambdas/summary`: `84 passed`), E44 (the same for `lambdas/expand lambdas/summary cli`: `30 passed`, `84 passed`, `45 passed`), E45 (`git diff --numstat`: `test_kpi.py` 206 added and none taken out, this report 1 taken out, the evidence file none taken out).
+- **Line numbers of `kpi.py` in the section for ticket #38.** That section cites `kpi.py` by its line numbers before ticket #86. By reading that ticket's diff (`git diff deba315 73b5d60 -- lambdas/summary/sumo_summary/kpi.py`: 20 lines added, 10 taken out), a line it cites between 10 and 273 is one higher today (`ROUND = 2` was line 27 and is line 28: `from decimal import Decimal` is the new line 10), and `_cannot_tell_apart`, lines 274 to 291 then, is lines 280 to 301 today. No line of that section is changed.
+- **One pointer by position, corrected.** Line 142 pointed into M5b's old evidence file (`docs/60-evidence/m5b-personas-deliveries.md`) by position, and three sections now follow the one it meant. `(evidence, last section)` is now `(evidence, "Extra: M4's post-merge check (check_golden_m4.sh), with the w2 worlds in the store")`. No other line above this section changed.
