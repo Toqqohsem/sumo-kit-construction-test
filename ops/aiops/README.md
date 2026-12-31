@@ -82,7 +82,7 @@ Rules for tickets:
   - **`main` reaches a workspace through the shared batch,** so the two never differ on it. `jobs.sh merge-main t<ticket>` refuses while the shared batch does not hold `origin/main`.
   - **One PR a week at most.** `jobs.sh push` refuses the first push until `AIOPS_FIXES_PR_DAYS` days after the day in the batch's name. `--owner-asked` lets it out sooner, for when Ahmad asks. `jobs.sh` also refuses a second shared batch while one has not been pushed.
   - **Tested as a whole.** The verify job runs CI's steps on the shared batch with everything landed, before the push.
-  - **Once it is pushed,** only a fix for that very PR may land in it (`jobs.sh land t<ticket> --for-pr`). Once it is merged, nothing may, and `jobs.sh cleanup` refuses to drop a commit that `main` does not hold.
+  - **Once it is pushed,** only a fix for that very PR may land in it (`jobs.sh land t<ticket> --for-pr`). Once it is merged, nothing may, and `jobs.sh cleanup` refuses to drop a commit that GitHub does not hold.
   - **A workspace left behind** when the batch goes out moves to the next one (`jobs.sh move`), once Ahmad has merged the first.
   - **A hotfix does not wait:** when CI or a deploy on `main` fails, its fix gets a batch and a PR of its own at once.
 - **One ticket in flight per worktree.** `jobs.sh` refuses a second ticket while the first one's uncommitted changes are in it.

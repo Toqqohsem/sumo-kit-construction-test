@@ -90,7 +90,7 @@ GIT_READ = {"status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse",
             "describe", "cat-file", "check-attr", "check-ignore", "merge-base", "shortlog", "name-rev", "for-each-ref", "restore"}
 GIT_RUNS_PROGRAM = ("--upload-pack", "--receive-pack", "--open-files-in-pager", "--output", "--ext-diff", "--exec",
                     "--textconv", "--filters")
-GIT_LS_REMOTE_READ = {"--heads", "--branches", "--tags", "--refs", "--exit-code", "--quiet", "-q"}  # none takes a value
+GIT_LS_REMOTE_READ = {"--heads", "--branches", "--tags", "--refs", "--symref", "--exit-code", "--quiet", "-q"}  # none takes a value
 GIT_BRANCH_READ = {"--list", "-l", "-a", "--all", "-r", "--remotes", "--show-current", "-v", "-vv", "-av", "-avv",
                    "--contains", "--no-contains", "--merged", "--no-merged", "--points-at"}
 # With one of these, `git branch` lists: a name beside it is a pattern or a commit, never a new branch.
@@ -800,7 +800,7 @@ def _git_runs_program(sub: str, a: str) -> bool:
         return True
     if len(name) > 2 and name.startswith("--") and any(o.startswith(name) for o in GIT_RUNS_PROGRAM):
         return name != "--text" and (name != "--filter" or sub == "cat-file")  # two options of their own elsewhere
-    if sub == "grep" and re.match(r"-[A-Za-z]", a):
+    if sub == "grep" and re.match(r"-[A-Za-z0-9]", a):  # -5O is -5 -O
         for letter in a[1:]:
             if letter == "O":
                 return True

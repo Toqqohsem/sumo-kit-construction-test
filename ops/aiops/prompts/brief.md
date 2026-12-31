@@ -29,7 +29,7 @@ Worktree: [path], on branch aiops/[batch or t<ticket>]. Work only here. Leave ev
 - Earlier work: [tickets, PRs, docs/50 sections]
 
 ## Verification (run exactly these, through ops/aiops/evidence.sh; report each entry's number and exit code)
-Evidence file: [docs/60-evidence/<module>.md for a module's build | docs/60-evidence/aiops-<ticket>.md for a fix ticket in a workspace | docs/60-evidence/aiops-<batch>.md for a batch's verify job | docs/60-evidence/kiro-<ticket>.md for a worker ticket | none for a spec batch or a correction to a spec, and for a worker batch's verify job]
+Evidence file: [docs/60-evidence/<module>.md for a module's build | docs/60-evidence/aiops-<ticket>.md for a fix ticket in a workspace | docs/60-evidence/aiops-<batch>.md for a hotfix, for a conflict settled in the shared worktree, and for a batch's verify job | docs/60-evidence/kiro-<ticket>.md for a worker ticket | none for a spec batch or a correction to a spec, and for a worker batch's verify job]
 1. [command; every `docker run` with its memory limit straight after it: RULES.md, "Containers"; no `| head` or `| grep -q`: RULES.md, "Evidence"; a command that runs `simkit:dev` builds it first, joined with `&&`, or follows one that does]
 
 ## Findings to fix (round 2 and later; the ones that block, from Claude Code's and kiro-reviewer's reviews)

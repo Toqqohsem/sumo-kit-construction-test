@@ -92,6 +92,13 @@ is_shared() { [[ "$1" =~ ^fixes-[0-9]{8}$ ]]; }
 SENT="$AIOPS_HOME/fixes.sent"
 is_sent() { grep -qxF -- "$1" "$SENT" 2>/dev/null; }
 
+# Whether a batch that has gone out still waits for its merge, as far as git can tell (after a fetch): its branch is on
+# GitHub and not in main.
+pr_open() {
+  git -C "$AIOPS_REPO" rev-parse -q --verify "refs/remotes/origin/aiops/$1" >/dev/null \
+    && ! git -C "$AIOPS_REPO" merge-base --is-ancestor "refs/remotes/origin/aiops/$1" origin/main
+}
+
 # The memory a job may take, in GiB: the largest --memory its brief names, and at least AIOPS_JOB_MEMORY_GIB. It is a
 # reservation, not a limit: bin/docker and guard.py limit each container.
 job_memory() {
@@ -301,8 +308,10 @@ cmd_worktree() {
     echo "$w"; return
   fi
   [[ ! "$1" =~ ^t[0-9]+$ ]] || aiops_die "$1 is a workspace's name: say which shared batch it lands in"
-  ! is_shared "$1" || ! is_sent "$1" || aiops_die "$1 has gone out and is done; the next shared batch opens under a later day"
-  git -C "$AIOPS_REPO" "${NOHOOKS[@]}" fetch -q origin
+  git -C "$AIOPS_REPO" "${NOHOOKS[@]}" fetch -q --prune origin
+  if is_shared "$1" && is_sent "$1" && ! pr_open "$1"; then
+    aiops_die "$1 has gone out and is done; the next shared batch opens under a later day"
+  fi
   if git -C "$AIOPS_REPO" rev-parse -q --verify "refs/remotes/origin/aiops/$1" >/dev/null; then
     git -C "$AIOPS_REPO" "${NOHOOKS[@]}" worktree add -q -B "aiops/$1" "$w" "origin/aiops/$1"
   else
@@ -465,9 +474,7 @@ cmd_land() {
   if is_sent "$base"; then   # after its merge, nobody would push what lands here
     [ $# -eq 2 ] || aiops_die "$base has gone out: only a fix for its pull request lands in it (--for-pr); move aiops/$1 to the next one"
     git -C "$AIOPS_REPO" "${NOHOOKS[@]}" fetch -q --prune origin
-    git -C "$b" rev-parse -q --verify "refs/remotes/origin/aiops/$base" >/dev/null \
-      && ! git -C "$b" merge-base --is-ancestor "refs/remotes/origin/aiops/$base" origin/main \
-      || aiops_die "the pull request of $base is merged or closed: move aiops/$1 to the next shared batch"
+    pr_open "$base" || aiops_die "the pull request of $base is merged or closed: move aiops/$1 to the next shared batch"
   fi
   fork="$(git -C "$w" merge-base HEAD "aiops/$base")"
   [ "$fork" != "$(git -C "$w" rev-parse HEAD)" ] || aiops_die "nothing to land: aiops/$1 has no commit of its own"
@@ -496,7 +503,8 @@ cmd_move() {
   base="$(base_of "$1")"
   [ -n "$base" ] || aiops_die "aiops/$1 is no workspace"
   is_shared "$2" && [ -d "$(batch_dir "$2")" ] || aiops_die "no shared batch $2 (jobs.sh worktree $2)"
-  git -C "$w" merge-base --is-ancestor "$(git -C "$w" merge-base HEAD "aiops/$base")" "aiops/$2" \
+  # a merge of main that the old batch got after it was pushed is in no other branch, and need not be
+  [ -z "$(git -C "$w" log -n 1 --no-merges --format=%h "$(git -C "$w" merge-base HEAD "aiops/$base")" --not "aiops/$2")" ] \
     || aiops_die "$2 does not hold what aiops/$1 was cut from; wait until $base is merged and $2 holds main"
   printf '%s\n' "$2" > "$w.base"
   echo "aiops/$1 lands in $2 now"
@@ -552,7 +560,8 @@ cmd_cleanup() {
     git -C "$AIOPS_REPO" "${NOHOOKS[@]}" fetch -q origin
     held=(origin/main)
     ! git -C "$AIOPS_REPO" rev-parse -q --verify "refs/remotes/origin/aiops/$1" >/dev/null || held+=("origin/aiops/$1")
-    only="$(git -C "$AIOPS_REPO" log --format='%h %s;' "aiops/$1" --not "${held[@]}" | head -n 20 | tr '\n' ' ')"
+    # not merges: one of main, made for a fix that is still to come, holds nothing of its own
+    only="$(git -C "$AIOPS_REPO" log -n 20 --no-merges --format='%h %s;' "aiops/$1" --not "${held[@]}" | tr '\n' ' ')"
     [ -z "$only" ] || aiops_die "aiops/$1 holds commits that are nowhere on GitHub: $only push them, or give them up with --drop"
     [ ! -d "$w" ] || [ -z "$(git -C "$w" status --porcelain)" ] \
       || aiops_die "$w holds uncommitted work; commit it, or give it up with --drop"

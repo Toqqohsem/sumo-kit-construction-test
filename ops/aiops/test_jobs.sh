@@ -349,6 +349,12 @@ expect_fail "cleaning up a batch with a commit that was not pushed" "nowhere on 
   mv '$WS/t64.base' '$T/t64.base'; mv '$WS/t68.base' '$T/t68.base'; $J cleanup $F; rc=\$?
   mv '$T/t64.base' '$WS/t64.base'; mv '$T/t68.base' '$WS/t68.base'; exit \$rc"
 expect_ok   "pushing that fix"           $J push $F
+git -C "$T/repo" worktree remove --force "$WF"
+expect_ok   "its worktree again while its pull request is open" $J worktree $F
+# main moves meanwhile, and reaches the batch and a workspace by merges that never leave the host
+on_main sim/main-moved-again.py "m"
+expect_ok   "merge-main of a batch that has gone out" $J merge-main $F
+expect_ok   "and of a workspace that stays behind" $J merge-main t64
 echo 20270111 > "$T/today"; G=fixes-20270111
 expect_fail "cleaning up under a workspace" "the workspace t64 lands in $F" $J cleanup $F
 expect_ok   "the next shared batch"      $J worktree $G
@@ -367,6 +373,7 @@ expect_ok   "commit 64 in its new batch" $J commit t64 64 "$B/41.msg"
 expect_ok   "land t64"                   $J land t64
 [ -f "$WS/$G/sim/w64.py" ] && ok "its work is in the next batch" || bad "t64 did not land in $G"
 expect_ok   "pushing early when Ahmad asks" $J push $G --owner-asked
+git -C "$T/repo" fetch -q origin; git -C "$T/repo" merge -q --no-edit "origin/aiops/$G"; git -C "$T/repo" push -q origin main   # Ahmad merges
 expect_ok   "cleanup of $G"              $J cleanup $G
 expect_fail "the same name again on the day it went out" "has gone out and is done" $J worktree $G
 echo 20270112 > "$T/today"; H=fixes-20270112
