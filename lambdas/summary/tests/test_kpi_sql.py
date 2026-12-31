@@ -52,7 +52,7 @@ def outputs() -> list[str]:
 def test_every_column_the_summary_reads_is_an_output():
     out = set(outputs())
     needed = {"variant_id", "valid", "background_delay_s", "background_unfinished", "delivery_trips",
-              "max_gate_queue_m", "teleports", "vehicles_waiting", *kpi.DELIVERY_KPIS}
+              "delivery_unfinished", "max_gate_queue_m", "teleports", "vehicles_waiting", *kpi.DELIVERY_KPIS}
     assert needed <= out, needed - out
 
 
