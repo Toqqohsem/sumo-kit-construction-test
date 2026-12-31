@@ -141,6 +141,8 @@ for t in git gh docker python3 flock systemd-run journalctl node claude kiro-cli
   fail "$t is not installed (see ops/aiops/README.md, One-time setup)"
 done
 docker info >/dev/null 2>&1 || fail "docker is not running, or $USER is not in the docker group"
+AIOPS_BATCH=preflight bash "$AIOPS_DIR/bin/docker" version >/dev/null 2>&1 \
+  || fail "ops/aiops/bin/docker finds no Docker: a Kiro job would have none (see its DOCKERS line)"
 gh auth status >/dev/null 2>&1 || fail "gh is not signed in (gh auth login, as the bot account)"
 gh_user="$(gh api user --jq .login 2>/dev/null || true)"
 [ "$gh_user" != "$AIOPS_OWNER" ] || fail "gh is signed in as $AIOPS_OWNER: the loop must use its own account, or its comments would count as decisions and it could merge"
@@ -161,6 +163,7 @@ python3 "$AIOPS_DIR/check_config.py" || fail "configuration check (ops/aiops/che
 python3 "$AIOPS_DIR/test_guard.py" >/dev/null || fail "guard self-test (python3 ops/aiops/test_guard.py)"
 bash "$AIOPS_DIR/test_aws_route.sh" >/dev/null || fail "AWS route self-test (bash ops/aiops/test_aws_route.sh)"
 bash "$AIOPS_DIR/test_evidence.sh" >/dev/null || fail "evidence self-test (bash ops/aiops/test_evidence.sh)"
+bash "$AIOPS_DIR/test_docker.sh" >/dev/null || fail "docker stand-in self-test (bash ops/aiops/test_docker.sh)"
 for agent in "$AIOPS_REPO"/.kiro/agents/*.json; do
   kiro-cli agent validate --path "$agent" >/dev/null 2>&1 || fail "kiro-cli agent validate --path $agent"
 done

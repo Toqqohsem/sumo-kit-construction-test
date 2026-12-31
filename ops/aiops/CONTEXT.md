@@ -20,7 +20,7 @@ Everything runs on AWS in `ap-southeast-5`, deployed only by GitHub Actions afte
 | 30 Scoped spec, 40 Plan | `.kiro/specs/<module>/{requirements,design,tasks}.md` | Ahmad merges the spec PR |
 | 50 Completion report, 60 Evidence | `docs/50-implementations/<module>.md`, `docs/60-evidence/<module>.md` | Ahmad merges the build PR |
 
-- **One module per PR.**
+- **One module per PR,** except the loop's weekly PR with the fixes of all modules (AGENTS §2).
 - **No build before its spec merges.** Never start a module's build until its spec PR has merged.
 - **Spec PRs:** a spec PR holds only `.kiro/specs/<module>/`.
 - **Build PRs:** a build PR holds the code plus docs/50 and docs/60 with real command output. CI fails a code change without both.
@@ -94,6 +94,6 @@ Everything below is merged to `main` (last merge: PR #28, `4ceac83`).
 | M4's local end-to-end check | `bash sim/tools/check_golden_m4.sh` |
 | Everything CI runs | the commands above |
 
-Two jobs must never verify at once: the golden commands build and run the fixed tag `simkit:dev`, and `check_golden_m4.sh` builds `simkit:ci`. That is why `AIOPS_MAX_JOBS` is 1; a `module:ops` ticket can propose per-batch tags.
+Several jobs may verify at once: in a job, `docker` gives each workspace its own `simkit:dev` and `simkit:ci` (`README.md`, "Workspaces"). Sentences in the specs that say two verifications never run at once were written before that (31 Dec 2026).
 
 On Linux the `MSYS_NO_PATHCONV=1` and `$(pwd -W)` tricks from the Windows laptop are not needed. The laptop's quirks (cp1252, CRLF, Git Bash backslashes) do not apply to the agent host.

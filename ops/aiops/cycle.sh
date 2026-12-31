@@ -51,7 +51,7 @@ bot="$(gh api user --jq .login 2>/dev/null || echo '?')"
 header="Cycle start: $(date -u '+%Y-%m-%d %H:%M UTC') ($(TZ=Asia/Kuala_Lumpur date '+%Y-%m-%d %H:%M MYT')).
 Repository: $AIOPS_REPO_SLUG; main checkout $AIOPS_REPO at $(git rev-parse --short HEAD); state folder $AIOPS_HOME.
 Owner, the only login whose comments are decisions: $AIOPS_OWNER. The loop's own GitHub login: $bot.
-Limits: $AIOPS_MAX_JOBS Kiro jobs at once (triage not counted); $AIOPS_REVIEW_ROUNDS review rounds per ticket.
+Limits: $AIOPS_MAX_JOBS Kiro jobs at once (triage not counted); $AIOPS_REVIEW_ROUNDS review rounds per ticket; one PR of fixes in $AIOPS_FIXES_PR_DAYS days.
 Kiro model: $AIOPS_KIRO_MODEL at effort $AIOPS_KIRO_EFFORT.
 Unacknowledged jobs (id, state, agent, ticket, worktree):
 $(bash "$AIOPS_DIR/jobs.sh" list || true)"

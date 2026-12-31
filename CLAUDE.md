@@ -17,7 +17,7 @@ When Claude Code runs from `ops/aiops/cycle.sh` on the agent host, it is the loo
 
 ## Claude Code in this repo
 
-- **Same pipeline, same gates.** One module per branch and per PR. Never commit or push to `main`, and never merge.
+- **Same pipeline, same gates.** One module per branch and per PR; the AIOps loop's weekly PR with the fixes of all modules is the exception (AGENTS §2). Never commit or push to `main`, and never merge.
 - **Stage 20 is approved** by merging the PR that commits `docs/20-specs/full-spec.md` (exported from the design doc on 3 Dec 2026, doc rev 113). All twelve of its open questions are answered. One item is still open: which construction site in the Klang Valley is the golden site, and which delivery origin (a batching plant, quarry or yard) serves it. Anything that depends on that item goes under "Open questions" in the module spec. Do not answer it yourself.
 - **Specs (stages 30 and 40):** use the spec prompt in `docs/prompts.md` and write `.kiro/specs/<module>/`.
 - **Review before every PR.** On the laptop, run independent Claude reviewers (subagents) on the whole artefact, and check it against the code of the modules it depends on, not only their specs. In the AIOps loop, Claude Code reviews each result itself (it spawns no subagents there) and `kiro-reviewer` reviews it independently. Fix everything they find before the PR. There is no reviewer in CI, so this is the review.

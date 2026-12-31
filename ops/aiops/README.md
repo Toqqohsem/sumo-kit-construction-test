@@ -4,7 +4,8 @@ An unattended loop on Ahmad's EC2 agent host does the following:
 - it opens tickets (GitHub issues) for what needs doing or fixing;
 - it writes specs and builds from them;
 - it reviews every change twice;
-- it groups the work into one PR per batch, with one commit per ticket.
+- it works on several tickets at once, each in a workspace of its own, and tests everything here before anything goes to GitHub;
+- it groups the work into one PR per batch, with one commit per ticket. The fixes of all modules share one PR, once a week at most.
 
 Ahmad's only routine action is to merge. Decisions that only he can make wait in one digest issue, answered when he chooses (see "Decisions").
 
@@ -40,12 +41,12 @@ systemd user timer (2 h after the last cycle ends)
 - **Sub-agents.** Each agent may start only the sub-agents shown under it, at any depth. Kiro refuses a sub-agent that the session's own agent may not start, so the orchestrator's list also names its leads' specialists; its prompt sends the work through a lead. `check_config.py` checks the lists, and `jobs.sh smoke-leads` tests them, and `evidence.sh`, under the real Kiro CLI.
 - **How they talk:**
   - Claude writes a brief and Kiro answers with a report. Both are files in the job's folder.
-  - `kiro-orchestrator` has `kiro-reviewer` check the brief before anything is built. A fault that changes what is asked stops the job at once, so it costs a corrected brief and not a review round.
+  - `kiro-orchestrator` has `kiro-reviewer` check the brief before anything is built. A fault that changes what is asked stops the job at once, so it costs a corrected brief and not a review round. One that leaves the work the same, however it is read, is listed in the report.
   - Claude posts each brief, report and review summary on the ticket, so the whole exchange can be read on GitHub.
   - Claude asks `kiro-reviewer` for a second review of every result and reconciles both reviews. Each finding is marked `blocks`, `carried` or `not from this change` (`RULES.md`, "Reviews"):
     - what blocks goes back to Kiro, at most three rounds;
     - what is carried is listed in the batch's PR under "Known issues", and holds nothing up;
-    - a bug the change did not cause gets a ticket of its own;
+    - a bug the change did not cause gets a ticket of its own, if it is worth one (`RULES.md`, "What is worth a ticket"). Small remarks get a line in a list, and are settled when a ticket changes that file anyway;
     - after the third round, Claude rules on the gaps that are left and writes the ruling on the ticket and in the PR. It parks the ticket for Ahmad when a bug is still open, when the choice is his, or when a later PR could not undo it.
 
 ## Tickets
@@ -58,7 +59,7 @@ Each ticket is a GitHub issue shaped like `templates/aiops-ticket.md`. These lab
 | `aiops:ready` | Accepted into a batch's manifest; waiting for its turn |
 | `aiops:kiro` | A Kiro job is working on it |
 | `aiops:review` | Claude and `kiro-reviewer` are reviewing the result |
-| `aiops:batched` | Reviewed, nothing blocking, and committed on its batch branch |
+| `aiops:batched` | Reviewed, nothing blocking, and committed on its batch branch (a fix: landed in the shared batch) |
 | `aiops:in-pr` | Its batch PR is open; the PR body says `Closes #n` |
 | `needs-ahmad` | Parked: it needs a decision only Ahmad can make (see "Decisions") |
 | `kind:spec`, `kind:build`, `kind:fix`, `kind:worker` | What sort of work it is |
@@ -71,11 +72,19 @@ Rules for tickets:
 
 ## Batches and PRs
 
-- **Kinds.** A batch is one module's spec, one module's build, a group of fixes, or a single worker ticket. It has:
+- **Kinds.** A batch is one module's spec, one module's build, a single worker ticket, the shared batch of fixes, or a hotfix. It has:
   - one branch, `aiops/<batch>`, cut from `origin/main`;
   - one worktree, `~/.aiops/worktrees/<batch>`;
   - one manifest listing its tickets, set when it opens. A build's manifest lists every task of `tasks.md` that can run now; worker tasks and tasks waiting for a decision come later, and docs/50 says so. Blocking findings on a complete batch and CI fixes join the manifest as `kind:fix` tickets; carried findings get at most one such ticket per batch.
-- **One ticket in flight per batch.** `jobs.sh` refuses a second ticket while the first one's uncommitted changes are in the worktree.
+- **The shared batch of fixes,** `fixes-<yyyymmdd>`, holds the fixes of all modules and corrections to merged specs. It is how the loop keeps small fixes from becoming small PRs:
+  - **A workspace per ticket.** `jobs.sh worktree t<ticket> fixes-<yyyymmdd>` cuts `aiops/t<ticket>` from the shared batch, in a worktree of its own. Several tickets are built and tested there at once.
+  - **Landing.** `jobs.sh land t<ticket>` puts the reviewed commit into the shared batch, as one commit, and removes the workspace. On a conflict it changes nothing (exit 3): the shared batch is merged into the workspace, and the conflict is resolved and reviewed there.
+  - **`main` reaches a workspace through the shared batch,** so the two never differ on it. `jobs.sh merge-main t<ticket>` refuses while the shared batch does not hold `origin/main`.
+  - **One PR a week at most.** `jobs.sh push` refuses the first push until `AIOPS_FIXES_PR_DAYS` days after the day in the batch's name. `--owner-asked` lets it out sooner, for when Ahmad asks. `jobs.sh` also refuses a second shared batch while one has not been pushed.
+  - **Tested as a whole.** The verify job runs CI's steps on the shared batch with everything landed, before the push.
+  - **A workspace left behind** when the batch goes out moves to the next one (`jobs.sh move`), once Ahmad has merged the first.
+  - **A hotfix does not wait:** when CI or a deploy on `main` fails, its fix gets a batch and a PR of its own at once.
+- **One ticket in flight per worktree.** `jobs.sh` refuses a second ticket while the first one's uncommitted changes are in it.
 - **One commit per ticket.** It is made with `jobs.sh commit` once neither review has a blocking finding, or by a ruling. Git hooks are off, and the commit is refused if it touches protected paths or adds a file over 50 MB.
 - **Before every push**, including a fix to an open PR:
   - the batch is brought up to date (`jobs.sh merge-main`, never a rebase);
@@ -83,7 +92,16 @@ Rules for tickets:
   - for any batch that changes code, Kiro writes docs/50, and `evidence.sh` records the runs in docs/60;
   - only then `jobs.sh push` pushes `aiops/<batch>` and Claude opens or updates the PR.
 - **Merging:** Ahmad merges. No agent merges, approves, pushes to `main`, or force-pushes.
-- **One Kiro job at a time by default** (`AIOPS_MAX_JOBS=1`, triage not counted). Each job still fans out inside Kiro. The limit stays at 1 until verification commands use a per-batch image tag: `tasks.md` commands build and run the fixed tag `simkit:dev`, so two batches verifying at once could test each other's code.
+
+## Workspaces: several jobs at once
+
+Up to `AIOPS_MAX_JOBS` Kiro jobs run at the same time (triage not counted), each in its own worktree. Each job still fans out inside Kiro. What keeps them apart:
+- **Images.** The specs, the scripts and the briefs all build and run the same tags, `simkit:dev` and `simkit:ci`. In a job, `docker` is `ops/aiops/bin/docker`, first on the PATH. It passes `simkit:<tag>` on as `simkit:<tag>.WS.<workspace>`, so each job runs the code it built, and every command stays as written. `jobs.sh cleanup` removes a workspace's images.
+- **Containers.** The same stand-in labels each container with its job, and `kiro.sh` ends those a job leaves running. It also gives a container that a script starts without a memory limit 8 GB.
+- **Memory.** A job reserves the largest `--memory` its brief names, and at least `AIOPS_JOB_MEMORY_GIB`. `jobs.sh start` refuses a job while the running ones leave too little of `AIOPS_MEMORY_PERCENT` of the host's memory. A job that runs alone always starts.
+- **Files.** Each job has its own worktree, evidence store and `/tmp/aiops-<ticket>-…` folders. Two tickets that change the same files do not run at once; that is Claude Code's to see to.
+
+**What they still share:** Docker's build cache and pip's download cache (both made for it), the `sim` CLI's venv, and the CPUs. To run fewer jobs, put `AIOPS_MAX_JOBS=1` into `~/.aiops/aiops.env` on the host.
 
 ## Evidence
 
@@ -187,9 +205,10 @@ These are the boundaries, from hardest to softest:
    - containers on the host's network, privileged ones, and ones mounting the host's root, home, `~/.aiops` or credentials;
    - containers with no memory limit (`--memory`, at most 64 GB: `DOCKER_MEMORY_MAX_GIB`), so that one cannot take the memory the host's other work needs (ticket #75):
      - the limit is for one container, and with `--memory` alone Docker allows it the same amount of swap again;
-     - the guard reads commands. It does not see a container that a repository script or a program starts, the steps of a `docker build`, or what a variable among the options holds;
+     - the guard reads commands. It does not see a container that a repository script or a program starts (`bin/docker` gives that one 8 GB), the steps of a `docker build`, or what a variable among the options holds;
      - `docker compose`, `docker start` and `docker buildx create` can start containers without a limit too. The guard does not refuse them; no agent's list names them, except that `docker build*` also matches `docker buildx`;
-     - no agent's list holds `docker stop` or `docker kill`, so a container that is running stays until it ends or reaches its limit;
+     - no agent's list holds `docker stop` or `docker kill`, so a container stays until it ends, reaches its limit, or its job ends (`kiro.sh`);
+     - `docker … prune` is refused, because other workspaces use the same Docker, and so is Docker by its path, which would go round `bin/docker`;
    - changing a container's limits (`docker update`), a container that controls Docker (`--use-api-socket`), and docker with its subcommand in a variable;
    - direct reads of the metadata service;
    - git writes and configuration;
@@ -263,7 +282,7 @@ These need Ahmad's own decisions and sign-ins, so no agent can do them:
 | Run one cycle now | `systemctl --user start aiops-cycle.service` |
 | Watch the cycles | `journalctl --user -u aiops-cycle -f`; each cycle's stream is in `~/.aiops/logs/` |
 | Kiro jobs | `bash ops/aiops/jobs.sh list [--all]`, `bash ops/aiops/jobs.sh report <job>` |
-| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_route.sh`, `bash ops/aiops/test_aws_files.sh`, `bash ops/aiops/test_unit_path.sh`, `bash ops/aiops/test_evidence.sh`, `python3 ops/aiops/check_config.py` |
+| Test the scripts after a change | `python3 ops/aiops/test_guard.py`, `bash ops/aiops/test_jobs.sh`, `bash ops/aiops/test_aws_route.sh`, `bash ops/aiops/test_aws_files.sh`, `bash ops/aiops/test_unit_path.sh`, `bash ops/aiops/test_evidence.sh`, `bash ops/aiops/test_docker.sh`, `python3 ops/aiops/check_config.py` |
 | Check the agents' sim route by hand (as the agent user, from the main checkout, in an SSH shell) | `env -i HOME="$HOME" PATH="$PWD/ops/aiops/bin:/usr/bin:/bin" AWS_EC2_METADATA_DISABLED=true AIOPS_AWS_LEVEL=full sim --stage dev study status golden-m4` |
 | Settings | `ops/aiops/aiops.env` (committed); `~/.aiops/aiops.env` (host overrides, but not of the models) |
 

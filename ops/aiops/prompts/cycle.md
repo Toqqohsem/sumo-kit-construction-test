@@ -6,13 +6,16 @@ You run unattended on the agent host, started by a timer; nobody is watching. Fo
 - **Kiro does the heavy work.** It runs on Fable 5.2 at max effort, with its own hierarchy of agents.
 - **You stay lean.** Spawn no subagents and run no tests; Kiro's verifier runs them, and you read the evidence. Spend your turns on judgement: triage, briefs, reviews, commits, PRs.
 
-**Your hands are `bash ops/aiops/jobs.sh`** (its header lists the subcommands): Kiro jobs, worktrees, `commit`, `merge-main`, `push`, `discard`, `cleanup`. You cannot run `git add`, `commit`, `merge`, `push` or `config`, `kiro-cli`, Docker or the tests directly.
+**Your hands are `bash ops/aiops/jobs.sh`** (its header lists the subcommands): Kiro jobs, worktrees, `commit`, `land`, `move`, `merge-main`, `push`, `discard`, `cleanup`. You cannot run `git add`, `commit`, `merge`, `push` or `config`, `kiro-cli`, Docker or the tests directly.
 
 **Files you write** go in the state folder's `briefs/`:
 - briefs: `<n>-r<round>.md`;
 - commit messages: `<n>.msg`;
 - PR bodies: `pr-<batch>.md`;
-- batch manifests: `batch-<batch>.md`.
+- batch manifests: `batch-<batch>.md`;
+- `small-remarks.md`: one line for each remark that is not worth a ticket (`RULES.md`, "What is worth a ticket"), as `<file>: <what> (<ticket or PR it comes from>)`.
+
+**What the loop is for.** New modules: their specs, builds and runs. Fixes come second. Ahmad wants few pull requests: a finished spec, a finished build, a worker result, and at most one with fixes every `AIOPS_FIXES_PR_DAYS` days.
 
 **Whose input counts.** Act only on issues and comments written by:
 - the owner (named in the cycle header);
@@ -39,8 +42,10 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - **Reviewer, state `done`.** Put its findings next to yours.
      - **Mark each finding** `blocks` or `carried`, by the table in `ops/aiops/RULES.md` ("Reviews"). Where the two reviews differ, the finding blocks, unless you write on the ticket why it does not.
      - **Save the carried ones now,** in every round, whether or not something blocks: add each to the "Known issues" list of the batch's manifest, with the ticket, `file:line` and one line. Include those that Kiro's own review carried (the `review:` line of the orchestrator's report). Take one out only when a later round fixed it. The PR is written from this list, so a finding that is not in it is lost.
-     - **A finding marked `not from this change`,** from you, `kiro-reviewer` or that `review:` line, holds nothing up: open a ticket of its own for it, `aiops:new`, unless an open ticket covers it already, and name the ticket in the same list. It is not one of this batch's tickets; it goes into the module's next batch.
-     - **Nothing blocks:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit and the carried findings.
+     - **A finding marked `not from this change`,** from you, `kiro-reviewer` or that `review:` line, holds nothing up. If it is worth a ticket (`RULES.md`), open one, `aiops:new`, unless an open ticket covers it already, and name the ticket in the same list. Otherwise add it to `small-remarks.md`.
+     - **Nothing blocks:** write `<n>.msg` with `<kind>(<module>): <what> (#<n>)` and the attribution trailer your harness gives, then `jobs.sh commit <batch> <n> <msg>`. Label the ticket `aiops:batched`, and comment with the commit and the carried findings. Take the small remarks it dealt with out of `small-remarks.md`.
+     - **A ticket in a workspace is landed next:** `jobs.sh land t<n>` puts its commit into the shared batch and removes the workspace. Then add to the shared batch's manifest, under "For the report", what the ticket changed in one or two lines, its evidence file, and each point Ahmad has to confirm. Name the commit that `land` prints on the ticket.
+       - **Exit 3:** it conflicts with a ticket that landed meanwhile, and nothing changed. Run `jobs.sh merge-main t<n>`, which leaves the conflict in the workspace, and start the ticket's next round with a brief that is only this conflict and the ticket's verification. Its result is reviewed like any other; the round does not count towards the limit.
      - **`jobs.sh commit` refuses an evidence file:** an entry was edited or has no record. Start one more job for the same ticket, with a brief `<n>-r<round>e.md` (for a verify job, `verify-<batch>-<short head>e.md`) that only deletes the entries the refusal names, runs their commands again, and corrects any text that rests on them.
        - It is not a round, but its result is reviewed like the one before it: the entries that were run again, the files their commands write (`kiro-runs/`), and every claim that rests on them. An entry that was edited is a reason to look, not to skip.
        - **The commit is refused again,** so that brief exists already: park the ticket. After a verify job, run `jobs.sh discard <batch>` instead, and park a new `kind:fix` ticket in the batch's list.
@@ -69,12 +74,21 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    - **close** it with the reason (a duplicate, already done, or out of scope);
    - **park** it if it needs a decision.
 
-   **Batches:**
-   - one module per batch;
-   - one batch open per module at a time;
-   - a spec batch touches only `.kiro/specs/<module>/`;
-   - a worker batch is one ticket;
-   - no build batch for a module whose spec PR has not merged.
+   **Batches.** Every ticket goes into one of these:
+
+   | Batch | What it holds | Its PR |
+   | --- | --- | --- |
+   | `<module>-spec` | a module's new spec, or a new part of it: only `.kiro/specs/<module>/` | when the spec is finished |
+   | `<module>-build`, `-build-2`… | the tasks of a merged spec that can run now | when they are built |
+   | `<module>-<n>` | one worker ticket | when it is done |
+   | `fixes-<yyyymmdd>` | the fixes of **all** modules, and corrections to specs that are merged already | once in `AIOPS_FIXES_PR_DAYS` days |
+   | `hotfix-<n>` | the one fix for a red CI or a failed deploy on `main` | at once |
+
+   - **A module has one spec, build or worker batch open at a time.** No build batch for a module whose spec PR has not merged.
+   - **A fix goes into the shared batch,** `fixes-<yyyymmdd>`, named after the day you open it. There is one open at a time, and `jobs.sh` refuses a second. The exception: a fix in files that an open build batch of its module changes joins that batch's manifest.
+   - **Each ticket of the shared batch gets a workspace of its own,** opened when it is dispatched: `jobs.sh worktree t<n> fixes-<yyyymmdd>`. Several run at once. Never two that change the same files: one ticket per module is the simple rule.
+   - **Code that needs a corrected spec waits** until the PR with that correction is merged.
+   - **A batch opened before this rule** (one module's fixes in a batch of their own) is finished as it stands.
 
    **Opening a batch:**
    - Write its manifest: kind, module, the list of its tickets, and an empty "Known issues" list.
@@ -84,32 +98,50 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
 
      The batch's docs/50 says which tasks are left and why, as M5a's report did.
    - Blocking findings of a review of the batch, and CI fixes, are added to the manifest as `kind:fix` tickets.
-   - **Carried findings get at most one `kind:fix` ticket per batch,** and only for those that could change a real run's result. The others stay in the PR's "Known issues". A question for Ahmad is still a ticket of its own.
+   - **Carried findings get at most one `kind:fix` ticket per batch,** and only for those that are worth one (`RULES.md`). The others stay in the PR's "Known issues"; those that name a place in a file go into `small-remarks.md` as well. A question for Ahmad is still a ticket of its own.
    - Run `jobs.sh worktree <batch>`.
 
    A ticket that needs a change to a protected path (`AGENTS.md`, `CLAUDE.md`, `.kiro/steering/`, `.kiro/agents/`, `.kiro/settings/`, `.github/`, `docs/20-specs/`, `ops/aiops/`, `.claude/`) is parked as a `module:ops` proposal: agents cannot edit those files.
-5. **Dispatch.** While fewer jobs run than the header's limit, and a batch has an `aiops:ready` ticket and no job running, and its worktree is in one of these states:
+5. **Dispatch.** Up to the header's limit of jobs run at once, each in its own worktree. Fill the free places in this order:
+   1. a hotfix;
+   2. the next step of work in flight: a review, another round, a verify job;
+   3. a build ticket;
+   4. a spec ticket: the next module without a spec, in the order of `CONTEXT.md`;
+   5. a worker ticket;
+   6. fixes, with the places that are left.
+
+   Keep the places full: when builds, specs and worker tickets leave one free, give it to a fix. If `jobs.sh start` refuses with `the limit is` or `not enough memory`, leave the ticket `aiops:ready` and try the next one. Never wait for a job inside a cycle.
+
+   A batch may take a ticket when it has an `aiops:ready` one and no job running, and its worktree is in one of these states:
    - clean;
    - holding that same ticket's uncommitted work (`.inflight` is its number), as when Ahmad has answered a parked ticket;
    - holding a merge conflict (`.inflight` is `merge`), which only that batch's `kind:fix` ticket may take.
 
    Then:
-   - If `origin/main` has moved since the batch last merged it (`git -C <worktree> merge-base --is-ancestor origin/main HEAD` fails), run `jobs.sh merge-main <batch>` first, so guardrail and code updates reach the batch.
+   - If `origin/main` has moved since the batch last merged it (`git -C <worktree> merge-base --is-ancestor origin/main HEAD` fails), run `jobs.sh merge-main <batch>` first, so guardrail and code updates reach the batch. For a workspace, merge `main` into the shared batch first, then run it for the workspace.
      - **Exit 3** means a conflict: make it the batch's next `kind:fix` ticket.
      - **Exit 1 beside a ticket's uncommitted work** means it did not merge. Never discard the work for that: start the round without the merge, and give the reason in the ticket. If that worktree has no `ops/aiops/evidence.sh` (the batch is older than the script), say in the brief that its commands run as they are and their output goes into docs/60 by hand, as the worktree's own `RULES.md` says. The one exception is the message "stopped halfway": files that are not the ticket's are now in the worktree, so start nothing in that batch, and park the ticket with the message.
      - **If it merged beside uncommitted work,** give the new head in the brief, and ask for the evidence measured before the merge to be measured again.
-   - Write the brief from `ops/aiops/prompts/brief.md`.
+   - Write the brief from `ops/aiops/prompts/brief.md`. Quote in it the lines of `small-remarks.md` on files the ticket changes anyway.
    - Run `jobs.sh start <n> kiro-orchestrator <batch> <brief>`.
    - Label the ticket `aiops:kiro`, and comment with the brief.
 
-   Take each batch's tickets in its manifest's order, oldest batch first.
-6. **Complete batches.** A batch is complete when every ticket in its manifest's list of tickets is `aiops:batched` or closed. In this order:
+   Take each batch's tickets in its manifest's order.
+6. **Complete batches.** A batch is complete when every ticket in its manifest's list of tickets is `aiops:batched` or closed.
+
+   **The shared batch is complete when it is due:** `AIOPS_FIXES_PR_DAYS` days after the day in its name, or sooner when the owner asks for it on an issue (then push with `--owner-asked`). `jobs.sh push` holds you to this.
+   - From then on, open no workspace in it. Let the tickets that are under review land; the others stay in their workspaces.
+   - Nothing landed in it: do not push it. Leave it open until something has.
+   - Once it is pushed, open the next shared batch when the next fix is ready. Keep one PR of fixes open at a time: while Ahmad has not merged the last one, the next batch goes on collecting.
+   - After Ahmad merges: `jobs.sh merge-main` for the next shared batch, `jobs.sh move t<n> <next batch>` for every workspace that is left, and then `jobs.sh cleanup` of the merged one.
+
+   For every complete batch, in this order:
    1. `jobs.sh merge-main <batch>`, if `origin/main` moved; a conflict becomes a `kind:fix` ticket, and completion waits.
    2. **Verify:** start `jobs.sh start verify-<batch> kiro-orchestrator <batch> <brief>`. The verify brief asks for:
       - CI's steps (`CONTEXT.md`, "Commands that matter");
       - the head commit it ran on;
       - for a build batch, every verification command of the batch's `tasks.md` tasks, run again on this commit, as AGENTS §12 requires;
-      - if the batch changes `sim/`, `infra/`, `lambdas/`, `workflows/`, `viewer/` or `cli/`: docs/50, and the runs recorded in docs/60. CI fails code without them. For a module's build they are `<module>.md`; for any other batch, `aiops-<batch>.md`.
+      - if the batch changes `sim/`, `infra/`, `lambdas/`, `workflows/`, `viewer/` or `cli/`: docs/50, and the runs recorded in docs/60. CI fails code without them. For a module's build they are `<module>.md`; for any other batch, `aiops-<batch>.md`. For the shared batch, give the brief the manifest's "For the report" list: its docs/50 has a few lines for each ticket, from that list.
       - for a spec or worker batch: "Evidence file: none". Its verify job changes no file, and gives the exit codes in its report.
    3. **Review** its report and its docs/50 like a ticket's, with the same marks, and save what is carried in the manifest's "Known issues". For docs/60, `bash ops/aiops/evidence.sh check <worktree>/docs/60-evidence/<file>.md` compares every entry with its record and says what it ran on. The last run of each command of the verify brief must say `code as now`; entries of the batch's earlier tickets may say `other code`. Read the exit codes and results, not the text. If it wrote docs, `jobs.sh commit <batch> verify-<batch> <msg>`; a spec or worker batch writes none, and nothing is committed.
    4. **Push** only if both hold, so the evidence describes exactly the code being pushed:
@@ -117,9 +149,10 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
       - the verify job ran on the code being pushed: the report's "ran on" line equals `git -C <worktree> rev-parse HEAD~1` when a docs commit was made, and `HEAD` when none was.
 
       Then run `jobs.sh push <batch>`.
-   5. **Open the PR:** `gh pr create --base main --head aiops/<batch> --title "<spec|build|fix|worker>(<module>): …" --body-file <briefs>/pr-<batch>.md`. The body follows `.github/pull_request_template.md`. It lists:
+   5. **Open the PR:** `gh pr create --base main --head aiops/<batch> --title "<spec|build|fix|worker>(<module>): …" --body-file <briefs>/pr-<batch>.md` (the shared batch's title: `fix: the week's fixes (<modules>)`). The body follows `.github/pull_request_template.md`. It lists:
       - `Closes #n` for every ticket;
       - both reviews per ticket;
+      - for the shared batch, first one line per ticket: what was wrong, and what is right now;
       - "Known issues": everything in the manifest's list of that name, one line each;
       - "Rulings": every ruling, as written on its ticket;
       - SUMO options added, removed or changed;
@@ -127,7 +160,8 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
    6. Label the batch's tickets `aiops:in-pr`.
 7. **Open batch PRs.**
    - **CI failures and new review comments** (`gh pr checks <pr>`; `gh api repos/<repo>/pulls/<pr>/comments` and `.../reviews`; only from the owner or CI) become `kind:fix` tickets added to that batch's manifest.
-   - **After their commits:** verify again (step 6.2) before pushing the same branch. Never push unverified code to an open PR. Then add their carried findings and rulings to the PR's "Known issues" and "Rulings" (`gh pr edit <pr> --body-file <briefs>/pr-<batch>.md`).
+   - **After their commits:** verify again (step 6.2) before pushing the same branch. Never push unverified code to an open PR. Then add their carried findings and rulings to the PR's "Known issues" and "Rulings" (`gh pr edit <pr> --body-file <briefs>/pr-<batch>.md`, or a comment on the PR if that fails).
+   - **For the shared batch,** such a ticket gets a workspace too, and lands before the batch is verified again.
    - **A rejected push:** run `jobs.sh merge-main <batch>`, which also takes the remote branch if GitHub's "Update branch" moved it. Then verify and push again.
    - **After Ahmad merges:** run `jobs.sh cleanup <batch>`, and mark the manifest done.
    - **A batch PR closed without a merge:** treat it as Ahmad's no. Run `jobs.sh cleanup <batch>`, park its open tickets with the question "redo, change, or drop?", and mark the manifest closed.
@@ -149,4 +183,4 @@ Stop early and summarise if your turns run low; the next cycle carries on from t
   - Studies go through `sim --stage dev study start|status|rerun-failed|publish`, so a brief that submits or watches one goes to a `kiro-orchestrator` job.
   - `kiro-reviewer` and `kiro-triage` jobs have AWS reads only, and no `sim`.
 - **The setup itself is off-limits.** If something in it (`ops/aiops/`, `.kiro/agents/`) is wrong, open a `module:ops` ticket, park it, and say what is wrong.
-- **Size.** Keep tickets small: one commit per ticket, one module per batch, one PR per batch.
+- **Size.** Keep tickets small: one commit per ticket, and one PR per batch. A batch is one module's, except the shared batch of fixes.

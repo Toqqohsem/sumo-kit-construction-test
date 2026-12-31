@@ -87,11 +87,13 @@ FORBIDDEN_ENV = re.compile(r"^(GIT_|AWS_(?!REGION=|DEFAULT_REGION=|PAGER=)|AIOPS
 GUARDED_NAME = re.compile(r"^(?:AWS_(?!(?:REGION|DEFAULT_REGION|PAGER)$)|AIOPS_)|[$`*?\[!{]")
 # Read-only git subcommands any agent may run. Writes go through ops/aiops/jobs.sh.
 GIT_READ = {"status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "rev-list", "fetch", "blame", "grep",
-            "describe", "cat-file", "check-attr", "merge-base", "shortlog", "name-rev", "for-each-ref", "restore"}
+            "describe", "cat-file", "check-attr", "check-ignore", "merge-base", "shortlog", "name-rev", "for-each-ref", "restore"}
 GIT_RUNS_PROGRAM = ("--upload-pack", "--receive-pack", "--open-files-in-pager", "--output", "--ext-diff", "--exec",
                     "--textconv", "--filters")
-GIT_BRANCH_READ = {"--list", "-l", "-a", "--all", "-r", "--remotes", "--show-current", "-v", "-vv", "--contains",
-                   "--merged", "--no-merged", "--format", "--sort"}
+GIT_BRANCH_READ = {"--list", "-l", "-a", "--all", "-r", "--remotes", "--show-current", "-v", "-vv", "-av", "-avv",
+                   "--contains", "--no-contains", "--merged", "--no-merged", "--points-at", "--format", "--sort"}
+# With one of these, `git branch` lists: a name beside it is a pattern or a commit, never a new branch.
+GIT_BRANCH_LISTS = {"--list", "-l", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at"}
 # `public.ecr.aws`, Amazon's public image registry, is the one name that ends like the folder and is not it (Ahmad,
 # 28 Dec 2026, ticket #72). Only that exact text is let through: `$X.aws/` or `x.aws/` could still be the folder.
 CREDENTIALS = re.compile(r"secrets?\.env|\.credentials\.json|gh/host|(?<!public\.ecr)\.aws(?:/|$)|\.ssh/|"
@@ -808,13 +810,17 @@ def _git_problem(argv: list[str]) -> str | None:
     if sub == "checkout":
         return None if rest[:1] == ["--"] else "git checkout of a branch or commit (restore files with `checkout --`)"
     if sub == "branch":
-        listing = "--list" in rest or "-l" in rest
+        listing = any(a in GIT_BRANCH_LISTS for a in rest)
         ok = all(a in GIT_BRANCH_READ or a.startswith(("--format=", "--sort=")) or (listing and not a.startswith("-"))
                  for a in rest)
         return None if ok else "git branch that creates, moves or deletes a branch"
     if sub == "worktree" and rest[:1] == ["list"]:
         return None
     if sub == "stash" and rest[:1] in (["list"], ["show"]):
+        return None
+    if sub == "reflog" and (not rest or rest[0] in ("show", "HEAD") or rest[0].startswith("-")):  # not expire, delete
+        return None
+    if sub == "ls-remote" and [a for a in rest if not a.startswith("-")][:1] == ["origin"]:  # no other address
         return None
     return f"git {sub}: git writes go through ops/aiops/jobs.sh (commit, merge-main, push, worktree)"
 
@@ -1014,6 +1020,8 @@ def _docker_problem(args: list[str]) -> str | None:
         return "docker with its subcommand in a variable or a substitution"
     if args[0] == "update" or args[:2] == ["container", "update"]:
         return "changing the limits of a container (docker update)"
+    if "prune" in args[:2]:
+        return "docker prune: it deletes images, volumes and build steps that other workspaces use"
     if args[0] not in ("run", "create", "container"):
         return None
     for k, a in enumerate(args):
@@ -1266,6 +1274,8 @@ def _program_problem(name: str, argv: list[str]) -> str | None:
     if evidence := _evidence_problem(name, args):
         return evidence
     if name == "docker":
+        if argv[0] != "docker":
+            return "docker by its path: write `docker`, which gives this workspace its own simkit images (ops/aiops/bin)"
         return _docker_problem(args)
     if name == "sed":
         for a in args:

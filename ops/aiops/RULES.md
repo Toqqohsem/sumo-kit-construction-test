@@ -10,7 +10,7 @@ These rules apply to every agent in the AIOps loop on the agent host: Claude Cod
 
 - **Claude Code (Fable 5.2)** owns the tickets, writes briefs and reviews every result. It stays lean.
   - Through `ops/aiops/jobs.sh`, the only way any agent writes to git, it commits one commit per ticket and pushes `aiops/<batch>` branches.
-  - It opens one PR per batch.
+  - It opens one PR per batch. The fixes of all modules share one batch, whose PR goes out once a week at most.
 - **Kiro (Fable 5.2, effort max)** does the work through its own hierarchy:
   - `kiro-orchestrator` takes a brief and hands it to a lead: `kiro-spec-lead`, `kiro-build-lead`, `kiro-fix-lead` or `kiro-worker-lead`;
   - each lead uses the specialists: `kiro-researcher`, `kiro-coder`, `kiro-tester`, `kiro-verifier`, `kiro-doc-writer`;
@@ -54,9 +54,15 @@ These rules apply to every agent in the AIOps loop on the agent host: Claude Cod
   - **Scripts whose header says "AHMAD ONLY"** (`upload_network.sh`, `upload_population.sh`, `upload-golden-inputs.sh`) stay Ahmad's.
   - **Never touch `~/.aws` or `AWS_*` settings.**
   - **Claude Code runs no AWS.**
+- **Other jobs run at the same time,** each in its own worktree: its workspace. They share the host, its Docker and `/tmp`.
+  - **Your `simkit` images are your own.** In a job, `docker` is a stand-in (`ops/aiops/bin/docker`) that passes `simkit:<tag>` on as `simkit:<tag>.WS.<workspace>`. Write the plain tag, as the specs do. A new workspace has no image yet: build it before you run it.
+  - **Leave what is not yours.** `docker ps` and `docker image ls` also show other workspaces' containers and images: do not remove, stop or judge by them, and never prune (the guard refuses it).
+  - **Scratch files** go under `/tmp/aiops-<ticket>-<what>/`, written from the shell: the write tool is refused outside the worktree.
+  - **A container ends with its job.** `kiro.sh` ends what a job leaves running, so do not start one for a later job to read.
 - **Containers have a memory limit.** Every `docker run` names one straight after `docker run`: `--memory 8g`, or the number the brief gives, up to `64g`. The guard refuses a run without it.
   - A command that a spec, a ticket or a brief gives without a limit gets `--memory 8g` added. This is the one change allowed to a command that is to be run exactly as written. The evidence shows the command as it ran.
   - A build from real data whose memory nobody has measured (M3 tasks 9 and 10, M5a task 13) gets `--memory 64g`.
+  - A container that a script starts without one gets 8 GB from the stand-in.
   - A process killed at the limit shows as exit code 137, or as its parent's failure: simkit exits 4, with SIGKILL, -9 or 247 in its message. Report it with the limit. Do not raise the limit to get past a program that grows without end.
 - **Decisions are Ahmad's.** Decide nothing that is his:
   - data sources, real traffic numbers, thresholds and open questions (AGENTS §8, §11 rule 6);
@@ -69,7 +75,8 @@ These rules apply to every agent in the AIOps loop on the agent host: Claude Cod
   - **What goes in:** the brief's verification commands, and each new test failing on the old code. Not every probe: say in your report what a probe showed.
   - **Never write or edit an entry.** `jobs.sh commit` refuses a file whose entries do not match their records. A run that failed stays in the file; the entry of a later run follows it. The one exception: delete an entry that `evidence.sh check` reports as a problem, then run its command again.
   - **Text a task asks for** (figures, a `checks.json`) goes between the entries, and names the entry it comes from.
-  - **Which file:** `<module>.md` for a module's build, `kiro-<ticket>.md` for a worker ticket, `aiops-<batch>.md` for a fix batch. **A spec batch has none,** because its PR holds only `.kiro/specs/`, and neither has a worker batch's verify job: run their commands as they are, and give the exit codes in the report.
+  - **A report that names the entries of its verification runs** is finished first, with the numbers those entries will get (the highest number used, plus one, and so on). Then the commands run, with no edit between. If a number comes out differently, correct it and run them again.
+  - **Which file:** `<module>.md` for a module's build, `kiro-<ticket>.md` for a worker ticket, `aiops-<ticket>.md` for a fix ticket in a workspace, `aiops-<batch>.md` for the verify job of any batch but a module's build. **A spec batch has none,** because its PR holds only `.kiro/specs/`, and neither has a worker batch's verify job: run their commands as they are, and give the exit codes in the report.
   - **What an entry ran on:** `check` compares the fingerprint with the code as it is now. The last run of each verification command of the brief at hand must say `code as now`; after `other code`, run it again. An entry of an earlier ticket, or one that shows a new test failing on the old code, says `other code` and is right to.
     - **Images.** The fingerprint does not cover a Docker image, so the entry also names the `simkit` image it ran in. `image not built on this code` means that no entry built that image from the code as it is now: build it (`docker build -q -t simkit:dev sim`, as an entry before it, or in the same command joined with `&&`), then run the command again. After `;`, `||` or a new line a build does not count: if it failed, the command would go on in the old image.
     - **`kiro-runs/ not compared`** (or `docs/`): the command names that folder, which the fingerprint leaves out. If a file that it read there changed afterwards, run it again.
@@ -121,8 +128,18 @@ Give each finding its severity (`bug`, `gap` or `nit`), `file:line`, a concrete 
 | Any other `gap`, and every `nit` | `carried` |
 
 - **The first row that fits decides.** A `nit` in docs/50 that misstates a result blocks, by the row above it.
-- **A bug the change neither caused nor made worse** is marked `not from this change`. It does not hold the change back: Claude Code opens a ticket of its own for it (`aiops:new`), and the PR's "Known issues" names that ticket.
+- **A bug the change neither caused nor made worse** is marked `not from this change`. It does not hold the change back: if it is worth a ticket, Claude Code opens one for it (`aiops:new`), and the PR's "Known issues" names that ticket.
 - **Only what can happen.** A finding needs a way to happen: an input that a caller, a tool of this repository or a person editing a file would plausibly produce. One that needs an input nobody would write is `carried`, in one line. Security, credentials, deletion and the loop's guardrails are exempt from this.
 - **Later rounds converge.** From round 2 on, check first that each blocking finding is closed, then review only what the round changed. A new remark on text the round did not touch is `carried`, unless it is a `bug`.
 - **Evidence entries are not proofread.** `bash ops/aiops/evidence.sh check <file>` compares them with their records. Read what each entry shows, not how it is written.
 - **Carried is not lost.** Claude Code adds every carried finding to the batch's manifest in the round that found it, whoever found it, and lists them all in the batch's PR under "Known issues", so Ahmad reads them before he merges.
+
+## What is worth a ticket
+
+Every ticket costs a job, two reviews and a place in a pull request that Ahmad reads. Something found on the way gets one only if:
+- it gives a wrong result, or hides one, with an input that can happen;
+- it breaks a command, a test, CI or a deploy, or will when a planned task runs;
+- it touches security, credentials, deletion or the loop's guardrails;
+- it needs a decision of Ahmad's.
+
+Everything else is a **small remark:** wording, a comment, a line number that moved, a name, a test that could be sharper but does its work, an input that nobody would write. It gets one line in Claude Code's list (`small-remarks.md`) and no ticket. It is dealt with when a ticket changes that file anyway: the brief then quotes it. When you are given such lines, settle them with the work, and open no other file for them.

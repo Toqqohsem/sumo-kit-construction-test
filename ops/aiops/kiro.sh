@@ -30,8 +30,15 @@ snapshot() {  # every changed or untracked path in the worktree, with a hash of 
   done | sort
 }
 
+end_containers() {  # what the job started and left running (bin/docker labels it): nobody reads it any more
+  local left
+  left="$(timeout 20 docker ps -q --filter "label=aiops.job=$(basename "$dir")" 2>/dev/null)" || return 0
+  [ -z "$left" ] || { timeout 20 docker kill $left >/dev/null 2>&1; echo "ended containers left running: $left" >> "$dir/stderr.log"; }
+}
+
 finish() {  # the status (unless one is already written), then the report
   local tampered
+  end_containers
   tampered="$(aiops_protected_changes "$worktree" | tr '\n' ' ')"
   if [ ! -f "$dir/status" ]; then
     if [ -n "$tampered" ]; then
@@ -68,7 +75,7 @@ snapshot > "$dir/before.snapshot"
 # Kiro stops itself ten minutes before systemd would, so the report and status are always written.
 export KIRO_HEADLESS_WORKFLOW_TIMEOUT_SECS=$((AIOPS_JOB_MAX_HOURS * 3600 - 600))
 export KIRO_LOG_NO_COLOR=1
-export AIOPS_BATCH="$(basename "$worktree")"
+export AIOPS_BATCH="$(basename "$worktree")" AIOPS_JOB="$(basename "$dir")"   # bin/docker: whose images and containers
 export AIOPS_AGENT="$agent"   # evidence.sh records nothing in a review job
 # AWS (ops/aiops/RULES.md, AWS). Code in the job finds no instance credentials: every AWS SDK and the AWS CLI honour
 # AWS_EC2_METADATA_DISABLED, so Python, node, tests and scripts get none. The job reaches the instance role only through
