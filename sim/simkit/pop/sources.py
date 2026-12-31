@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
-from simkit.errors import InvalidInput, MissingInput
+from simkit.errors import InputAccessDenied, InputUnreadable, InvalidInput, MissingInput
 from simkit.pop import AGE_BANDS, LABOUR_STATUSES, SEXES
 from simkit.pop.config import Settings, SourceEntry, SourcesFile, check_against_sources
 
@@ -114,8 +114,11 @@ def _read_raw(path: Path, shape: str) -> dict[str, list]:
         return table.to_pydict()
     if path.suffix == ".csv":
         # utf-8-sig: a spreadsheet's "CSV UTF-8" starts with a byte-order mark, which would rename the first column
-        with open(path, encoding="utf-8-sig", newline="") as f:
-            rows = [r for r in csv.reader(line for line in f if not line.startswith("#")) if r]
+        try:
+            with open(path, encoding="utf-8-sig", newline="") as f:
+                rows = [r for r in csv.reader(line for line in f if not line.startswith("#")) if r]
+        except UnicodeDecodeError as exc:  # raised while the file is iterated, not at `open`
+            raise InvalidInput(f"{path.name} is not UTF-8 text: {exc}") from exc
         if not rows:
             raise InvalidInput(f"{path.name} is empty")
         header, body = rows[0], rows[1:]
@@ -208,7 +211,12 @@ def verify(settings: Settings, sources: SourcesFile, base: Path) -> dict[str, Pa
                                f"was read from, which proves the edition (design §4)")
         if not path.is_file():
             raise MissingInput(f"source {sid}: file {path} not found")
-        got = sha256_file(path)
+        try:
+            got = sha256_file(path)
+        except PermissionError as exc:
+            raise InputAccessDenied(f"source {sid}: file {path} cannot be read: {exc.strerror or exc}") from exc
+        except OSError as exc:  # an I/O error, a file that went away after the `is_file()` check
+            raise InputUnreadable(f"source {sid}: file {path} cannot be read: {exc.strerror or exc}") from exc
         if got != entry.sha256:
             raise InvalidInput(f"source {sid}: {path.name} has sha256 {got}, the sources file pins "
                                f"{entry.sha256} (R1.2)")

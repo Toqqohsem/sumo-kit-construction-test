@@ -39,6 +39,18 @@ SHAPE_REASON = "trip model shape: "
 _MERGE_TAG = "tag:yaml.org,2002:merge"  # the key `<<`
 _VALUE_TAG = "tag:yaml.org,2002:value"  # the key `=`
 _SPELLING_MAX = 80
+_WORDS_MAX = 200  # of a constructor's own words: `float()` puts the whole text it was given into them
+# The four scalar constructors of PyYAML that refuse a text with an exception that is not a `yaml.YAMLError`: the
+# YAML kind, its tag and the classes it raises. Measured with PyYAML 6.0.4 on Python 3.12, on the inputs named here.
+_REFUSED_SCALARS = (
+    ("bool", "tag:yaml.org,2002:bool", (KeyError,)),  # KeyError: `!!bool x`
+    # ValueError: `0x_`, an integer of 4301 digits, `!!int abc`. IndexError: `!!int ""`
+    ("int", "tag:yaml.org,2002:int", (ValueError, IndexError)),
+    # ValueError: `!!float abc`. IndexError: `!!float ""`
+    ("float", "tag:yaml.org,2002:float", (ValueError, IndexError)),
+    # ValueError: a date that does not exist, written without quotes (2026-02-30). AttributeError: `!!timestamp x`
+    ("timestamp", "tag:yaml.org,2002:timestamp", (ValueError, AttributeError)),
+)
 
 
 class _RepeatedKey(Exception):
@@ -52,11 +64,38 @@ class _RepeatedKey(Exception):
         self.second_line = second_line
 
 
-def _spelling(key_node: yaml.Node) -> str:
-    """A key as its text writes it, never `repr()` of the loaded key: Python refuses to print a very long integer."""
-    if isinstance(key_node, yaml.ScalarNode):
-        return key_node.value[:_SPELLING_MAX]
-    return f"<{key_node.id}>"
+class _ValueNotBuilt(Exception):
+    """PyYAML's constructor refused one scalar with an exception that is not a `yaml.YAMLError`."""
+
+    def __init__(self, node: yaml.Node, kind: str, cause: Exception):
+        super().__init__(f"PyYAML's constructor refused a YAML {kind} with {type(cause).__name__}")
+        self.node = node
+        self.kind = kind
+        self.cause = cause
+
+
+def _refusing(kind: str, build, classes: tuple[type[Exception], ...]):
+    """PyYAML's constructor `build`, with those classes turned into `_ValueNotBuilt`.
+
+    The `try` holds the one call into PyYAML and nothing of ours, so an error of our own code is never taken for the
+    user's invalid file: it still ends as exit 1, the code `simkit/errors.py` keeps for a bug.
+    """
+
+    def construct(loader, node):
+        try:
+            return build(loader, node)
+        except classes as exc:
+            raise _ValueNotBuilt(node, kind, exc) from exc
+
+    return construct
+
+
+def _spelling(node: yaml.Node) -> str:
+    """A key or a value as its text writes it, never `repr()` of what was loaded: Python refuses to print a very
+    long integer."""
+    if isinstance(node, yaml.ScalarNode):
+        return node.value[:_SPELLING_MAX]
+    return f"<{node.id}>"
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
@@ -66,6 +105,9 @@ class _UniqueKeyLoader(yaml.SafeLoader):
     `true`, `a` and `"a"`, `1` and `true`) are a repeated key, and keys that stay apart as loaded (`0` and `"0"`)
     are not. A merge key (`<<`) is not a key of its own: it merges another mapping in, and a key written beside it
     overrides the merged one, which is YAML's merge rule and not a repeat.
+
+    Its constructors of a bool, an int, a float and a timestamp are PyYAML's own, wrapped below the class: a text
+    that one of them refuses with an exception that is not a `yaml.YAMLError` is raised as `_ValueNotBuilt`.
     """
 
     def __init__(self, stream):
@@ -106,6 +148,13 @@ class _UniqueKeyLoader(yaml.SafeLoader):
         # A mapping that another one merges in is flattened here, before (or without) its own `construct_mapping`.
         self._refuse_repeated_keys(node)
         super().flatten_mapping(node)
+
+
+# `add_constructor` on a subclass copies the table of constructors first (yaml/constructor.py, `add_constructor`), so
+# these four entries are `_UniqueKeyLoader`'s alone: `yaml.SafeLoader` keeps PyYAML's own functions.
+for _kind, _tag, _classes in _REFUSED_SCALARS:
+    _UniqueKeyLoader.add_constructor(_tag, _refusing(_kind, yaml.SafeLoader.yaml_constructors[_tag], _classes))
+del _kind, _tag, _classes
 
 
 def _children(node: yaml.Node):
@@ -153,9 +202,17 @@ def _load_yaml(path: Path, what: str):
         raise InputUnreadable(f"{what} {path} cannot be read: {exc.strerror or exc}") from exc
     except UnicodeDecodeError as exc:
         raise InvalidInput(f"{what} {path} is not UTF-8 text: {exc}") from exc
-    # An exception of the load that is not a `yaml.YAMLError` is not handled here. The known ones, not all: ValueError
-    # (an unquoted date that does not exist, 2026-02-30; `0x_`; an integer of more than 4300 digits), KeyError,
-    # IndexError or AttributeError (`!!bool`, `!!int`, `!!timestamp` on text that is not one), RecursionError (depth).
+    # An exception of the load that is not a `yaml.YAMLError` is handled in one place only: where PyYAML builds a bool,
+    # an int, a float or a timestamp from one scalar. `_UniqueKeyLoader` wraps those four constructors, and each turns
+    # the classes measured for it (`_REFUSED_SCALARS`) into `_ValueNotBuilt`, which is refused below as InvalidInput.
+    # The known ones, not all: KeyError from the bool (`!!bool x`); ValueError (`0x_`; an integer of more than 4300
+    # digits; `!!int abc`) and IndexError (`!!int ""`) from the int; ValueError (`!!float abc`) and IndexError
+    # (`!!float ""`) from the float; ValueError (an unquoted date that does not exist, 2026-02-30) and AttributeError
+    # (`!!timestamp x`) from the timestamp. Any other class, from these four or from another part of the load, is
+    # still not handled and ends as a traceback (exit 1). One of them is known and left on purpose, RecursionError:
+    # measured, a value nested 1200 levels deep raises it in the composer (`get_single_node`), and a key nested 400
+    # levels deep in the constructor. It says that the stack ran out, not where it was used up, so catching it here
+    # could report an endless recursion of our own as the user's invalid file.
     try:
         loader = _UniqueKeyLoader(text)  # inside the try: the reader refuses unprintable characters here
         try:
@@ -174,6 +231,11 @@ def _load_yaml(path: Path, what: str):
     except _RepeatedKey as exc:
         raise InvalidInput(f"{what} {path} repeats a key: {exc.second!r} at line {exc.second_line} is the same key "
                            f"as {exc.first!r} at line {exc.first_line}; a mapping may write each key once") from exc
+    except _ValueNotBuilt as exc:
+        cause = exc.cause
+        raise InvalidInput(f"{what} {path} holds {_spelling(exc.node)!r} at line {exc.node.start_mark.line + 1}, "
+                           f"which cannot be loaded as a YAML {exc.kind} "
+                           f"({type(cause).__name__}: {str(cause)[:_WORDS_MAX]})") from exc
     except yaml.YAMLError as exc:
         raise InvalidInput(f"{what} {path} is not YAML: {exc}") from exc
 
