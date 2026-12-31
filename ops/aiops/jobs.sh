@@ -17,9 +17,10 @@
 # t<ticket>, so several can run at once; `land` puts the reviewed commit into the shared batch.
 #   worktree <batch>                          create the batch's worktree (from origin/main, or its existing branch)
 #   worktree t<ticket> fixes-<yyyymmdd>       create a ticket's workspace, from the shared batch as it stands
-#   land t<ticket>                            put a workspace's committed ticket into its shared batch, and remove the
+#   land t<ticket> [--for-pr]                 put a workspace's committed ticket into its shared batch, and remove the
 #                                             workspace; on a conflict, changes nothing (exit 3: merge-main the
-#                                             workspace, and resolve it there)
+#                                             workspace, and resolve it there). Once the batch has been pushed, only a
+#                                             fix for its open pull request lands in it (--for-pr)
 #   move t<ticket> fixes-<yyyymmdd>           let a workspace land in a later shared batch, once that holds what the
 #                                             workspace was cut from
 #   commit <batch> <ticket> <message-file>    commit the worktree (hooks off; refuses protected paths, files over
@@ -32,7 +33,8 @@
 #   push <batch> [--owner-asked]              push aiops/<batch> to origin (hooks off). A shared batch is pushed for the
 #                                             first time AIOPS_FIXES_PR_DAYS after it opened, or when Ahmad asks sooner
 #   discard <batch>                           drop the worktree's uncommitted changes and any merge in progress
-#   cleanup <batch>                           remove a merged or closed batch's worktree, local branch and images
+#   cleanup <batch> [--drop]                  remove a merged or closed batch's worktree, local branch and images; work
+#                                             that GitHub does not hold is given up only with --drop
 #
 # Limits it enforces: AIOPS_MAX_JOBS jobs at once (triage not counted), as far as the host's memory allows; one job per
 # worktree; one ticket in flight per batch; a ticket's job that failed twice with the same agent is not started again (park it); one triage run in
@@ -86,6 +88,10 @@ base_of() { cat "$WT/$1.base" 2>/dev/null || true; }
 
 is_shared() { [[ "$1" =~ ^fixes-[0-9]{8}$ ]]; }
 
+# Whether a shared batch has gone out. push notes it here: the branch on GitHub may be deleted after the merge.
+SENT="$AIOPS_HOME/fixes.sent"
+is_sent() { grep -qxF -- "$1" "$SENT" 2>/dev/null; }
+
 # The memory a job may take, in GiB: the largest --memory its brief names, and at least AIOPS_JOB_MEMORY_GIB. It is a
 # reservation, not a limit: bin/docker and guard.py limit each container.
 job_memory() {
@@ -106,6 +112,13 @@ triage_worktree() {
   fi
   python3 -I "$AIOPS_DIR/evidence.py" drop "$w" >&2 || true   # what the last smoke-leads recorded there
   printf '%s' "$w"
+}
+
+# Containers of an earlier job in this worktree that was killed before kiro.sh could end them (bin/docker labels them).
+end_leftovers() {
+  local left
+  left="$(timeout 20 docker ps -q --filter "label=aiops.workspace=$1" 2>/dev/null || true)"
+  [ -z "$left" ] || timeout 20 docker kill $left >/dev/null 2>&1 || true
 }
 
 cmd_start() {
@@ -142,7 +155,7 @@ cmd_start() {
     if [ -n "$(base_of "$batch")" ]; then
       [ "$batch" = "t$ticket" ] || aiops_die "$batch is the workspace of ticket ${batch#t}, not of $ticket"
     elif is_shared "$batch" && [ "$agent" = kiro-orchestrator ] && [[ "$ticket" =~ ^[0-9]+$ ]] \
-        && [ "$(cat "$w.inflight" 2>/dev/null || true)" != merge ]; then
+        && [[ ! "$(cat "$w.inflight" 2>/dev/null || true)" =~ ^(merge|"$ticket")$ ]]; then
       aiops_die "$batch is shared: give ticket $ticket its own workspace (jobs.sh worktree t$ticket $batch)"
     fi
     local changed
@@ -170,6 +183,7 @@ cmd_start() {
 $memory GiB and the $n running $reserved, of $usable for all jobs; start it when one of them has ended"
   fi
   if [ "$agent" = kiro-orchestrator ] && [ "$batch" != _triage ]; then printf '%s\n' "$ticket" > "$w.inflight"; fi
+  end_leftovers "$(basename "$w")"
   local id dir
   id="${ticket}-${agent#kiro-}-$(date -u +%Y%m%dT%H%M%SZ)-$RANDOM"
   dir="$JOBS/$id"
@@ -287,6 +301,7 @@ cmd_worktree() {
     echo "$w"; return
   fi
   [[ ! "$1" =~ ^t[0-9]+$ ]] || aiops_die "$1 is a workspace's name: say which shared batch it lands in"
+  ! is_shared "$1" || ! is_sent "$1" || aiops_die "$1 has gone out and is done; the next shared batch opens under a later day"
   git -C "$AIOPS_REPO" "${NOHOOKS[@]}" fetch -q origin
   if git -C "$AIOPS_REPO" rev-parse -q --verify "refs/remotes/origin/aiops/$1" >/dev/null; then
     git -C "$AIOPS_REPO" "${NOHOOKS[@]}" worktree add -q -B "aiops/$1" "$w" "origin/aiops/$1"
@@ -295,7 +310,7 @@ cmd_worktree() {
     if [[ "$1" == fixes-* ]]; then
       [ "$1" = "$today" ] || aiops_die "a shared batch is named after the day it opens: $today"
       for d in "$WT"/fixes-*/; do   # so two never go out within AIOPS_FIXES_PR_DAYS
-        [ ! -d "$d" ] || git -C "$AIOPS_REPO" rev-parse -q --verify "refs/remotes/origin/aiops/$(basename "$d")" >/dev/null \
+        [ ! -d "$d" ] || is_sent "$(basename "$d")" \
           || aiops_die "$(basename "$d") is still open: its fixes and these go out together"
       done
     fi
@@ -436,7 +451,7 @@ cmd_merge_main() {
 }
 
 cmd_land() {
-  [ $# -eq 1 ] || aiops_die "usage: jobs.sh land t<ticket>"
+  [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = --for-pr ]; } || aiops_die "usage: jobs.sh land t<ticket> [--for-pr]"
   local w base b d fork how=(merge --ff-only)
   w="$(batch_dir "$1")"
   base="$(base_of "$1")"
@@ -447,6 +462,13 @@ cmd_land() {
     [ -z "$(git -C "$d" status --porcelain)" ] || aiops_die "$d has uncommitted changes"
   done
   [ -z "$(aiops_protected_changes "$w")" ] || aiops_die "the workspace changed protected paths itself"
+  if is_sent "$base"; then   # after its merge, nobody would push what lands here
+    [ $# -eq 2 ] || aiops_die "$base has gone out: only a fix for its pull request lands in it (--for-pr); move aiops/$1 to the next one"
+    git -C "$AIOPS_REPO" "${NOHOOKS[@]}" fetch -q --prune origin
+    git -C "$b" rev-parse -q --verify "refs/remotes/origin/aiops/$base" >/dev/null \
+      && ! git -C "$b" merge-base --is-ancestor "refs/remotes/origin/aiops/$base" origin/main \
+      || aiops_die "the pull request of $base is merged or closed: move aiops/$1 to the next shared batch"
+  fi
   fork="$(git -C "$w" merge-base HEAD "aiops/$base")"
   [ "$fork" != "$(git -C "$w" rev-parse HEAD)" ] || aiops_die "nothing to land: aiops/$1 has no commit of its own"
   if [ "$fork" != "$(git -C "$b" rev-parse HEAD)" ]; then   # another ticket landed since: one commit per ticket still
@@ -464,7 +486,7 @@ cmd_land() {
     exit 3
   fi
   echo "landed aiops/$1 in aiops/$base: $(git -C "$b" log --oneline -1)"
-  cmd_cleanup "$1"
+  cmd_cleanup "$1" --drop   # a cherry-picked commit is on the shared branch under another id
 }
 
 cmd_move() {
@@ -488,13 +510,14 @@ cmd_push() {
   [ "$(git -C "$w" rev-parse --abbrev-ref HEAD)" = "aiops/$1" ] || aiops_die "the worktree is not on aiops/$1"
   [ -z "$(git -C "$w" status --porcelain)" ] || aiops_die "the worktree has uncommitted changes"
   [ -z "$(aiops_protected_changes "$w")" ] || aiops_die "the batch changed protected paths itself"
-  if is_shared "$1" && [ $# -eq 1 ] && ! git -C "$w" rev-parse -q --verify "refs/remotes/origin/aiops/$1" >/dev/null; then
+  if is_shared "$1" && [ $# -eq 1 ] && ! is_sent "$1"; then
     due="$(date -u -d "${1#fixes-} + $AIOPS_FIXES_PR_DAYS days" +%Y%m%d)" || aiops_die "cannot read the day in $1"
     [ "$(date -u +%Y%m%d)" -ge "$due" ] \
       || aiops_die "the fixes go out once in $AIOPS_FIXES_PR_DAYS days: $1 is due on $due, or when Ahmad asks (--owner-asked)"
   fi
   git -C "$w" "${NOHOOKS[@]}" push -q origin "HEAD:refs/heads/aiops/$1" \
     || aiops_die "push rejected; run jobs.sh merge-main $1 (the remote branch may have moved), verify, then push"
+  if is_shared "$1" && ! is_sent "$1"; then echo "$1" >> "$SENT"; fi
   echo "pushed aiops/$1 at $(git -C "$w" rev-parse --short HEAD)"
 }
 
@@ -517,22 +540,32 @@ cmd_discard() {
 }
 
 cmd_cleanup() {
-  [ $# -eq 1 ] || aiops_die "usage: jobs.sh cleanup <batch>"
-  local w f image
+  [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = --drop ]; } || aiops_die "usage: jobs.sh cleanup <batch> [--drop]"
+  local w f image held only
   w="$(batch_dir "$1")"
   [ -z "$(running_in "$w")" ] || aiops_die "a job is still running in $w"
   for f in "$WT"/*.base; do
     [ -f "$f" ] && [ "$(cat "$f")" = "$1" ] || continue
     aiops_die "the workspace $(basename "$f" .base) lands in $1: land it, move it (jobs.sh move) or clean it up first"
   done
+  if [ $# -eq 1 ] && git -C "$AIOPS_REPO" rev-parse -q --verify "refs/heads/aiops/$1" >/dev/null; then
+    git -C "$AIOPS_REPO" "${NOHOOKS[@]}" fetch -q origin
+    held=(origin/main)
+    ! git -C "$AIOPS_REPO" rev-parse -q --verify "refs/remotes/origin/aiops/$1" >/dev/null || held+=("origin/aiops/$1")
+    only="$(git -C "$AIOPS_REPO" log --format='%h %s;' "aiops/$1" --not "${held[@]}" | head -n 20 | tr '\n' ' ')"
+    [ -z "$only" ] || aiops_die "aiops/$1 holds commits that are nowhere on GitHub: $only push them, or give them up with --drop"
+    [ ! -d "$w" ] || [ -z "$(git -C "$w" status --porcelain)" ] \
+      || aiops_die "$w holds uncommitted work; commit it, or give it up with --drop"
+  fi
   if [ -d "$w" ]; then
     hand_back "$w"
     git -C "$AIOPS_REPO" "${NOHOOKS[@]}" worktree remove --force "$w"
   fi
   rm -f "$w.inflight" "$w.base"
-  docker image ls --format '{{.Repository}}:{{.Tag}}' simkit 2>/dev/null | while IFS= read -r image; do   # bin/docker's
-    [[ "$image" != *".WS.$1" ]] || docker image rm "$image" >/dev/null 2>&1 || true
-  done
+  { timeout 60 docker image ls --format '{{.Repository}}:{{.Tag}}' simkit 2>/dev/null || true; } \
+    | while IFS= read -r image; do   # the workspace's own (bin/docker)
+        [[ "$image" != *".WS.$1" ]] || docker image rm "$image" >/dev/null 2>&1 || true
+      done
   # the records stay for their logs, under another name: a later batch may be called the same
   [ ! -d "$AIOPS_HOME/evidence/$1" ] || mv "$AIOPS_HOME/evidence/$1" "$AIOPS_HOME/evidence/$1.closed-$(date -u +%Y%m%dT%H%M%SZ)"
   git -C "$AIOPS_REPO" "${NOHOOKS[@]}" branch -q -D "aiops/$1" 2>/dev/null || true

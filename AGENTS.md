@@ -34,7 +34,7 @@ Fixed facts:
 - Never edit `docs/20-specs/`, `AGENTS.md`, `.kiro/steering/` or `.github/` to make your work fit. Propose the change under "Proposed spec or rule changes" in the PR description.
 - Finish one module through stage 60 before taking the next one in the same session.
 
-The AIOps loop may keep batches of different modules open at once, with one spec, build or worker batch per module at a time, beside the one shared batch of fixes.
+The AIOps loop may keep batches of different modules open at once, with one spec, build or worker batch per module at a time, beside the one shared batch of fixes and a hotfix when `main` is broken.
 
 ## 3. Tech stack (pinned)
 

@@ -14,8 +14,8 @@ Other jobs may run beside this one (`RULES.md`, "Other jobs run at the same time
 ```
 # Ticket #[n]: [title] (round [k])
 
-Kind: [spec | build | fix | worker | verify batch]   Module: [m4b-world-layer]   Batch: aiops/[batch]
-Worktree: [path], on branch aiops/[batch]. Work only here. Leave every change uncommitted: Claude Code commits.
+Kind: [spec | build | fix | worker | verify batch]   Module: [m4b-world-layer]   Batch: aiops/[batch; for a fix in a workspace: t<ticket>, which lands in fixes-<yyyymmdd>]
+Worktree: [path], on branch aiops/[batch or t<ticket>]. Work only here. Leave every change uncommitted: Claude Code commits.
 
 ## Goal
 [One paragraph: what must be true when this is done.]

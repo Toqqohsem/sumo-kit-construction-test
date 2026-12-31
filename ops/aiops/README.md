@@ -26,7 +26,7 @@ systemd user timer (2 h after the last cycle ends)
         ├── kiro-orchestrator     takes a brief, hands it to a lead, integrates, verifies, has it reviewed, reports
         │   ├── kiro-spec-lead     stage 30/40 specs        → kiro-researcher, kiro-reviewer
         │   ├── kiro-build-lead    tasks.md, in order        → kiro-researcher, kiro-coder, kiro-tester,
-        │   ├── kiro-fix-lead      CI failures, findings        kiro-verifier, kiro-reviewer
+        │   ├── kiro-fix-lead      CI failures, findings        kiro-verifier, kiro-reviewer (fix lead: kiro-doc-writer too)
         │   ├── kiro-worker-lead   data and simulation runs  → kiro-researcher, kiro-verifier, kiro-doc-writer
         │   └── kiro-verifier, kiro-doc-writer               (for "verify batch")
         ├── kiro-reviewer         independent review of every result (Claude asks for it) → kiro-researcher
@@ -82,6 +82,7 @@ Rules for tickets:
   - **`main` reaches a workspace through the shared batch,** so the two never differ on it. `jobs.sh merge-main t<ticket>` refuses while the shared batch does not hold `origin/main`.
   - **One PR a week at most.** `jobs.sh push` refuses the first push until `AIOPS_FIXES_PR_DAYS` days after the day in the batch's name. `--owner-asked` lets it out sooner, for when Ahmad asks. `jobs.sh` also refuses a second shared batch while one has not been pushed.
   - **Tested as a whole.** The verify job runs CI's steps on the shared batch with everything landed, before the push.
+  - **Once it is pushed,** only a fix for that very PR may land in it (`jobs.sh land t<ticket> --for-pr`). Once it is merged, nothing may, and `jobs.sh cleanup` refuses to drop a commit that `main` does not hold.
   - **A workspace left behind** when the batch goes out moves to the next one (`jobs.sh move`), once Ahmad has merged the first.
   - **A hotfix does not wait:** when CI or a deploy on `main` fails, its fix gets a batch and a PR of its own at once.
 - **One ticket in flight per worktree.** `jobs.sh` refuses a second ticket while the first one's uncommitted changes are in it.
@@ -96,8 +97,8 @@ Rules for tickets:
 ## Workspaces: several jobs at once
 
 Up to `AIOPS_MAX_JOBS` Kiro jobs run at the same time (triage not counted), each in its own worktree. Each job still fans out inside Kiro. What keeps them apart:
-- **Images.** The specs, the scripts and the briefs all build and run the same tags, `simkit:dev` and `simkit:ci`. In a job, `docker` is `ops/aiops/bin/docker`, first on the PATH. It passes `simkit:<tag>` on as `simkit:<tag>.WS.<workspace>`, so each job runs the code it built, and every command stays as written. `jobs.sh cleanup` removes a workspace's images.
-- **Containers.** The same stand-in labels each container with its job, and `kiro.sh` ends those a job leaves running. It also gives a container that a script starts without a memory limit 8 GB.
+- **Images.** The specs, the scripts and the briefs all build and run the same tags of the simulation image, `simkit:dev` and `simkit:ci`. In a job, `docker` is `ops/aiops/bin/docker`, first on the PATH. It passes `simkit:<tag>` on as `simkit:<tag>.WS.<workspace>`, so each job runs the code it built, and every command stays as written. `jobs.sh cleanup` removes a workspace's images. Other local images keep their one name: those of the Lambdas (`sumo-sim-expand`, `sumo-sim-summary`, `sumo-sim-smoke`), which a few verifications of M1 and M4 build and run. One ticket per module at a time keeps them apart.
+- **Containers.** The same stand-in labels each container with its job, and `kiro.sh` ends those a job leaves running (`jobs.sh start` does it for a job that was killed). It also gives a container that a script starts without a memory limit 8 GB.
 - **Memory.** A job reserves the largest `--memory` its brief names, and at least `AIOPS_JOB_MEMORY_GIB`. `jobs.sh start` refuses a job while the running ones leave too little of `AIOPS_MEMORY_PERCENT` of the host's memory. A job that runs alone always starts.
 - **Files.** Each job has its own worktree, evidence store and `/tmp/aiops-<ticket>-…` folders. Two tickets that change the same files do not run at once; that is Claude Code's to see to.
 

@@ -218,7 +218,7 @@ $J merge-main b2 >/dev/null 2>&1; rc=$?
   || bad "clean conflict: exit $rc, inflight $(cat "$W2.inflight" 2>/dev/null)"
 expect_ok   "discard the conflict"       $J discard b2
 R="$HOME/.aiops/evidence"; mkdir -p "$R/b2/aiops-b2"; echo log > "$R/b2/aiops-b2/E1.log"
-expect_ok   "cleanup b2"                 $J cleanup b2
+expect_ok   "cleanup b2"                 $J cleanup b2 --drop
 [ ! -e "$R/b2" ] && [ "$(cat "$R"/b2.closed-*/aiops-b2/E1.log)" = log ] \
   && ok "cleanup keeps the batch's evidence logs, out of a later batch's way" || bad "evidence after cleanup: $(ls "$R")"
 
@@ -256,7 +256,7 @@ if [ "$(id -u)" -ne 0 ]; then
   [ "$(cat "$W3/sim/w47.py")" = "work of 47" ] && ok "  and the work is intact" || bad "  the work is gone"
 fi
 expect_ok   "discard b3"                 $J discard b3
-expect_ok   "cleanup b3"                 $J cleanup b3
+expect_ok   "cleanup b3"                 $J cleanup b3 --drop
 
 # Workspaces: the fixes of all modules share a batch, and each ticket is worked on in a workspace of its own.
 real_date="$(command -v date)"
@@ -322,9 +322,17 @@ expect_ok   "merge-main of the workspace" $J merge-main t64
 [ -f "$WS/t64/sim/main-moved.py" ] && [ -f "$WS/t64/sim/two.py" ] && [ "$(cat "$WS/t64.inflight")" = 64 ] \
   && [ "$(git -C "$WS/t64" status --porcelain)" = "?? sim/w64.py" ] && ok "main and the landed fixes arrive beside the work" \
   || bad "t64 after merge-main: $(git -C "$WS/t64" status --porcelain)"
-echo merge > "$WF.inflight"
-expect_ok   "a conflict with main in the shared batch is a ticket's, there" $J start 65 kiro-orchestrator $F "$B/41-r1.md"
-for d in "$HOME"/.aiops/jobs/65-*/; do echo done > "$d/status"; done; rm "$WF.inflight"
+echo "main's own two" > "$T/repo/sim/two.py"; git -C "$T/repo" add -A; git -C "$T/repo" commit -qm "main: two"; git -C "$T/repo" push -q origin main
+$J merge-main $F >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 3 ] && [ "$(cat "$WF.inflight")" = merge ] && ok "main conflicts with the shared batch (exit 3)" || bad "conflict with main: exit $rc"
+printf "main's own two\\ntwo\\n" > "$WF/sim/two.py"
+for round in 1 2; do   # round 2 follows a blocking review
+  expect_ok "the ticket that settles it, round $round" $J start 65 kiro-orchestrator $F "$B/41-r1.md"
+  for d in "$HOME"/.aiops/jobs/65-*/; do echo done > "$d/status"; done
+done
+expect_fail "another ticket there meanwhile" "give ticket 66 its own workspace" $J start 66 kiro-orchestrator $F "$B/41-r1.md"
+expect_ok   "commit the settled conflict" $J commit $F 65 "$B/41.msg"
+expect_ok   "merge-main of the workspace after it" $J merge-main t64
 # the weekly pull request
 expect_fail "pushing the fixes too early" "is due on 20270111" $J push $F
 echo 20270110 > "$T/today"
@@ -334,12 +342,24 @@ echo 20270111 > "$T/today"
 expect_ok   "pushing the fixes when they are due" $J push $F
 echo 20270105 > "$T/today"
 expect_ok   "an update of the open pull request" $J push $F
+$J worktree t67 $F >/dev/null; $J worktree t68 $F >/dev/null; ticket 67 sim/pr-fix.py "for the pull request"; ticket 68 sim/late.py "late"
+expect_fail "a late ticket in a batch that has gone out" "$F has gone out" $J land t68
+expect_ok   "a fix for its pull request" $J land t67 --for-pr
+expect_fail "cleaning up a batch with a commit that was not pushed" "nowhere on GitHub: [0-9a-f]* fix(m1): for the pull request (#67)" bash -c "
+  mv '$WS/t64.base' '$T/t64.base'; mv '$WS/t68.base' '$T/t68.base'; $J cleanup $F; rc=\$?
+  mv '$T/t64.base' '$WS/t64.base'; mv '$T/t68.base' '$WS/t68.base'; exit \$rc"
+expect_ok   "pushing that fix"           $J push $F
 echo 20270111 > "$T/today"; G=fixes-20270111
 expect_fail "cleaning up under a workspace" "the workspace t64 lands in $F" $J cleanup $F
 expect_ok   "the next shared batch"      $J worktree $G
 expect_fail "moving a workspace before the first batch is merged" "does not hold what aiops/t64 was cut from" $J move t64 $G
 git -C "$T/repo" fetch -q origin; git -C "$T/repo" merge -q --no-edit "origin/aiops/$F"; git -C "$T/repo" push -q origin main   # Ahmad merges
+expect_fail "landing in a merged batch, even for its pull request" "is merged or closed" $J land t68 --for-pr
+git -C "$T/repo" push -q origin --delete "aiops/$F"   # and deletes the branch
+expect_fail "and once its branch is deleted" "is merged or closed" $J land t68 --for-pr
 expect_ok   "merge-main of the next batch" $J merge-main $G
+expect_ok   "moving the late ticket"     $J move t68 $G
+expect_ok   "landing it there"           $J land t68
 expect_ok   "moving a workspace"         $J move t64 $G
 expect_ok   "cleanup of the merged batch" $J cleanup $F
 [ ! -d "$WF" ] && ok "the merged batch is gone" || bad "$F is still there"
@@ -348,6 +368,15 @@ expect_ok   "land t64"                   $J land t64
 [ -f "$WS/$G/sim/w64.py" ] && ok "its work is in the next batch" || bad "t64 did not land in $G"
 expect_ok   "pushing early when Ahmad asks" $J push $G --owner-asked
 expect_ok   "cleanup of $G"              $J cleanup $G
+expect_fail "the same name again on the day it went out" "has gone out and is done" $J worktree $G
+echo 20270112 > "$T/today"; H=fixes-20270112
+expect_ok   "the next day's batch"       $J worktree $H
+$J worktree t69 $H >/dev/null; echo x > "$WS/t69/sim/x69.py"
+expect_fail "cleaning up a workspace with uncommitted work" "holds uncommitted work" $J cleanup t69
+ticket 69 sim/x69.py "y"
+expect_fail "cleaning up a workspace that has not landed" "nowhere on GitHub" $J cleanup t69
+expect_ok   "giving it up"               $J cleanup t69 --drop
+expect_ok   "cleanup of a shared batch with nothing in it" $J cleanup $H
 rm "$T/bin/date"; hash -r
 
 # Several jobs at once, as far as the memory goes. $T/units names the running ones.
@@ -374,9 +403,21 @@ expect_fail "a job that needs more than is left" "reserves 64 GiB and the 2 runn
 room 100
 expect_ok   "the same job when there is room" $J start 74 kiro-orchestrator p4 "$B/74-r1.md"
 finished; room 1
+echo c9 > "$T/containers"
 expect_ok   "alone, a job always starts" $J start 74 kiro-orchestrator p4 "$B/74-r1.md"
+rm "$T/containers"
+grep -qx "ps -q --filter label=aiops.workspace=p4" "$T/docker.log" && grep -qx "kill c9" "$T/docker.log" \
+  && ok "containers of a killed job are ended before the next one starts" || bad "leftovers: $(tail -n 2 "$T/docker.log")"
 finished; settings
 for n in 1 2 3 4; do $J cleanup "p$n" >/dev/null 2>&1; done
+cat > "$T/bin/docker.down" <<EOF
+#!/usr/bin/env bash
+exit 1
+EOF
+chmod +x "$T/bin/docker.down"; $J worktree p5 >/dev/null; mv "$T/bin/docker" "$T/docker.up"; mv "$T/bin/docker.down" "$T/bin/docker"
+expect_ok   "cleanup while Docker does not answer" $J cleanup p5
+git -C "$T/repo" rev-parse -q --verify refs/heads/aiops/p5 >/dev/null && bad "the branch is still there" || ok "  and it finishes"
+mv "$T/docker.up" "$T/bin/docker"
 
 # an exported CDPATH does not double the folder lib.sh finds (#49 D)
 out="$(cd "$T/repo" && CDPATH=. bash -c '. ops/aiops/lib.sh; echo "$AIOPS_DIR"')"
@@ -421,6 +462,7 @@ kiro_job() {  # kiro_job <agent>: run kiro.sh on a job of <agent> in b1's worktr
   bash "$T/repo/ops/aiops/kiro.sh" "$d" >/dev/null 2>&1
   echo "$d"
 }
+: > "$T/docker.log"
 has_env() { grep -qx -- "$1" "$T/kiro-env.txt" 2>/dev/null; }
 d="$(kiro_job kiro-orchestrator)"
 [ "$(cat "$d/status")" = done ] && ok "kiro.sh ran an orchestrator job" || bad "kiro.sh status: $(cat "$d/status")"
@@ -490,7 +532,7 @@ case "$(venv aiops_sim_venv_problem)" in unusable:*) ! venv aiops_sim_venv_due >
   && ok "a CLI that does not start is unusable, and no rebuild is due" || bad "a rebuild is due";;
   *) bad "unusable: $(venv aiops_sim_venv_problem)";; esac
 rm -f "$T/cli-broken"
-expect_ok   "cleanup"                    $J cleanup b1
+expect_ok   "cleanup"                    $J cleanup b1 --drop
 [ ! -d "$W" ] && ok "worktree removed" || bad "worktree still there"
 echo; echo "jobs.sh test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
