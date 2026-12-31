@@ -35,6 +35,9 @@ What is read from SUMO, and why:
   product on the half, whether the float itself lies below or above the written value. One case is an hourly
   period: 3600 / 18.432 s is 195312.5 ms, and the float quotient times 1000 is 195312.50000000003, above the half.
   The products and the floats are printed in docs/60-evidence/m2-sim-container.md, "Ticket #39".
+- One flow is of none of these kinds ("hourly-quotient"): its vehsPerHour, 51.2, is not exact in binary floating
+  point, the float quotient 3600 / 51.2 is exactly 70.3125 s and its float product with 1000 exactly 70312.5, on the
+  half, while the exact quotient of the float rate lies below 70.3125 s (by arithmetic; ticket #89).
 
 What each run must also show, so that nothing hides or fakes a difference:
 
@@ -262,6 +265,13 @@ FLOWS = {
     "product-on-half-float-above-period-begin": ('begin="10.0005" end="100" period="30"', 0),
     "product-on-half-float-above-period-end": ('begin="10" end="100.0005" period="30"', 0),  # one at 100.000 or not
     "product-on-half-float-above-period-period": ('begin="10" end="60" period="12.5005"', 0),
+    # Ticket #89, a flow of no family above. Its rate, 51.2, is not exact in binary floating point: the float lies
+    # above 51.2. simkit takes the hourly period as the float quotient 3600 / vehsPerHour, which here is exactly
+    # 70.3125 s, and the float product of that with 1000 is exactly 70312.5, on the half, so `_ms` gives 70313 ms.
+    # SUMO 1.28.0 made the vehicles 70.313 s apart. The exact quotient of the float rate lies below 70312.5 ms, and
+    # a reading that takes the hourly period from it gives 70.312 s apart (shown on a changed copy, ticket #89).
+    # Where the float, the float quotient, its product and the exact quotient lie is by arithmetic, not by a run.
+    "hourly-quotient-on-half-rate-inexact": ('begin="0" end="300" vehsPerHour="51.2"', 0),
 }
 
 # The same flows run again from a simulation begin after the flow's `begin`.
