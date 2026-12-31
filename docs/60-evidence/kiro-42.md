@@ -420,3 +420,96 @@ This repository is public, so committing a file publishes it.
 - **The run in the image.** `docker info`, and `inspect` under `docker run --network none`.
 
 Task 12 can start when the spec revision that answers OQ-15 is merged. Neither check above blocks it.
+
+## 31 Dec 2026: the run in the image, and the search closed
+
+Ahmad's decision of 31 Dec 2026 on ticket #42 (his comment of 05:48 UTC) closes the first point of "What is left of #42" without the report being read. The decision, word for word:
+
+> **Decision: (b), the search is closed with what was found on 24 Dec 2026.**
+>
+> The four state tables of DOSM's Labour Force Survey time series stand as the result (labour force by age group; employed persons by age group, by occupation and by industry). The annual Labour Force Survey report is not read.
+
+The runs below are entries of `ops/aiops/evidence.sh`, made on the agent host (Linux), with the image built from this worktree at commit `4d87d2ae4f8a02b54b61e8d87a07c25bcf705a4c`. `docker info` is asked for five fields only, which is the choice of this round's brief (Claude Code's): its full output names the host and the Docker daemon, and this repository is public.
+
+<!-- evidence E1 -->
+**E1: exit 0** · 2026-12-31 09:56:38 UTC · 0 s · commit `4d87d2ae4f8a` · code `65850b2acfb7` · 2 lines · SHA-256 `d88b95abf30909387b6aa45e8f7c0cb253231fc27cac1548fdac78ca17e8c5e6`
+
+```
+$ git rev-parse HEAD && git status --short --untracked-files=all
+4d87d2ae4f8a02b54b61e8d87a07c25bcf705a4c
+ M docs/60-evidence/kiro-42.md
+```
+<!-- /evidence E1 -->
+
+<!-- evidence E2 -->
+**E2: exit 0** · 2026-12-31 09:56:44 UTC · 0 s · commit `4d87d2ae4f8a` · code `65850b2acfb7` · 11 lines · SHA-256 `15d4b596d97424b3cf2f02718e4c63c17e44a4343662f8360b809907f8dd5f06`
+
+```
+$ sha256sum kiro-runs/42/inspect.txt kiro-runs/42/sources/population_district.parquet kiro-runs/42/sources/lfs_district.parquet kiro-runs/42/sources/lfs_state_sex.parquet kiro-runs/42/sources/employment_sector.parquet kiro-runs/42/sources/wages_occupation.parquet kiro-runs/42/sources/hh_income_district.parquet kiro-runs/42/sources/hh_income_state.parquet kiro-runs/42/sources/hh_income.parquet kiro-runs/42/sources/hh_poverty_district.parquet kiro-runs/42/sources/hh_poverty_state.parquet
+d9b25917b69185ac7286a0d50c0e16000e4fe9e577da0f06dc154196f23d2ceb  kiro-runs/42/inspect.txt
+456bca234306c740c523753c62630d409c8713c82cd94b596074a7ca3a024742  kiro-runs/42/sources/population_district.parquet
+7a356c0c86280f6c53cfe636834bf23fa780be3b66fa6cc3f7cecfab74c0a895  kiro-runs/42/sources/lfs_district.parquet
+86f5d3ae0bc78f070f9f93da19863e7ef3e327393b30916d02a29c4e71baf23d  kiro-runs/42/sources/lfs_state_sex.parquet
+854d80b58d53fd20ade20c3823a3671b541378a0f6ec2e63f418e65a0ebf6f10  kiro-runs/42/sources/employment_sector.parquet
+f3530e5abe5ed500df0dea377b00bc8a181e515b660d766a453346dca64ced37  kiro-runs/42/sources/wages_occupation.parquet
+f43ee8dcf7ae13343483bb19abcdf63e4517126b2b149ea3456670ac75673104  kiro-runs/42/sources/hh_income_district.parquet
+606ad545aa8d0f4b4e590bffa28a84a9fc79091b1bbb0f66e1779ec9c1dc7e8f  kiro-runs/42/sources/hh_income_state.parquet
+242b10795ba4eeb77f0eb01db447662199886c97d078389cbfb8eae1d05d4c81  kiro-runs/42/sources/hh_income.parquet
+9e9269ad507395eb2bb0be58855641b45ca106fb5ae2dab91fc258a598f42e4e  kiro-runs/42/sources/hh_poverty_district.parquet
+af3fd822ba0fcecce1a74c990e061ffcff35555605125f3b1e33338fe4e2d9c7  kiro-runs/42/sources/hh_poverty_state.parquet
+```
+<!-- /evidence E2 -->
+
+<!-- evidence E3 -->
+**E3: exit 0** · 2026-12-31 09:56:49 UTC · 0 s · commit `4d87d2ae4f8a` · code `65850b2acfb7` · 1 line · SHA-256 `7d0444d8c290f748b2a64f6adc8caa92be5132b58225a4476d5948335576480b`
+
+```
+$ docker info --format "server {{.ServerVersion}}, {{.OSType}}/{{.Architecture}}, {{.NCPU}} CPUs, {{.MemTotal}} bytes of memory"
+server 29.1.3, linux/x86_64, 48 CPUs, 199388594176 bytes of memory
+```
+<!-- /evidence E3 -->
+
+<!-- evidence E4 -->
+**E4: exit 0** · 2026-12-31 09:56:55 UTC · 0 s · commit `4d87d2ae4f8a` · code `65850b2acfb7` · image `simkit:dev e9c7720bd7f4` built · 6 lines · SHA-256 `c436ffe6f4de096d3f2540e25894eeae722f401aff552b4ef9cd58a0bff074c1`
+
+```
+$ docker build -q -t simkit:dev sim && docker run --memory 8g --rm --network none simkit:dev python -c "import sys, pyarrow; print(sys.version.split()[0], pyarrow.__version__)"
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+sha256:e9c7720bd7f4e6bec559e8f03be991fdfad3d805c07ea3592b8fb18cb66b5dba
+3.12.16 26.0.1
+```
+<!-- /evidence E4 -->
+
+<!-- evidence E5 -->
+**E5: exit 0** · 2026-12-31 09:57:11 UTC · 9 s · commit `4d87d2ae4f8a` · code `65850b2acfb7` · image `simkit:dev e9c7720bd7f4` · 1 line · SHA-256 `b7ca0935d19d79ff4e1b16da302168eff1e48a5e534cb0ae074e94b9a23ad632`
+
+```
+$ mkdir -p /tmp/aiops-42-r1 && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/population_district.parquet --shape population_district > /tmp/aiops-42-r1/inspect-image.txt && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/lfs_district.parquet --shape lfs_district >> /tmp/aiops-42-r1/inspect-image.txt && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/lfs_state_sex.parquet --shape lfs_state_sex >> /tmp/aiops-42-r1/inspect-image.txt && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/employment_sector.parquet --shape employment_sector >> /tmp/aiops-42-r1/inspect-image.txt && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/wages_occupation.parquet --shape wages_occupation >> /tmp/aiops-42-r1/inspect-image.txt && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/hh_income_district.parquet --shape hh_income >> /tmp/aiops-42-r1/inspect-image.txt && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/hh_income_state.parquet --shape hh_income >> /tmp/aiops-42-r1/inspect-image.txt && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/hh_income.parquet --shape hh_income >> /tmp/aiops-42-r1/inspect-image.txt && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/hh_poverty_district.parquet --shape hh_poverty >> /tmp/aiops-42-r1/inspect-image.txt && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev simkit pop inspect --file kiro-runs/42/sources/hh_poverty_state.parquet --shape hh_poverty >> /tmp/aiops-42-r1/inspect-image.txt && wc -l -c /tmp/aiops-42-r1/inspect-image.txt
+   10 12447 /tmp/aiops-42-r1/inspect-image.txt
+```
+<!-- /evidence E5 -->
+
+<!-- evidence E6 -->
+**E6: exit 0** · 2026-12-31 09:57:25 UTC · 0 s · commit `4d87d2ae4f8a` · code `65850b2acfb7` · 2 lines · SHA-256 `498e782b5cef92afecbab15b27d09ec6e817cf550fc022f0f8aea33ee4ba393f`
+
+```
+$ diff kiro-runs/42/inspect.txt /tmp/aiops-42-r1/inspect-image.txt && sha256sum kiro-runs/42/inspect.txt /tmp/aiops-42-r1/inspect-image.txt
+d9b25917b69185ac7286a0d50c0e16000e4fe9e577da0f06dc154196f23d2ceb  kiro-runs/42/inspect.txt
+d9b25917b69185ac7286a0d50c0e16000e4fe9e577da0f06dc154196f23d2ceb  /tmp/aiops-42-r1/inspect-image.txt
+```
+<!-- /evidence E6 -->
+
+<!-- evidence E7 -->
+**E7: exit 0** · 2026-12-31 09:57:30 UTC · 0 s · commit `4d87d2ae4f8a` · code `65850b2acfb7` · 1 line · SHA-256 `3d676bed3447200c520f73575ed56c2ed83a7c33227eef8ee90a80e9d409ff4d`
+
+```
+$ git status --short --untracked-files=all
+ M docs/60-evidence/kiro-42.md
+```
+<!-- /evidence E7 -->
+
+**Result.**
+The image's output equals `kiro-runs/42/inspect.txt` byte for byte: E6 shows no line from `diff` and the same SHA-256 for both files. The image has Python 3.12.16 and pyarrow 26.0.1 (E4); the laptop's run (line 66) had Python 3.12.10 and pyarrow 26.0.1. The second point of "What is left of #42", the run in the image, is thereby done.
