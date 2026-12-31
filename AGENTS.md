@@ -29,12 +29,12 @@ Fixed facts:
 | 50 Completion report | `docs/50-implementations/<module>.md` | Claude Code | Ahmad merges the build PR |
 | 60 Evidence | `docs/60-evidence/<module>.md` | Claude Code | Same build PR |
 
-- One module per PR. A spec PR touches only `.kiro/specs/<module>/`.
+- One module per PR. A spec PR touches only `.kiro/specs/<module>/`. One exception, in the AIOps loop: the fixes of all modules, and corrections to specs that are merged already, go out together in one PR, once a week at most.
 - Never start building a module whose spec PR is not merged.
 - Never edit `docs/20-specs/`, `AGENTS.md`, `.kiro/steering/` or `.github/` to make your work fit. Propose the change under "Proposed spec or rule changes" in the PR description.
 - Finish one module through stage 60 before taking the next one in the same session.
 
-The AIOps loop may keep batches of different modules open at once, each one module, with one batch per module at a time.
+The AIOps loop may keep batches of different modules open at once, with one spec, build or worker batch per module at a time, beside the one shared batch of fixes and a hotfix when `main` is broken.
 
 ## 3. Tech stack (pinned)
 
@@ -121,7 +121,7 @@ How it works is in `ops/aiops/README.md`; the rules every agent in it follows ar
   - `kiro-reviewer` reviews independently;
   - `kiro-triage` opens tickets.
 - **Inside the loop, Kiro writes specs and builds modules.** That is Ahmad's standing green light for the loop. The stages, gates and rules of this file are unchanged:
-  - one module per PR;
+  - one module per PR, except the weekly PR with the fixes of all modules (§2);
   - no build before its spec merges;
   - docs/50 and docs/60 with every build;
   - no invented numbers;

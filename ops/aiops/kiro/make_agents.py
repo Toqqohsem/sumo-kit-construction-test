@@ -39,9 +39,12 @@ def guard(aws: str) -> dict:
             "action": {"type": "command", "command": f"python3 ops/aiops/guard.py --aws={aws}"}}
 
 READ_ONLY = ["pwd", "ls*", "cat *", "head *", "tail *", "wc *", "grep *", "rg *", "find *", "sort *", "uniq *",
-             "cut *", "sed -n*", "diff *", "sha256sum*", "zcat *", "gzip -dc*", "jq *", "file *", "stat *", "du *",
+             "cut *", "tr *", "paste *", "sed -n*", "diff *", "cmp *", "comm *", "od *", "sha256sum*", "zcat *",
+             "gzip -dc*", "jq *", "file *", "stat *", "du *",
              "tree*", "echo *", "printf *", "date*", "git status*", "git diff*", "git log*", "git show*",
-             "git ls-files*", "git check-attr*", "git rev-parse*", "git branch*", "git blame*", "gh issue view*", "gh issue list*",
+             "git ls-files*", "git check-attr*", "git check-ignore*", "git rev-parse*", "git rev-list*", "git branch*",
+             "git blame*", "git grep*", "git cat-file*", "git merge-base*", "git reflog*", "git stash list*",
+             "git ls-remote*", "gh issue view*", "gh issue list*",
              "gh pr view*", "gh pr list*", "gh pr checks*", "gh run view*", "gh run list*"]
 # AWS through the instance role (Ahmad, 8 Dec 2026). Full use for the agents that build and record, with the study CLI
 # (`sim --stage dev study ...`); reads for the rest; none for triage. DENY_SHELL and guard.py keep the irreversible
@@ -60,12 +63,17 @@ EDITS = ["mkdir *", "cp *", "mv *", "rm *", "touch *", "gzip *", "tar *", "chmod
 # headless run what a sub-agent may run in the shell is the list of the session's own agent, not its own (measured on
 # 11 Dec 2026 with kiro-reviewer and kiro-worker-lead). So every agent under the orchestrator can download as well.
 FETCH = ["curl -fL*", "curl -fsSL*", "wget *", "osmium *"]
+# Waiting for a build that outlives one shell call (ticket #90, point 6): the worker lead, and so the orchestrator too.
+WAIT = ["sleep *"]
 TRIAGE = ["gh issue create*", "gh issue comment*", "gh api repos/*", "gh label list*", "gh search*"]
 DENY_SHELL = ["aws iam create*", "aws iam put*", "aws iam attach*", "aws iam update*", "aws iam add*",
               "aws sts assume-role*", "aws configure*", "aws cloudformation create*", "aws cloudformation update*",
               "aws cloudformation deploy*", "aws cloudformation execute*", "aws ec2 stop*", "aws s3 rb*",
               "aws s3 rm*", "aws s3 mv*", "aws * delete-*", "aws * terminate-*", "aws * remove-*", "*cdk deploy*", "*cdk bootstrap*", "*cdk diff*", "*cdk destroy*", "git push*", "git commit*",
-              "git add*", "git config*", "git rebase*", "git reset*", "git merge*", "git stash*", "git worktree*",
+              "git add*", "git config*", "git rebase*", "git reset*", "git merge", "git merge *", "git mergetool*", "git merge-file*", "git merge-index*",
+              "git stash", "git stash -*", "git stash push*", "git stash save*", "git stash pop*", "git stash apply*",
+              "git stash drop*", "git stash clear*", "git stash branch*", "git stash create*", "git stash store*",
+              "git reflog expire*", "git reflog delete*", "git worktree*",
               "git -c*", "gh pr merge*",
               "gh pr create*", "gh pr review*", "gh pr edit*", "gh issue edit*", "gh issue close*", "gh auth*",
               "gh secret*", "gh repo*", "gh label delete*", "sudo*", "su *", "systemctl*", "systemd-run*",
@@ -95,7 +103,7 @@ WEB_RULES = [{"capability": "web_fetch", "match": WEB_DOMAINS, "effect": "allow"
 TABLE = {
     "kiro-orchestrator": ("Secondary orchestrator: takes one ticket brief from Claude Code, picks the lead, "
                           "integrates and verifies the result, and reports.",
-                          READ_ONLY + TESTS + EDITS + FETCH + AWS_FULL, ["**"],
+                          READ_ONLY + TESTS + EDITS + FETCH + WAIT + AWS_FULL, ["**"],
                           LEADS + ["kiro-coder", "kiro-tester", "kiro-verifier", "kiro-doc-writer", "kiro-reviewer",
                                    "kiro-researcher"], False),
     "kiro-spec-lead": ("Writes a module's stage 30/40 spec (.kiro/specs/<module>/) from the full spec, with "
@@ -108,10 +116,11 @@ TABLE = {
                                                                        "kiro-verifier", "kiro-reviewer"], False),
     "kiro-fix-lead": ("Fixes one CI failure, review finding or bug, with a test that fails before the fix.",
                       READ_ONLY + TESTS + EDITS + AWS_FULL, ["**"], ["kiro-researcher", "kiro-coder", "kiro-tester",
-                                                                     "kiro-verifier", "kiro-reviewer"], False),
+                                                                     "kiro-verifier", "kiro-doc-writer",
+                                                                     "kiro-reviewer"], False),
     "kiro-worker-lead": ("Runs a data collection, simulation or scenario task with exact commands; decides "
                          "nothing.",
-                         READ_ONLY + TESTS + EDITS + FETCH + AWS_FULL, ["kiro-runs/**", "docs/60-evidence/**"],
+                         READ_ONLY + TESTS + EDITS + FETCH + WAIT + AWS_FULL, ["kiro-runs/**", "docs/60-evidence/**"],
                          ["kiro-researcher", "kiro-verifier", "kiro-doc-writer"], True),
     "kiro-researcher": ("Read-only: finds the facts a lead needs in the spec, the code of dependent modules, "
                         "SUMO's documentation, and AWS (describe, list, get).",

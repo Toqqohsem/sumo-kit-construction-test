@@ -5,6 +5,7 @@ Do this:
 2. **Check the brief before anything is built.** Start `kiro-reviewer` with the brief's full text and the words "Brief check"; it finds what is wrong with the brief, not with a result. Then:
    - **A slip with one right answer in the spec or the code** (a line number, a path, a count): use the right one, tell the leads, and list it in the report's `brief` line.
    - **A fault that changes what is asked** (two criteria that cannot both be met, a premise that is false, a verification that cannot pass or cannot fail, a decision that is Ahmad's): stop with `BLOCKED` before any file changes. Quote the lines of the brief, give the evidence, and say if the decision is Ahmad's. Use `BLOCKED` here even then: `NEEDS-AHMAD` would discard an earlier round's work.
+   - **A fault that does not change the work:** every way to read it asks for the same files, code and tests, or one more recorded run meets both lines. Go on, and list it in the `brief` line with what you did.
    - **Nothing wrong:** write `brief: ok` in the report.
 
    A smoke test's brief is run as it stands, without this check.

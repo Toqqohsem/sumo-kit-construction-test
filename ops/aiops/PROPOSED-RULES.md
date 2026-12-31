@@ -4,6 +4,8 @@
 
 **Status, 28 Dec 2026:** edit 5 is new and not applied. Until it is, `AGENTS.md` and `CLAUDE.md` ask that everything the reviewers find is fixed before a PR, while `ops/aiops/RULES.md` ("Reviews") holds a change only for what blocks it, and says that it decides in the loop.
 
+**Status, 31 Dec 2026:** the exception to "one module per PR" for the loop's weekly PR of fixes is in `AGENTS.md` §2 and §6 and in `CLAUDE.md`, at Ahmad's request and in the PR that brought the shared batch.
+
 **Why this is a proposal.** The loop changes who writes specs and builds:
 - `AGENTS.md` §6 says Kiro "writes no specs, builds no modules, reviews nothing";
 - under the loop, Kiro does all three under Claude Code's orchestration.

@@ -170,6 +170,19 @@ def main() -> int:
             problems.append(f"ops/aiops/bin/{name}: missing, or it does not check each call with guard.py and run "
                             "the real program in a clean environment")
 
+    # Workspaces side by side: `docker` in a job is the stand-in that keeps their simkit images apart.
+    docker = HERE / "bin" / "docker"
+    text = docker.read_text(encoding="utf-8") if docker.is_file() else ""
+    if 'ws="${AIOPS_BATCH:-}"' not in text or 'exec "$real" "${out[@]}"' not in text:
+        problems.append("ops/aiops/bin/docker: missing, or it does not give each workspace its own simkit images")
+    if 'export AIOPS_BATCH="$(basename "$worktree")" AIOPS_JOB=' not in kiro_sh:
+        problems.append("kiro.sh: does not name the workspace and the job for ops/aiops/bin/docker")
+    for name in ("aws", "sim", "docker"):  # a file that cannot be run is skipped on the PATH, for the real program
+        mode = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", f"ops/aiops/bin/{name}"], capture_output=True,
+                              text=True).stdout
+        if mode and not mode.startswith("100755"):
+            problems.append(f"ops/aiops/bin/{name}: not executable in git")
+
     for p in problems:
         print(f"config: {p}")
     print(f"config check: {len(agents)} Kiro agents on {e['AIOPS_KIRO_MODEL']} at effort {effort}; "

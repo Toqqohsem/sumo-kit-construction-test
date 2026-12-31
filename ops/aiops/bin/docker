@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# `docker` inside a Kiro job: kiro.sh puts this folder first on the job's PATH. Jobs of several workspaces run at once
+# on one Docker, and specs, briefs and scripts all build and run the same tags (`simkit:dev`, `simkit:ci`). So:
+#
+# - an image `simkit:<tag>` is this workspace's own: it is passed on as `simkit:<tag>.WS.<workspace>`. A command stays
+#   as written, in the specs and in the evidence, and no job can run or replace another one's image;
+# - every container gets the labels aiops.job and aiops.workspace, so kiro.sh can end what a job leaves running;
+# - a container without a memory limit gets 8 GB. guard.py asks for one in every command it reads, but it does not see
+#   a container that a script starts. A limit in the command or the script comes later and wins.
+#
+# Everything else goes to Docker unchanged. It is a convenience, not a wall: guard.py checks the commands.
+set -euo pipefail
+DOCKERS=(/usr/bin/docker /usr/local/bin/docker /snap/bin/docker)   # fixed paths (test_docker.sh rewrites this line)
+
+real=""
+for d in "${DOCKERS[@]}"; do if [ -x "$d" ]; then real="$d"; break; fi; done
+[ -n "$real" ] || { echo "aiops docker: no Docker at ${DOCKERS[*]}" >&2; exit 1; }
+ws="${AIOPS_BATCH:-}"
+[ -n "$ws" ] || exec "$real" "$@"
+
+# An argument that names a simkit image: alone, as an option's value (-tX, --tag=X), or as a key's (reference=X).
+IMAGE='^(-t|(--)?[A-Za-z_-]+=|--(filter|build-arg)=[A-Za-z_-]+=)?simkit:[A-Za-z0-9_][A-Za-z0-9_.-]*$'
+own() { if [[ "$1" =~ $IMAGE ]] && [[ "$1" != *.WS.* ]]; then REPLY="$1.WS.$ws"; else REPLY="$1"; fi; }
+
+args=("$@") out=() k=0
+while [ "$k" -lt $# ] && [[ "${args[k]}" == -* ]]; do   # Docker's own options come before the subcommand
+  case "${args[k]}" in --config|--context|--host|--log-level|--tlscacert|--tlscert|--tlskey|-c|-H|-l) k=$((k + 2));;
+    *) k=$((k + 1));; esac
+done
+if [ "${args[k]:-}" = container ]; then k=$((k + 1)); fi
+case "${args[k]:-}" in
+  run|create)   # only the image: what follows it is the container's own command
+    out=("${args[@]:0:k+1}" --memory 8g --label "aiops.workspace=$ws" --label "aiops.job=${AIOPS_JOB:-none}")
+    k=$((k + 1))
+    while [ "$k" -lt $# ]; do
+      if [[ "${args[k]}" == simkit:* ]]; then
+        own "${args[k]}"
+        if [ "$REPLY" != "${args[k]}" ]; then out+=("$REPLY" "${args[@]:k+1}"); break; fi
+      fi
+      out+=("${args[k]}")
+      k=$((k + 1))
+    done;;
+  *) for a in "$@"; do own "$a"; out+=("$REPLY"); done;;
+esac
+exec "$real" "${out[@]}"

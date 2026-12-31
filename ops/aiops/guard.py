@@ -87,11 +87,14 @@ FORBIDDEN_ENV = re.compile(r"^(GIT_|AWS_(?!REGION=|DEFAULT_REGION=|PAGER=)|AIOPS
 GUARDED_NAME = re.compile(r"^(?:AWS_(?!(?:REGION|DEFAULT_REGION|PAGER)$)|AIOPS_)|[$`*?\[!{]")
 # Read-only git subcommands any agent may run. Writes go through ops/aiops/jobs.sh.
 GIT_READ = {"status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "rev-list", "fetch", "blame", "grep",
-            "describe", "cat-file", "check-attr", "merge-base", "shortlog", "name-rev", "for-each-ref", "restore"}
+            "describe", "cat-file", "check-attr", "check-ignore", "merge-base", "shortlog", "name-rev", "for-each-ref", "restore"}
 GIT_RUNS_PROGRAM = ("--upload-pack", "--receive-pack", "--open-files-in-pager", "--output", "--ext-diff", "--exec",
                     "--textconv", "--filters")
-GIT_BRANCH_READ = {"--list", "-l", "-a", "--all", "-r", "--remotes", "--show-current", "-v", "-vv", "--contains",
-                   "--merged", "--no-merged", "--format", "--sort"}
+GIT_LS_REMOTE_READ = {"--heads", "--branches", "--tags", "--refs", "--symref", "--exit-code", "--quiet", "-q"}  # none takes a value
+GIT_BRANCH_READ = {"--list", "-l", "-a", "--all", "-r", "--remotes", "--show-current", "-v", "-vv", "-av", "-avv",
+                   "--contains", "--no-contains", "--merged", "--no-merged", "--points-at"}
+# With one of these, `git branch` lists: a name beside it is a pattern or a commit, never a new branch.
+GIT_BRANCH_LISTS = {"--list", "-l", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at"}
 # `public.ecr.aws`, Amazon's public image registry, is the one name that ends like the folder and is not it (Ahmad,
 # 28 Dec 2026, ticket #72). Only that exact text is let through: `$X.aws/` or `x.aws/` could still be the folder.
 CREDENTIALS = re.compile(r"secrets?\.env|\.credentials\.json|gh/host|(?<!public\.ecr)\.aws(?:/|$)|\.ssh/|"
@@ -789,6 +792,23 @@ def _unwrap(argv: list[str], depth: int):
 
 # ---------------------------------------------------------------- git, gh, cdk, docker
 
+def _git_runs_program(sub: str, a: str) -> bool:
+    """Whether an option makes git run a program or write a file. git also takes a long option by its first letters
+    (`--open=x` for `--open-files-in-pager=x`), and joins short ones (`-nOx`)."""
+    name = a.split("=")[0]
+    if a.startswith(GIT_RUNS_PROGRAM):
+        return True
+    if len(name) > 2 and name.startswith("--") and any(o.startswith(name) for o in GIT_RUNS_PROGRAM):
+        return name != "--text" and (name != "--filter" or sub == "cat-file")  # two options of their own elsewhere
+    if sub == "grep" and re.match(r"-[A-Za-z0-9]", a):  # -5O is -5 -O
+        for letter in a[1:]:
+            if letter == "O":
+                return True
+            if letter in "efmABC":  # it takes a value: the rest of the word
+                return False
+    return False
+
+
 def _git_problem(argv: list[str]) -> str | None:
     args = argv[1:]
     while args and args[0].startswith("-"):  # git's global options come before the subcommand
@@ -801,14 +821,14 @@ def _git_problem(argv: list[str]) -> str | None:
         return None
     sub, rest = args[0], args[1:]
     for a in rest:
-        if a.startswith(GIT_RUNS_PROGRAM) or (sub == "grep" and a.startswith("-O")):
+        if _git_runs_program(sub, a):
             return f"git {sub} {a.split('=')[0]} (it runs or writes outside git's control)"
     if sub in GIT_READ:
         return None
     if sub == "checkout":
         return None if rest[:1] == ["--"] else "git checkout of a branch or commit (restore files with `checkout --`)"
     if sub == "branch":
-        listing = "--list" in rest or "-l" in rest
+        listing = any(a in GIT_BRANCH_LISTS for a in rest)
         ok = all(a in GIT_BRANCH_READ or a.startswith(("--format=", "--sort=")) or (listing and not a.startswith("-"))
                  for a in rest)
         return None if ok else "git branch that creates, moves or deletes a branch"
@@ -816,6 +836,12 @@ def _git_problem(argv: list[str]) -> str | None:
         return None
     if sub == "stash" and rest[:1] in (["list"], ["show"]):
         return None
+    if sub == "reflog" and (not rest or rest[0] in ("show", "HEAD") or rest[0].startswith("-")):  # not expire, delete
+        return None
+    if sub == "ls-remote":  # `origin` and no other address: an option with a value could make it something else
+        words = [a for a in rest if a not in GIT_LS_REMOTE_READ]
+        if words[:1] == ["origin"] and not any(a.startswith("-") for a in words):
+            return None
     return f"git {sub}: git writes go through ops/aiops/jobs.sh (commit, merge-main, push, worktree)"
 
 
@@ -1014,6 +1040,8 @@ def _docker_problem(args: list[str]) -> str | None:
         return "docker with its subcommand in a variable or a substitution"
     if args[0] == "update" or args[:2] == ["container", "update"]:
         return "changing the limits of a container (docker update)"
+    if args[0] in ("builder", "buildx", "container", "image", "network", "system", "volume") and "prune" in args:
+        return "docker prune: it deletes images, volumes and build steps that other workspaces use"
     if args[0] not in ("run", "create", "container"):
         return None
     for k, a in enumerate(args):
@@ -1266,6 +1294,8 @@ def _program_problem(name: str, argv: list[str]) -> str | None:
     if evidence := _evidence_problem(name, args):
         return evidence
     if name == "docker":
+        if argv[0] != "docker":
+            return "docker by its path: write `docker`, which gives this workspace its own simkit images (ops/aiops/bin)"
         return _docker_problem(args)
     if name == "sed":
         for a in args:
