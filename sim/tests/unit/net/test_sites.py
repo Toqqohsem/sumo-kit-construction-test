@@ -4,12 +4,12 @@ import re
 from pathlib import Path
 
 import pytest
-from netfix import net, way_lonlat
+from netfix import HAND_WAY_50, hand_net, net, way_lonlat
 
 from simkit.errors import InvalidInput
 from simkit.models import GateApproach
 from simkit.net.checks import geo
-from simkit.net.checks.graph import lane_links
+from simkit.net.checks.graph import lane_links, load
 from simkit.net.sites import GateSpec, SiteSpec, load_site, resolve_gate
 
 SITE_FILE = Path(__file__).resolve().parents[2] / "golden" / "net_build" / "sites" / "fixture-site.yaml"
@@ -82,6 +82,21 @@ def test_bad_approaches_fail_naming_site_and_approach(spec, message):
         resolve(**spec)
     assert "site fixture-site, gate approach west.a1" in str(exc.value)
     assert re.search(message, str(exc.value))
+
+
+def test_the_walk_follows_a_way_that_passes_a_junction_twice(tmp_path):
+    # Way 50 of the hand-written network is one-way: out of junction 501, round a loop back to it, then on to the
+    # gate at 503. The two pieces of the loop join the same two junctions without being each other's reverse, so
+    # the walk goes on over both. The case is built so that its start and its gate stay determined: a junction is
+    # placed along the way's line, and a node that the way passes twice falls on its first place there. So the
+    # walk starts on 50#0 (before 50#2, which leaves the same place), and the gate is the way's last node.
+    path = hand_net(tmp_path)
+    gs = GateSpec.model_validate({"id": "ring.a1", "gate": "ring", "osm_ways": ["50"], "direction": "forward",
+                                  "detector_length_m": 250})
+    a = resolve_gate(load(path), "hand-site", gs, {"50": HAND_WAY_50}, lane_links(path, {"50#0", "50#1", "50#2"}))
+    assert a.lanes == ["50#0_0", "50#1_0", "50#2_0"]
+    assert a.pos == pytest.approx(83.24, abs=0.01)  # the last 33.38 m (250 - 100.00 - 116.62) of a lane of 116.62 m
+    assert a.end_pos == pytest.approx(100.0, abs=0.01)
 
 
 def test_site_model_rules():
