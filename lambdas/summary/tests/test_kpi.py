@@ -569,8 +569,8 @@ def test_delivery_plans_cannot_be_told_apart_while_the_gap_is_within_the_wider_s
 
 
 def test_a_valid_seed_with_no_delivery_value_is_left_out_of_the_delivery_statistics_and_still_counts_as_a_seed():
-    """Pins what the code does today: a delivery KPI's statistics run over the valid seeds that have a value, while
-    `seeds` and `counts.valid` count every valid run."""
+    """Design §5.2: a delivery KPI's statistic runs over the valid runs that have a value, while `seeds` and
+    `counts.valid` count every valid run. The run left out here marks the statistic (task 15; its tests are below)."""
     s, planned, records, _ = setup()
     h4_values = [(431, 492, 41), (389, 517, 85), None]  # seed 3 is valid and has no delivery in tripinfo
     out = summarize(s, planned, records, _delivery_rows(records, {(4, "dry"): h4_values, (6, "dry"): H6_DRY}))
@@ -1017,3 +1017,876 @@ def test_a_pair_on_the_bound_is_listed_where_the_gap_taken_in_floats_comes_out_a
     # On the bound: listed once, under dry, as the two delivery plans.
     pairs = [c for c in out.cannot_tell_apart if c.kpi == "delivery_waiting_s"]
     assert [(c.condition, set(c.plans), len(c.plans)) for c in pairs] == [("dry", {h4.plan_id, h6.plan_id}, 2)]
+
+
+# ---------------------------------------------------------------- pins before M4 task 15 (ticket #107)
+#
+# Pins for ticket #107 (M4 task 15: the delivery `lower_bound` and the null worst case), written before kpi.py is
+# changed. Each case below passes on the code before the change, and none is claimed to fail there. Each holds what
+# `_condition_result` does today for the two KPIs that the pins of ticket #87 (the section above) leave out:
+# `max_gate_queue_m` and `extra_delay_s`. Those pins assert the three delivery KPIs only, so a change of
+# `_condition_result` that treated the other two KPIs differently would pass every test above. What each case pins:
+# - a delivery run whose baseline is invalid is itself valid, is counted in `counts.no_baseline`, is left out of the
+#   extra delay, and its `max_gate_queue_m` is in the statistic (R6.5: "its other KPIs still count");
+# - one valid run gives a statistic on `max_gate_queue_m` and on `extra_delay_s`: the median, the minimum and the
+#   maximum are that run's value;
+# - `max_gate_queue_m` of a delivery plan with no valid run is null with the reason `no valid run`, and so is the
+#   plan's `extra_delay_s`.
+#
+# Every value in these cases is an invented test value, not a traffic figure. `max_gate_queue_m` is in metres and
+# `background_delay_s` in seconds. Every expected number is written out, with its arithmetic beside it. No row value
+# and no expected number lies on a half of the second decimal.
+# Each KPI row is one that workflows/sql/kpi.sql can return for its run, by the rules of the sections for tickets
+# #38 and #87. A baseline row is kpi_row's own: background delay 100.0, max_gate_queue_m 12.5 and no delivery value.
+# Every delivery run's row, valid or invalid, carries all three delivery KPIs (median duration 400, p90 duration 500
+# and waiting 50, so waiting <= median duration <= p90 duration < 900 s) and delivery_trips 3 (kpi_row's default),
+# with the case's `max_gate_queue_m` and `background_delay_s`. Both are written out as text, as the query returns
+# them: none is computed in the test. A valid run always has a `max_gate_queue_m`: without one, `summarize` fails.
+# A run is invalid in its record and in its row: its record is replaced by record(run, valid=False) before the rows
+# are built, and kpi_row takes the row's `valid` from the record.
+# The extra delay is not a column. It is a delivery run's background delay minus that of its baseline, the run with
+# the same seed and no delivery (100.0 in every seed here).
+# No case here asserts `lower_bound` or `worst_case`: task 15 changes them, and its own tests cover them.
+
+# Headway 6 in the three pins: for seeds 1, 2 and 3, a delivery run's (max_gate_queue_m, background_delay_s), as
+# text. Its three runs are valid in every pin.
+H6_QUEUE_AND_DELAY = [("22.9", "134.1"), ("44.1", "171.6"), ("13.7", "149.9")]
+
+
+def _queue_and_delay_rows(records, texts):
+    """KPI rows for a pin of ticket #107. `texts[headway_min]` lists, for seeds 1, 2 and 3, the text of a delivery
+    run's (max_gate_queue_m, background_delay_s). A baseline row is kpi_row's own."""
+    rows = []
+    for rec, _ in records.values():
+        run = rec.variant
+        if run.baseline:
+            rows.append(kpi_row(rec))
+            continue
+        queue, delay = texts[run.deliveries[0].headway_min][run.seed - 1]
+        rows.append(kpi_row(rec, delivery_median_duration_s="400", delivery_p90_duration_s="500",
+                            delivery_waiting_s="50", max_gate_queue_m=queue, background_delay_s=delay))
+    return rows
+
+
+def test_a_delivery_run_with_no_valid_baseline_counts_in_the_max_gate_queue_and_not_in_the_extra_delay():
+    """Pin: it passes on the code before task 15. R6.5: "A delivery run whose baseline is invalid or missing shall
+    be left out of the extra delay only, and counted; its other KPIs still count." Here the run without a baseline
+    moves the statistic of `max_gate_queue_m`, which ticket #87's pin of the three delivery KPIs does not assert."""
+    s, planned, records, _ = setup()
+    base2 = next(r for r in planned if r.baseline and r.seed == 2)
+    records[base2.variant_id] = (record(base2, valid=False), EARLY)  # seed 2's baseline is invalid
+    # Seed 2 holds the lowest gate queue of headway 4 and the highest of headway 6, and in both plans its background
+    # delay is far from the other two seeds'.
+    h4_texts = [("18.4", "116.3"), ("7.6", "192.7"), ("31.2", "127.9")]
+    rows = _queue_and_delay_rows(records, {4: h4_texts, 6: H6_QUEUE_AND_DELAY})
+    # the baseline's record and its row both say that it is invalid; the other 8 runs are valid
+    assert next(r for r in rows if r["variant_id"] == base2.variant_id)["valid"] == "false"
+    assert sorted(r["valid"] for r in rows) == ["false"] + ["true"] * 8
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    h6 = plan_of(out, False, headway_min=6.0).by_condition["dry"]
+    # All three delivery runs of each plan are valid; in each plan seed 2's run has no valid baseline.
+    assert h4.counts.valid == 3 and h4.seeds == 3 and h4.counts.no_baseline == 1
+    assert h6.counts.valid == 3 and h6.seeds == 3 and h6.counts.no_baseline == 1
+    # The gate queue runs over all three seeds: (median, min, max).
+    # headway 4: 18.4, 7.6, 31.2: in order 7.6, 18.4, 31.2. Without seed 2: median (18.4 + 31.2) / 2 = 24.8, min 18.4.
+    assert _median_min_max(h4, "max_gate_queue_m") == (18.4, 7.6, 31.2)
+    # headway 6: 22.9, 44.1, 13.7: in order 13.7, 22.9, 44.1. Without seed 2: median (22.9 + 13.7) / 2 = 18.3, max
+    # 22.9.
+    assert _median_min_max(h6, "max_gate_queue_m") == (22.9, 13.7, 44.1)
+    # The extra delay runs over seeds 1 and 3, the two with a baseline.
+    # headway 4: 116.3 - 100.0 = 16.3 and 127.9 - 100.0 = 27.9, so the median is (16.3 + 27.9) / 2 = 22.1. Seed 2's
+    # 192.7 - 100.0 = 92.7 is not in it.
+    assert _median_min_max(h4, "extra_delay_s") == (22.1, 16.3, 27.9)
+    # headway 6: 134.1 - 100.0 = 34.1 and 149.9 - 100.0 = 49.9, so the median is (34.1 + 49.9) / 2 = 42.0. Seed 2's
+    # 171.6 - 100.0 = 71.6 is not in it.
+    assert _median_min_max(h6, "extra_delay_s") == (42.0, 34.1, 49.9)
+
+
+def test_one_valid_run_gives_its_max_gate_queue_and_its_extra_delay_as_the_median_the_minimum_and_the_maximum():
+    """Pins what the code does before task 15: a plan and condition with exactly one valid run reports that run's
+    value as the median, the minimum and the maximum of `max_gate_queue_m` and of `extra_delay_s`. Ticket #87's pin
+    asserts this for the three delivery KPIs only. The one valid run has a valid baseline of its own seed."""
+    s, planned, records, _ = setup()
+    for seed in (1, 3):  # seeds 1 and 3 of headway 4 are invalid
+        bad = next(r for r in planned if not r.baseline and r.deliveries[0].headway_min == 4 and r.seed == seed)
+        records[bad.variant_id] = (record(bad, valid=False), EARLY)
+    # The invalid runs carry a gate queue and a background delay, far from the valid run's.
+    h4_texts = [("83.6", "471.5"), ("17.43", "126.84"), ("79.2", "455.2")]
+    rows = _queue_and_delay_rows(records, {4: h4_texts, 6: H6_QUEUE_AND_DELAY})
+    assert sorted(r["valid"] for r in rows) == ["false"] * 2 + ["true"] * 7  # 9 runs, 2 of them invalid
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    # seed 2 is the one valid run: each statistic is its value, three times
+    assert _median_min_max(h4, "max_gate_queue_m") == (17.43, 17.43, 17.43)
+    # its extra delay, against the valid baseline of seed 2: 126.84 - 100.0 = 26.84
+    assert _median_min_max(h4, "extra_delay_s") == (26.84, 26.84, 26.84)
+    assert h4.seeds == 1
+    assert h4.counts.model_dump() == {"planned": 3, "valid": 1, "invalid": 2, "failed": 0, "late": 0,
+                                      "no_baseline": 0}
+
+
+def test_a_delivery_plan_with_no_valid_run_gives_no_valid_run_as_the_reason_on_the_max_gate_queue():
+    """Pin: it passes on the code before task 15. Design §7.3: "A null statistic carries `null_reason`: `no valid
+    run`, ..." and "With no valid run, `seeds` is 0". Ticket #87's pin asserts the reason on the three delivery KPIs;
+    this one asserts it on `max_gate_queue_m`, and on the plan's `extra_delay_s`, where the code gives the same
+    reason."""
+    s, planned, records, _ = setup()
+    for bad in [r for r in planned if not r.baseline and r.deliveries[0].headway_min == 4]:
+        records[bad.variant_id] = (record(bad, valid=False), EARLY)  # every run of headway 4 is invalid
+    # The invalid runs carry a gate queue and a background delay.
+    h4_texts = [("83.6", "471.5"), ("88.3", "462.9"), ("79.2", "455.2")]
+    rows = _queue_and_delay_rows(records, {4: h4_texts, 6: H6_QUEUE_AND_DELAY})
+    assert sorted(r["valid"] for r in rows) == ["false"] * 3 + ["true"] * 6  # 9 runs, 3 of them invalid
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    assert h4.seeds == 0
+    assert h4.counts.model_dump() == {"planned": 3, "valid": 0, "invalid": 3, "failed": 0, "late": 0,
+                                      "no_baseline": 0}
+    assert _median_min_max(h4, "max_gate_queue_m") == (None, None, None)
+    assert h4.kpi["max_gate_queue_m"].null_reason == "no valid run"
+    assert _median_min_max(h4, "extra_delay_s") == (None, None, None)
+    assert h4.kpi["extra_delay_s"].null_reason == "no valid run"
+    # headway 6, with its three valid runs, keeps its statistics.
+    h6 = plan_of(out, False, headway_min=6.0).by_condition["dry"]
+    assert h6.seeds == 3
+    # gate queue 22.9, 44.1, 13.7: in order 13.7, 22.9, 44.1
+    assert _median_min_max(h6, "max_gate_queue_m") == (22.9, 13.7, 44.1)
+    # extra delay 134.1 - 100.0 = 34.1, 171.6 - 100.0 = 71.6 and 149.9 - 100.0 = 49.9: in order 34.1, 49.9, 71.6
+    assert _median_min_max(h6, "extra_delay_s") == (49.9, 34.1, 71.6)
+
+
+# ---------------------------------------------------------------- M4 task 15 (ticket #107)
+#
+# Task 15 of M4's plan (.kiro/specs/m4-study-runner/tasks.md): Ahmad's answers 1(b), 2(b) and 3(a) of 29 Dec 2026 on
+# ticket #85 (requirements OQ-29), as design §5.2 states them in its bullets "delivery statistics", "worst case" and
+# "render picks". OQ-30, OQ-31 and OQ-32 stand at their "until answered" text.
+# - 1(b): a delivery statistic that has a value is marked `lower_bound: true` when a valid run of the plan under the
+#   condition, in the statistic or left out of it, has a delivery that is due and not finished in tripinfo: fewer
+#   `delivery.` rows than deliveries due (`delivery_trips`, a null read as 0, below the deliveries due), or a
+#   `delivery.` row not finished (`delivery_unfinished` above 0).
+# - 2(b): a plan's worst case on a KPI is null, `value` and `condition`, when one of its conditions has no value for
+#   that KPI.
+# - 3(a): on equal medians the worst case names the first condition in sorted order. No code changed for it.
+#
+# A case below whose name starts with `test_pin_` passes on the code before task 15 and is not claimed to fail there:
+# it holds something that the task keeps. Every other case fails on the code before task 15.
+#
+# Every value in these cases is an invented test value, not a traffic figure. Every expected number is written out,
+# with its arithmetic beside it. No row value and no expected number lies on a half of the second decimal.
+# Each KPI row is one that workflows/sql/kpi.sql can return for its run, and it agrees with its own record: every
+# record and row of this section comes from `_run_row`, which gives the run's counts to both.
+# - The record: `counts.inserted`, `counts.waiting` and `counts.running` are the case's, `counts.loaded` is inserted +
+#   waiting, tripinfo has one row per vehicle inserted, and the quality gate's checks and `valid` are what M2's gate
+#   gives for those counts (conftest's `record`, with `counts`). So a run is invalid because its counts fail a check:
+#   3 vehicles waiting beside 113 inserted is a backlog share of 3 / 116 = 0.0259, above the threshold 0.02. A valid
+#   run with 3 waiting has 197 inserted: 3 / 200 = 0.015. With 1 waiting beside 113 inserted the share is
+#   1 / 114 = 0.0088.
+# - The row: `vehicles_inserted`, `vehicles_waiting` and `rows_tripinfo` are the record's. `background_unfinished` is
+#   0 in every row, so `counts.running` is the row's `delivery_unfinished`: the vehicles still driving at the end are
+#   the lorries the row counts.
+# - A baseline row is otherwise kpi_row's own: background delay 100.0, max_gate_queue_m 12.5, no delivery value.
+# - A delivery run's row carries all three delivery KPIs, with waiting <= median duration <= p90 duration < 900 s,
+#   and `delivery_trips` equal to the deliveries due (kpi_row's default), unless the case says that the run has
+#   fewer rows. A run with no `delivery.` row has a NULL `delivery_trips` and no delivery value; its lorries due are
+#   then all waiting to enter, so its `vehicles_waiting` is their number.
+# - Where a valid run has fewer `delivery.` rows than deliveries due, its `vehicles_waiting` equals the gap: the
+#   lorries are the only vehicles waiting. Above the gap the extra delay would be a lower bound too.
+# The extra delay is not a column: it is a delivery run's background delay minus that of its baseline, the run with
+# the same condition and seed and no delivery (100.0 wherever the baseline is valid).
+# No case reads AWS: `delivery_unfinished` first runs in Athena in the first study after the deploy.
+
+# A worst case that names no value and no condition.
+_NULL = {"value": None, "condition": None}
+# A valid delivery run with no `delivery.` row in tripinfo: its 3 lorries due are waiting to enter, beside 197
+# vehicles inserted (backlog share 3 / 200 = 0.015).
+_NO_DELIVERY_ROW = {"delivery_trips": None, "waiting": 3, "inserted": 197}
+# A run that the quality gate fails: 3 vehicles waiting beside 113 inserted (backlog share 3 / 116 = 0.0259).
+_INVALID = {"valid": False, "waiting": 3}
+
+
+def _conditions_spec(*conditions, **changes):
+    """conftest's study under the named conditions, each with a world of its own."""
+    worlds = {c: f"golden-w1-{c.lower()}" for c in conditions}
+    return spec(conditions=list(conditions), scenario={**spec().scenario.model_dump(), "worlds": worlds}, **changes)
+
+
+def _run_row(run, *, valid=True, inserted=113, waiting=0, delivery_unfinished=0, **values):
+    """A record of `run` and its KPI row, which agree on the run's counts (the section's comment). `values` are
+    columns of the row, as kpi_row takes them."""
+    rec = record(run, valid=valid, counts={"inserted": inserted, "waiting": waiting, "running": delivery_unfinished})
+    row = kpi_row(rec, vehicles_inserted=inserted, vehicles_waiting=waiting, delivery_unfinished=delivery_unfinished,
+                  **values)
+    return rec, row
+
+
+def _study(sp, say):
+    """The planned runs of `sp`, with a record (not late) and a KPI row for each run that `say` describes.
+    `say(run)` gives the keyword arguments of `_run_row` for the run, or None for a run that failed: it has no
+    record and no row."""
+    planned = study.expand(sp)
+    records, rows = {}, []
+    for run in planned:
+        said = say(run)
+        if said is None:
+            continue
+        rec, row = _run_row(run, **said)
+        records[run.variant_id] = (rec, EARLY)
+        rows.append(row)
+    return sp, planned, records, rows
+
+
+def _delivery(duration, p90, delivery_waiting, /, **more):
+    """What a case says about a delivery run with delivery values: its (median duration, p90 duration, waiting),
+    with whatever else the case says, as keyword arguments of `_run_row`."""
+    return {"delivery_median_duration_s": duration, "delivery_p90_duration_s": p90,
+            "delivery_waiting_s": delivery_waiting, **more}
+
+
+def _headway(run):
+    """The headway of a delivery run, in minutes (4 or 6 in conftest's study); None for a baseline run."""
+    return None if run.baseline else run.deliveries[0].headway_min
+
+
+def _backlog(rec):
+    """The record's counts beside its backlog check: (waiting, inserted, the share, the check's status)."""
+    check = next(c for c in rec.quality_gate.checks if c.name == "backlog_share")
+    return rec.counts.waiting, rec.counts.inserted, check.value, check.status
+
+
+def _marks(summary):
+    """Every statistic of the summary that is marked `lower_bound`, as (headway_min, condition, KPI), in the order
+    of the summary. The headway is None for the baseline plan."""
+    return [(None if p.baseline else p.parameters["deliveries"][0]["headway_min"], condition, name)
+            for p in summary.plans for condition, res in p.by_condition.items() for name, stat in res.kpi.items()
+            if stat.lower_bound]
+
+
+# ---- 1(b): the mark
+
+# (median duration, p90 duration, waiting) of a delivery run, for seeds 1, 2 and 3.
+T15_H4_DRY = [(431, 492, 41), (389, 517, 85), (402, 448, 66)]
+T15_H4_STORM = [(474, 566, 52), (468, 603, 38), (513, 571, 91)]
+T15_H6_DRY = [(455, 601, 97), (478, 533, 120), (419, 560, 61)]
+T15_H6_STORM = [(497, 552, 131), (506, 529, 104), (489, 547, 126)]
+
+# The ways in which seed 2 of headway 4 under dry has a delivery that is due and not finished in tripinfo (3 are
+# due). For each: what the case says about that run; the run's (waiting, inserted, backlog share, check); and the
+# (median, min, max) of headway 4's three delivery statistics under dry.
+_NOT_FINISHED = {
+    # 2 of the 3 lorries have a row; the third is still waiting to enter (the gap is 1, and 1 vehicle is waiting:
+    # 1 / 114 = 0.008772). The run has its values, so the statistics run over all three seeds: median duration 431,
+    # 389, 402, in order 389, 402, 431; p90 duration 492, 517, 448, in order 448, 492, 517; waiting 41, 85, 66, in
+    # order 41, 66, 85.
+    "fewer-rows-than-due": (
+        _delivery(389, 517, 85, delivery_trips=2, waiting=1), (1, 113, 0.008772, "passed"),
+        [(402, 389, 431), (492, 448, 517), (66, 41, 85)]),
+    # All 3 lorries have a row, and one of them is still driving at the run's end. The same statistics.
+    "a-row-not-finished": (
+        _delivery(389, 517, 85, delivery_unfinished=1), (0, 113, 0.0, "passed"),
+        [(402, 389, 431), (492, 448, 517), (66, 41, 85)]),
+    # No lorry has a row: the run has no delivery value and is left out of the statistics, which run over seeds 1
+    # and 3: median duration (431 + 402) / 2 = 416.5; p90 duration (492 + 448) / 2 = 470.0; waiting
+    # (41 + 66) / 2 = 53.5.
+    "left-out-with-no-row": (
+        _NO_DELIVERY_ROW, (3, 197, 0.015, "passed"),
+        [(416.5, 402, 431), (470.0, 448, 492), (53.5, 41, 66)]),
+}
+
+
+def _not_finished_study(seed_2_of_h4_dry):
+    """Two delivery plans under dry and storm, every run valid. Every due delivery of every run is finished, except
+    in seed 2 of headway 4 under dry, which is as `seed_2_of_h4_dry` says."""
+    values = {(4, "dry"): T15_H4_DRY, (4, "storm"): T15_H4_STORM, (6, "dry"): T15_H6_DRY, (6, "storm"): T15_H6_STORM}
+
+    def say(run):
+        if run.baseline:
+            return {}
+        if (_headway(run), run.scenario.condition, run.seed) == (4, "dry", 2):
+            return seed_2_of_h4_dry
+        return _delivery(*values[(_headway(run), run.scenario.condition)][run.seed - 1])
+
+    return _study(_conditions_spec("dry", "storm"), say)
+
+
+@pytest.mark.parametrize("case", list(_NOT_FINISHED))
+def test_a_valid_run_with_a_delivery_due_and_not_finished_in_tripinfo_marks_the_three_delivery_statistics(case):
+    """Design §5.2, answer 1(b): the statistic is marked `lower_bound: true` "when a run in it, or a valid run left
+    out of it, has a delivery that is due and not finished in `tripinfo`". Task 15: "a valid run in the statistic
+    with fewer `delivery.` rows than deliveries due marks the three delivery statistics; so does one with
+    `delivery_unfinished` above 0; so does a valid run left out of the statistic (no delivery value, fewer
+    `delivery.` rows than deliveries due), on the statistic the other runs give." The mark is the plan's under that
+    condition: the same plan under storm and the other plan are not marked."""
+    said, backlog, expected = _NOT_FINISHED[case]
+    s, planned, records, rows = _not_finished_study(said)
+    the_run = next(r for r in planned if (_headway(r), r.scenario.condition, r.seed) == (4, "dry", 2))
+    # The run is valid, by its record's own gate and in its row.
+    rec = records[the_run.variant_id][0]
+    assert rec.quality_gate.valid is True and _backlog(rec) == backlog
+    assert kpi.deliveries_due(the_run, rec) == 3
+    assert sorted(r["valid"] for r in rows) == ["true"] * 18  # 3 plans, 2 conditions, 3 seeds
+    out = summarize(s, planned, records, rows)
+    h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+    assert h4.by_condition["dry"].seeds == 3
+    for name, stat in zip(kpi.DELIVERY_KPIS, expected, strict=True):
+        assert _median_min_max(h4.by_condition["dry"], name) == stat
+        assert h4.by_condition["dry"].kpi[name].lower_bound is True, name
+    # No other plan and no other condition has such a run: no other delivery statistic is marked, and the three
+    # above are the summary's only marks.
+    for result in (h4.by_condition["storm"], h6.by_condition["dry"], h6.by_condition["storm"]):
+        assert [result.kpi[name].lower_bound for name in kpi.DELIVERY_KPIS] == [False, False, False]
+    assert _marks(out) == [(4.0, "dry", name) for name in kpi.DELIVERY_KPIS]
+    # headway 4 under storm, median duration 474, 468, 513: in order 468, 474, 513
+    assert _median_min_max(h4.by_condition["storm"], "delivery_median_duration_s") == (474, 468, 513)
+
+
+@pytest.mark.parametrize("case", list(_NOT_FINISHED))
+def test_pin_the_max_gate_queue_and_the_extra_delay_are_not_marked_where_the_delivery_statistics_are(case):
+    """Pin: it passes on the code before task 15. Task 15, "Kept: a `max_gate_queue_m` statistic is never marked";
+    design §5.2: "The rule changes neither `max_gate_queue_m`, whose statistic is never marked, nor the extra
+    delay's own rule". The rows are those of the test above, in which the three delivery statistics of headway 4
+    under dry are marked. The run's own lorries that wait to enter are not background vehicles, and a lorry still
+    driving is not in `background_unfinished`, so the extra delay is no lower bound either."""
+    s, planned, records, rows = _not_finished_study(_NOT_FINISHED[case][0])
+    out = summarize(s, planned, records, rows)
+    h4_dry = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    assert h4_dry.seeds == 3
+    # gate queue: 12.5 in every row (kpi_row's own)
+    assert _median_min_max(h4_dry, "max_gate_queue_m") == (12.5, 12.5, 12.5)
+    assert h4_dry.kpi["max_gate_queue_m"].lower_bound is False
+    # extra delay: 100.0 - 100.0 = 0.0 in every seed
+    assert _median_min_max(h4_dry, "extra_delay_s") == (0.0, 0.0, 0.0)
+    assert h4_dry.kpi["extra_delay_s"].lower_bound is False
+    # no statistic of `max_gate_queue_m` or of `extra_delay_s` is marked anywhere in the summary
+    assert [m for m in _marks(out) if m[2] in ("max_gate_queue_m", "extra_delay_s")] == []
+
+
+def test_pin_no_delivery_statistic_is_marked_when_every_due_delivery_is_finished_also_with_a_planned_one_not_due():
+    """Pin: it passes on the code before task 15, which marks no delivery statistic. Task 15: "With every due
+    delivery of every valid run finished, no delivery statistic is marked." Design §5.2: the mark "does not show a
+    planned departure that is not due (above): such a delivery is neither waiting nor in `tripinfo`, and the rule
+    does not count it." Here the plan with headway 8 plans 3 deliveries, of which 2 are due."""
+    sp = spec(deliveries=[{"fleet": "mixer", "count": 3, "origin": "plant", "gate": "golden",
+                           "first_departure": "22:00", "headway_min": [4, 8]}])
+    values = {4: T15_H4_DRY, 8: T15_H6_DRY}
+    s, planned, records, rows = _study(
+        sp, lambda run: {} if run.baseline else _delivery(*values[_headway(run)][run.seed - 1]))
+    # Headway 8: departures at 79,200, 79,680 and 80,160 s. The run ends at 80,100 s, so its last step is 80,099 s:
+    # the third departure is planned and not due. Each run of the plan has 2 delivery rows, none of them unfinished,
+    # and no vehicle waiting.
+    for run in [r for r in planned if _headway(r) == 8]:
+        rec = records[run.variant_id][0]
+        row = next(r for r in rows if r["variant_id"] == run.variant_id)
+        assert sum(d.count for d in run.deliveries) == 3 and kpi.deliveries_due(run, rec) == 2
+        assert (row["delivery_trips"], row["delivery_unfinished"], row["vehicles_waiting"]) == ("2", "0", "0")
+    # Headway 4: departures at 79,200, 79,440 and 79,680 s, all three due, each with a finished row.
+    for run in [r for r in planned if _headway(r) == 4]:
+        row = next(r for r in rows if r["variant_id"] == run.variant_id)
+        assert kpi.deliveries_due(run, records[run.variant_id][0]) == 3
+        assert (row["delivery_trips"], row["delivery_unfinished"], row["vehicles_waiting"]) == ("3", "0", "0")
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    h8 = plan_of(out, False, headway_min=8.0).by_condition["dry"]
+    # The statistics have values. Median duration, headway 4: 431, 389, 402, in order 389, 402, 431; headway 8: 455,
+    # 478, 419, in order 419, 455, 478.
+    assert _median_min_max(h4, "delivery_median_duration_s") == (402, 389, 431)
+    assert _median_min_max(h8, "delivery_median_duration_s") == (455, 419, 478)
+    assert _marks(out) == []
+
+
+def test_pin_an_invalid_run_with_deliveries_due_and_not_finished_marks_no_delivery_statistic():
+    """Pin: it passes on the code before task 15. Task 15: "An invalid run with unfinished deliveries marks
+    nothing." Design §5.2: "Invalid, failed and late runs are in neither group and mark nothing." The plan's two
+    valid runs give each delivery statistic its value."""
+    def say(run):
+        if run.baseline:
+            return {}
+        if (_headway(run), run.seed) == (4, 2):
+            # Of its 3 lorries due, 1 has a row and is still driving at the end, and 2 wait to enter beside 1
+            # background vehicle: 3 vehicles waiting. One delivery row: its median and p90 duration are one value.
+            return _delivery(880, 880, 790, delivery_trips=1, delivery_unfinished=1, **_INVALID)
+        return _delivery(*{4: T15_H4_DRY, 6: T15_H6_DRY}[_headway(run)][run.seed - 1])
+
+    s, planned, records, rows = _study(spec(), say)
+    bad = next(r for r in planned if (_headway(r), r.seed) == (4, 2))
+    # The run is invalid by its record's own gate (3 / 116 = 0.025862, above 0.02) and in its row, and both of the
+    # ways of 1(b) hold for it: fewer delivery rows than deliveries due, and a delivery row not finished.
+    bad_rec = records[bad.variant_id][0]
+    bad_row = next(r for r in rows if r["variant_id"] == bad.variant_id)
+    assert bad_rec.quality_gate.valid is False and _backlog(bad_rec) == (3, 113, 0.025862, "failed")
+    assert kpi.deliveries_due(bad, bad_rec) == 3
+    assert (bad_row["valid"], bad_row["delivery_trips"], bad_row["delivery_unfinished"]) == ("false", "1", "1")
+    assert sorted(r["valid"] for r in rows) == ["false"] + ["true"] * 8
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    assert h4.seeds == 2 and h4.counts.invalid == 1
+    assert [h4.kpi[name].lower_bound for name in kpi.DELIVERY_KPIS] == [False, False, False]
+    assert _marks(out) == []
+    # The statistics run over seeds 1 and 3. Median duration: (431 + 402) / 2 = 416.5
+    assert _median_min_max(h4, "delivery_median_duration_s") == (416.5, 402, 431)
+    # p90 duration: (492 + 448) / 2 = 470.0
+    assert _median_min_max(h4, "delivery_p90_duration_s") == (470.0, 448, 492)
+    # waiting: (41 + 66) / 2 = 53.5
+    assert _median_min_max(h4, "delivery_waiting_s") == (53.5, 41, 66)
+
+
+def _all_finished_study():
+    """conftest's study, every run valid and every due delivery finished, with delivery values."""
+    values = {4: T15_H4_DRY, 6: T15_H6_DRY}
+    return _study(spec(), lambda run: {} if run.baseline else _delivery(*values[_headway(run)][run.seed - 1]))
+
+
+def test_a_kpi_row_without_the_delivery_unfinished_column_fails_naming_the_run_and_the_column():
+    """Design §5.2 (OQ-32): "A KPI row that has no `delivery_unfinished` column at all fails `summarize`, naming the
+    run and the column": its rows come from a kpi.sql older than the summary Lambda, and read as 0 the count would
+    hide a lorry still driving. The check is for the key: the handler builds each row from the query's own column
+    list, so a row of an older query has no such key."""
+    s, planned, records, rows = _all_finished_study()
+    assert all("delivery_unfinished" in row for row in rows)
+    summarize(s, planned, records, rows)  # with the column in every row, the summary is written
+
+    def without(row):
+        return {k: v for k, v in row.items() if k != "delivery_unfinished"}
+
+    # One row without the key: the failure names that run, and the column.
+    one = next(r for r in planned if (_headway(r), r.seed) == (6, 2))
+    with pytest.raises(kpi.SummaryCheckFailed) as info:
+        summarize(s, planned, records, [without(row) if row["variant_id"] == one.variant_id else row for row in rows])
+    assert f"run {one.variant_id}:" in str(info.value) and "delivery_unfinished" in str(info.value)
+    # Every row without the key, as an older query returns them: it fails, naming the column and one run of the
+    # study.
+    with pytest.raises(kpi.SummaryCheckFailed) as info:
+        summarize(s, planned, records, [without(row) for row in rows])
+    assert "delivery_unfinished" in str(info.value)
+    assert sum(f"run {r.variant_id}:" in str(info.value) for r in planned) == 1
+    # Only the baseline runs' rows without the key: a baseline run's row is checked like any other.
+    baselines = {r.variant_id for r in planned if r.baseline}
+    with pytest.raises(kpi.SummaryCheckFailed) as info:
+        summarize(s, planned, records, [without(row) if row["variant_id"] in baselines else row for row in rows])
+    assert "delivery_unfinished" in str(info.value)
+    assert sum(f"run {vid}:" in str(info.value) for vid in baselines) == 1
+
+
+def test_pin_a_null_delivery_unfinished_reads_as_zero_and_does_not_fail():
+    """Pin: it passes on the code before task 15, which does not read the column. Task 15: "`_per_run` reads
+    `delivery_unfinished`, a NULL read as 0." The query coalesces the count, so it returns no NULL here; a row that
+    has the key with a NULL cell is read as 0 all the same, and is not taken for a row without the column."""
+    s, planned, records, rows = _all_finished_study()
+    for row in rows:
+        row["delivery_unfinished"] = None  # the key is there, the cell is NULL
+    assert all("delivery_unfinished" in row and row["delivery_unfinished"] is None for row in rows)
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0).by_condition["dry"]
+    # Every due delivery has a row, and no row counts a lorry still driving: the statistics have their values and
+    # no mark. Median duration 431, 389, 402: in order 389, 402, 431.
+    assert _median_min_max(h4, "delivery_median_duration_s") == (402, 389, 431)
+    assert _marks(out) == []
+
+
+def test_pin_a_null_delivery_statistic_keeps_lower_bound_false_also_when_its_runs_have_deliveries_due_and_no_row():
+    """Pin: it passes on the code before task 15. OQ-30, until answered: "A null delivery statistic has
+    `lower_bound: false`, whatever its runs' deliveries". Task 15: "a null delivery statistic keeps
+    `lower_bound: false`, also when its valid runs have deliveries due and none in `tripinfo`." Here no valid run
+    of headway 4 has a delivery row, so no run has a value."""
+    def say(run):
+        if run.baseline:
+            return {}
+        if _headway(run) == 4:
+            return _NO_DELIVERY_ROW
+        return _delivery(*T15_H6_DRY[run.seed - 1])
+
+    s, planned, records, rows = _study(spec(), say)
+    for run in [r for r in planned if _headway(r) == 4]:
+        rec = records[run.variant_id][0]
+        row = next(r for r in rows if r["variant_id"] == run.variant_id)
+        # valid, with 3 deliveries due and none in tripinfo: 3 / 200 = 0.015
+        assert rec.quality_gate.valid is True and _backlog(rec) == (3, 197, 0.015, "passed")
+        assert kpi.deliveries_due(run, rec) == 3 and (row["valid"], row["delivery_trips"]) == ("true", None)
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0)
+    assert h4.by_condition["dry"].seeds == 3
+    for name in kpi.DELIVERY_KPIS:
+        assert _median_min_max(h4.by_condition["dry"], name) == (None, None, None)
+        assert h4.by_condition["dry"].kpi[name].null_reason == "not computed until M5b"
+        assert h4.by_condition["dry"].kpi[name].lower_bound is False
+        assert h4.worst_case[name].model_dump() == _NULL
+    # The baseline plan has no delivery at all: its null delivery statistics are not marked either.
+    base = next(p for p in out.plans if p.baseline).by_condition["dry"]
+    assert [(base.kpi[name].median, base.kpi[name].lower_bound) for name in kpi.DELIVERY_KPIS] == [(None, False)] * 3
+    assert _marks(out) == []
+
+
+# ---- 1(b): the mark only marks
+
+# For seeds 1, 2 and 3: a delivery run's (median duration, p90 duration, waiting, background delay as text).
+_ONLY_MARKS = {
+    (4, "dry"): [(404, 498, 44, "111.2"), (400, 492, 40, "113.6"), (402, 495, 41, "112.4")],
+    (4, "storm"): [(414, 508, 54, "121.2"), (410, 502, 50, "123.6"), (412, 505, 51, "122.4")],
+    (6, "dry"): [(417, 560, 75, "151.2"), (407, 548, 70, "153.6"), (410, 553, 72, "152.4")],
+    (6, "storm"): [(427, 570, 85, "161.2"), (417, 558, 80, "163.6"), (420, 563, 82, "162.4")],
+}
+
+
+def _only_marks_summary(seed_2_of_h4_dry):
+    """The summary of the study of `_ONLY_MARKS`, every run valid. `seed_2_of_h4_dry` holds what differs, in the
+    row and the record of seed 2 of headway 4 under dry, from a run whose 3 due deliveries are all finished."""
+    def say(run):
+        if run.baseline:
+            return {}
+        duration, p90, waiting, delay = _ONLY_MARKS[(_headway(run), run.scenario.condition)][run.seed - 1]
+        said = _delivery(duration, p90, waiting, background_delay_s=delay)
+        if (_headway(run), run.scenario.condition, run.seed) == (4, "dry", 2):
+            said.update(seed_2_of_h4_dry)
+        return said
+
+    return summarize(*_study(_conditions_spec("dry", "storm"), say))
+
+
+@pytest.mark.parametrize("not_finished", [
+    # 2 of the 3 lorries have a row; the third waits to enter. 1 vehicle waiting, equal to the gap.
+    pytest.param({"delivery_trips": 2, "waiting": 1}, id="fewer-rows-than-due"),
+    # all 3 lorries have a row; one is still driving at the end
+    pytest.param({"delivery_unfinished": 1}, id="a-row-not-finished"),
+])
+def test_the_delivery_mark_only_marks_medians_spreads_worst_cases_cannot_tell_apart_and_render_picks_are_equal(
+        not_finished):
+    """Design §5.2: "It only marks. The statistic's median and spread, the plan's worst case, "cannot tell apart"
+    and the render picks are computed as they are without it." Task 15: "with and without it, the delivery medians
+    and spreads, the worst cases, `cannot_tell_apart` and the render picks are equal." Two summaries of the same
+    values: in one, seed 2 of headway 4 under dry has a delivery due and not finished; in the other, every due
+    delivery is finished."""
+    marked = _only_marks_summary(not_finished)
+    plain = _only_marks_summary({})
+    # With: the three delivery statistics of headway 4 under dry are marked, and nothing else. Without: nothing is.
+    assert _marks(marked) == [(4.0, "dry", name) for name in kpi.DELIVERY_KPIS]
+    assert _marks(plain) == []
+    # Apart from those three marks the two summaries are equal: every median, minimum and maximum, every worst
+    # case, `cannot_tell_apart` and the render picks.
+    with_marks_cleared = marked.model_dump()
+    for plan in with_marks_cleared["plans"]:
+        for result in plan["by_condition"].values():
+            for stat in result["kpi"].values():
+                stat["lower_bound"] = False
+    assert with_marks_cleared == plain.model_dump()
+    # What the marked summary holds, so that "equal" is not said of two empty things.
+    h4, h6 = plan_of(marked, False, headway_min=4.0), plan_of(marked, False, headway_min=6.0)
+    # headway 4 under dry, median duration 404, 400, 402: in order 400, 402, 404
+    assert _median_min_max(h4.by_condition["dry"], "delivery_median_duration_s") == (402, 400, 404)
+    # headway 4 under storm, median duration 414, 410, 412: median 412, above dry's 402
+    assert h4.worst_case["delivery_median_duration_s"].model_dump() == {"value": 412, "condition": "storm"}
+    # Median duration under dry. Headway 6: 417, 407, 410, so median 410 and spread 417 - 407 = 10; headway 4:
+    # median 402 and spread 404 - 400 = 4. Gap 410 - 402 = 8, within the wider spread (10): listed.
+    # Under storm. Headway 6: 427, 417, 420, so median 420 and spread 427 - 417 = 10; headway 4: median 412 and
+    # spread 414 - 410 = 4. Gap 420 - 412 = 8, within the wider spread (10): listed.
+    pairs = [c for c in marked.cannot_tell_apart if c.kpi == "delivery_median_duration_s"]
+    assert [(c.condition, set(c.plans), len(c.plans)) for c in pairs] == [
+        ("dry", {h4.plan_id, h6.plan_id}, 2), ("storm", {h4.plan_id, h6.plan_id}, 2)]
+    # Extra delay, the higher median of each plan. Headway 4 under storm: 121.2, 123.6 and 122.4 less 100.0 give
+    # 21.2, 23.6 and 22.4, median 22.4 (under dry: 12.4). Headway 6 under storm: 61.2, 63.6 and 62.4, median 62.4
+    # (under dry: 52.4).
+    assert h4.worst_case["extra_delay_s"].model_dump() == {"value": 22.4, "condition": "storm"}
+    assert h6.worst_case["extra_delay_s"].model_dump() == {"value": 62.4, "condition": "storm"}
+    # The plan with the marked delivery statistics is still the best pick: the picks read the extra delay only.
+    assert marked.render.best == [h4.plan_id] and marked.render.worst == [h6.plan_id]
+
+
+# ---- 2(b): the null worst case
+
+# For seeds 1, 2 and 3: a delivery run's (median duration, p90 duration, waiting, max_gate_queue_m as text,
+# background delay as text). The medians, in the order of the summary's KPIs:
+# - headway 4 under dry: extra delay 127.9 - 100.0 = 27.9 (of 16.3, 92.7, 27.9), gate queue 18.4, then 402, 492, 66;
+# - headway 4 under storm: extra delay 147.2 - 100.0 = 47.2 (of 40.5, 51.3, 47.2), gate queue 24.6, then 474, 571,
+#   52;
+# - headway 6 under dry: extra delay 149.9 - 100.0 = 49.9 (of 34.1, 71.6, 49.9), gate queue 22.9, then 455, 560, 97;
+# - headway 6 under storm: extra delay 166.7 - 100.0 = 66.7 (of 58.2, 81.4, 66.7), gate queue 36.4, then 497, 547,
+#   126.
+_WORST = {
+    (4, "dry"): [(431, 492, 41, "18.4", "116.3"), (389, 517, 85, "7.6", "192.7"), (402, 448, 66, "31.2", "127.9")],
+    (4, "storm"): [(474, 566, 52, "24.6", "140.5"), (468, 603, 38, "29.9", "151.3"), (513, 571, 91, "21.5", "147.2")],
+    (6, "dry"): [(455, 601, 97, "22.9", "134.1"), (478, 533, 120, "44.1", "171.6"), (419, 560, 61, "13.7", "149.9")],
+    (6, "storm"): [(497, 552, 131, "27.3", "158.2"), (506, 529, 104, "51.8", "181.4"),
+                   (489, 547, 126, "36.4", "166.7")],
+}
+# Headway 4's medians under dry and under storm, by KPI, from the lines above.
+_H4_DRY_MEDIANS = {"extra_delay_s": 27.9, "max_gate_queue_m": 18.4, "delivery_median_duration_s": 402,
+                   "delivery_p90_duration_s": 492, "delivery_waiting_s": 66}
+_H4_STORM_MEDIANS = {"extra_delay_s": 47.2, "max_gate_queue_m": 24.6, "delivery_median_duration_s": 474,
+                     "delivery_p90_duration_s": 571, "delivery_waiting_s": 52}
+
+
+def _worst_said(run):
+    """What `_WORST` says about a delivery run: all its due deliveries finished, with the run's values."""
+    duration, p90, waiting, queue, delay = _WORST[(_headway(run), run.scenario.condition)][run.seed - 1]
+    return _delivery(duration, p90, waiting, max_gate_queue_m=queue, background_delay_s=delay)
+
+
+def _medians(result):
+    return {name: result.kpi[name].median for name in kpi.KPIS}
+
+
+@pytest.mark.parametrize("how, counted", [
+    # every storm run of headway 4 is invalid: 3 vehicles waiting beside 113 inserted
+    pytest.param("invalid", (0, 3, 0, 0), id="invalid"),
+    # every one failed: no record and no row
+    pytest.param("failed", (0, 0, 3, 0), id="failed"),
+    # every one is late: its record was written after the KPI query was submitted
+    pytest.param("late", (0, 0, 0, 3), id="late"),
+])
+def test_a_plan_with_a_condition_that_has_no_valid_run_has_a_null_worst_case_on_every_kpi(how, counted):
+    """Design §5.2, answer 2(b): "The worst case is null when a condition of the plan has no value for that KPI."
+    The case "any KPI: a condition with no valid run (`no valid run`). Its runs may be invalid, failed or late".
+    Headway 4 has a value for every KPI under dry and no valid run under storm. `counted` is storm's (valid,
+    invalid, failed, late)."""
+    def say(run):
+        if run.baseline:
+            return {}
+        if (_headway(run), run.scenario.condition) == (4, "storm"):
+            return {"invalid": {**_worst_said(run), **_INVALID}, "failed": None, "late": _worst_said(run)}[how]
+        return _worst_said(run)
+
+    s, planned, records, rows = _study(_conditions_spec("dry", "storm"), say)
+    if how == "late":
+        for run in [r for r in planned if (_headway(r), r.scenario.condition) == (4, "storm")]:
+            records[run.variant_id] = (records[run.variant_id][0], SUBMITTED)
+    out = summarize(s, planned, records, rows)
+    h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+    storm = h4.by_condition["storm"]
+    assert (storm.counts.valid, storm.counts.invalid, storm.counts.failed, storm.counts.late) == counted
+    assert storm.seeds == 0
+    # Under dry, headway 4 has a value for every KPI. Under storm it has none, and each statistic carries the
+    # reason that the code gives with no valid run, on the delivery KPIs and the extra delay too.
+    assert _medians(h4.by_condition["dry"]) == _H4_DRY_MEDIANS
+    for name in kpi.KPIS:
+        assert _median_min_max(storm, name) == (None, None, None)
+        assert storm.kpi[name].null_reason == "no valid run"
+        assert h4.worst_case[name].model_dump() == _NULL, name
+    # Headway 6 has a value under both conditions: its worst case is the highest median, with its condition.
+    # Extra delay 49.9 | 66.7, gate queue 22.9 | 36.4, median duration 455 | 497, p90 duration 560 | 547, waiting
+    # 97 | 126 (dry | storm).
+    assert {name: wc.model_dump() for name, wc in h6.worst_case.items()} == {
+        "extra_delay_s": {"value": 66.7, "condition": "storm"},
+        "max_gate_queue_m": {"value": 36.4, "condition": "storm"},
+        "delivery_median_duration_s": {"value": 497, "condition": "storm"},
+        "delivery_p90_duration_s": {"value": 560, "condition": "dry"},
+        "delivery_waiting_s": {"value": 126, "condition": "storm"},
+    }
+
+
+def test_a_plan_with_a_condition_that_has_no_valid_baseline_has_a_null_worst_case_on_the_extra_delay_only():
+    """Design §5.2, answer 2(b), the case "`extra_delay_s`: a condition where no valid run has a valid baseline
+    (`no valid baseline`)". Task 15: "In the last two cases, the plan's worst case on a KPI that has a value under
+    every condition is still the highest median." Every baseline run under storm is invalid."""
+    def say(run):
+        if run.baseline:
+            return _INVALID if run.scenario.condition == "storm" else {}
+        return _worst_said(run)
+
+    s, planned, records, rows = _study(_conditions_spec("dry", "storm"), say)
+    assert sorted(r["valid"] for r in rows) == ["false"] * 3 + ["true"] * 15
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0)
+    storm = h4.by_condition["storm"]
+    # Headway 4's storm runs are valid and have no baseline: only their extra delay has no value.
+    assert (storm.seeds, storm.counts.valid, storm.counts.no_baseline) == (3, 3, 3)
+    assert _median_min_max(storm, "extra_delay_s") == (None, None, None)
+    assert storm.kpi["extra_delay_s"].null_reason == "no valid baseline"
+    assert _medians(h4.by_condition["dry"]) == _H4_DRY_MEDIANS
+    assert _medians(storm) == {**_H4_STORM_MEDIANS, "extra_delay_s": None}
+    assert h4.worst_case["extra_delay_s"].model_dump() == _NULL
+    # The other four KPIs have a value under both conditions: the highest median, with its condition. Gate queue
+    # 18.4 | 24.6, median duration 402 | 474, p90 duration 492 | 571, waiting 66 | 52 (dry | storm).
+    assert h4.worst_case["max_gate_queue_m"].model_dump() == {"value": 24.6, "condition": "storm"}
+    assert h4.worst_case["delivery_median_duration_s"].model_dump() == {"value": 474, "condition": "storm"}
+    assert h4.worst_case["delivery_p90_duration_s"].model_dump() == {"value": 571, "condition": "storm"}
+    assert h4.worst_case["delivery_waiting_s"].model_dump() == {"value": 66, "condition": "dry"}
+    # The baseline plan has no valid run under storm. Its extra delay keeps the reason `reference` there, as under
+    # dry: the code gives that reason first. Its gate queue is null there with `no valid run`, so the plan's worst
+    # case is null on the gate queue too, which has a value under dry (12.5).
+    base = next(p for p in out.plans if p.baseline)
+    assert base.by_condition["storm"].seeds == 0 and base.by_condition["dry"].seeds == 3
+    assert base.by_condition["storm"].kpi["extra_delay_s"].null_reason == "reference"
+    assert base.by_condition["dry"].kpi["extra_delay_s"].null_reason == "reference"
+    assert base.by_condition["storm"].kpi["max_gate_queue_m"].null_reason == "no valid run"
+    assert base.by_condition["dry"].kpi["max_gate_queue_m"].median == 12.5
+    assert {name: wc.model_dump() for name, wc in base.worst_case.items()} == dict.fromkeys(kpi.KPIS, _NULL)
+
+
+def test_a_plan_with_a_condition_that_has_no_delivery_value_has_a_null_worst_case_on_the_delivery_kpis_only():
+    """Design §5.2, answer 2(b), the case "a delivery KPI: a condition where no valid run has a value (`not
+    computed until M5b`)". Task 15: "In the last two cases, the plan's worst case on a KPI that has a value under
+    every condition is still the highest median." No storm run of headway 4 has a delivery row."""
+    def say(run):
+        if run.baseline:
+            return {}
+        said = _worst_said(run)
+        if (_headway(run), run.scenario.condition) == (4, "storm"):
+            return {"max_gate_queue_m": said["max_gate_queue_m"], "background_delay_s": said["background_delay_s"],
+                    **_NO_DELIVERY_ROW}
+        return said
+
+    s, planned, records, rows = _study(_conditions_spec("dry", "storm"), say)
+    assert sorted(r["valid"] for r in rows) == ["true"] * 18
+    out = summarize(s, planned, records, rows)
+    h4 = plan_of(out, False, headway_min=4.0)
+    storm = h4.by_condition["storm"]
+    assert storm.seeds == 3
+    assert _medians(h4.by_condition["dry"]) == _H4_DRY_MEDIANS
+    for name in kpi.DELIVERY_KPIS:
+        assert _median_min_max(storm, name) == (None, None, None)
+        assert storm.kpi[name].null_reason == "not computed until M5b"
+        assert storm.kpi[name].lower_bound is False  # OQ-30, until answered: a null statistic is not marked
+        assert h4.worst_case[name].model_dump() == _NULL, name
+    # The extra delay and the gate queue have a value under both conditions: the highest median, with its
+    # condition. Extra delay 27.9 | 47.2, gate queue 18.4 | 24.6 (dry | storm).
+    assert h4.worst_case["extra_delay_s"].model_dump() == {"value": 47.2, "condition": "storm"}
+    assert h4.worst_case["max_gate_queue_m"].model_dump() == {"value": 24.6, "condition": "storm"}
+
+
+def test_pin_a_baseline_plans_worst_case_is_null_on_the_extra_delay_and_the_delivery_kpis_and_not_on_the_gate_queue():
+    """Pin: it passes on the code before task 15. Task 15: "A baseline plan's worst case is null on `extra_delay_s`
+    and on the delivery KPIs, and the highest median on `max_gate_queue_m`." Design §5.2: every condition of a
+    baseline plan is `reference` on the extra delay, and "A baseline plan has no delivery". Every run is valid."""
+    # A baseline run's max_gate_queue_m, as text, for seeds 1, 2 and 3.
+    queues = {"dry": ["14.2", "9.8", "11.6"], "storm": ["21.4", "26.9", "17.3"]}
+
+    def say(run):
+        if run.baseline:
+            return {"max_gate_queue_m": queues[run.scenario.condition][run.seed - 1]}
+        return _worst_said(run)
+
+    out = summarize(*_study(_conditions_spec("dry", "storm"), say))
+    base = next(p for p in out.plans if p.baseline)
+    for condition in ("dry", "storm"):
+        result = base.by_condition[condition]
+        assert result.seeds == 3
+        assert result.kpi["extra_delay_s"].null_reason == "reference"
+        for name in kpi.DELIVERY_KPIS:
+            assert result.kpi[name].null_reason == "not computed until M5b"
+    # gate queue under dry 14.2, 9.8, 11.6: in order 9.8, 11.6, 14.2; under storm 21.4, 26.9, 17.3: in order 17.3,
+    # 21.4, 26.9. The higher median is storm's.
+    assert _median_min_max(base.by_condition["dry"], "max_gate_queue_m") == (11.6, 9.8, 14.2)
+    assert _median_min_max(base.by_condition["storm"], "max_gate_queue_m") == (21.4, 17.3, 26.9)
+    assert {name: wc.model_dump() for name, wc in base.worst_case.items()} == {
+        "extra_delay_s": _NULL,
+        "max_gate_queue_m": {"value": 21.4, "condition": "storm"},
+        "delivery_median_duration_s": _NULL,
+        "delivery_p90_duration_s": _NULL,
+        "delivery_waiting_s": _NULL,
+    }
+
+
+# ---- 3(a): ties, pinned
+
+
+@pytest.mark.parametrize("listed, first, second", [
+    # the spec lists storm before dry: the worst case goes by the sorted order, not by the spec's
+    pytest.param(["storm", "dry"], "dry", "storm", id="dry-before-storm"),
+    # sorted by code point, not by an alphabet's rules: "S" (83) comes before "d" (100)
+    pytest.param(["dry", "Storm"], "Storm", "dry", id="Storm-before-dry"),
+])
+def test_pin_equal_medians_under_two_conditions_name_the_first_condition_in_sorted_order(listed, first, second):
+    """Pin: it passes on the code before task 15, and 3(a) changes no code. Design §5.2, answer 3(a): "When two or
+    more conditions have the same highest median, the worst case names the first of them by condition name. The
+    names are sorted as strings, character by character by code point (Python's `sorted`), not by an alphabet's
+    rules: `Storm` comes before `dry`." Each run has the same values under both conditions."""
+    def say(run):
+        if run.baseline:
+            return {}
+        duration, p90, waiting, queue, delay = _WORST[(_headway(run), "dry")][run.seed - 1]
+        return _delivery(duration, p90, waiting, max_gate_queue_m=queue, background_delay_s=delay)
+
+    sp = _conditions_spec(*listed)
+    assert sp.conditions == listed and sorted(listed) == [first, second]
+    out = summarize(*_study(sp, say))
+    h4 = plan_of(out, False, headway_min=4.0)
+    # the same medians under both conditions, on every KPI
+    assert _medians(h4.by_condition[first]) == _H4_DRY_MEDIANS
+    assert _medians(h4.by_condition[second]) == _H4_DRY_MEDIANS
+    assert {name: wc.model_dump() for name, wc in h4.worst_case.items()} == {
+        name: {"value": median, "condition": first} for name, median in _H4_DRY_MEDIANS.items()}
+
+
+def test_pin_medians_that_are_equal_only_after_rounding_name_the_first_condition_in_sorted_order():
+    """Pin: it passes on the code before task 15, and 3(a) changes no code. Design §5.2: "The medians compared are
+    the statistics' medians as `summary.json` holds them, already rounded to two decimals (below), so two medians
+    that round to the same value tie". Before rounding, the higher median is the later condition's (storm)."""
+    # Headway 4, for seeds 1, 2 and 3: (waiting, max_gate_queue_m), as text.
+    texts = {
+        # waiting, in order 65.2, 66.001, 67.3: median 66.001, printed 66.0. Gate queue, in order 17.2, 18.401, 19.5:
+        # median 18.401, printed 18.4.
+        "dry": [("67.3", "18.401"), ("66.001", "19.5"), ("65.2", "17.2")],
+        # waiting, in order 64.9, 66.004, 68.1: median 66.004, printed 66.0. Gate queue, in order 16.8, 18.404, 20.1:
+        # median 18.404, printed 18.4.
+        "storm": [("66.004", "20.1"), ("64.9", "16.8"), ("68.1", "18.404")],
+    }
+
+    def say(run):
+        if run.baseline:
+            return {}
+        if _headway(run) == 6:
+            return _worst_said(run)
+        waiting, queue = texts[run.scenario.condition][run.seed - 1]
+        return _delivery(400, 500, waiting, max_gate_queue_m=queue)
+
+    out = summarize(*_study(_conditions_spec("dry", "storm"), say))
+    h4 = plan_of(out, False, headway_min=4.0)
+    assert _median_min_max(h4.by_condition["dry"], "delivery_waiting_s") == (66.0, 65.2, 67.3)
+    assert _median_min_max(h4.by_condition["storm"], "delivery_waiting_s") == (66.0, 64.9, 68.1)
+    assert h4.worst_case["delivery_waiting_s"].model_dump() == {"value": 66.0, "condition": "dry"}
+    assert _median_min_max(h4.by_condition["dry"], "max_gate_queue_m") == (18.4, 17.2, 19.5)
+    assert _median_min_max(h4.by_condition["storm"], "max_gate_queue_m") == (18.4, 16.8, 20.1)
+    assert h4.worst_case["max_gate_queue_m"].model_dump() == {"value": 18.4, "condition": "dry"}
+
+
+# ---- OQ-31: the render picks, kept
+
+
+@pytest.mark.parametrize("h4_delays, h4_medians", [
+    # Headway 4's background delays, as text, for seeds 1, 2 and 3. Less the baseline's 100.0: under dry 18.3, 21.7
+    # and 20.2, median 20.2; under storm 58.4, 63.1 and 60.6, median 60.6. The higher median is the later
+    # condition's.
+    pytest.param({"dry": ["118.3", "121.7", "120.2"], "storm": ["158.4", "163.1", "160.6"]},
+                 {"dry": 20.2, "storm": 60.6}, id="the-higher-median-under-storm"),
+    # The same, with the two conditions swapped: the higher median is the earlier condition's.
+    pytest.param({"dry": ["158.4", "163.1", "160.6"], "storm": ["118.3", "121.7", "120.2"]},
+                 {"dry": 60.6, "storm": 20.2}, id="the-higher-median-under-dry"),
+])
+def test_pin_a_plan_with_a_condition_without_an_extra_delay_is_picked_as_worst_by_its_highest_median_and_never_as_best(
+        h4_delays, h4_medians):
+    """Pin: it passes on the code before task 15, whose worst case skipped a condition with no value. OQ-31, until
+    answered: "the plan is ranked by the highest extra-delay median among its conditions that have one; it is never
+    picked as best, and it can be picked as worst". Task 15: "a delivery plan with one condition without an extra
+    delay is in `render.worst`, ranked by its highest extra-delay median among the other conditions, in a study
+    whose `render.worst` has room for it and where it is the worse plan; it is never in `render.best`." Three
+    conditions; the study asks for 2 best and 2 worst plans, so each list has room for both delivery plans.
+    Headway 4 has no valid run under flood. Its two medians, under dry and under storm, are 20.2 and 60.6, one
+    below and one above headway 6's highest median, 50.3: only the higher of the two puts headway 4 first in
+    `render.worst`, whichever of the two conditions has it."""
+    # Headway 6's background delays, as text. Less 100.0: under dry 28.9, 32.5 and 30.4, median 30.4; under flood
+    # 38.6, 42.2 and 40.8, median 40.8; under storm 48.1, 53.7 and 50.3, median 50.3.
+    h6_delays = {"dry": ["128.9", "132.5", "130.4"], "flood": ["138.6", "142.2", "140.8"],
+                 "storm": ["148.1", "153.7", "150.3"]}
+
+    def say(run):
+        if run.baseline:
+            return {}
+        condition, seed = run.scenario.condition, run.seed
+        if _headway(run) == 6:
+            return _delivery(400, 500, 50, background_delay_s=h6_delays[condition][seed - 1])
+        if condition == "flood":
+            return _delivery(400, 500, 50, **_INVALID)
+        return _delivery(400, 500, 50, background_delay_s=h4_delays[condition][seed - 1])
+
+    s, planned, records, rows = _study(_conditions_spec("dry", "flood", "storm", render={"best": 2, "worst": 2}), say)
+    assert sorted(r["valid"] for r in rows) == ["false"] * 3 + ["true"] * 24  # 3 plans, 3 conditions, 3 seeds
+    out = summarize(s, planned, records, rows)
+    h4, h6 = plan_of(out, False, headway_min=4.0), plan_of(out, False, headway_min=6.0)
+    assert sorted(h4.by_condition) == ["dry", "flood", "storm"]
+    assert h4.by_condition["flood"].kpi["extra_delay_s"].null_reason == "no valid run"
+    assert {c: h4.by_condition[c].kpi["extra_delay_s"].median for c in ("dry", "storm")} == h4_medians
+    assert {c: r.kpi["extra_delay_s"].median for c, r in h6.by_condition.items()} == {
+        "dry": 30.4, "flood": 40.8, "storm": 50.3}
+    # Headway 4 is ranked by 60.6, above headway 6's 50.3: it is the first of the worst picks. With no extra delay
+    # under flood it is never a best pick, though the list has room for two.
+    assert out.render.worst == [h4.plan_id, h6.plan_id]
+    assert out.render.best == [h6.plan_id]

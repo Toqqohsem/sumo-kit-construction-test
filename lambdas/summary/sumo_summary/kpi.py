@@ -29,6 +29,7 @@ ROUND = 2  # as M2 rounds its tables
 LATE_MARGIN_S = 5  # a timing setting, not traffic data (design §5.2)
 WRITE_UNFINISHED = "--tripinfo-output.write-unfinished"  # M2's record keys options with "--" (assemble.py)
 STEP_LENGTH = "--step-length"
+DELIVERY_UNFINISHED = "delivery_unfinished"  # the KPI query's count of delivery rows not finished (design §7.2)
 NOT_COMPUTED = {
     "queue_reaches_junction": "no approach length in the network bundle (OQ-7)",
     "delivery_share_in_window": "needs M5b's delivery schedule (OQ-5)",
@@ -166,6 +167,10 @@ class RunResult:
     extra_delay_s: float | None = None
     lower_bound: bool = False
     no_baseline: bool = False
+    # The run has a delivery that is due and not finished in tripinfo: a lorry still waiting to enter, or one still
+    # driving at the run's end (design §5.2, delivery statistics; OQ-29, answer 1(b)). `lower_bound` above is the
+    # extra delay's. A late or failed run has no KPI row and keeps the default.
+    delivery_due_not_finished: bool = False
 
 
 def _closures(run: RunInput) -> tuple:
@@ -177,9 +182,19 @@ def _per_run(run: RunInput, rec: RunRecord, row: dict) -> RunResult:
     if rec.sumo.options.get(WRITE_UNFINISHED) != "true":
         raise SummaryCheckFailed(f"run {vid}: its record does not show {WRITE_UNFINISHED} true, so vehicles still "
                                  "driving at the end would read as 0 (design §5.2)")
+    # The key, not the value: the query coalesces this count, so a NULL cell reads as 0 below, while a row without
+    # the column comes from a kpi.sql older than this code (OQ-32). The query is part of the state machine's
+    # definition, and an execution can be on the definition of before the deploy: one running at the deploy, one
+    # redriven after it, or one started within seconds of the state machine's update. Read as 0, the missing count
+    # would hide a lorry still driving at the end, with no error.
+    if DELIVERY_UNFINISHED not in row:
+        raise SummaryCheckFailed(f"run {vid}: its KPI row has no {DELIVERY_UNFINISHED} column, so the row comes from "
+                                 "a KPI query older than this summary, and a lorry still driving at the end would "
+                                 "read as 0; publish again with `sim study publish` (design §5.2)")
     waiting = _number(row, "vehicles_waiting") or 0.0
     trips = _number(row, "delivery_trips") or 0.0
-    background_waiting = waiting - (deliveries_due(run, rec) - trips)
+    due = deliveries_due(run, rec)
+    background_waiting = waiting - (due - trips)
     if background_waiting < 0:
         raise SummaryCheckFailed(f"run {vid}: background waiting is {background_waiting:g}: the delivery schedule "
                                  "and tripinfo disagree (design §5.2)")
@@ -190,6 +205,7 @@ def _per_run(run: RunInput, rec: RunRecord, row: dict) -> RunResult:
         background_unfinished=_number(row, "background_unfinished") or 0.0,
         background_waiting=background_waiting,
         teleports=_number(row, "teleports") or 0.0,
+        delivery_due_not_finished=trips < due or (_number(row, DELIVERY_UNFINISHED) or 0.0) > 0,
     )
     result.kpi["max_gate_queue_m"] = _number(row, "max_gate_queue_m")
     for k in DELIVERY_KPIS:
@@ -235,6 +251,12 @@ def _stat(values: list[float], lower_bound: bool = False) -> KpiStat:
 
 
 def _condition_result(baseline_plan: bool, runs: list[RunResult]) -> ConditionResult:
+    """One plan under one condition: its counts and each KPI's statistic over the valid runs (design §5.2, §7.3).
+
+    A delivery statistic that has a value is marked `lower_bound` when any valid run of the plan under the
+    condition, in the statistic or left out of it, has a delivery that is due and not finished in tripinfo
+    (OQ-29, answer 1(b)). A null delivery statistic keeps `lower_bound` false (OQ-30, until answered), and the
+    statistic of `max_gate_queue_m` is never marked. The extra delay has its own rule (`_extra_delay`)."""
     valid = [r for r in runs if r.status == "valid"]
     counts = PlanCounts(
         planned=len(runs),
@@ -256,17 +278,28 @@ def _condition_result(baseline_plan: bool, runs: list[RunResult]) -> ConditionRe
                          if with_baseline else KpiStat.null("no valid baseline"))
         else:
             values = [r.kpi[name] for r in valid if r.kpi[name] is not None]
-            kpi[name] = _stat(values) if values else KpiStat.null("not computed until M5b")
+            marked = name in DELIVERY_KPIS and any(r.delivery_due_not_finished for r in valid)
+            kpi[name] = _stat(values, marked) if values else KpiStat.null("not computed until M5b")
     return ConditionResult(seeds=len(valid), counts=counts, kpi=kpi)
 
 
 def _worst_case(by_condition: dict[str, ConditionResult]) -> dict[str, WorstCase]:
+    """A plan's worst case on each KPI: the highest median among the plan's conditions, and the condition that has
+    it (design §5.2).
+
+    It is null, `value` and `condition`, when any condition of the plan has a null statistic for the KPI (OQ-29,
+    answer 2(b)). On equal medians it names the first condition in sorted order (answer 3(a)): the conditions are
+    walked in that order, and a later one replaces an earlier one only with a higher median. The medians are the
+    statistics' own, already rounded."""
     out: dict[str, WorstCase] = {}
     for name in KPIS:
         best: tuple[float, str] | None = None
         for condition, res in sorted(by_condition.items()):
             m = res.kpi[name].median
-            if m is not None and (best is None or m > best[0]):
+            if m is None:
+                best = None
+                break
+            if best is None or m > best[0]:
                 best = (m, condition)
         out[name] = WorstCase(value=best[0], condition=best[1]) if best else WorstCase(value=None, condition=None)
     return out
@@ -304,18 +337,25 @@ def _cannot_tell_apart(plans: list[Plan]) -> list[CannotTellApart]:
 def _render(plans: list[Plan], best_n: int, worst_n: int) -> RenderPicks:
     """Best and worst delivery plans by worst-case extra delay across conditions (OQ-9).
 
-    The worst case is the highest median across conditions. It is itself only a lower bound when any
-    condition's statistic is one (that condition's true value may be higher), and it is unknown when any
-    condition has no extra delay at all. Such a plan is never picked as best (design §5.2); it can still be
-    picked as worst, since it is at least that bad."""
+    A plan's score is the highest extra-delay median among its conditions that have one. Where every condition
+    has one, that is the `value` of the plan's worst case. Where one has none, the worst case is null (OQ-29,
+    answer 2(b)), so the score is computed here and the picks stay as they were before that answer (OQ-31, until
+    answered). The score is only a lower bound when any condition's statistic is one (that condition's true value
+    may be higher), and it is unknown when any condition has no extra delay at all. Such a plan is never picked
+    as best (design §5.2); it can still be picked as worst, since it is at least that bad. A baseline plan is
+    never picked, nor is a plan with no extra-delay median under any condition. Ties go by plan id.
+
+    The picks read the extra-delay statistics only: a delivery statistic's `lower_bound` does not change them."""
     scored = []
     for p in plans:
-        wc = p.worst_case["extra_delay_s"]
-        if p.baseline or wc.value is None:
+        if p.baseline:
             continue
         stats = [res.kpi["extra_delay_s"] for res in p.by_condition.values()]
+        medians = [s.median for s in stats if s.median is not None]
+        if not medians:
+            continue
         uncertain = any(s.lower_bound or s.median is None for s in stats)
-        scored.append((wc.value, p.plan_id, uncertain))
+        scored.append((max(medians), p.plan_id, uncertain))
     best = [pid for v, pid, uncertain in sorted(scored) if not uncertain][:best_n]
     worst = [pid for v, pid, lb in sorted(scored, key=lambda s: (-s[0], s[1]))][:worst_n]
     return RenderPicks(best=best, worst=worst, by=RENDER_BY)

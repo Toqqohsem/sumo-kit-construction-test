@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from simkit.errors import InvalidInput, MissingInput
+from simkit.errors import InputAccessDenied, InputUnreadable, InvalidInput, MissingInput
 from simkit.pop.sources import sha256_file
 
 MAX_BANDS = 4096
@@ -107,11 +107,18 @@ def load(path: Path, sha256: str | None, districts: list[str]) -> tuple[dict[str
         raise InvalidInput(f"polygons file {path.name}: the settings pin no sha256 (design §3)")
     if not path.is_file():
         raise MissingInput(f"polygons file {path} not found")
-    got = sha256_file(path)
+    try:
+        got = sha256_file(path)
+    except PermissionError as exc:
+        raise InputAccessDenied(f"polygons file {path} cannot be read: {exc.strerror or exc}") from exc
+    except OSError as exc:  # an I/O error, a file that went away after the `is_file()` check
+        raise InputUnreadable(f"polygons file {path} cannot be read: {exc.strerror or exc}") from exc
     if got != sha256:
         raise InvalidInput(f"polygons file {path.name} has sha256 {got}, the settings pin {sha256}")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as exc:
+        raise InvalidInput(f"polygons file {path.name} is not UTF-8 text: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise InvalidInput(f"polygons file {path.name} is not JSON: {exc}") from exc
     if not isinstance(data, dict) or data.get("type") != "FeatureCollection":

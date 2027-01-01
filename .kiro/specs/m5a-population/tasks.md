@@ -1,19 +1,19 @@
 # M5a Population generator: tasks
 
-Stage 40 (plan, part 2). Execute in order, with one exception: task 15, added by the revision of 10 Dec 2026, runs before task 13 (see task 13's "Depends on"). Run each task's verification before starting the next (AGENTS §6). Each verification uses only what this task and earlier ones built. Paste every verification's real output into `docs/60-evidence/m5a-population.md`. Record deviations, with reasons, in `docs/50-implementations/m5a-population.md`.
+Stage 40 (plan, part 2). Execute in order, with two exceptions. Task 15, added by the revision of 10 Dec 2026, runs before task 13 (see task 13's "Depends on"). Tasks 16 to 19, added by the revision of 31 Dec 2026 (ticket #76), build and run the cross-check of requirements › R7: tasks 16 to 18 wait for nothing in tasks 11 to 15 and may run before them, and task 19 runs after task 13 (see each task's "Depends on"). Run each task's verification before starting the next (AGENTS §6). Each verification uses only what this task and earlier ones built. Paste every verification's real output into `docs/60-evidence/m5a-population.md`. Record deviations, with reasons, in `docs/50-implementations/m5a-population.md`.
 
 Conventions:
-- **Start condition.** This spec's PR is merged, and M2 is merged (D1). M3 is needed only from task 13 on. Task 15 also needs the spec revision of 10 Dec 2026 merged (AGENTS §2).
+- **Start condition.** This spec's PR is merged, and M2 is merged (D1). M3 is needed only by task 13 and by the tasks that wait for it (14 and 19). Task 15 also needs the spec revision of 10 Dec 2026 merged (AGENTS §2). Tasks 16 to 19 need the spec revision of 31 Dec 2026 (ticket #76) merged.
 - **Commands.** They run from the repository root in a POSIX shell. A verification is one command line; `&&` chains are allowed. Host tests run in `sim/tools/host_checks.sh`'s container (`python:3.12-slim`, as CI's host), which is how this Windows build host runs them. In Git Bash, `docker run` commands need `MSYS_NO_PATHCONV=1` and `$(pwd -W)` for `$PWD`, as M2's deviation 3 records.
-- **No AWS.** No task calls AWS. Only task 11 needs network access, and it is Kiro's (D3).
+- **No AWS.** No task calls AWS. Network access: task 11 needs it, and it is Kiro's (D3). Since the revision of 31 Dec 2026 (ticket #76), so do task 17, for its download of the dataset, and task 19, if the files must be fetched again; both are Kiro's (D23). The comparison of R7 itself runs with no network.
 - **Flagged** tasks are the ones this plan is least sure of. Stop and ask whenever reality departs from `design.md`.
 - **Synthetic until task 12.** Tasks 1–10 use only the synthetic region (D7). No real figure enters the repository before Kiro's source task, and every fixture says it is invented.
-- **Three deliveries, and a fourth.**
+- **Three deliveries, a fourth, and four more.**
   1. The build PR carries tasks 1–10, proven on the synthetic region.
   2. Tasks 11 and 13 are Kiro worker tasks, written after the build PR merges.
   3. Tasks 12 and 14 are Claude Code PRs.
 
-  The build PR says this split plainly (AGENTS §12). Trips wait for OQ-9–OQ-11 in any case. The revision of 10 Dec 2026 adds a fourth delivery: task 15, a build PR of its own (code, docs/50 and docs/60).
+  The build PR says this split plainly (AGENTS §12). Trips wait for OQ-9–OQ-11 in any case. The revision of 10 Dec 2026 adds a fourth delivery: task 15, a build PR of its own (code, docs/50 and docs/60). The revision of 31 Dec 2026 (ticket #76) adds four more, for the cross-check of requirements › R7: task 16, a build PR of its own (code, docs/50 and docs/60); task 17, a Kiro worker task; task 18, a PR of its own for the name maps; and task 19, a Kiro worker task after task 13.
 
 ---
 
@@ -165,10 +165,12 @@ Conventions:
     - reports each file's size and SHA-256;
     - runs `simkit pop inspect` on each table, under `docker run --network none`;
     - transcribes Table 3.8 of the *Basic Amenities Survey Report 2024* (pp. 86, 88), and works out the average household size from Table 3 of the *Special Report: Living Quarters Malaysia* (OQ-15), both as design §4 says, in its CSV vocabulary; reports each report's SHA-256 and the page numbers it read, and does not commit the pages;
-    - reports any published occupation × industry table, and any labour-force table by age at district or state level, that it finds in the Labour Force Survey report (OQ-18; D15);
+    - reports any published occupation × industry table, any published occupation by state table (by sex too, if one is published), and any labour-force table by age at district or state level (OQ-18; D10; D15), each with its URL, years, grain and licence, or says that none was found;
     - reports a source that states no reuse licence.
 
     Kiro decides nothing: a URL that fails, a column that differs or an unreadable page is reported, not worked around.
+
+    **How the search for those tables ended** (added by the revision of 31 Dec 2026, ticket #76). It was made on 24 Dec 2026, on DOSM's time-series page. It found four state tables: the labour force by age group, and employed persons by age group, by occupation and by industry (requirements › Source facts; OQ-20). No occupation by industry table and no district table was seen on that page. The annual Labour Force Survey report was not read. Ahmad closed the search on 31 Dec 2026 (ticket #42), in his words: "the search is closed with what was found on 24 Dec 2026." So the report line above asks for no further search.
   - Files (Kiro's PR): `kiro-runs/<issue>/sources/*`, `kiro-runs/<issue>/inspect.txt`, `docs/60-evidence/kiro-<issue>.md`
   - Depends on: the build PR merged. OQ-1, OQ-5, OQ-15 and OQ-18 change what is fetched: their answers apply where given, their defaults otherwise, and the issue names which.
   - Verify: the commands the issue lists, with their output in Kiro's evidence
@@ -233,3 +235,59 @@ Conventions:
   - Depends on: 7, 8; the spec revision of 10 Dec 2026 merged by Ahmad (AGENTS §2: no build before its spec merges)
   - Verify: `bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_bundle_checks.py sim/tests/unit/pop/test_pop_end_to_end.py`
   - Requirements: R4.4; D14; design §9
+
+- [ ] 16. **The cross-check tool and its tests** (added by the revision of 31 Dec 2026, ticket #76; a build PR of its own; needs no file of the dataset and nothing of tasks 11 to 15)
+  - Action:
+    - `sim/tools/pop_crosscheck.py`, with its three steps `values`, `check-maps` and `compare`, as design §15 has them. It imports nothing from `simkit`, and no file under `sim/simkit/` changes.
+    - `sim/tools/pop_crosscheck.yaml`: the dataset's name, version, holders, licence, URL and commit, and the three files with their sizes and SHA-256 values, each copied from requirements › R7. The four maps are empty; task 18 fills them.
+    - The host tests of design §14, row "Cross-check". Every table is invented and labelled so. The tests need no file of the dataset and no network. Two of them are for R7.3: the spy on the reading calls, and the marker columns.
+    - Record in docs/50 what was built and every deviation. Paste the verification's output into docs/60. CI fails a code change that does not carry both files.
+  - Files: `sim/tools/pop_crosscheck.py`, `sim/tools/pop_crosscheck.yaml`, `sim/tests/unit/pop/test_pop_crosscheck.py`, `docs/50-implementations/m5a-population.md`, `docs/60-evidence/m5a-population.md`
+  - Depends on: 7, 8; the spec revision of 31 Dec 2026 (ticket #76) merged by Ahmad (AGENTS §2: no build before its spec merges)
+  - Verify: `bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py` (passes, with no test skipped: the module skips where `sim/tools/pop_crosscheck.py` is absent, and one test where `scenarios/` is absent; here both are present)
+  - Flag: design §15 relies on two things about `pyarrow` that nobody has measured for this project: that a read with `columns=` decodes no other column, and what opening a file takes from its footer. The spy shows what the tool asks for, not what `pyarrow` then does. If a test can show more, add it and say so in docs/50; if a behaviour differs from design §15, stop and ask.
+  - Requirements: R7.1–R7.10, all but the runs on the real files (tasks 17 and 19)
+
+- [ ] 17. **Fetch the dataset and list its values** — *flagged: Kiro worker task; the download needs network access, the listing runs with none* (added by the revision of 31 Dec 2026, ticket #76; D23)
+  - Action: after task 16 merges, Claude Code writes one Kiro worker task from the template, with exact commands and each file's address (D23). Kiro:
+    - runs `docker info` first;
+    - downloads the three files of requirements › R7 into `$HOME/nemotron-personas-malaysia/`, outside the repository, under the paths R7 gives, each from the address the issue names;
+    - reports each file's size, its SHA-256 and the address used;
+    - runs the `values` step with the command below, under `docker run --network none`;
+    - reports the listing whole, and compares three things in it with ticket #76's words: the total row count, the smallest and the largest `age`, and the number of rows without an `age` (design §15, "What `values` lists");
+    - commits the listing, and never a file of the dataset.
+
+    Kiro decides nothing and fills no map. A size or a hash that differs, a missing column, a column of another type, or a listing that departs from ticket #76 in one of those three things is reported, and the task stops.
+  - Files (Kiro's PR): `kiro-runs/<issue>/crosscheck-values.json`, `docs/60-evidence/kiro-<issue>.md`
+  - Depends on: 16
+  - Verify: `mkdir -p "$HOME/popcheck" && docker build -q -t simkit:dev sim && docker run --memory 8g --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/w:ro" -v "$HOME/nemotron-personas-malaysia:/d:ro" -v "$HOME/popcheck:/out" -w /w simkit:dev python sim/tools/pop_crosscheck.py values --config sim/tools/pop_crosscheck.yaml --dataset /d --out /out/values` (exits 0 and writes `$HOME/popcheck/values/crosscheck-values.json`; exits 3 or 2, and writes nothing, when a file is missing or is not the pinned one; `/out/values` must be absent or empty, so a second run needs another folder)
+  - Requirements: R7.2, R7.3, R7.4, R7.9
+
+- [ ] 18. **Fill the name maps from the listing** (added by the revision of 31 Dec 2026, ticket #76; a PR of its own; D20)
+  - Action:
+    - Fill the four maps of `sim/tools/pop_crosscheck.yaml` from task 17's `crosscheck-values.json`. Each entry's value is copied from the listing, never typed from memory or taken from the dataset's documentation. Every value that a map must cover gets an entry (design §15, "The name maps").
+    - Stop before filling anything in the cases design §15 names: the rows read as employed do not show ten job groups, none of them reads as the armed forces, or a district of ours has no pair. The spec is then revised, or Ahmad answers, first.
+    - A value whose place its own words do not settle goes to Ahmad, and the task waits (AGENTS §11 rule 6).
+    - A reviewer who did not fill the maps checks each entry against the listing before the PR opens (AGENTS §6 item 6).
+    - Record in docs/50 how the values were placed: every `labour_status` and `sex` entry, every `occupation` entry with the armed forces' and each `no_group` among them, and every pair that maps to one of our districts; all other pairs map to `outside`. Paste the verification's output into docs/60.
+  - Files: `sim/tools/pop_crosscheck.yaml`, `docs/50-implementations/m5a-population.md`, `docs/60-evidence/m5a-population.md`
+  - Depends on: 17
+  - Verify: `docker build -q -t simkit:dev sim && docker run --memory 8g --rm --network none -v "$PWD:/w:ro" -w /w simkit:dev python sim/tools/pop_crosscheck.py check-maps --config sim/tools/pop_crosscheck.yaml --settings scenarios/population/klang-valley.yaml --values kiro-runs/<issue>/crosscheck-values.json` (the number of task 17's issue is written into the command when the task runs, as task 14 does with its hash; it exits 0 when every listed value that a map must cover has an entry and each of our districts has a pair, and exits 2, naming what is missing, on the maps as task 16 left them)
+  - Requirements: R7.7
+
+- [ ] 19. **Run the cross-check on the Klang Valley population** — *flagged: Kiro worker task, after task 13* (added by the revision of 31 Dec 2026, ticket #76; D23)
+  - Action: after tasks 13 and 18 are merged, Claude Code writes one Kiro worker task from the template, with exact commands. Kiro:
+    - runs `docker info` first;
+    - uses the three files of task 17 if they are still in `$HOME/nemotron-personas-malaysia/`, or downloads them again as task 17 does. Every run checks their sizes and hashes before it reads a row;
+    - uses task 13's store, `$HOME/popstore`, mounted read only, or, if it is gone, a rebuild by task 13's commands. Either way the SHA-256 of its `manifest.json` must equal the one in task 13's evidence, which task 14 records. If it differs, Kiro reports it and stops;
+    - runs `compare` with the command below, with no network;
+    - reports both report files whole;
+    - commits the two report files, and never a file of the dataset.
+
+    Kiro judges no difference, and changes no source, no setting and no map to change what the report shows. When the tool stops (exit 2, 3 or 6), or is killed at the memory limit, it reports and stops.
+  - Files (Kiro's PR): `kiro-runs/<issue>/{crosscheck.json,crosscheck.md}`, `docs/60-evidence/kiro-<issue>.md`
+  - Depends on: 13, and so what task 13 waits for (task 12, task 15 and M3's task 14); 17; 18
+  - Verify: `mkdir -p "$HOME/popcheck" && docker build -q -t simkit:dev sim && docker run --memory 8g --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/w:ro" -v "$HOME/nemotron-personas-malaysia:/d:ro" -v "$HOME/popstore:/store:ro" -v "$HOME/popcheck:/out" -w /w simkit:dev python sim/tools/pop_crosscheck.py compare --config sim/tools/pop_crosscheck.yaml --dataset /d --bundle /store/inputs/population/klang-valley/klv-2024-v1 --out /out/compare && sha256sum "$HOME/popstore/inputs/population/klang-valley/klv-2024-v1/manifest.json"` (exits 0 whatever the two sides show, and writes `crosscheck.json` and `crosscheck.md` into `$HOME/popcheck/compare/`; the last line is the manifest's SHA-256, to compare with the one task 14 records; `/out/compare` must be absent or empty)
+  - Flag: memory for about 9 million persons rows is unmeasured. A kill at the limit (exit 137) is a finding, reported with the limit, not worked around.
+  - After the review of Kiro's PR the report goes to Ahmad with it. It decides nothing: OQ-20 stays his.
+  - Requirements: R7.1–R7.10

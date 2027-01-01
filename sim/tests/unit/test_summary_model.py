@@ -39,7 +39,7 @@ def example() -> dict:
                         },
                     }
                 },
-                "worst_case": {"extra_delay_s": {"value": 0.0, "condition": "flash-flood-closure"}},
+                "worst_case": {"extra_delay_s": {"value": 0.0, "condition": "dry"}},
             }
         ],
         "cannot_tell_apart": [{"kpi": "extra_delay_s", "condition": "dry", "plans": ["0123456789ab", "ba9876543210"]}],

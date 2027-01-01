@@ -3,7 +3,8 @@
 Read by streaming the network XML once, so a region network does not have to fit in sumolib's object
 model; nothing here writes the network (R4.7). Internal edges (function="internal", ids starting with ":")
 are skipped. OSM way ids come from the `origId` parameters that `--output.original-names` writes on each lane
-(an edge that netconvert joined from several ways lists their ids separated by spaces).
+(an edge that netconvert joined from several ways lists their ids separated by spaces). Each edge also keeps
+the `shape` that netconvert wrote on it, the points it is drawn over, because `reverse_of` needs them.
 """
 
 import gzip
@@ -31,6 +32,12 @@ def way_ids(orig: str) -> set[str]:
     return out
 
 
+def _shape_points(shape: str) -> list[tuple[float, ...]]:
+    """The points of a `shape` value: "0.00,0.00 50.00,40.00" -> [(0.0, 0.0), (50.0, 40.0)]. A point has as
+    many coordinates as netconvert wrote (x,y or x,y,z)."""
+    return [tuple(float(v) for v in point.split(",")) for point in shape.split()]
+
+
 @dataclass
 class Edge:
     id: str
@@ -45,6 +52,9 @@ class Edge:
     # dual carriageway, or round a hairpin between two ways, netconvert writes the link onto the other
     # carriageway as a turnaround too, and that is a way on. So the checks compare targets with successors().
     outgoing: set[str] = field(default_factory=set)
+    # The `shape` attribute of the <edge> as netconvert wrote it, or None when it wrote none (a straight edge).
+    # Kept as text and read as points only when reverse_of() compares two edges.
+    shape: str | None = None
 
     @property
     def main_type(self) -> str:
@@ -81,13 +91,45 @@ class Graph:
         rev = self.reverse_of(e)
         return [x for x in self.out_edges.get(e.to_node, []) if rev is None or x != rev.id]
 
+    def _points(self, e: Edge) -> list[tuple[float, ...]]:
+        """The points e is drawn over, from its start to its end: its `shape`, or, without one, its start
+        junction and its end junction, between which it runs straight."""
+        if e.shape:
+            return _shape_points(e.shape)
+        a, b = self.junctions[e.from_node], self.junctions[e.to_node]
+        return [(a.x, a.y), (b.x, b.y)]
+
     def reverse_of(self, e: Edge) -> Edge | None:
-        """The edge running the other way along the same OSM way (two-way roads), if any."""
-        for rid in self.out_edges.get(e.to_node, []):
-            r = self.edges[rid]
-            if r.to_node == e.from_node and r.osm_ways & e.osm_ways:
-                return r
-        return None
+        """The same piece of road driven the other way (two-way roads), if any.
+
+        That is another edge that leaves e's end junction, ends at e's start junction, shares an OSM way id
+        with e and is drawn over exactly e's points in reverse order. Where a way closes on itself or passes
+        a junction twice, netconvert cuts it into pieces that join the same two junctions: such a piece runs
+        back along e's way, but over other points, and is not e's reverse. An edge without a `shape` is drawn
+        straight from its start junction to its end junction. The points are compared as numbers, exactly.
+        When more than one edge fits, the one whose id is e's with the leading "-" added or removed is taken
+        if it is among them, else the first by id. The answer does not depend on the order of the file, and
+        an edge is never its own reverse.
+        """
+        back = None  # e's points in reverse order, read once, and only when an edge passes the cheap tests
+        fits = []
+        for cid in self.out_edges.get(e.to_node, []):
+            c = self.edges[cid]
+            if cid == e.id or c.to_node != e.from_node or not (c.osm_ways & e.osm_ways):
+                continue
+            if back is None:
+                back = self._points(e)[::-1]
+            if self._points(c) == back:
+                fits.append(cid)
+        if not fits:
+            return None
+        # Two edges drawn over the same points between the same junctions both fit. netconvert names the two
+        # directions of one piece X and -X, and on the Klang Valley network every edge that runs back with the
+        # negated id has the reversed shape (measured for ticket #136: 720,054 such pairs, all with the reversed
+        # shape; never more than one edge fits there). So the negated id is taken first. The order by id only
+        # makes the answer the same whatever the order of the file.
+        negated = e.id[1:] if e.id.startswith("-") else "-" + e.id
+        return self.edges[negated if negated in fits else min(fits)]
 
 
 def load(path: Path) -> Graph:
@@ -110,7 +152,8 @@ def load(path: Path) -> Graph:
                     lefthand = el.get("lefthand") == "true"
                 elif tag == "edge":
                     if el.get("function", "normal") == "normal" and not el.get("id", "").startswith(":"):
-                        current = Edge(el.get("id"), el.get("from"), el.get("to"), el.get("type", ""), 0.0, [], set())
+                        current = Edge(el.get("id"), el.get("from"), el.get("to"), el.get("type", ""), 0.0, [], set(),
+                                       shape=el.get("shape") or None)
                     else:
                         current = None
                 elif tag == "lane":

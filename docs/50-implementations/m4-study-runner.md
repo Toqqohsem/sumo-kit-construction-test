@@ -56,7 +56,7 @@ Built by Claude Code from `.kiro/specs/m4-study-runner/tasks.md`, tasks 1–14 i
 10. **Choices design §7.2 and §7.3 left open, made here for M5b to confirm:**
     - `delivery_waiting_s` is the median of the delivery rows' `waiting_time`;
     - `delivery_trips` is NULL when a run has no delivery row;
-    - a plan's `worst_case` is its highest median across conditions;
+    - a plan's `worst_case` is its highest median across conditions, and, since ticket #107 built task 15 (Ahmad's answer 2(b) of 29 Dec 2026 on ticket #85; design §5.2), it is null, `value` and `condition`, on a KPI for which one of the plan's conditions has no value;
     - `parameters` holds the plan's variant parameters without seed, condition and world.
 
     No M4 run has deliveries (they exit 2 until M5b).
