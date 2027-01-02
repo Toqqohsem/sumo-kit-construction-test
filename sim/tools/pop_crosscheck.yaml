@@ -1,0 +1,28 @@
+# Settings of the cross-check against Nemotron-Personas-Malaysia (M5a requirements R7, D16, D20; design §15),
+# read by sim/tools/pop_crosscheck.py. Report only: nothing here enters a population build.
+# - dataset: the dataset's identity and pins. Every value is copied from requirements.md, R7 ("The dataset"),
+#   and a test compares each with it (sim/tests/unit/pop/test_pop_crosscheck.py). Never change a pin to fit a file.
+# - maps: empty until task 18 fills them from task 17's listing (D20). Each entry's value is copied from that
+#   listing; values are compared exactly, with no case folding and no trimming.
+dataset:                 # each value as requirements › R7 gives it; task 16 copies them, and a test compares them
+  name: "Nemotron-Personas-Malaysia"
+  version: "1.0"
+  by: "YTL AI Labs and NVIDIA"
+  licence: "CC BY 4.0"
+  url: "https://huggingface.co/datasets/nvidia/Nemotron-Personas-Malaysia"
+  commit: "79a50e90c576493ad8fd406636a85b6696ef1979"
+  files:                 # the three files, in R7's order
+    - path: "data/train-00000-of-00003.parquet"
+      bytes: 99607143
+      sha256: "02cdd3b66dbd5579404e80059084cb1b0eb28e352ecd11992aa5ed893a68e116"
+    - path: "data/train-00001-of-00003.parquet"
+      bytes: 99880476
+      sha256: "46b975ab3d47f379be992f3754253b58e9e42de2ace64bdc4ac1cf45d08ab432"
+    - path: "data/train-00002-of-00003.parquet"
+      bytes: 99785851
+      sha256: "23aa044ce7ed602a84fb4c9a4767a31966c411fb4d9061d91f691210c99cc6a6"
+maps:                    # empty until task 18 (D20); a list of entries, so that a null can be an entry's value
+  sex: []                # {value: <the dataset's value, or null>, to: female | male}
+  places: []             # {state: <value or null>, district: <value or null>, to: <one of our district names> | outside}
+  labour_status: []      # {value: <value or null>, to: employed | not_employed}
+  occupation: []         # {value: <value or null>, to: <one of our nine job groups> | armed_forces | no_group}
