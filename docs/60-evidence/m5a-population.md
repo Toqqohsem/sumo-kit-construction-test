@@ -2,7 +2,7 @@
 
 Real output of every task's verification command from `.kiro/specs/m5a-population/tasks.md`, tasks 1–10, run in order on 7 Dec 2026 on the build branch at commit `b665bfc`, on Windows 11 with Git Bash and Docker Desktop. Each block starts with the command as run and ends with its exit code. The pytest commands are tasks.md's with `-vv` added, so every test is named. Only pip upgrade notices and blank lines are removed.
 
-Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only inside pytest cases, in a container, against a stub `aws` first on `PATH` with the environment sealed; the section of ticket #51 says which cases, and which copies of the script. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read. Tasks 12 and 15 and ticket #51, each in its own section below, are the exceptions: Task 12 was run on 24 Dec 2026 and reads the real sources; Task 15 was run on 28 Dec 2026 (UTC) on the agent host, where the full host run includes the test that checks the committed source files against their pinned hashes; and ticket #51 was run on 29 Dec 2026 (UTC) on the agent host, where each of its two full host runs includes a test that checks the committed source files against their pinned hashes (its section names it).
+Nothing ran against AWS. `cdk synth` ran only inside `infra/scripts/ci-local.sh`, in a container with no network and no credentials. The upload script ran only inside pytest cases, in a container, against a stub `aws` first on `PATH` with the environment sealed; the section of ticket #51 says which cases, and which copies of the script. Every table, polygon and trip model used here is the invented synthetic region (D7); no real figure was read. Tasks 12, 15 and 16 and ticket #51, each in its own section below, are the exceptions: Task 12 was run on 24 Dec 2026 and reads the real sources; Task 15 was run on 28 Dec 2026 (UTC) on the agent host, where the full host run includes the test that checks the committed source files against their pinned hashes; Task 16 was run on 1 Jan 2027 (UTC) on the agent host, on tables that its own tests invent, and its full host run includes the test that checks the committed source files against their pinned hashes; and ticket #51 was run on 29 Dec 2026 (UTC) on the agent host, where each of its two full host runs includes a test that checks the committed source files against their pinned hashes (its section names it).
 
 ## Task 1: Settings, sources and trip-model models; the synthetic region
 
@@ -2925,3 +2925,2309 @@ $ git status --short --untracked-files=all
 $ git diff --check
 [exit 0]
 ```
+
+## Task 16: the cross-check tool and its tests (1 Jan 2027)
+
+Recorded by `ops/aiops/evidence.sh` on 1 Jan 2027 (UTC) on the agent host, in the worktree of ticket #141 at commit `756ee82`, with the task's five files uncommitted. Every table the tests read is invented by the tests themselves; no file of the dataset was on the host, and nothing was fetched. The entries follow the order of the ticket's verification: the worktree's state, the task's verification, CI's host step and the three files' hashes; the unchanged copy and the two copies that show the skips; for each of the ticket's twelve wrong builds the `diff -r` that ties its copy to the worktree, then its run; beyond the ticket's list, the `diff -r` of each of the two copies that show the skips, and two more wrong builds and, in the third pass, a third, `m15`; and the closing hashes. `docs/50-implementations/m5a-population.md`, section "Task 16", says what each entry shows.
+
+<!-- evidence E1 -->
+**E1: exit 0** · 2027-01-01 19:30:29 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 6 lines · SHA-256 `fbd50829c4809e3120b6d14a7cff3fb9540b7d25c2b7676e04e7dcb1214b8ae3`
+
+```
+$ git rev-parse HEAD && git status --short --untracked-files=all
+756ee8279d57f74f2bb5e7923dca433162f222c6
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+?? sim/tests/unit/pop/test_pop_crosscheck.py
+?? sim/tools/pop_crosscheck.py
+?? sim/tools/pop_crosscheck.yaml
+```
+<!-- /evidence E1 -->
+
+<!-- evidence E2 -->
+**E2: exit 0** · 2027-01-01 19:30:33 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 10 lines · SHA-256 `6de211489aa4cdbd913f0a30e026319c61e4e86c11bf5ebba4116f6379bc4c36`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+351 passed in 8.86s
+```
+<!-- /evidence E2 -->
+
+<!-- evidence E3 -->
+**E3: exit 0** · 2027-01-01 19:30:56 UTC · 82 s · commit `756ee8279d57` · code `62f7cb35c1da` · 27 lines, the last 20 shown · SHA-256 `65dc85f5387431c3847c356da5d00c52aa1bb005ddd4415a4a92ea353ef4d8e0`
+
+```
+$ bash sim/tools/host_checks.sh
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 54%]
+........................................................................ [ 59%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 73%]
+........................................................................ [ 77%]
+........................................................................ [ 82%]
+........................................................................ [ 86%]
+........................................................................ [ 91%]
+........................................................................ [ 96%]
+...............................................................          [100%]
+1575 passed, 126 deselected in 72.90s (0:01:12)
+```
+<!-- /evidence E3 -->
+
+<!-- evidence E4 -->
+**E4: exit 0** · 2027-01-01 19:32:36 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 3 lines · SHA-256 `1b2fe60d5c61733a486bb189feb5e92c6b36b46ee0e620b59b4c3e1b3920f032`
+
+```
+$ sha256sum sim/tools/pop_crosscheck.py sim/tools/pop_crosscheck.yaml sim/tests/unit/pop/test_pop_crosscheck.py && ! grep -rn -e pop_crosscheck -e Nemotron sim/simkit
+4e56cda725a31e63df321f2baa1b2084bcf8981e5da37b16b19fa9aab3a37060  sim/tools/pop_crosscheck.py
+e7cb44acce097f1bccaf87b58a14e1fbc4c5b5c2156a1ce5835820e8d9224709  sim/tools/pop_crosscheck.yaml
+dfbfcbe7f65fd90616b37417d760e3d9ab73371b10c36144de441d3340057789  sim/tests/unit/pop/test_pop_crosscheck.py
+```
+<!-- /evidence E4 -->
+
+<!-- evidence E5 -->
+**E5: exit 0** · 2027-01-01 19:32:42 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/c0/sim
+```
+<!-- /evidence E5 -->
+
+<!-- evidence E6 -->
+**E6: exit 0** · 2027-01-01 19:32:49 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 10 lines · SHA-256 `4250ed4e27702a1e8bd4d2ac60ee5e71d50043ccc7f47cc88559ba7e8d852589`
+
+```
+$ cd /tmp/aiops-141-r1/copies/c0 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+351 passed in 8.78s
+```
+<!-- /evidence E6 -->
+
+<!-- evidence E7 -->
+**E7: exit 0** · 2027-01-01 19:33:12 UTC · 9 s · commit `756ee8279d57` · code `62f7cb35c1da` · 121 lines, the last 20 shown · SHA-256 `5977427993bbfbae25e25af46c7372a68306513371ff1c0d997546368764e81d`
+
+```
+$ cd /tmp/aiops-141-r1/copies/s1 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rs
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2602: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [2] sim/tests/unit/pop/test_pop_crosscheck.py:2610: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [9] sim/tests/unit/pop/test_pop_crosscheck.py:2621: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2634: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [19] sim/tests/unit/pop/test_pop_crosscheck.py:2670: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [3] sim/tests/unit/pop/test_pop_crosscheck.py:2678: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [10] sim/tests/unit/pop/test_pop_crosscheck.py:2701: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [6] sim/tests/unit/pop/test_pop_crosscheck.py:2710: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [4] sim/tests/unit/pop/test_pop_crosscheck.py:2726: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [6] sim/tests/unit/pop/test_pop_crosscheck.py:2756: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [9] sim/tests/unit/pop/test_pop_crosscheck.py:2791: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [13] sim/tests/unit/pop/test_pop_crosscheck.py:2816: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2840: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2855: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2872: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2880: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2892: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2902: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2912: needs the repository's sim/tools/pop_crosscheck.py
+351 skipped in 0.19s
+```
+<!-- /evidence E7 -->
+
+<!-- evidence E8 -->
+**E8: exit 0** · 2027-01-01 19:33:26 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 12 lines · SHA-256 `2f1538aaeb1b4a0e18408f762b1265f315f726f43738fd3620c09af0962afbb4`
+
+```
+$ cd /tmp/aiops-141-r1/copies/s2 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rs
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+............................................................s..          [100%]
+=========================== short test summary info ============================
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2894: needs the repository's scenarios/ (the image has sim/ only)
+350 passed, 1 skipped in 8.93s
+```
+<!-- /evidence E8 -->
+
+<!-- evidence E9 -->
+**E9: exit 1** · 2027-01-01 19:33:49 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 3 lines · SHA-256 `331f388b08ad1a031a975aa395d594d893881454b594ab9693066d4e2e97772c`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m1/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m1/sim/tools/pop_crosscheck.py
+369a370
+>         pq.ParquetFile(path).close()
+```
+<!-- /evidence E9 -->
+
+<!-- evidence E10 -->
+**E10: exit 1** · 2027-01-01 19:33:55 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 39 lines · SHA-256 `6ba8e82d6e0f079adcde0d6173e896ba99b61826366c3867e0bd7dc7a6bf8bb0`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m1 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F.FFFFFFFF.....F........................................FFFFF [ 20%]
+FFFFFFFFFFFFF........................................................... [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_missing-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_missing-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_a_folder-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_a_folder-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_size-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_size-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_sha256-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_sha256-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_that_is_no_parquet_file_exits_2[values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_that_is_no_parquet_file_exits_2[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[another_magic-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[another_magic-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[an_encrypted_footers_magic-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[an_encrypted_footers_magic-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[9_bytes-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[9_bytes-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[11_bytes_that_begin_and_end_with_par1-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[11_bytes_that_begin_and_end_with_par1-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[12_bytes_and_a_footer_of_no_byte-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[12_bytes_and_a_footer_of_no_byte-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_one_byte_too_long-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_one_byte_too_long-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_of_4_gib_less_1-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_of_4_gib_less_1-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_of_garbage-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_of_garbage-compare]
+28 failed, 323 passed in 8.86s
+```
+<!-- /evidence E10 -->
+
+<!-- evidence E11 -->
+**E11: exit 1** · 2027-01-01 19:34:18 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `5370df251e29b63945a477cd5ae4153fe5257075aa879a6bd674d5507e66fdb4`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m2/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m2/sim/tools/pop_crosscheck.py
+513c513
+<             read = parquet.read(columns=list(DATASET_COLUMNS), use_threads=False)
+---
+>             read = parquet.read()
+```
+<!-- /evidence E11 -->
+
+<!-- evidence E12 -->
+**E12: exit 1** · 2027-01-01 19:34:23 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 24 lines · SHA-256 `b069debe921e55bccfcbbc60b1cfa39a5d08851ba25b6cc5667dd5af9cd22132`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m2 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F..............F.......................FF.....FFFFFFFFF...... [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_whose_marker_column_cannot_be_decoded_is_still_read_for_its_six
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_which_bytes_an_open_and_a_read_of_the_six_ask_for
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+13 failed, 338 passed in 8.88s
+```
+<!-- /evidence E12 -->
+
+<!-- evidence E13 -->
+**E13: exit 1** · 2027-01-01 19:34:47 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `6f4480cf10d397309f72e1cf2e2c1d02ba77823dac61bc5d49ab8df9696a5c3b`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m3/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m3/sim/tools/pop_crosscheck.py
+513c513
+<             read = parquet.read(columns=list(DATASET_COLUMNS), use_threads=False)
+---
+>             read = parquet.read(columns=[*DATASET_COLUMNS, "uuid"], use_threads=False)
+```
+<!-- /evidence E13 -->
+
+<!-- evidence E14 -->
+**E14: exit 1** · 2027-01-01 19:34:52 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 12 lines · SHA-256 `9c00ef8bd8c4fad24a378ab6f0389c26261dee73178314f74627eccb000163f7`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m3 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..........................F............................................. [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+1 failed, 350 passed in 8.85s
+```
+<!-- /evidence E14 -->
+
+<!-- evidence E15 -->
+**E15: exit 1** · 2027-01-01 19:35:15 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `82155e11bc315b8ab8f5fb9a789752a69281944f3c09ec634981f45630cfa88c`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m4/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m4/sim/tools/pop_crosscheck.py
+129c129
+<     return entries.get(value, _NO_ENTRY)
+---
+>     return entries.get(value.strip() if isinstance(value, str) else value, _NO_ENTRY)
+```
+<!-- /evidence E15 -->
+
+<!-- evidence E16 -->
+**E16: exit 1** · 2027-01-01 19:35:20 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 13 lines · SHA-256 `3eb2551917b5a28c02ff2d1e6b8c54e0594d2fe513ae1c153a7a64b06308c636`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m4 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+.........................................FF............................. [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_value_that_differs_only_by_case_or_by_a_blank_is_another_value[check-maps]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_value_that_differs_only_by_case_or_by_a_blank_is_another_value[compare]
+2 failed, 349 passed in 8.81s
+```
+<!-- /evidence E16 -->
+
+<!-- evidence E17 -->
+**E17: exit 1** · 2027-01-01 19:35:43 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 9 lines · SHA-256 `fc9e76fd0cf0c99e84806022da03f428ca734fdec31c8845b84c46d3237fb0f9`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m5/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m5/sim/tools/pop_crosscheck.py
+37c37
+< from decimal import ROUND_HALF_UP, Decimal
+---
+> from decimal import ROUND_HALF_EVEN, Decimal
+113c113
+<     return str((Decimal(count) * 100 / Decimal(of)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+---
+>     return str((Decimal(count) * 100 / Decimal(of)).quantize(Decimal("0.1"), rounding=ROUND_HALF_EVEN))
+```
+<!-- /evidence E17 -->
+
+<!-- evidence E18 -->
+**E18: exit 1** · 2027-01-01 19:35:49 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 14 lines · SHA-256 `c876377b9cf49d803a196563d90a8d5a824302d2c7188f61452bc31b0028a547`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m5 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..FF.................................................................... [ 20%]
+........................................................................ [ 41%]
+...........................................................F............ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_share_is_a_percentage_with_one_decimal_rounded_half_up[1-400-0.3]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_share_is_a_percentage_with_one_decimal_rounded_half_up[1-2000-0.1]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_1_of_400_is_printed_as_0_3_in_both_files
+3 failed, 348 passed in 8.80s
+```
+<!-- /evidence E18 -->
+
+<!-- evidence E19 -->
+**E19: exit 1** · 2027-01-01 19:36:11 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 4 lines · SHA-256 `fbd2e75fecb763e3cf772bbd08de433145d8269d0c0d4f2aa0e10e6959091455`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m6/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m6/sim/tools/pop_crosscheck.py
+646a647,648
+>                 if group == LEFT_OUT_GROUPS[0]:
+>                     self.job_of[line] += rows
+```
+<!-- /evidence E19 -->
+
+<!-- evidence E20 -->
+**E20: exit 1** · 2027-01-01 19:36:16 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 15 lines · SHA-256 `0cd801d456a16bf247ebdc584bf3856c9a9a28b78634dc59bdb21485ea8f7031`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m6 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..............................................FF........................ [ 20%]
+........................................................................ [ 41%]
+...........................................F..........F................. [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_both_text_types_a_dictionary_of_text_and_every_integer_type_pass_and_are_listed_as_the_file_gives_them
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_files_whose_name_columns_differ_in_type_count_together_one_value_with_the_sum_of_its_rows
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_entry_that_matches_no_row_is_printed_in_both_report_files_and_not_refused
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+4 failed, 347 passed in 8.83s
+```
+<!-- /evidence E20 -->
+
+<!-- evidence E21 -->
+**E21: exit 1** · 2027-01-01 19:36:39 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `0bf10a33452ba717c4ecab2c3fa93e2a623855e7a511973ff20aff48c89cabca`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m7/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m7/sim/tools/pop_crosscheck.py
+123c123
+<     return AGE_BANDS[(age - AGE_FIRST) // 5]
+---
+>     return AGE_BANDS[min((age - AGE_FIRST + 1) // 5, len(AGE_BANDS) - 1)]
+```
+<!-- /evidence E21 -->
+
+<!-- evidence E22 -->
+**E22: exit 1** · 2027-01-01 19:36:46 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 20 lines · SHA-256 `9ce5f2e1977fbadcb274440229f5f8accf1b865a5842ef17dc825d93e6c145f0`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m7 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..............................................FF..F..................... [ 20%]
+.........................F.............................................. [ 41%]
+...........................................F..........F.F............... [ 61%]
+..........F............................................................. [ 82%]
+........................................................F......          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_both_text_types_a_dictionary_of_text_and_every_integer_type_pass_and_are_listed_as_the_file_gives_them
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_files_whose_name_columns_differ_in_type_count_together_one_value_with_the_sum_of_its_rows
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_whose_marker_column_cannot_be_decoded_is_still_read_for_its_six
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_19_and_20_24_and_25_64_and_65_fall_on_different_sides
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_entry_that_matches_no_row_is_printed_in_both_report_files_and_not_refused
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_crosscheck_md_has_the_sentences_the_counts_and_the_same_numbers_as_the_json
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_end_to_end_on_the_synthetic_region_our_side_equals_persons_parquet_as_the_test_reads_it
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_command_line_runs_the_three_steps_and_exits_0
+9 failed, 342 passed in 8.81s
+```
+<!-- /evidence E22 -->
+
+<!-- evidence E23 -->
+**E23: exit 1** · 2027-01-01 19:37:09 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `74eea2aedf0c34a50fe1bc97f269088885832ec73517c8b7ff685e8fe70359f8`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m8/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m8/sim/tools/pop_crosscheck.py
+985c985
+<     return 0  # THE exit code of `compare` (R7.5; D22): 0 whatever the two sides show
+---
+>     return int(any(item["population"]["share_percent"] != item["dataset"]["share_percent"] for item in report["job_mix"]))
+```
+<!-- /evidence E23 -->
+
+<!-- evidence E24 -->
+**E24: exit 1** · 2027-01-01 19:37:15 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 41 lines · SHA-256 `0b5c8d143c123718da31f9a9c8860c05da01c033563d307319ca7a9d8ea1bb19`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m8 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+......................F...FF..................FF.FF..........F.F.F...... [ 20%]
+.........................F.............................................. [ 41%]
+..............................F.F.F.F.F....F..........FFFFFFFFF......... [ 61%]
+.......F..F..................F.......................................... [ 82%]
+........................................................F......          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_on_a_good_run_each_file_is_opened_once_and_only_after_the_third_files_hash[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_marker_columns_reach_no_table_no_listing_no_report_and_no_output
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_both_text_types_a_dictionary_of_text_and_every_integer_type_pass_and_are_listed_as_the_file_gives_them
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_files_whose_name_columns_differ_in_type_count_together_one_value_with_the_sum_of_its_rows
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_marker_text_and_the_marker_columns_names_in_the_footer_reach_no_table_file_message_or_output
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_whose_marker_column_cannot_be_decoded_is_still_read_for_its_six
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_19_and_20_24_and_25_64_and_65_fall_on_different_sides
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_occupation_that_occurs_only_in_rows_that_are_not_employed_needs_no_entry[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[sex-null_row0-entry0-null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[labour_status-null_row1-entry1-null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[occupation-null_row2-entry2-null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[places-null_row3-entry3-state="INVENTED State A", district=null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_entry_that_matches_no_row_is_printed_in_both_report_files_and_not_refused
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_share_stands_beside_both_counts_and_is_the_one_functions
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_crosscheck_md_has_the_sentences_the_counts_and_the_same_numbers_as_the_json
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_no_key_and_no_column_is_named_for_a_verdict_or_a_threshold
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_bar_in_a_value_is_escaped_in_crosscheck_md_and_every_row_of_a_table_keeps_its_cells
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_1_of_400_is_printed_as_0_3_in_both_files
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_two_runs_of_compare_write_the_same_bytes
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_two_sides_that_differ_in_every_share_exit_0
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_run_changes_no_file_of_the_bundle_and_none_of_the_dataset
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_unchanged_bad_row_is_fine
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_end_to_end_on_the_synthetic_region_our_side_equals_persons_parquet_as_the_test_reads_it
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_out_that_is_an_empty_folder_or_a_deep_absent_one_is_used[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_command_line_runs_the_three_steps_and_exits_0
+30 failed, 321 passed in 8.75s
+```
+<!-- /evidence E24 -->
+
+<!-- evidence E25 -->
+**E25: exit 1** · 2027-01-01 19:37:38 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 4 lines · SHA-256 `19f170aaf4f3cb26a02967cb98fbb7f4512b573f32f084a07257783de45d5165`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m9/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m9/sim/tools/pop_crosscheck.py
+388,389d387
+<             if any(resolved.iterdir()):  # THE --out emptiness check
+<                 raise Stop(2, f"--out {out_text}: is not empty; the tool never overwrites, name another folder")
+```
+<!-- /evidence E25 -->
+
+<!-- evidence E26 -->
+**E26: exit 1** · 2027-01-01 19:37:43 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 14 lines · SHA-256 `d3ca150a765041148b1303fcfedf8c4e0fc1ae3321d53a0aed7f97a1b58f7cd4`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m9 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+.......................F................................................ [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+..........................FF............................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_settings_file_is_checked_before_the_files_and_the_files_before_the_rest[values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_out_that_is_not_empty_is_refused[values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_out_that_is_not_empty_is_refused[compare]
+3 failed, 348 passed in 8.77s
+```
+<!-- /evidence E26 -->
+
+<!-- evidence E27 -->
+**E27: exit 1** · 2027-01-01 19:38:05 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `6f1d8bac702e3b440a2ca7818f44561203b8bb6fc671a634e632729bcca4da6d`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m10/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m10/sim/tools/pop_crosscheck.py
+717c717
+<         if sha != recorded[name]:
+---
+>         if sha != recorded[name] and name != "persons.parquet":
+```
+<!-- /evidence E27 -->
+
+<!-- evidence E28 -->
+**E28: exit 1** · 2027-01-01 19:38:11 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 12 lines · SHA-256 `b27ce901611c8d0242860440cfd90d97004cb8643ecbb8d9426f88a7ae2b1f2a`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m10 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+...............................................................F........ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_persons_parquet_that_does_not_match_its_manifest_is_refused_with_both_hashes
+1 failed, 350 passed in 8.84s
+```
+<!-- /evidence E28 -->
+
+<!-- evidence E29 -->
+**E29: exit 1** · 2027-01-01 19:38:34 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `7b86c42b303c3b74f48d903e147c6b11b2c5e18a4410b0db2f505c0d88018a51`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m11/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m11/sim/tools/pop_crosscheck.py
+976c976
+<         raise Stop(2, _listed("rows of the dataset have no age:", without_age))
+---
+>         dataset.groups = Counter({key: rows for key, rows in dataset.groups.items() if key[1] is not None})
+```
+<!-- /evidence E29 -->
+
+<!-- evidence E30 -->
+**E30: exit 1** · 2027-01-01 19:38:40 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 12 lines · SHA-256 `d2d272ded72db10656f784a11cfadd05075c619979af6100c9dbd7f1696126e5`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m11 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+.......................F................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_age_stops_compare_and_names_each_file_and_its_number_of_rows
+1 failed, 350 passed in 8.84s
+```
+<!-- /evidence E30 -->
+
+<!-- evidence E31 -->
+**E31: exit 1** · 2027-01-01 19:39:02 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 3 lines · SHA-256 `461f282e72e5eef02d3e70116f719eef05c2b6d40810d2312c2f4bf233fed8a1`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m12/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m12/sim/tools/pop_crosscheck.py
+813a814
+>         "difference": [],
+```
+<!-- /evidence E31 -->
+
+<!-- evidence E32 -->
+**E32: exit 1** · 2027-01-01 19:39:07 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 13 lines · SHA-256 `76dde063baf725bf5012d3e09f149a313c11558ae0635e7f26dfcdb93c5d826c`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m12 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+......................................................F..F.............. [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_no_key_and_no_column_is_named_for_a_verdict_or_a_threshold
+2 failed, 349 passed in 8.84s
+```
+<!-- /evidence E32 -->
+
+<!-- evidence E33 -->
+**E33: exit 1** · 2027-01-01 19:39:31 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 1 line · SHA-256 `d2895ff6b00a83ffcacf9359c6e1b41ea4184c366651a73fe878768de711ec72`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/s1/sim
+Only in sim/tools: pop_crosscheck.py
+```
+<!-- /evidence E33 -->
+
+<!-- evidence E34 -->
+**E34: exit 0** · 2027-01-01 19:39:36 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 1 line · SHA-256 `95ff8959f8869c1d1967549df5fcfc661f51e4c0aea5ec69731a60db5ce29f3b`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/s2/sim && ls /tmp/aiops-141-r1/copies/s2
+sim
+```
+<!-- /evidence E34 -->
+
+<!-- evidence E35 -->
+**E35: exit 1** · 2027-01-01 19:39:42 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `388418cb9ac69d19cec6657a60f509ebf33689e982791486d7cb3cab9f02082c`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m13/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m13/sim/tools/pop_crosscheck.py
+494c494
+<             parquet = pq.ParquetFile(file, metadata=metadata, pre_buffer=False)
+---
+>             parquet = pq.ParquetFile(file, metadata=metadata)
+```
+<!-- /evidence E35 -->
+
+<!-- evidence E36 -->
+**E36: exit 1** · 2027-01-01 19:39:49 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 23 lines · SHA-256 `7ac9697303e953cf58e24d598ed169f570c39235f27b4abe1174bc051f2ede7b`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m13 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F..............F........................F.....FFFFFFFFF...... [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_which_bytes_an_open_and_a_read_of_the_six_ask_for
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+12 failed, 339 passed in 8.90s
+```
+<!-- /evidence E36 -->
+
+<!-- evidence E37 -->
+**E37: exit 1** · 2027-01-01 19:40:12 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 9 lines · SHA-256 `17abbb700dbbe6b4dc2ec82b310754874e0842503424d90fcc7fd8c4371cd118`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m14b/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m14b/sim/tools/pop_crosscheck.py
+492c492
+<             metadata = pq.read_metadata(pa.BufferReader(footer + last))
+---
+>             pq.read_metadata(pa.BufferReader(footer + last))
+494c494
+<             parquet = pq.ParquetFile(file, metadata=metadata, pre_buffer=False)
+---
+>             parquet = pq.ParquetFile(file, pre_buffer=False)
+```
+<!-- /evidence E37 -->
+
+<!-- evidence E38 -->
+**E38: exit 1** · 2027-01-01 19:40:20 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 23 lines · SHA-256 `6dfd177b0452fb945159849b53a8be0937fa43ebc85c0e970491e6901f01195c`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m14b && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F..............F........................F.....FFFFFFFFF...... [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_which_bytes_an_open_and_a_read_of_the_six_ask_for
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+12 failed, 339 passed in 8.82s
+```
+<!-- /evidence E38 -->
+
+<!-- evidence E39 -->
+**E39: exit 0** · 2027-01-01 19:40:44 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 8 lines · SHA-256 `498fb40a6e00c52b91b7e01362154d96868f4cc9200a1f535aefd5ffb0566570`
+
+```
+$ sha256sum sim/tools/pop_crosscheck.py sim/tools/pop_crosscheck.yaml sim/tests/unit/pop/test_pop_crosscheck.py && git status --short --untracked-files=all
+4e56cda725a31e63df321f2baa1b2084bcf8981e5da37b16b19fa9aab3a37060  sim/tools/pop_crosscheck.py
+e7cb44acce097f1bccaf87b58a14e1fbc4c5b5c2156a1ce5835820e8d9224709  sim/tools/pop_crosscheck.yaml
+dfbfcbe7f65fd90616b37417d760e3d9ab73371b10c36144de441d3340057789  sim/tests/unit/pop/test_pop_crosscheck.py
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+?? sim/tests/unit/pop/test_pop_crosscheck.py
+?? sim/tools/pop_crosscheck.py
+?? sim/tools/pop_crosscheck.yaml
+```
+<!-- /evidence E39 -->
+
+The 39 commands above were then run again, in the same order, as the entries that follow. One result of the first pass had come out differently from what `docs/50-implementations/m5a-population.md`, section "Task 16", said beforehand: the run in the copy `m2` showed 13 failed tests where a dry run had shown 14. That section was corrected and says why, the copy `m2` was made again with one change, and by the ticket's rule every command was run again. The section names the entries of this second pass.
+
+<!-- evidence E40 -->
+**E40: exit 0** · 2027-01-01 19:51:24 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 6 lines · SHA-256 `fbd50829c4809e3120b6d14a7cff3fb9540b7d25c2b7676e04e7dcb1214b8ae3`
+
+```
+$ git rev-parse HEAD && git status --short --untracked-files=all
+756ee8279d57f74f2bb5e7923dca433162f222c6
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+?? sim/tests/unit/pop/test_pop_crosscheck.py
+?? sim/tools/pop_crosscheck.py
+?? sim/tools/pop_crosscheck.yaml
+```
+<!-- /evidence E40 -->
+
+<!-- evidence E41 -->
+**E41: exit 0** · 2027-01-01 19:51:28 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 10 lines · SHA-256 `b506d54b815ed93cb4c2c47b9fff41eadc1353c5653e7fbd988ef53f4930442c`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+351 passed in 8.80s
+```
+<!-- /evidence E41 -->
+
+<!-- evidence E42 -->
+**E42: exit 0** · 2027-01-01 19:51:51 UTC · 82 s · commit `756ee8279d57` · code `62f7cb35c1da` · 27 lines, the last 20 shown · SHA-256 `945762e4828de45c404457bb933e79449bafcb813bcb52c7988cb4f4e6d8eccd`
+
+```
+$ bash sim/tools/host_checks.sh
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 54%]
+........................................................................ [ 59%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 73%]
+........................................................................ [ 77%]
+........................................................................ [ 82%]
+........................................................................ [ 86%]
+........................................................................ [ 91%]
+........................................................................ [ 96%]
+...............................................................          [100%]
+1575 passed, 126 deselected in 72.88s (0:01:12)
+```
+<!-- /evidence E42 -->
+
+<!-- evidence E43 -->
+**E43: exit 0** · 2027-01-01 19:53:19 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 3 lines · SHA-256 `1b2fe60d5c61733a486bb189feb5e92c6b36b46ee0e620b59b4c3e1b3920f032`
+
+```
+$ sha256sum sim/tools/pop_crosscheck.py sim/tools/pop_crosscheck.yaml sim/tests/unit/pop/test_pop_crosscheck.py && ! grep -rn -e pop_crosscheck -e Nemotron sim/simkit
+4e56cda725a31e63df321f2baa1b2084bcf8981e5da37b16b19fa9aab3a37060  sim/tools/pop_crosscheck.py
+e7cb44acce097f1bccaf87b58a14e1fbc4c5b5c2156a1ce5835820e8d9224709  sim/tools/pop_crosscheck.yaml
+dfbfcbe7f65fd90616b37417d760e3d9ab73371b10c36144de441d3340057789  sim/tests/unit/pop/test_pop_crosscheck.py
+```
+<!-- /evidence E43 -->
+
+<!-- evidence E44 -->
+**E44: exit 0** · 2027-01-01 19:53:25 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/c0/sim
+```
+<!-- /evidence E44 -->
+
+<!-- evidence E45 -->
+**E45: exit 0** · 2027-01-01 19:53:29 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 10 lines · SHA-256 `1382aee4e6d179971ac2f6cc3fc4742d92ae8f7006470b80f48f4ed1b784210c`
+
+```
+$ cd /tmp/aiops-141-r1/copies/c0 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+351 passed in 8.81s
+```
+<!-- /evidence E45 -->
+
+<!-- evidence E46 -->
+**E46: exit 0** · 2027-01-01 19:53:52 UTC · 9 s · commit `756ee8279d57` · code `62f7cb35c1da` · 121 lines, the last 20 shown · SHA-256 `bf688d0f5d97fd58ee07d69eada0a4ef04fab87b3f0114fb7da6a3a4fe8830ff`
+
+```
+$ cd /tmp/aiops-141-r1/copies/s1 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rs
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2602: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [2] sim/tests/unit/pop/test_pop_crosscheck.py:2610: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [9] sim/tests/unit/pop/test_pop_crosscheck.py:2621: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2634: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [19] sim/tests/unit/pop/test_pop_crosscheck.py:2670: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [3] sim/tests/unit/pop/test_pop_crosscheck.py:2678: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [10] sim/tests/unit/pop/test_pop_crosscheck.py:2701: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [6] sim/tests/unit/pop/test_pop_crosscheck.py:2710: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [4] sim/tests/unit/pop/test_pop_crosscheck.py:2726: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [6] sim/tests/unit/pop/test_pop_crosscheck.py:2756: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [9] sim/tests/unit/pop/test_pop_crosscheck.py:2791: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [13] sim/tests/unit/pop/test_pop_crosscheck.py:2816: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2840: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2855: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2872: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2880: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2892: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2902: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2912: needs the repository's sim/tools/pop_crosscheck.py
+351 skipped in 0.18s
+```
+<!-- /evidence E46 -->
+
+<!-- evidence E47 -->
+**E47: exit 0** · 2027-01-01 19:54:06 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 12 lines · SHA-256 `7e48a61800f333a2a70ab3146242a93fb210e06bf404e8e48de2bb033d7ddb35`
+
+```
+$ cd /tmp/aiops-141-r1/copies/s2 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rs
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+............................................................s..          [100%]
+=========================== short test summary info ============================
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2894: needs the repository's scenarios/ (the image has sim/ only)
+350 passed, 1 skipped in 8.87s
+```
+<!-- /evidence E47 -->
+
+<!-- evidence E48 -->
+**E48: exit 1** · 2027-01-01 19:54:30 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 3 lines · SHA-256 `331f388b08ad1a031a975aa395d594d893881454b594ab9693066d4e2e97772c`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m1/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m1/sim/tools/pop_crosscheck.py
+369a370
+>         pq.ParquetFile(path).close()
+```
+<!-- /evidence E48 -->
+
+<!-- evidence E49 -->
+**E49: exit 1** · 2027-01-01 19:54:35 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 39 lines · SHA-256 `f3092c65ec1f4b507c1e231ddb2371af777ec75109ebd631368a5b52329030a9`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m1 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F.FFFFFFFF.....F........................................FFFFF [ 20%]
+FFFFFFFFFFFFF........................................................... [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_missing-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_missing-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_a_folder-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_a_folder-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_size-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_size-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_sha256-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_sha256-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_that_is_no_parquet_file_exits_2[values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_that_is_no_parquet_file_exits_2[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[another_magic-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[another_magic-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[an_encrypted_footers_magic-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[an_encrypted_footers_magic-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[9_bytes-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[9_bytes-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[11_bytes_that_begin_and_end_with_par1-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[11_bytes_that_begin_and_end_with_par1-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[12_bytes_and_a_footer_of_no_byte-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[12_bytes_and_a_footer_of_no_byte-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_one_byte_too_long-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_one_byte_too_long-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_of_4_gib_less_1-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_of_4_gib_less_1-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_of_garbage-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_of_garbage-compare]
+28 failed, 323 passed in 8.92s
+```
+<!-- /evidence E49 -->
+
+<!-- evidence E50 -->
+**E50: exit 1** · 2027-01-01 19:54:58 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `4ed20500b3fc8fee11333afe7315ac5db864f55bc69e2dd113d561661e24768b`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m2/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m2/sim/tools/pop_crosscheck.py
+513c513
+<             read = parquet.read(columns=list(DATASET_COLUMNS), use_threads=False)
+---
+>             read = parquet.read(use_threads=False)
+```
+<!-- /evidence E50 -->
+
+<!-- evidence E51 -->
+**E51: exit 1** · 2027-01-01 19:55:03 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 24 lines · SHA-256 `90b663c0eff842e41456dc05924e12a053c84a729decce4c63d4af955335f28c`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m2 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F..............F.......................FF.....FFFFFFFFF...... [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_whose_marker_column_cannot_be_decoded_is_still_read_for_its_six
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_which_bytes_an_open_and_a_read_of_the_six_ask_for
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+13 failed, 338 passed in 8.85s
+```
+<!-- /evidence E51 -->
+
+<!-- evidence E52 -->
+**E52: exit 1** · 2027-01-01 19:55:26 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `6f4480cf10d397309f72e1cf2e2c1d02ba77823dac61bc5d49ab8df9696a5c3b`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m3/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m3/sim/tools/pop_crosscheck.py
+513c513
+<             read = parquet.read(columns=list(DATASET_COLUMNS), use_threads=False)
+---
+>             read = parquet.read(columns=[*DATASET_COLUMNS, "uuid"], use_threads=False)
+```
+<!-- /evidence E52 -->
+
+<!-- evidence E53 -->
+**E53: exit 1** · 2027-01-01 19:55:34 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 12 lines · SHA-256 `8e4d4805f44512137465fd94fe2d57063e599b31aea44dd09f32e1d28399c02a`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m3 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..........................F............................................. [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+1 failed, 350 passed in 8.84s
+```
+<!-- /evidence E53 -->
+
+<!-- evidence E54 -->
+**E54: exit 1** · 2027-01-01 19:55:57 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `82155e11bc315b8ab8f5fb9a789752a69281944f3c09ec634981f45630cfa88c`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m4/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m4/sim/tools/pop_crosscheck.py
+129c129
+<     return entries.get(value, _NO_ENTRY)
+---
+>     return entries.get(value.strip() if isinstance(value, str) else value, _NO_ENTRY)
+```
+<!-- /evidence E54 -->
+
+<!-- evidence E55 -->
+**E55: exit 1** · 2027-01-01 19:56:02 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 13 lines · SHA-256 `66590d5df6dcb73b1555cf617e97cd59b74a08c6a785709e8be4dadfdd7f7178`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m4 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+.........................................FF............................. [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_value_that_differs_only_by_case_or_by_a_blank_is_another_value[check-maps]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_value_that_differs_only_by_case_or_by_a_blank_is_another_value[compare]
+2 failed, 349 passed in 8.78s
+```
+<!-- /evidence E55 -->
+
+<!-- evidence E56 -->
+**E56: exit 1** · 2027-01-01 19:56:24 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 9 lines · SHA-256 `fc9e76fd0cf0c99e84806022da03f428ca734fdec31c8845b84c46d3237fb0f9`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m5/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m5/sim/tools/pop_crosscheck.py
+37c37
+< from decimal import ROUND_HALF_UP, Decimal
+---
+> from decimal import ROUND_HALF_EVEN, Decimal
+113c113
+<     return str((Decimal(count) * 100 / Decimal(of)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+---
+>     return str((Decimal(count) * 100 / Decimal(of)).quantize(Decimal("0.1"), rounding=ROUND_HALF_EVEN))
+```
+<!-- /evidence E56 -->
+
+<!-- evidence E57 -->
+**E57: exit 1** · 2027-01-01 19:56:30 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 14 lines · SHA-256 `c876377b9cf49d803a196563d90a8d5a824302d2c7188f61452bc31b0028a547`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m5 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..FF.................................................................... [ 20%]
+........................................................................ [ 41%]
+...........................................................F............ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_share_is_a_percentage_with_one_decimal_rounded_half_up[1-400-0.3]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_share_is_a_percentage_with_one_decimal_rounded_half_up[1-2000-0.1]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_1_of_400_is_printed_as_0_3_in_both_files
+3 failed, 348 passed in 8.80s
+```
+<!-- /evidence E57 -->
+
+<!-- evidence E58 -->
+**E58: exit 1** · 2027-01-01 19:56:56 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 4 lines · SHA-256 `fbd2e75fecb763e3cf772bbd08de433145d8269d0c0d4f2aa0e10e6959091455`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m6/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m6/sim/tools/pop_crosscheck.py
+646a647,648
+>                 if group == LEFT_OUT_GROUPS[0]:
+>                     self.job_of[line] += rows
+```
+<!-- /evidence E58 -->
+
+<!-- evidence E59 -->
+**E59: exit 1** · 2027-01-01 19:57:01 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 15 lines · SHA-256 `ec622e209bdfd38937a5667c63e1bd83e360b1e1f1b90cb2405f918f9b732ff7`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m6 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..............................................FF........................ [ 20%]
+........................................................................ [ 41%]
+...........................................F..........F................. [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_both_text_types_a_dictionary_of_text_and_every_integer_type_pass_and_are_listed_as_the_file_gives_them
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_files_whose_name_columns_differ_in_type_count_together_one_value_with_the_sum_of_its_rows
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_entry_that_matches_no_row_is_printed_in_both_report_files_and_not_refused
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+4 failed, 347 passed in 8.86s
+```
+<!-- /evidence E59 -->
+
+<!-- evidence E60 -->
+**E60: exit 1** · 2027-01-01 19:57:23 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `0bf10a33452ba717c4ecab2c3fa93e2a623855e7a511973ff20aff48c89cabca`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m7/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m7/sim/tools/pop_crosscheck.py
+123c123
+<     return AGE_BANDS[(age - AGE_FIRST) // 5]
+---
+>     return AGE_BANDS[min((age - AGE_FIRST + 1) // 5, len(AGE_BANDS) - 1)]
+```
+<!-- /evidence E60 -->
+
+<!-- evidence E61 -->
+**E61: exit 1** · 2027-01-01 19:57:31 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 20 lines · SHA-256 `a3c57dac6e7635a6345677519f8c0e6d4c2747a2b45fa594902a9079dac327b9`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m7 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..............................................FF..F..................... [ 20%]
+.........................F.............................................. [ 41%]
+...........................................F..........F.F............... [ 61%]
+..........F............................................................. [ 82%]
+........................................................F......          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_both_text_types_a_dictionary_of_text_and_every_integer_type_pass_and_are_listed_as_the_file_gives_them
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_files_whose_name_columns_differ_in_type_count_together_one_value_with_the_sum_of_its_rows
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_whose_marker_column_cannot_be_decoded_is_still_read_for_its_six
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_19_and_20_24_and_25_64_and_65_fall_on_different_sides
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_entry_that_matches_no_row_is_printed_in_both_report_files_and_not_refused
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_crosscheck_md_has_the_sentences_the_counts_and_the_same_numbers_as_the_json
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_end_to_end_on_the_synthetic_region_our_side_equals_persons_parquet_as_the_test_reads_it
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_command_line_runs_the_three_steps_and_exits_0
+9 failed, 342 passed in 8.84s
+```
+<!-- /evidence E61 -->
+
+<!-- evidence E62 -->
+**E62: exit 1** · 2027-01-01 19:57:54 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `74eea2aedf0c34a50fe1bc97f269088885832ec73517c8b7ff685e8fe70359f8`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m8/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m8/sim/tools/pop_crosscheck.py
+985c985
+<     return 0  # THE exit code of `compare` (R7.5; D22): 0 whatever the two sides show
+---
+>     return int(any(item["population"]["share_percent"] != item["dataset"]["share_percent"] for item in report["job_mix"]))
+```
+<!-- /evidence E62 -->
+
+<!-- evidence E63 -->
+**E63: exit 1** · 2027-01-01 19:58:00 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 41 lines · SHA-256 `0b5c8d143c123718da31f9a9c8860c05da01c033563d307319ca7a9d8ea1bb19`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m8 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+......................F...FF..................FF.FF..........F.F.F...... [ 20%]
+.........................F.............................................. [ 41%]
+..............................F.F.F.F.F....F..........FFFFFFFFF......... [ 61%]
+.......F..F..................F.......................................... [ 82%]
+........................................................F......          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_on_a_good_run_each_file_is_opened_once_and_only_after_the_third_files_hash[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_marker_columns_reach_no_table_no_listing_no_report_and_no_output
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_both_text_types_a_dictionary_of_text_and_every_integer_type_pass_and_are_listed_as_the_file_gives_them
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_files_whose_name_columns_differ_in_type_count_together_one_value_with_the_sum_of_its_rows
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_marker_text_and_the_marker_columns_names_in_the_footer_reach_no_table_file_message_or_output
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_whose_marker_column_cannot_be_decoded_is_still_read_for_its_six
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_19_and_20_24_and_25_64_and_65_fall_on_different_sides
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_occupation_that_occurs_only_in_rows_that_are_not_employed_needs_no_entry[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[sex-null_row0-entry0-null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[labour_status-null_row1-entry1-null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[occupation-null_row2-entry2-null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[places-null_row3-entry3-state="INVENTED State A", district=null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_entry_that_matches_no_row_is_printed_in_both_report_files_and_not_refused
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_share_stands_beside_both_counts_and_is_the_one_functions
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_crosscheck_md_has_the_sentences_the_counts_and_the_same_numbers_as_the_json
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_no_key_and_no_column_is_named_for_a_verdict_or_a_threshold
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_bar_in_a_value_is_escaped_in_crosscheck_md_and_every_row_of_a_table_keeps_its_cells
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_1_of_400_is_printed_as_0_3_in_both_files
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_two_runs_of_compare_write_the_same_bytes
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_two_sides_that_differ_in_every_share_exit_0
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_run_changes_no_file_of_the_bundle_and_none_of_the_dataset
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_unchanged_bad_row_is_fine
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_end_to_end_on_the_synthetic_region_our_side_equals_persons_parquet_as_the_test_reads_it
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_out_that_is_an_empty_folder_or_a_deep_absent_one_is_used[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_command_line_runs_the_three_steps_and_exits_0
+30 failed, 321 passed in 8.75s
+```
+<!-- /evidence E63 -->
+
+<!-- evidence E64 -->
+**E64: exit 1** · 2027-01-01 19:58:24 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 4 lines · SHA-256 `19f170aaf4f3cb26a02967cb98fbb7f4512b573f32f084a07257783de45d5165`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m9/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m9/sim/tools/pop_crosscheck.py
+388,389d387
+<             if any(resolved.iterdir()):  # THE --out emptiness check
+<                 raise Stop(2, f"--out {out_text}: is not empty; the tool never overwrites, name another folder")
+```
+<!-- /evidence E64 -->
+
+<!-- evidence E65 -->
+**E65: exit 1** · 2027-01-01 19:58:29 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 14 lines · SHA-256 `8effd00d67ff22f0faf1d0296cf65672afa535aa5e5df2acdb7d52c2c69ba3c1`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m9 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+.......................F................................................ [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+..........................FF............................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_settings_file_is_checked_before_the_files_and_the_files_before_the_rest[values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_out_that_is_not_empty_is_refused[values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_out_that_is_not_empty_is_refused[compare]
+3 failed, 348 passed in 8.79s
+```
+<!-- /evidence E65 -->
+
+<!-- evidence E66 -->
+**E66: exit 1** · 2027-01-01 19:58:52 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `6f1d8bac702e3b440a2ca7818f44561203b8bb6fc671a634e632729bcca4da6d`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m10/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m10/sim/tools/pop_crosscheck.py
+717c717
+<         if sha != recorded[name]:
+---
+>         if sha != recorded[name] and name != "persons.parquet":
+```
+<!-- /evidence E66 -->
+
+<!-- evidence E67 -->
+**E67: exit 1** · 2027-01-01 19:58:59 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 12 lines · SHA-256 `9653913b148700a44e761beb30eeb5818c83cb67b77b6c71d4f0de337385f670`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m10 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+...............................................................F........ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_persons_parquet_that_does_not_match_its_manifest_is_refused_with_both_hashes
+1 failed, 350 passed in 8.83s
+```
+<!-- /evidence E67 -->
+
+<!-- evidence E68 -->
+**E68: exit 1** · 2027-01-01 19:59:22 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `7b86c42b303c3b74f48d903e147c6b11b2c5e18a4410b0db2f505c0d88018a51`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m11/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m11/sim/tools/pop_crosscheck.py
+976c976
+<         raise Stop(2, _listed("rows of the dataset have no age:", without_age))
+---
+>         dataset.groups = Counter({key: rows for key, rows in dataset.groups.items() if key[1] is not None})
+```
+<!-- /evidence E68 -->
+
+<!-- evidence E69 -->
+**E69: exit 1** · 2027-01-01 19:59:27 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 12 lines · SHA-256 `d2d272ded72db10656f784a11cfadd05075c619979af6100c9dbd7f1696126e5`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m11 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+.......................F................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_age_stops_compare_and_names_each_file_and_its_number_of_rows
+1 failed, 350 passed in 8.84s
+```
+<!-- /evidence E69 -->
+
+<!-- evidence E70 -->
+**E70: exit 1** · 2027-01-01 19:59:51 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 3 lines · SHA-256 `461f282e72e5eef02d3e70116f719eef05c2b6d40810d2312c2f4bf233fed8a1`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m12/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m12/sim/tools/pop_crosscheck.py
+813a814
+>         "difference": [],
+```
+<!-- /evidence E70 -->
+
+<!-- evidence E71 -->
+**E71: exit 1** · 2027-01-01 19:59:57 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 13 lines · SHA-256 `9315debf741e0508e4db6236fecede791128a3bc8864fab65336180ff5b32c97`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m12 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+......................................................F..F.............. [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_no_key_and_no_column_is_named_for_a_verdict_or_a_threshold
+2 failed, 349 passed in 8.81s
+```
+<!-- /evidence E71 -->
+
+<!-- evidence E72 -->
+**E72: exit 1** · 2027-01-01 20:00:20 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 1 line · SHA-256 `d2895ff6b00a83ffcacf9359c6e1b41ea4184c366651a73fe878768de711ec72`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/s1/sim
+Only in sim/tools: pop_crosscheck.py
+```
+<!-- /evidence E72 -->
+
+<!-- evidence E73 -->
+**E73: exit 0** · 2027-01-01 20:00:25 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 1 line · SHA-256 `95ff8959f8869c1d1967549df5fcfc661f51e4c0aea5ec69731a60db5ce29f3b`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/s2/sim && ls /tmp/aiops-141-r1/copies/s2
+sim
+```
+<!-- /evidence E73 -->
+
+<!-- evidence E74 -->
+**E74: exit 1** · 2027-01-01 20:00:32 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 5 lines · SHA-256 `388418cb9ac69d19cec6657a60f509ebf33689e982791486d7cb3cab9f02082c`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m13/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m13/sim/tools/pop_crosscheck.py
+494c494
+<             parquet = pq.ParquetFile(file, metadata=metadata, pre_buffer=False)
+---
+>             parquet = pq.ParquetFile(file, metadata=metadata)
+```
+<!-- /evidence E74 -->
+
+<!-- evidence E75 -->
+**E75: exit 1** · 2027-01-01 20:00:38 UTC · 18 s · commit `756ee8279d57` · code `62f7cb35c1da` · 23 lines · SHA-256 `7be8c3b6a565f2853985203da2c36e90848c0c194ab738f6e10a0029915ef6a4`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m13 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F..............F........................F.....FFFFFFFFF...... [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_which_bytes_an_open_and_a_read_of_the_six_ask_for
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+12 failed, 339 passed in 8.95s
+```
+<!-- /evidence E75 -->
+
+<!-- evidence E76 -->
+**E76: exit 1** · 2027-01-01 20:01:01 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 9 lines · SHA-256 `17abbb700dbbe6b4dc2ec82b310754874e0842503424d90fcc7fd8c4371cd118`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r1/copies/m14b/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r1/copies/m14b/sim/tools/pop_crosscheck.py
+492c492
+<             metadata = pq.read_metadata(pa.BufferReader(footer + last))
+---
+>             pq.read_metadata(pa.BufferReader(footer + last))
+494c494
+<             parquet = pq.ParquetFile(file, metadata=metadata, pre_buffer=False)
+---
+>             parquet = pq.ParquetFile(file, pre_buffer=False)
+```
+<!-- /evidence E76 -->
+
+<!-- evidence E77 -->
+**E77: exit 1** · 2027-01-01 20:01:06 UTC · 17 s · commit `756ee8279d57` · code `62f7cb35c1da` · 23 lines · SHA-256 `517c39bffb4dc89aed8bb2fd283ff096e362b5ffcd0b0c8ea0c0df7358f9fbdd`
+
+```
+$ cd /tmp/aiops-141-r1/copies/m14b && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F..............F........................F.....FFFFFFFFF...... [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 61%]
+........................................................................ [ 82%]
+...............................................................          [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_which_bytes_an_open_and_a_read_of_the_six_ask_for
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+12 failed, 339 passed in 8.81s
+```
+<!-- /evidence E77 -->
+
+<!-- evidence E78 -->
+**E78: exit 0** · 2027-01-01 20:01:29 UTC · 0 s · commit `756ee8279d57` · code `62f7cb35c1da` · 8 lines · SHA-256 `498fb40a6e00c52b91b7e01362154d96868f4cc9200a1f535aefd5ffb0566570`
+
+```
+$ sha256sum sim/tools/pop_crosscheck.py sim/tools/pop_crosscheck.yaml sim/tests/unit/pop/test_pop_crosscheck.py && git status --short --untracked-files=all
+4e56cda725a31e63df321f2baa1b2084bcf8981e5da37b16b19fa9aab3a37060  sim/tools/pop_crosscheck.py
+e7cb44acce097f1bccaf87b58a14e1fbc4c5b5c2156a1ce5835820e8d9224709  sim/tools/pop_crosscheck.yaml
+dfbfcbe7f65fd90616b37417d760e3d9ab73371b10c36144de441d3340057789  sim/tests/unit/pop/test_pop_crosscheck.py
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+?? sim/tests/unit/pop/test_pop_crosscheck.py
+?? sim/tools/pop_crosscheck.py
+?? sim/tools/pop_crosscheck.yaml
+```
+<!-- /evidence E78 -->
+
+The 39 commands above were then run again, in the same order, as the entries that follow, with the copies made anew under `/tmp/aiops-141-r2/copies/` and with two more commands, for an added wrong build `m15`, before the closing one. This is round 2 of ticket #141. The independent review of round 1 found that `docs/50-implementations/m5a-population.md`, section "Task 16", said "and no other byte" of reads that had been shown only for what the tool and `pyarrow` ask of the file object, and that object was Python's buffered reader. The tool now opens a file of the dataset unbuffered, and the test file gained two test functions, four tests in all. The entries above were recorded on 1 Jan 2027 (UTC), on the tool before that change, and those that follow on 2 Jan 2027 (UTC). That section names the entries of this third pass.
+
+<!-- evidence E79 -->
+**E79: exit 0** · 2027-01-02 01:21:24 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 6 lines · SHA-256 `fbd50829c4809e3120b6d14a7cff3fb9540b7d25c2b7676e04e7dcb1214b8ae3`
+
+```
+$ git rev-parse HEAD && git status --short --untracked-files=all
+756ee8279d57f74f2bb5e7923dca433162f222c6
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+?? sim/tests/unit/pop/test_pop_crosscheck.py
+?? sim/tools/pop_crosscheck.py
+?? sim/tools/pop_crosscheck.yaml
+```
+<!-- /evidence E79 -->
+
+<!-- evidence E80 -->
+**E80: exit 0** · 2027-01-02 01:21:30 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 10 lines · SHA-256 `c00655dd4fa66d521b6d1b159aff17859d5ec768c0ebad580a92cbeabf296693`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+355 passed in 8.95s
+```
+<!-- /evidence E80 -->
+
+<!-- evidence E81 -->
+**E81: exit 0** · 2027-01-02 01:21:53 UTC · 81 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 27 lines, the last 20 shown · SHA-256 `9914467e38aaed05f6a7e013b5a2533a967b594f73865a81c6a893d9a4cc68ca`
+
+```
+$ bash sim/tools/host_checks.sh
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 31%]
+........................................................................ [ 36%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 54%]
+........................................................................ [ 59%]
+........................................................................ [ 63%]
+........................................................................ [ 68%]
+........................................................................ [ 72%]
+........................................................................ [ 77%]
+........................................................................ [ 82%]
+........................................................................ [ 86%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+...................................................................      [100%]
+1579 passed, 126 deselected in 72.84s (0:01:12)
+```
+<!-- /evidence E81 -->
+
+<!-- evidence E82 -->
+**E82: exit 0** · 2027-01-02 01:23:22 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 3 lines · SHA-256 `0768212dd4828ae8bad05019a18bf5bfc70ff3db0ef3e835f984aaa9c1ff5805`
+
+```
+$ sha256sum sim/tools/pop_crosscheck.py sim/tools/pop_crosscheck.yaml sim/tests/unit/pop/test_pop_crosscheck.py && ! grep -rn -e pop_crosscheck -e Nemotron sim/simkit
+9a30e4fd67c28a675513410ce704e29ac2955d27d34e9c64e1f14b1cd13e0e8d  sim/tools/pop_crosscheck.py
+e7cb44acce097f1bccaf87b58a14e1fbc4c5b5c2156a1ce5835820e8d9224709  sim/tools/pop_crosscheck.yaml
+b385425b9cb38b1e2c3b531c2f29780a2b621c8dd75c835bb855450e7ffebaa5  sim/tests/unit/pop/test_pop_crosscheck.py
+```
+<!-- /evidence E82 -->
+
+<!-- evidence E83 -->
+**E83: exit 0** · 2027-01-02 01:23:27 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/c0/sim
+```
+<!-- /evidence E83 -->
+
+<!-- evidence E84 -->
+**E84: exit 0** · 2027-01-02 01:23:32 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 10 lines · SHA-256 `611eb48215ba4d27f66f5da6736afab81dbfe505556ebf1f5d2af081a222d2a6`
+
+```
+$ cd /tmp/aiops-141-r2/copies/c0 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+355 passed in 8.92s
+```
+<!-- /evidence E84 -->
+
+<!-- evidence E85 -->
+**E85: exit 0** · 2027-01-02 01:23:56 UTC · 9 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 123 lines, the last 20 shown · SHA-256 `62d0f730e3361190889a5404de8bbe3b89b3e75809839e97eee704bb5a2ba256`
+
+```
+$ cd /tmp/aiops-141-r2/copies/s1 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rs
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2791: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [2] sim/tests/unit/pop/test_pop_crosscheck.py:2799: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [9] sim/tests/unit/pop/test_pop_crosscheck.py:2810: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:2823: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [19] sim/tests/unit/pop/test_pop_crosscheck.py:2859: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [3] sim/tests/unit/pop/test_pop_crosscheck.py:2867: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [10] sim/tests/unit/pop/test_pop_crosscheck.py:2890: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [6] sim/tests/unit/pop/test_pop_crosscheck.py:2899: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [4] sim/tests/unit/pop/test_pop_crosscheck.py:2915: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [6] sim/tests/unit/pop/test_pop_crosscheck.py:2945: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [9] sim/tests/unit/pop/test_pop_crosscheck.py:2980: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [13] sim/tests/unit/pop/test_pop_crosscheck.py:3005: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:3029: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:3044: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:3061: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:3069: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:3081: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:3091: needs the repository's sim/tools/pop_crosscheck.py
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:3101: needs the repository's sim/tools/pop_crosscheck.py
+355 skipped in 0.18s
+```
+<!-- /evidence E85 -->
+
+<!-- evidence E86 -->
+**E86: exit 0** · 2027-01-02 01:24:11 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 12 lines · SHA-256 `1f2711d32198758d689f0ee7301f9f7506d9777cbd20efeb1281c3c783dadf5d`
+
+```
+$ cd /tmp/aiops-141-r2/copies/s2 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rs
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+................................................................s..      [100%]
+=========================== short test summary info ============================
+SKIPPED [1] sim/tests/unit/pop/test_pop_crosscheck.py:3083: needs the repository's scenarios/ (the image has sim/ only)
+354 passed, 1 skipped in 8.83s
+```
+<!-- /evidence E86 -->
+
+<!-- evidence E87 -->
+**E87: exit 1** · 2027-01-02 01:24:34 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 3 lines · SHA-256 `18e44ae836cc946cd768efaf8e1795a99eb3b3060efd21009d44d7e65ef11106`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m1/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m1/sim/tools/pop_crosscheck.py
+376a377
+>         pq.ParquetFile(path).close()
+```
+<!-- /evidence E87 -->
+
+<!-- evidence E88 -->
+**E88: exit 1** · 2027-01-02 01:24:40 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 39 lines · SHA-256 `a088c7f2cf0af0fac71c920fd008888212f1692a4524ae904c1fffec3b5de462`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m1 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F.FFFFFFFF.....F............................................F [ 20%]
+FFFFFFFFFFFFFFFFF....................................................... [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_missing-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_missing-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_a_folder-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_is_a_folder-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_size-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_size-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_sha256-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_hashes_first_no_parquet_reader_is_called_and_nothing_is_written_when[third_file_has_another_sha256-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_that_is_no_parquet_file_exits_2[values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_that_is_no_parquet_file_exits_2[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[another_magic-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[another_magic-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[an_encrypted_footers_magic-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[an_encrypted_footers_magic-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[9_bytes-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[9_bytes-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[11_bytes_that_begin_and_end_with_par1-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[11_bytes_that_begin_and_end_with_par1-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[12_bytes_and_a_footer_of_no_byte-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[12_bytes_and_a_footer_of_no_byte-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_one_byte_too_long-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_one_byte_too_long-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_of_4_gib_less_1-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_length_of_4_gib_less_1-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_of_garbage-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_with_the_pinned_hash_whose_end_is_not_a_parquet_files_exits_2_and_is_named_without_its_bytes[a_footer_of_garbage-compare]
+28 failed, 327 passed in 8.91s
+```
+<!-- /evidence E88 -->
+
+<!-- evidence E89 -->
+**E89: exit 1** · 2027-01-02 01:25:02 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `637b2ad22b9fcf971dfaf7256d625b2609f6f31527e5047710fdf341e5594663`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m2/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m2/sim/tools/pop_crosscheck.py
+536c536
+<             read = parquet.read(columns=list(DATASET_COLUMNS), use_threads=False)
+---
+>             read = parquet.read(use_threads=False)
+```
+<!-- /evidence E89 -->
+
+<!-- evidence E90 -->
+**E90: exit 1** · 2027-01-02 01:25:08 UTC · 18 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 28 lines · SHA-256 `284f67afc420d2b4157e9706a97e4f0e9cb8ef6271986932eff169b331f821f3`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m2 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F..............F.......................FF.....FFFFFFFFFFFFF.. [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_whose_marker_column_cannot_be_decoded_is_still_read_for_its_six
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_which_bytes_an_open_and_a_read_of_the_six_ask_for
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_beneath_pythons_buffered_reader_a_raw_request_takes_in_every_byte_of_the_marker_columns_pages
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+17 failed, 338 passed in 8.82s
+```
+<!-- /evidence E90 -->
+
+<!-- evidence E91 -->
+**E91: exit 1** · 2027-01-02 01:25:31 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `6aa49c6b7d48382bacd135445e3b76c5c9c9d835001171a6ed6adea0fd22e06a`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m3/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m3/sim/tools/pop_crosscheck.py
+536c536
+<             read = parquet.read(columns=list(DATASET_COLUMNS), use_threads=False)
+---
+>             read = parquet.read(columns=[*DATASET_COLUMNS, "uuid"], use_threads=False)
+```
+<!-- /evidence E91 -->
+
+<!-- evidence E92 -->
+**E92: exit 1** · 2027-01-02 01:25:37 UTC · 18 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 12 lines · SHA-256 `64bb75879120198d91730479f482f2c6c5566b0908bb14ef3227d953cfe454c9`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m3 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..........................F............................................. [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+1 failed, 354 passed in 8.92s
+```
+<!-- /evidence E92 -->
+
+<!-- evidence E93 -->
+**E93: exit 1** · 2027-01-02 01:26:00 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `52ef262227652f5325efb81fb74e0f500469331c02ea9c8a3325c80915658fb2`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m4/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m4/sim/tools/pop_crosscheck.py
+133c133
+<     return entries.get(value, _NO_ENTRY)
+---
+>     return entries.get(value.strip() if isinstance(value, str) else value, _NO_ENTRY)
+```
+<!-- /evidence E93 -->
+
+<!-- evidence E94 -->
+**E94: exit 1** · 2027-01-02 01:26:05 UTC · 18 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 13 lines · SHA-256 `b3536daf227b8cb0ae5f4dcd5ef55066cdd87ce66457cff2652d989f2fa15902`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m4 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+.............................................FF......................... [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_value_that_differs_only_by_case_or_by_a_blank_is_another_value[check-maps]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_value_that_differs_only_by_case_or_by_a_blank_is_another_value[compare]
+2 failed, 353 passed in 8.87s
+```
+<!-- /evidence E94 -->
+
+<!-- evidence E95 -->
+**E95: exit 1** · 2027-01-02 01:26:28 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 9 lines · SHA-256 `be94678087e4e2a64135fff85a14e61affbbf5ce5fb72277b0bfeee4195e84aa`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m5/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m5/sim/tools/pop_crosscheck.py
+41c41
+< from decimal import ROUND_HALF_UP, Decimal
+---
+> from decimal import ROUND_HALF_EVEN, Decimal
+117c117
+<     return str((Decimal(count) * 100 / Decimal(of)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+---
+>     return str((Decimal(count) * 100 / Decimal(of)).quantize(Decimal("0.1"), rounding=ROUND_HALF_EVEN))
+```
+<!-- /evidence E95 -->
+
+<!-- evidence E96 -->
+**E96: exit 1** · 2027-01-02 01:26:36 UTC · 18 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 14 lines · SHA-256 `f12e19334cdc5cd5f26ed4123c601c53deb5072ce7119f74155c6f636d35adac`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m5 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..FF.................................................................... [ 20%]
+........................................................................ [ 40%]
+...............................................................F........ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_share_is_a_percentage_with_one_decimal_rounded_half_up[1-400-0.3]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_share_is_a_percentage_with_one_decimal_rounded_half_up[1-2000-0.1]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_1_of_400_is_printed_as_0_3_in_both_files
+3 failed, 352 passed in 8.91s
+```
+<!-- /evidence E96 -->
+
+<!-- evidence E97 -->
+**E97: exit 1** · 2027-01-02 01:27:00 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 4 lines · SHA-256 `d999b1b1ea4773697a9eb1eecff5832f03756a9fb0baefbb11629295cabfc7ab`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m6/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m6/sim/tools/pop_crosscheck.py
+669a670,671
+>                 if group == LEFT_OUT_GROUPS[0]:
+>                     self.job_of[line] += rows
+```
+<!-- /evidence E97 -->
+
+<!-- evidence E98 -->
+**E98: exit 1** · 2027-01-02 01:27:06 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 15 lines · SHA-256 `4653072c29560dbc828cc24b70271eb21bc08524af1fdee13c593c38aa2b6273`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m6 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..............................................FF........................ [ 20%]
+........................................................................ [ 40%]
+...............................................F..........F............. [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_both_text_types_a_dictionary_of_text_and_every_integer_type_pass_and_are_listed_as_the_file_gives_them
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_files_whose_name_columns_differ_in_type_count_together_one_value_with_the_sum_of_its_rows
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_entry_that_matches_no_row_is_printed_in_both_report_files_and_not_refused
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+4 failed, 351 passed in 8.88s
+```
+<!-- /evidence E98 -->
+
+<!-- evidence E99 -->
+**E99: exit 1** · 2027-01-02 01:27:29 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `f78be1d6abaed3fadea48a4b01c61e8bf7287d954909486700e6ef3ee66c74bb`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m7/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m7/sim/tools/pop_crosscheck.py
+127c127
+<     return AGE_BANDS[(age - AGE_FIRST) // 5]
+---
+>     return AGE_BANDS[min((age - AGE_FIRST + 1) // 5, len(AGE_BANDS) - 1)]
+```
+<!-- /evidence E99 -->
+
+<!-- evidence E100 -->
+**E100: exit 1** · 2027-01-02 01:27:34 UTC · 18 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 20 lines · SHA-256 `82cec496401e39bddeef0b76ddf1b00a1917a1193a6e86ce76287649543fb419`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m7 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+..............................................FF..F..................... [ 20%]
+.............................F.......................................... [ 40%]
+...............................................F..........F.F........... [ 60%]
+..............F......................................................... [ 81%]
+............................................................F......      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_both_text_types_a_dictionary_of_text_and_every_integer_type_pass_and_are_listed_as_the_file_gives_them
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_files_whose_name_columns_differ_in_type_count_together_one_value_with_the_sum_of_its_rows
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_whose_marker_column_cannot_be_decoded_is_still_read_for_its_six
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_19_and_20_24_and_25_64_and_65_fall_on_different_sides
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_entry_that_matches_no_row_is_printed_in_both_report_files_and_not_refused
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_crosscheck_md_has_the_sentences_the_counts_and_the_same_numbers_as_the_json
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_end_to_end_on_the_synthetic_region_our_side_equals_persons_parquet_as_the_test_reads_it
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_command_line_runs_the_three_steps_and_exits_0
+9 failed, 346 passed in 8.86s
+```
+<!-- /evidence E100 -->
+
+<!-- evidence E101 -->
+**E101: exit 1** · 2027-01-02 01:27:57 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `c4497fbbe6503dcbe4cdffd863e8cc28daf4762d004a41a113af2a90c7ba8560`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m8/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m8/sim/tools/pop_crosscheck.py
+1008c1008
+<     return 0  # THE exit code of `compare` (R7.5; D22): 0 whatever the two sides show
+---
+>     return int(any(item["population"]["share_percent"] != item["dataset"]["share_percent"] for item in report["job_mix"]))
+```
+<!-- /evidence E101 -->
+
+<!-- evidence E102 -->
+**E102: exit 1** · 2027-01-02 01:28:04 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 41 lines · SHA-256 `22ab5eeb09cd35bca180da2b06d66d6aaa3e9357bf084f333fac470767b22583`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m8 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+......................F...FF..................FF.FF..........F.F.F...... [ 20%]
+.............................F.......................................... [ 40%]
+..................................F.F.F.F.F....F..........FFFFFFFFF..... [ 60%]
+...........F..F..................F...................................... [ 81%]
+............................................................F......      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_on_a_good_run_each_file_is_opened_once_and_only_after_the_third_files_hash[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_marker_columns_reach_no_table_no_listing_no_report_and_no_output
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_both_text_types_a_dictionary_of_text_and_every_integer_type_pass_and_are_listed_as_the_file_gives_them
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_files_whose_name_columns_differ_in_type_count_together_one_value_with_the_sum_of_its_rows
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_marker_text_and_the_marker_columns_names_in_the_footer_reach_no_table_file_message_or_output
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_file_whose_marker_column_cannot_be_decoded_is_still_read_for_its_six
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_19_and_20_24_and_25_64_and_65_fall_on_different_sides
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_occupation_that_occurs_only_in_rows_that_are_not_employed_needs_no_entry[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[sex-null_row0-entry0-null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[labour_status-null_row1-entry1-null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[occupation-null_row2-entry2-null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_needs_an_entry_of_its_own[places-null_row3-entry3-state="INVENTED State A", district=null (1 rows)-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_entry_that_matches_no_row_is_printed_in_both_report_files_and_not_refused
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_share_stands_beside_both_counts_and_is_the_one_functions
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_crosscheck_md_has_the_sentences_the_counts_and_the_same_numbers_as_the_json
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_no_key_and_no_column_is_named_for_a_verdict_or_a_threshold
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_bar_in_a_value_is_escaped_in_crosscheck_md_and_every_row_of_a_table_keeps_its_cells
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_1_of_400_is_printed_as_0_3_in_both_files
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_two_runs_of_compare_write_the_same_bytes
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_two_sides_that_differ_in_every_share_exit_0
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_run_changes_no_file_of_the_bundle_and_none_of_the_dataset
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_unchanged_bad_row_is_fine
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_end_to_end_on_the_synthetic_region_our_side_equals_persons_parquet_as_the_test_reads_it
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_out_that_is_an_empty_folder_or_a_deep_absent_one_is_used[compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_command_line_runs_the_three_steps_and_exits_0
+30 failed, 325 passed in 8.79s
+```
+<!-- /evidence E102 -->
+
+<!-- evidence E103 -->
+**E103: exit 1** · 2027-01-02 01:28:27 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 4 lines · SHA-256 `1a2113593329f0c53351da03c7169781e244d46384a94ba1fde7334456c34a11`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m9/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m9/sim/tools/pop_crosscheck.py
+395,396d394
+<             if any(resolved.iterdir()):  # THE --out emptiness check
+<                 raise Stop(2, f"--out {out_text}: is not empty; the tool never overwrites, name another folder")
+```
+<!-- /evidence E103 -->
+
+<!-- evidence E104 -->
+**E104: exit 1** · 2027-01-02 01:28:32 UTC · 18 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 14 lines · SHA-256 `979e75cfde9bc815267b49a760b0ad066e7dfa153a63d4d7c03ca444f09de8f8`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m9 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+.......................F................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+..............................FF........................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_settings_file_is_checked_before_the_files_and_the_files_before_the_rest[values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_out_that_is_not_empty_is_refused[values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_an_out_that_is_not_empty_is_refused[compare]
+3 failed, 352 passed in 8.90s
+```
+<!-- /evidence E104 -->
+
+<!-- evidence E105 -->
+**E105: exit 1** · 2027-01-02 01:28:55 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `3783ec47ece1a4e1ca18b3505376fb80c3ca35e09e442a6360095c6bcd6feba9`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m10/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m10/sim/tools/pop_crosscheck.py
+740c740
+<         if sha != recorded[name]:
+---
+>         if sha != recorded[name] and name != "persons.parquet":
+```
+<!-- /evidence E105 -->
+
+<!-- evidence E106 -->
+**E106: exit 1** · 2027-01-02 01:29:02 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 12 lines · SHA-256 `2d1478fe2a5aa933e6debac77cc28891a4d6712fc8c2d8b7bc59b91f926fb585`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m10 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+...................................................................F.... [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_persons_parquet_that_does_not_match_its_manifest_is_refused_with_both_hashes
+1 failed, 354 passed in 8.91s
+```
+<!-- /evidence E106 -->
+
+<!-- evidence E107 -->
+**E107: exit 1** · 2027-01-02 01:29:26 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `3fa659098e823d82fb910011bac59634be2aeb5f9a4c6d8274b8d88c52c0a06a`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m11/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m11/sim/tools/pop_crosscheck.py
+999c999
+<         raise Stop(2, _listed("rows of the dataset have no age:", without_age))
+---
+>         dataset.groups = Counter({key: rows for key, rows in dataset.groups.items() if key[1] is not None})
+```
+<!-- /evidence E107 -->
+
+<!-- evidence E108 -->
+**E108: exit 1** · 2027-01-02 01:29:31 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 12 lines · SHA-256 `453ad1632b0b925f1a2087edcc23be57783a8dd2bc7812ec2bb3003d057bd3bb`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m11 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+...........................F............................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_a_null_age_stops_compare_and_names_each_file_and_its_number_of_rows
+1 failed, 354 passed in 8.95s
+```
+<!-- /evidence E108 -->
+
+<!-- evidence E109 -->
+**E109: exit 1** · 2027-01-02 01:29:53 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 3 lines · SHA-256 `37553be75379560c6b9b8c5ee8b8eadd229c4512bf75bf138590cf4172d9a734`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m12/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m12/sim/tools/pop_crosscheck.py
+836a837
+>         "difference": [],
+```
+<!-- /evidence E109 -->
+
+<!-- evidence E110 -->
+**E110: exit 1** · 2027-01-02 01:29:59 UTC · 18 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 13 lines · SHA-256 `b16b9be693e39f34b15af9652d08cbbef9051aef20858fcc4ce8a2df781af87a`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m12 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+..........................................................F..F.......... [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_report_of_the_hand_counted_tables_is_exactly_this
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_no_key_and_no_column_is_named_for_a_verdict_or_a_threshold
+2 failed, 353 passed in 8.92s
+```
+<!-- /evidence E110 -->
+
+<!-- evidence E111 -->
+**E111: exit 1** · 2027-01-02 01:30:22 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 1 line · SHA-256 `d2895ff6b00a83ffcacf9359c6e1b41ea4184c366651a73fe878768de711ec72`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/s1/sim
+Only in sim/tools: pop_crosscheck.py
+```
+<!-- /evidence E111 -->
+
+<!-- evidence E112 -->
+**E112: exit 0** · 2027-01-02 01:30:29 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 1 line · SHA-256 `95ff8959f8869c1d1967549df5fcfc661f51e4c0aea5ec69731a60db5ce29f3b`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/s2/sim && ls /tmp/aiops-141-r2/copies/s2
+sim
+```
+<!-- /evidence E112 -->
+
+<!-- evidence E113 -->
+**E113: exit 1** · 2027-01-02 01:30:34 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `656ed95458af427115b8482ec526b7b9b591caefa519b31dd5e9f57ce8442da4`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m13/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m13/sim/tools/pop_crosscheck.py
+517c517
+<             parquet = pq.ParquetFile(file, metadata=metadata, pre_buffer=False)
+---
+>             parquet = pq.ParquetFile(file, metadata=metadata)
+```
+<!-- /evidence E113 -->
+
+<!-- evidence E114 -->
+**E114: exit 1** · 2027-01-02 01:30:39 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 27 lines · SHA-256 `5477044ab4f2f1fe3ed57e2b48d318b4b325544c73b6f0ebac2988c1c2c3a47d`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m13 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F..............F........................F.....FFFFFFFFFFFFF.. [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_which_bytes_an_open_and_a_read_of_the_six_ask_for
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_beneath_pythons_buffered_reader_a_raw_request_takes_in_every_byte_of_the_marker_columns_pages
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+16 failed, 339 passed in 9.00s
+```
+<!-- /evidence E114 -->
+
+<!-- evidence E115 -->
+**E115: exit 1** · 2027-01-02 01:31:01 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 9 lines · SHA-256 `5494ff90a185e8ff0bb86e905ca1e1f70b0c9d8d278e29f043cea6e4201b004b`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m14b/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m14b/sim/tools/pop_crosscheck.py
+515c515
+<             metadata = pq.read_metadata(pa.BufferReader(footer + last))
+---
+>             pq.read_metadata(pa.BufferReader(footer + last))
+517c517
+<             parquet = pq.ParquetFile(file, metadata=metadata, pre_buffer=False)
+---
+>             parquet = pq.ParquetFile(file, pre_buffer=False)
+```
+<!-- /evidence E115 -->
+
+<!-- evidence E116 -->
+**E116: exit 1** · 2027-01-02 01:31:07 UTC · 17 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 27 lines · SHA-256 `efbb8e83b102bb258f9ab591ea497cf8df43e14e98638b79a4775d46346f9198`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m14b && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F..............F........................F.....FFFFFFFFFFFFF.. [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_every_reading_call_names_its_columns_the_six_for_the_dataset_and_the_five_for_persons
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_which_bytes_an_open_and_a_read_of_the_six_ask_for
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_tools_own_reads_are_the_last_8_bytes_the_footer_and_the_six_columns_pages[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[a-file-shorter-than-64-kib-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[b-markers-between-two-of-the-six-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-values]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_through_a_step_the_tools_own_reads_of_each_of_the_three_files_are_the_last_8_bytes_the_footer_and_the_six[c-markers-last-and-the-64-kib-before-the-footer-are-theirs-compare]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_measured_beneath_pythons_buffered_reader_a_raw_request_takes_in_every_byte_of_the_marker_columns_pages
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+16 failed, 339 passed in 8.85s
+```
+<!-- /evidence E116 -->
+
+<!-- evidence E117 -->
+**E117: exit 1** · 2027-01-02 01:31:31 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `b1dbb8f13bd8b32f53c8891d3778c3d7c24f8826a570e5c4f5a39b5d49fd7ef2`
+
+```
+$ diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim /tmp/aiops-141-r2/copies/m15/sim
+diff -r -x __pycache__ -x .pytest_cache -x .ruff_cache -x simkit.egg-info sim/tools/pop_crosscheck.py /tmp/aiops-141-r2/copies/m15/sim/tools/pop_crosscheck.py
+187c187
+<     return open(path, "rb", buffering=0)
+---
+>     return open(path, "rb")
+```
+<!-- /evidence E117 -->
+
+<!-- evidence E118 -->
+**E118: exit 1** · 2027-01-02 01:31:36 UTC · 18 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 15 lines · SHA-256 `329c045bcbfdc67501dccf650604af2ada468098d090dbc10692438dc9a80ec8`
+
+```
+$ cd /tmp/aiops-141-r2/copies/m15 && bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py --tb=no -rf
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+...........F.......................................................FFF.. [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+=========================== short test summary info ============================
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_source_imports_only_the_standard_library_pyarrow_and_yaml_and_takes_no_other_reading_route
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[a-file-shorter-than-64-kib]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[b-markers-between-two-of-the-six]
+FAILED sim/tests/unit/pop/test_pop_crosscheck.py::test_the_requests_that_reach_the_raw_file_the_tools_real_open_gives_are_the_eight_each_for_the_bytes_it_got[c-markers-last-and-the-64-kib-before-the-footer-are-theirs]
+4 failed, 351 passed in 8.88s
+```
+<!-- /evidence E118 -->
+
+<!-- evidence E119 -->
+**E119: exit 0** · 2027-01-02 01:31:59 UTC · 0 s · commit `756ee8279d57` · code `1d3c93e6b4a4` · 8 lines · SHA-256 `ee09bce271ce30304b17ff8a47cbafbc2263ef3fa8df0221d6ed0f0c4a66f1f0`
+
+```
+$ sha256sum sim/tools/pop_crosscheck.py sim/tools/pop_crosscheck.yaml sim/tests/unit/pop/test_pop_crosscheck.py && git status --short --untracked-files=all
+9a30e4fd67c28a675513410ce704e29ac2955d27d34e9c64e1f14b1cd13e0e8d  sim/tools/pop_crosscheck.py
+e7cb44acce097f1bccaf87b58a14e1fbc4c5b5c2156a1ce5835820e8d9224709  sim/tools/pop_crosscheck.yaml
+b385425b9cb38b1e2c3b531c2f29780a2b621c8dd75c835bb855450e7ffebaa5  sim/tests/unit/pop/test_pop_crosscheck.py
+ M docs/50-implementations/m5a-population.md
+ M docs/60-evidence/m5a-population.md
+?? sim/tests/unit/pop/test_pop_crosscheck.py
+?? sim/tools/pop_crosscheck.py
+?? sim/tools/pop_crosscheck.yaml
+```
+<!-- /evidence E119 -->
