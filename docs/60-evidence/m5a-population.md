@@ -5231,3 +5231,269 @@ b385425b9cb38b1e2c3b531c2f29780a2b621c8dd75c835bb855450e7ffebaa5  sim/tests/unit
 ?? sim/tools/pop_crosscheck.yaml
 ```
 <!-- /evidence E119 -->
+
+### After the commit: the task's verification and CI's steps
+
+The entries from here on were recorded after the task's five files were committed as `c74435138697b9735e8a690a965a2bbb40ce3218`, and ran on that commit, which was the branch's head when they ran. They show what the commit holds, the task's verification again, and the steps that CI runs. This paragraph and these entries are not in that commit: they are committed after it. The entries above this heading were recorded before that commit, with the five files uncommitted. Each entry's first line gives its own time and commit.
+
+<!-- evidence E120 -->
+**E120: exit 0** · 2027-01-02 04:37:05 UTC · 0 s · commit `c74435138697` · code `1d3c93e6b4a4` · 1 line · SHA-256 `782a82f7c57f8324d01fb961d30e1f64d0a27d4c93f4cbde18c3365fa5197377`
+
+```
+$ git rev-parse HEAD
+c74435138697b9735e8a690a965a2bbb40ce3218
+```
+<!-- /evidence E120 -->
+
+<!-- evidence E121 -->
+**E121: exit 0** · 2027-01-02 04:37:09 UTC · 0 s · commit `c74435138697` · code `1d3c93e6b4a4` · 1 line · SHA-256 `b1909632e09881becbf53d4fb601254e1a06b590ffd312d5779df39df8a54a68`
+
+```
+$ git status --short --untracked-files=all
+ M docs/60-evidence/m5a-population.md
+```
+<!-- /evidence E121 -->
+
+<!-- evidence E122 -->
+**E122: exit 0** · 2027-01-02 04:37:13 UTC · 0 s · commit `c74435138697` · code `1d3c93e6b4a4` · 5 lines · SHA-256 `318113d7d4d95e62efba254fea8824550b3a5595b935a0bb8bce1da6a05fc63c`
+
+```
+$ git diff --name-only origin/main...HEAD
+docs/50-implementations/m5a-population.md
+docs/60-evidence/m5a-population.md
+sim/tests/unit/pop/test_pop_crosscheck.py
+sim/tools/pop_crosscheck.py
+sim/tools/pop_crosscheck.yaml
+```
+<!-- /evidence E122 -->
+
+<!-- evidence E123 -->
+**E123: exit 0** · 2027-01-02 04:37:18 UTC · 0 s · commit `c74435138697` · code `1d3c93e6b4a4` · no output · SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+```
+$ git diff --check origin/main...HEAD
+```
+<!-- /evidence E123 -->
+
+<!-- evidence E124 -->
+**E124: exit 0** · 2027-01-02 04:37:24 UTC · 0 s · commit `c74435138697` · code `1d3c93e6b4a4` · 1 line · SHA-256 `b32e86d9ca60d82b48d8d37999fe22d029681fa0970d637928693346efa49ece`
+
+```
+$ git log --format="%H %P %s" origin/main..HEAD
+c74435138697b9735e8a690a965a2bbb40ce3218 756ee8279d57f74f2bb5e7923dca433162f222c6 build(m5a): task 16, the cross-check tool and its tests (#141)
+```
+<!-- /evidence E124 -->
+
+<!-- evidence E125 -->
+**E125: exit 0** · 2027-01-02 04:37:28 UTC · 0 s · commit `c74435138697` · code `1d3c93e6b4a4` · 1 line · SHA-256 `5a44d06d8ebb36c6dd9109c4d0fcd62b8c52229d65ef34cde0d5c7058e0e6b0b`
+
+```
+$ git rev-parse --abbrev-ref HEAD
+aiops/m5a-task16
+```
+<!-- /evidence E125 -->
+
+<!-- evidence E126 -->
+**E126: exit 0** · 2027-01-02 04:37:33 UTC · 0 s · commit `c74435138697` · code `1d3c93e6b4a4` · 4 lines · SHA-256 `99c442647f0aece4f5d43c00986d60e308e05182d736819ecfef8e01de390c1c`
+
+```
+$ sha256sum sim/tools/pop_crosscheck.py sim/tools/pop_crosscheck.yaml sim/tests/unit/pop/test_pop_crosscheck.py docs/50-implementations/m5a-population.md
+9a30e4fd67c28a675513410ce704e29ac2955d27d34e9c64e1f14b1cd13e0e8d  sim/tools/pop_crosscheck.py
+e7cb44acce097f1bccaf87b58a14e1fbc4c5b5c2156a1ce5835820e8d9224709  sim/tools/pop_crosscheck.yaml
+b385425b9cb38b1e2c3b531c2f29780a2b621c8dd75c835bb855450e7ffebaa5  sim/tests/unit/pop/test_pop_crosscheck.py
+22355ca2f59afab32e518bf5cf970408325d28ce587002864548215fafffcd25  docs/50-implementations/m5a-population.md
+```
+<!-- /evidence E126 -->
+
+<!-- evidence E127 -->
+**E127: exit 0** · 2027-01-02 04:37:38 UTC · 17 s · commit `c74435138697` · code `1d3c93e6b4a4` · 10 lines · SHA-256 `988f8261d3dd4080ef16bc1a4850b196b8dae8e9a9dd5dff2319da575566e093`
+
+```
+$ bash sim/tools/host_checks.sh sim/tests/unit/pop/test_pop_crosscheck.py
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+All checks passed!
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 81%]
+...................................................................      [100%]
+355 passed in 8.90s
+```
+<!-- /evidence E127 -->
+
+<!-- evidence E128 -->
+**E128: exit 0** · 2027-01-02 04:38:06 UTC · 81 s · commit `c74435138697` · code `1d3c93e6b4a4` · 27 lines, the last 20 shown · SHA-256 `e313478c642985da403f2f5b8066bc3bb713e8b34874fd6dba3f2d1dc7e05b8d`
+
+```
+$ bash sim/tools/host_checks.sh
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 31%]
+........................................................................ [ 36%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 54%]
+........................................................................ [ 59%]
+........................................................................ [ 63%]
+........................................................................ [ 68%]
+........................................................................ [ 72%]
+........................................................................ [ 77%]
+........................................................................ [ 82%]
+........................................................................ [ 86%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+...................................................................      [100%]
+1579 passed, 126 deselected in 72.47s (0:01:12)
+```
+<!-- /evidence E128 -->
+
+<!-- evidence E129 -->
+**E129: exit 0** · 2027-01-02 04:39:31 UTC · 17 s · commit `c74435138697` · code `1d3c93e6b4a4` · 22 lines, the last 20 shown · SHA-256 `442d21ed844fc1df5ba49c1ada797923e3d470581465fd99cc48e2040179209f`
+
+```
+$ bash lambdas/checks.sh lambdas/expand lambdas/summary cli
+[notice] To update, run: pip install --upgrade pip
+== lambdas/expand
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+..............................                                           [100%]
+30 passed in 0.18s
+== lambdas/summary
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+........................................................................ [ 64%]
+.......................................                                  [100%]
+111 passed in 0.54s
+== cli
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+.............................................                            [100%]
+45 passed in 0.80s
+```
+<!-- /evidence E129 -->
+
+<!-- evidence E130 -->
+**E130: exit 0** · 2027-01-02 04:39:53 UTC · 32 s · commit `c74435138697` · code `1d3c93e6b4a4` · 437 lines, the last 20 shown · SHA-256 `f78046861017abaa35bd0543a5446e2b800a25629c8bf099573b30b0f99f33f5`
+
+```
+$ bash infra/scripts/ci-local.sh
++ npx cdk synth --quiet -c stage=dev
+WARNING No cross-stack-reference strength configured, defaulting to "strong". We recommend you set feature flag "@aws-cdk/core:defaultCrossStackReferences" to "both", then deploy everywhere, then set it to "weak". Alternatively, set it to "strong" explicitly to lock in the current producer-protecting behavior. (See: https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/README.md#reference- [line cut]
+   Compute
+   Acknowledge with 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong'
+Successfully synthesized to /w/infra/cdk.out
+Supply a stack id (Network, Data, Compute, Capacity, Workflow, Cost) to display its template.
+86 feature flags are not configured. Run 'cdk flags --unstable=flags' to learn more.
++ node scripts/synth-summary.js cdk.out
+sumo-sim-dev-network     aws://614817374855/ap-southeast-5     17 resources
+    EC2::VPC x1, EC2::Subnet x2, EC2::RouteTable x2, EC2::SubnetRouteTableAssociation x2, Custom::VpcRestrictDefaultSG x1, EC2::VPCEndpoint x4, IAM::Role x1, Lambda::Function x1, EC2::SecurityGroup x2, EC2::SecurityGroupIngress x1
+sumo-sim-dev-data        aws://614817374855/ap-southeast-5     10 resources
+    S3::Bucket x1, S3::BucketPolicy x1, Glue::Database x1, Athena::WorkGroup x1, Glue::Table x6
+sumo-sim-dev-compute     aws://614817374855/ap-southeast-5      6 resources
+    ECS::Cluster x1, Logs::LogGroup x1, IAM::Role x2, ECS::TaskDefinition x2
+sumo-sim-dev-capacity    aws://614817374855/ap-southeast-5      1 resources
+    ECS::ClusterCapacityProviderAssociations x1
+sumo-sim-dev-workflow    aws://614817374855/ap-southeast-5     15 resources
+    Logs::LogGroup x3, IAM::Role x3, Lambda::Function x2, StepFunctions::StateMachine x1, SNS::Topic x1, SNS::Subscription x1, SNS::TopicPolicy x1, Events::Rule x3
+sumo-sim-dev-cost        aws://614817374855/ap-southeast-1      2 resources
+    Budgets::Budget x1, CDK::Metadata x1
+```
+<!-- /evidence E130 -->
+
+<!-- evidence E131 -->
+**E131: exit 0** · 2027-01-02 04:40:30 UTC · 151 s · commit `c74435138697` · code `1d3c93e6b4a4` · image `simkit:dev 779c31f134f6` built · 154 lines, the last 20 shown · SHA-256 `70c067386ac503702f5a92a828d0a98b600a09764d276a6b7a94bfd89a3cc1f5`
+
+```
+$ docker build -q -t simkit:dev sim && docker run --memory 8g --rm --network none simkit:dev pytest -m golden -v
+PASSED                  [ 86%]
+tests/golden/test_m5b.py::test_world_routes_are_sorted_and_hold_no_types PASSED [ 87%]
+tests/golden/test_m5b.py::test_same_routes_in_both_worlds PASSED         [ 88%]
+tests/golden/test_m5b_defaults.py::test_m5b_defaults_packaged_file_equals_the_image PASSED [ 88%]
+tests/golden/test_m5b_defaults.py::test_m5b_defaults_regenerate_byte_identical PASSED [ 89%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_distribution_members_seed_and_shared_stream PASSED [ 90%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_types_defined_twice_or_not_at_all_exit_1 PASSED [ 91%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_fractional_departures_and_run_edges PASSED [ 92%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_variable_speed_signs PASSED [ 92%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_rerouter_needs_edges_and_soft_closing PASSED [ 93%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_lane_closings PASSED        [ 94%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_lane_closing_cuts_a_kerb_lane_turn PASSED [ 95%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_trips PASSED       [ 96%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[delivery pedestrian bicycle--truck-True-1-is not allowed on any lane of via edge] PASSED [ 96%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[delivery pedestrian bicycle--truck-False-1-has no valid route] PASSED [ 97%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[delivery pedestrian bicycle--delivery-True-0-] PASSED [ 98%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_delivery_on_service_roads[-delivery pedestrian bicycle-truck-False-1-is not allowed to depart] PASSED [ 99%]
+tests/golden/test_m5b_sumo.py::test_m5b_sumo_traci_from_sumo_tools PASSED [100%]
+
+=============== 126 passed, 1579 deselected in 143.53s (0:02:23) ===============
+```
+<!-- /evidence E131 -->
+
+<!-- evidence E132 -->
+**E132: exit 0** · 2027-01-02 04:43:11 UTC · 2 s · commit `c74435138697` · code `1d3c93e6b4a4` · image `simkit:dev 779c31f134f6` · 9 lines · SHA-256 `34b95bab3a1fce628ba99664f832177b9be2a759d96a5723f3765c4814169ba9`
+
+```
+$ docker run --memory 8g --rm --network none -v "$PWD/sim/tests:/s:ro" -v "$PWD/sim/tools:/t:ro" simkit:dev python /t/check_bundles.py /s/golden
+net: 2 file hashes match
+w1: 1 file hashes match
+w1: begin 79200.0 end 80100.0; loaded 113 inserted 113 running 8 waiting 0; teleports 0; collisions 0; warnings 0
+w1-overload: 1 file hashes match
+w1-overload: begin 79200.0 end 80100.0; loaded 722 inserted 128 running 124 waiting 594; teleports 4; collisions 0; warnings 8
+w2-dry: 1 file hashes match
+w2-dry: begin 79200.0 end 80100.0; loaded 103 inserted 103 running 9 waiting 0; teleports 0; collisions 0; warnings 0
+w2-storm: 1 file hashes match
+w2-storm: begin 79200.0 end 80100.0; loaded 103 inserted 103 running 9 waiting 0; teleports 0; collisions 0; warnings 0
+```
+<!-- /evidence E132 -->
+
+<!-- evidence E133 -->
+**E133: exit 0** · 2027-01-02 04:43:17 UTC · 22 s · commit `c74435138697` · code `1d3c93e6b4a4` · 123 lines, the last 20 shown · SHA-256 `27415d94ec959d1a64dc50175ca02d6f629fba3653d142c2d2b7e8d042aeec26`
+
+```
+$ bash sim/tools/check_golden_m4.sh
+PASS  twin bf4ed23afb8a stats: byte-identical Parquet
+twin bf4ed23afb8a: record fields that differ: ['study_id', 'tables.edgedata.key', 'tables.gate_queue.key', 'tables.stats.key', 'tables.tripinfo.key', 'timing', 'variant.study_id']
+PASS  twin bf4ed23afb8a: records differ only in study_id, variant.study_id, tables.<t>.key and timing
+PASS  twin e80119dedb04 tripinfo: byte-identical Parquet
+PASS  twin e80119dedb04 edgedata: byte-identical Parquet
+PASS  twin e80119dedb04 gate_queue: byte-identical Parquet
+PASS  twin e80119dedb04 stats: byte-identical Parquet
+twin e80119dedb04: record fields that differ: ['study_id', 'tables.edgedata.key', 'tables.gate_queue.key', 'tables.stats.key', 'tables.tripinfo.key', 'timing', 'variant.study_id']
+PASS  twin e80119dedb04: records differ only in study_id, variant.study_id, tables.<t>.key and timing
+golden-m4 seed 1 tripinfo: {'rows': 113, 'unfinished': 8, 'null_vtype': 0, 'null_depart_delay': 0, 'null_time_loss': 0}
+PASS  golden-m4 seed 1 tripinfo: 113 rows, 8 unfinished, no null vtype, depart_delay or time_loss
+golden-m4-overload seed 1 tripinfo: {'rows': 128, 'unfinished': 124, 'null_vtype': 0, 'null_depart_delay': 0, 'null_time_loss': 0}
+PASS  golden-m4-overload seed 1 tripinfo: 128 rows, 124 unfinished
+timeLoss case blocker: depart 0.00 departDelay 0.00 duration 137.00 timeLoss 6.32
+timeLoss case late: depart 64.00 departDelay 63.00 duration 85.00 timeLoss 7.72
+timeLoss case free: depart 300.00 departDelay 0.00 duration 78.00 timeLoss 6.16
+PASS  the held vehicle's timeLoss is well below its departDelay: timeLoss leaves out departDelay
+PASS  the held vehicle loses about as much time on the road as the free one
+
+ALL PASS
+```
+<!-- /evidence E133 -->
+
+<!-- evidence E134 -->
+**E134: exit 0** · 2027-01-02 04:43:43 UTC · 0 s · commit `c74435138697` · code `1d3c93e6b4a4` · 1 line · SHA-256 `b1909632e09881becbf53d4fb601254e1a06b590ffd312d5779df39df8a54a68`
+
+```
+$ git status --short --untracked-files=all
+ M docs/60-evidence/m5a-population.md
+```
+<!-- /evidence E134 -->
+
+<!-- evidence E135 -->
+**E135: exit 0** · 2027-01-02 04:43:47 UTC · 0 s · commit `c74435138697` · code `1d3c93e6b4a4` · 1 line · SHA-256 `514356c821cd51d58ea90cf8c3905f3f5ae7a802b5a1bb99e34c2fa6a2bdb78a`
+
+```
+$ git diff --numstat
+257	0	docs/60-evidence/m5a-population.md
+```
+<!-- /evidence E135 -->
